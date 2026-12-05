@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -903,6 +903,15 @@ document.addEventListener('change', (e) => {
 });
 
 render();
+
+// Launch splash: CSS runs the animation; this only lets a tap skip it and removes it afterwards.
+const splash = $('#splash');
+if (splash) {
+  const done = () => splash.classList.add('gone');
+  splash.addEventListener('animationend', (e) => { if (e.target === splash) done(); });
+  splash.addEventListener('pointerdown', done);
+  setTimeout(done, 2600);
+}
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   const hadController = !!navigator.serviceWorker.controller;
