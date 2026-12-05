@@ -392,7 +392,9 @@ function mountTrends() {
   const allT = src.map((r) => r.t);
   if (!u.metrics.length) { el.innerHTML = `<div class="chart-empty">Pick at least one metric above.</div>`; note.textContent = ''; renderTable([], 0, 0); return; }
   if (!allT.length) { el.innerHTML = `<div class="chart-empty">No data yet. Log a weigh-in to start your chart.</div>`; return; }
-  const tMax = Math.max(...allT), tMin = Math.min(...allT);
+  const tMax = Math.max(...allT);
+  // weekly points sit on the week's last day, so start the axis at the first week's first day
+  const tMin = u.view === 'weekly' ? Math.min(...D.weeks.map((w) => C.toT(w.start))) : Math.min(...allT);
   const days = RANGES.find((r) => r[0] === u.range)[2];
   let t0 = days ? Math.max(tMin, tMax - days * C.DAY) : tMin, t1 = tMax;
   if (u.range === 'custom' && u.from && u.to) {
@@ -400,7 +402,7 @@ function mountTrends() {
     t0 = C.toT(u.from);
     // weekly points sit on the week's last day, so stretch the end to cover the week that contains "To"
     t1 = u.view === 'weekly' ? C.toT(C.addDays(C.weekStartOf(to, P().weekStart), 6)) : C.toT(to);
-    if (u.view === 'weekly') t0 = C.toT(C.addDays(C.weekStartOf(u.from, P().weekStart), 6));
+    if (u.view === 'weekly') t0 = C.toT(C.weekStartOf(u.from, P().weekStart));
   }
   if (t1 - t0 < 6 * C.DAY) { t0 -= 3 * C.DAY; t1 += 3 * C.DAY; }
 
