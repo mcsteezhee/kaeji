@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -121,7 +121,7 @@ function render() {
   if (ui.tab === 'trends') mountTrends();
 }
 
-const logo = () => `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#d4ff3a"/><path d="M9 7.5v17M9 17.5l8.5-8.5M12.6 14.2 22.5 24.5" stroke="#0b0f05" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+const logo = () => `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#d4ff3a"/><path d="M10.5 7.5v17M21.5 7.5 10.5 18M14.6 14.2 22 24.5" stroke="#0b0f05" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
 
 function navHTML() {
   const b = (t, ic, label) => `<button class="nav-b ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}">${ic}<span>${label}</span></button>`;
@@ -343,10 +343,14 @@ function trendsHTML() {
       <div class="seg sm">${chip('view', 'weekly', u.view, 'Weekly')}${chip('view', 'daily', u.view, 'Daily')}</div>
       <div class="seg sm">${RANGES.map(([v, l]) => chip('range', v, u.range, l)).join('')}</div>
     </div>
-    ${u.range === 'custom' ? (() => { const [lo, hi] = dataSpan(); return `<div class="custom-range">
-      <label><span class="lab">From</span><input type="date" value="${u.from}" min="${lo}" max="${hi}" data-act-change="rangeFrom"></label>
-      <span class="cr-arrow">→</span>
-      <label><span class="lab">To</span><input type="date" value="${u.to}" min="${lo}" max="${hi}" data-act-change="rangeTo"></label></div>`; })() : ''}
+    ${u.range === 'custom' ? (() => {
+      const lo = dataSpan()[0], today = C.todayKey(), now = u.to === 'now';
+      return `<div class="custom-range">
+        <label class="cr-pill"><small>From</small><b>${C.fmtDate(u.from, { year: true })}</b><input type="date" value="${u.from}" min="${lo}" max="${today}" data-act-change="rangeFrom" aria-label="From date"></label>
+        <span class="cr-arrow">→</span>
+        <label class="cr-pill"><small>To</small><b>${now ? 'Now' : C.fmtDate(u.to, { year: true })}</b><input type="date" value="${now ? today : u.to}" min="${lo}" max="${today}" data-act-change="rangeTo" aria-label="To date"></label>
+        <button class="chip cr-now ${now ? 'on' : ''}" data-act="rangeNow" aria-pressed="${now}">Now</button></div>`;
+    })() : ''}
     <div class="presets">${PRESETS.map(([n, ks], i) => `<button class="preset ${presetOn(ks) ? 'on' : ''}" data-act="preset" data-i="${i}">${n}</button>`).join('')}</div>
     <div class="mchips" role="group" aria-label="Metrics on the chart">${keys.map((k) => `<button class="mchip ${u.metrics.includes(k) ? 'on' : ''}" data-act="metric" data-k="${k}" aria-pressed="${u.metrics.includes(k)}" style="--c:${M[k].color}"><i></i>${M[k].label}</button>`).join('')}</div>
     <section class="card chart-card">
@@ -383,9 +387,10 @@ function mountTrends() {
   const days = RANGES.find((r) => r[0] === u.range)[2];
   let t0 = days ? Math.max(tMin, tMax - days * C.DAY) : tMin, t1 = tMax;
   if (u.range === 'custom' && u.from && u.to) {
+    const to = u.to === 'now' ? C.todayKey() : u.to; // "Now" always means today, so it keeps moving forward
     t0 = C.toT(u.from);
     // weekly points sit on the week's last day, so stretch the end to cover the week that contains "To"
-    t1 = u.view === 'weekly' ? C.toT(C.addDays(C.weekStartOf(u.to, P().weekStart), 6)) : C.toT(u.to);
+    t1 = u.view === 'weekly' ? C.toT(C.addDays(C.weekStartOf(to, P().weekStart), 6)) : C.toT(to);
     if (u.view === 'weekly') t0 = C.toT(C.addDays(C.weekStartOf(u.from, P().weekStart), 6));
   }
   if (t1 - t0 < 6 * C.DAY) { t0 -= 3 * C.DAY; t1 += 3 * C.DAY; }
@@ -788,6 +793,7 @@ const actions = {
   weekShift: (b) => openWeek(C.addDays(ui.weekDate, +b.dataset.n)),
   delEntry: () => { if (confirm(`Delete everything logged on ${C.fmtDate(ui.logDate, { year: true })}?`)) { deleteEntry(ui.logDate); closeSheet(); commit('Entry deleted'); } },
   view: (b) => { state.ui.view = b.dataset.v; save(); render(); },
+  rangeNow: () => { state.ui.to = 'now'; save(); render(); },
   range: (b) => {
     const u = state.ui, v = b.dataset.v;
     if (v === 'custom' && !(u.from && u.to)) {
@@ -795,7 +801,7 @@ const actions = {
       const [lo, hi] = dataSpan();
       const days = RANGES.find((r) => r[0] === u.range)?.[2];
       u.from = days ? [C.addDays(hi, -days), lo].sort()[1] : lo;
-      u.to = hi;
+      u.to = 'now';
     }
     u.range = v; save(); render();
   },
@@ -838,8 +844,10 @@ document.addEventListener('change', (e) => {
   if (a === 'weekDate' && t.value) openWeek(t.value);
   if ((a === 'rangeFrom' || a === 'rangeTo') && t.value) {
     const u = state.ui;
-    u[a === 'rangeFrom' ? 'from' : 'to'] = t.value;
-    if (u.from > u.to) [u.from, u.to] = [u.to, u.from];
+    const today = C.todayKey();
+    if (a === 'rangeFrom') u.from = t.value; else u.to = t.value >= today ? 'now' : t.value;
+    const to = u.to === 'now' ? today : u.to;
+    if (u.from > to) { if (u.to === 'now') u.from = to; else [u.from, u.to] = [u.to, u.from]; }
     save(); render();
   }
   if (a === 'importFile' && t.files[0]) { t.files[0].text().then((txt) => { $('#impText').value = txt; importPreview(txt); }); }
