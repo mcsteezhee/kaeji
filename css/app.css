@@ -482,3 +482,7 @@ button.pill { cursor: pointer; }
 .sc-row em { font-style: normal; text-align: right; }
 .sc-row.on { background: rgba(212,255,58,.1); color: var(--tx); }
 .sc-row.on em { color: var(--volt-d); background: var(--volt); border-radius: 8px; padding: 2px 8px; font-size: 12px; font-weight: 750; justify-self: end; }
+
+/* weight-only mode */
+.tiles.one { grid-template-columns: 1fr; }
+.form.wo .fo { display: none; }
