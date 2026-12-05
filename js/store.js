@@ -14,6 +14,7 @@ export const DEFAULT_PROFILE = {
   weightBasis: 'week',    // weight used for fat/lean mass: 'week' average | 'trail7' | 'day'
   formula: 'metric',      // US Navy, metric (Hodgdon-Beckett) or imperial (DoD) form
   goalBF: null,
+  decimals: 1,            // 1 or 2, for weight, fat/lean mass and body fat %
 };
 
 const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false };

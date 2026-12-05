@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -40,7 +40,18 @@ const fromLen = (v) => (v == null ? null : imp() ? v * CM_IN : v);
 const conv = (k, v) => (v == null ? null : M[k].group === 'mass' ? toMass(v) : M[k].group === 'len' ? toLen(v) : v);
 const unitOf = (k) => (M[k].group === 'mass' ? mU() : M[k].group === 'len' ? lU() : '%');
 const n1 = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
-const fmtK = (k, v, withUnit = true) => (v == null ? '—' : `${n1(conv(k, v))}${withUnit ? (unitOf(k) === '%' ? '%' : ' ' + unitOf(k)) : ''}`);
+// Weight, fat/lean mass and body fat % follow the decimal-places setting; tape measures always show 1.
+const dp = () => (P().decimals === 2 ? 2 : 1);
+const nd = (v, d) => n1(v, d ?? dp());
+const dpK = (k) => (M[k].group === 'len' ? 1 : dp());
+const nk = (k, v) => n1(v, dpK(k));
+// A single weigh-in shows as entered (83.1, not 83.10); averages and calculated values follow the setting.
+const rawW = (kg) => {
+  if (kg == null) return '';
+  const x = +toMass(kg).toFixed(2);
+  return Math.abs(x * 10 - Math.round(x * 10)) < 1e-6 ? x.toFixed(1) : x.toFixed(2);
+};
+const fmtK = (k, v, withUnit = true) => (v == null ? '—' : `${nk(k, conv(k, v))}${withUnit ? (unitOf(k) === '%' ? '%' : ' ' + unitOf(k)) : ''}`);
 const heightText = (cm) => {
   if (!cm) return '—';
   if (!imp()) return `${n1(cm)} cm`;
@@ -52,12 +63,13 @@ const LIMITS = { w: [20, 400], neck: [15, 80], waist: [35, 260], hip: [40, 260],
 function delta(k, d, { unit = true, sign = false } = {}) {
   if (d == null || !Number.isFinite(d)) return '';
   const v = M[k].group === 'pct' ? d : conv(k, d);
-  const r = +v.toFixed(1);
+  const d0 = dpK(k);
+  const r = +v.toFixed(d0);
   const u = unit ? (unitOf(k) === '%' ? (sign ? ' pts' : '%') : ' ' + unitOf(k)) : '';
   if (r === 0) return `<span class="dl flat">±0${u}</span>`;
   const up = r > 0, g = M[k].good;
   const cls = g === 'none' ? 'flat' : (up && g === 'up') || (!up && g === 'down') ? 'good' : 'bad';
-  return `<span class="dl ${cls}"><span class="ar">${up ? '▲' : '▼'}</span>${Math.abs(r).toFixed(1)}${u}</span>`;
+  return `<span class="dl ${cls}"><span class="ar">${up ? '▲' : '▼'}</span>${Math.abs(r).toFixed(d0)}${u}</span>`;
 }
 
 /* ---------- derived data ---------- */
@@ -101,7 +113,7 @@ function render() {
   app.innerHTML = `
     ${updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
     <header class="top">
-      <div class="brand">${logo()}<span class="wm">kaeji</span>${titles[ui.tab] ? `<span class="crumb">/ ${titles[ui.tab]}</span>` : ''}</div>
+      <div class="brand">${logo()}<span class="wm">kaeji</span>${titles[ui.tab] ? `<span class="crumb">/ ${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}</div>
       <button class="icon-btn" data-act="refresh" aria-label="Refresh and check for updates">${I.refresh}</button>
     </header>
     <main class="view view-${ui.tab}">${body}</main>
@@ -148,11 +160,7 @@ function homeHTML() {
   const p = P(), today = C.todayKey();
   const MW = measured(), cur = MW.at(-1), prev = MW.at(-2), first = MW[0];
   const hasAny = D.days.length > 0;
-  const hour = new Date().getHours();
-  const greet = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${p.name ? ', ' + esc(p.name) : ''}`;
-
-  let h = `<section class="greet"><h1>${greet}</h1><p class="muted">${C.fmtDate(today, { wd: true, year: true })}</p></section>`;
-  h += measureCTA(today);
+  let h = measureCTA(today);
   if (!hasAny) {
     return h + `<section class="card empty">
       <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
@@ -183,7 +191,7 @@ function heroHTML(cur, prev, first) {
     const lw = D.weeks.filter((w) => w.w != null).at(-1);
     return `<section class="card hero">
       <div class="hero-l"><span class="eyebrow">Weekly average weight</span>
-      <div class="big">${n1(toMass(lw?.w))}<small>${mU()}</small></div>
+      <div class="big">${nd(toMass(lw?.w))}<small>${mU()}</small></div>
       <p class="muted">Body fat appears after your first tape measurement.</p></div>
       <button class="btn primary" data-act="log" data-meas="1">${I.tape} Add measurements</button></section>`;
   }
@@ -198,11 +206,11 @@ function heroHTML(cur, prev, first) {
   return `<section class="card hero">
     <div class="hero-top">
       <div><span class="eyebrow">Body fat</span>
-        <div class="big">${n1(cur.bf)}<small>%</small></div>
+        <div class="big">${nd(cur.bf)}<small>%</small></div>
         <div class="chips">${prev ? `${delta('bf', cur.bf - prev.bf, { sign: true })}<span class="muted sm">vs prev week</span>` : ''}</div>
         ${first && first !== cur ? `<div class="chips">${delta('bf', cur.bf - first.bf, { sign: true })}<span class="muted sm">since ${C.fmtDate(first.end)}</span></div>` : ''}
       </div>
-      <div class="hero-r"><span class="pill">${esc(C.categoryOf(p.sex, cur.bf))}</span><span class="muted sm">Week of ${C.fmtRange(cur.start, cur.end)}</span></div>
+      <div class="hero-r"><span class="pill">${esc(C.categoryOf(p.sex, cur.bf))}</span><span class="muted sm">Week ending ${C.fmtDate(cur.end)}</span></div>
     </div>
     <div class="gauge" aria-label="Body fat category scale">${gauge}<i class="gmark" style="left:${pos}%"></i></div>
     ${cur.fm != null ? `<div class="comp">
@@ -225,7 +233,7 @@ function weekStripHTML(today) {
     const mday = p.measureFreq === 'weekly' && C.dow(d) === p.measureDay;
     cells += `<button class="day ${e?.w != null ? 'has' : ''} ${d === today ? 'today' : ''} ${e?.meas ? 'meas' : ''}" ${fut ? 'disabled' : ''} data-act="log" data-date="${d}">
       <span class="dw">${C.DOW[C.dow(d)][0]}</span><span class="dn">${C.toDate(d).getUTCDate()}</span>
-      <span class="dv">${e?.w != null ? n1(toMass(e.w)) : fut ? '' : '+'}</span>
+      <span class="dv">${e?.w != null ? rawW(e.w) : fut ? '' : '+'}</span>
       ${mday || e?.meas ? `<span class="dm ${e?.meas ? 'done' : ''}" title="Measurement day">${I.tape}</span>` : ''}</button>`;
   }
   const avg = wk?.w;
@@ -233,7 +241,7 @@ function weekStripHTML(today) {
     <div class="card-h"><h2>This week</h2><span class="muted sm">${C.fmtRange(ws, C.addDays(ws, 6))}</span></div>
     <div class="days">${cells}</div>
     <div class="week-sum">
-      <div><span class="eyebrow">Average so far</span><b class="mid">${avg != null ? `${n1(toMass(avg))} <small>${mU()}</small>` : '—'}</b></div>
+      <div><span class="eyebrow">Average so far</span><b class="mid">${avg != null ? `${nd(toMass(avg))} <small>${mU()}</small>` : '—'}</b></div>
       <div><span class="eyebrow">Weigh-ins</span><b class="mid">${wk?.n || 0}<small>/7</small></b></div>
       <div><span class="eyebrow">vs last week</span><b class="mid">${avg != null && lastWk ? delta('w', avg - lastWk.w) : '—'}</b></div>
     </div></section>`;
@@ -247,7 +255,7 @@ function tilesHTML(cur, prev) {
   const tile = (k, val, d, spark, sub) => `<button class="tile" data-act="trendOf" data-k="${k}">
       <span class="tl"><i style="background:${M[k].color}"></i>${M[k].label}</span>
       <span class="tv">${val}</span><span class="td">${d || '<span class="muted sm">—</span>'}${sub ? `<span class="muted sm">${sub}</span>` : ''}</span>${spark}</button>`;
-  const v = (k, x) => (x == null ? '—' : `${n1(conv(k, x))}<small>${unitOf(k)}</small>`);
+  const v = (k, x) => (x == null ? '—' : `${nk(k, conv(k, x))}<small>${unitOf(k)}</small>`);
   const wNow = lw.at(-1), wPrev = lw.at(-2);
   return `<section class="tiles">
     ${tile('w', v('w', wNow?.w), wNow && wPrev ? delta('w', wNow.w - wPrev.w) : '', sparkline(recent.map((w) => toMass(w.w)), M.w.color), 'week avg')}
@@ -285,7 +293,7 @@ function progressHTML(cur, first) {
     ${insight ? `<p class="insight">${I.bolt}<span>${insight}</span></p>` : ''}
     <div class="plist">${row('bf', cur.bf - first.bf)}${row('w', dW)}${row('fm', dF)}${row('lbm', dL)}${row('waist', cur.waist - first.waist)}</div>
     <div class="stats3">
-      <div><span class="eyebrow">Weekly pace</span><b class="mid">${perWk != null ? `${perWk > 0 ? '+' : ''}${n1(toMass(perWk), 2)} <small>${mU()}/wk</small>` : '—'}</b><span class="muted sm">${pctBW != null ? `${pctBW > 0 ? '+' : ''}${n1(pctBW, 2)}% of body weight` : 'needs 2+ weeks'}</span></div>
+      <div><span class="eyebrow">Weekly pace</span><b class="mid">${perWk != null ? `${perWk > 0 ? '+' : ''}${nd(toMass(perWk), 2)} <small>${mU()}/wk</small>` : '—'}</b><span class="muted sm">${pctBW != null ? `${pctBW > 0 ? '+' : ''}${n1(pctBW, 2)}% of body weight` : 'needs 2+ weeks'}</span></div>
       <div><span class="eyebrow">FFMI</span><b class="mid">${n1(ffmi)}</b><span class="muted sm">${ffmiN != null ? `normalised ${n1(ffmiN)}` : ''}</span></div>
       <div><span class="eyebrow">Measured weeks</span><b class="mid">${measured().length}</b><span class="muted sm">${D.days.filter((d) => d.w != null).length} weigh-ins</span></div>
     </div></section>`;
@@ -311,11 +319,11 @@ function goalHTML(cur, MW) {
   return `<section class="card goal">
     <div class="card-h"><h2>${I.target} Goal: ${n1(g)}% body fat</h2><button class="link" data-act="goal">Edit</button></div>
     <div class="gbar"><i style="width:${prog * 100}%"></i></div>
-    <div class="gbar-l"><span>${n1(first.bf)}%</span><span>${Math.round(prog * 100)}% there</span><span>${n1(g)}%</span></div>
+    <div class="gbar-l"><span>${nd(first.bf)}%</span><span>${Math.round(prog * 100)}% there</span><span>${n1(g)}%</span></div>
     <div class="stats3">
-      <div><span class="eyebrow">Goal weight</span><b class="mid">${targetW != null ? `${n1(toMass(targetW))} <small>${mU()}</small>` : '—'}</b><span class="muted sm">if lean mass holds</span></div>
-      <div><span class="eyebrow">Fat to lose</span><b class="mid">${toLose != null ? `${n1(toMass(Math.max(0, toLose)))} <small>${mU()}</small>` : '—'}</b></div>
-      <div><span class="eyebrow">To go</span><b class="mid">${n1(Math.max(0, cur.bf - g))} <small>pts</small></b></div>
+      <div><span class="eyebrow">Goal weight</span><b class="mid">${targetW != null ? `${nd(toMass(targetW))} <small>${mU()}</small>` : '—'}</b><span class="muted sm">if lean mass holds</span></div>
+      <div><span class="eyebrow">Fat to lose</span><b class="mid">${toLose != null ? `${nd(toMass(Math.max(0, toLose)))} <small>${mU()}</small>` : '—'}</b></div>
+      <div><span class="eyebrow">To go</span><b class="mid">${nd(Math.max(0, cur.bf - g))} <small>pts</small></b></div>
     </div>
     <p class="muted sm eta">${eta}</p></section>`;
 }
@@ -372,12 +380,12 @@ function mountTrends() {
   if (t1 - t0 < 6 * C.DAY) { t0 -= 3 * C.DAY; t1 += 3 * C.DAY; }
 
   const series = u.metrics.map((k) => ({ k, ...seriesFor(k, u.view, t0, t1) }));
-  const fmtDec = (k, v) => `${n1(v)}${unitOf(k) === '%' ? '%' : ' ' + unitOf(k)}`;
+  const fmtDec = (k, v) => `${nk(k, v)}${unitOf(k) === '%' ? '%' : ' ' + unitOf(k)}`;
   const tipFor = (k) => (t, q) => {
     const r = q.row;
     let s = fmtDec(k, q.raw ? toMass(r.w) : conv(k, u.view === 'weekly' ? r[k] : k === 'w' ? r.w : r[k]));
     if (k === 'w' && u.view === 'weekly') s += ` · ${r.n} weigh-in${r.n === 1 ? '' : 's'}`;
-    if (k === 'w' && u.view === 'daily') s += ` · 7-day ${n1(toMass(r.trend))}`;
+    if (k === 'w' && u.view === 'daily') s += ` · 7-day ${nd(toMass(r.trend))}`;
     if (q.chg != null) s += ` (${q.chg > 0 ? '+' : ''}${n1(q.chg)}%)`;
     return s;
   };
@@ -411,7 +419,7 @@ function mountTrends() {
       }
       for (const c of clusters) panels.push({
         title: c.s.length === 1 && clusters.length > 1 ? M[c.s[0].k].label : title, sub: unit,
-        fmt: (v) => `${n1(v)}${unit === '%' ? '%' : ''}`, series: c.s.map(toS),
+        fmt: (v) => `${n1(v, g === 'len' ? 1 : dp())}${unit === '%' ? '%' : ''}`, series: c.s.map(toS),
       });
     }
     const hEach = [0, 290, 220, 180, 160][panels.length] || 140;
@@ -439,7 +447,7 @@ function renderTable(series, t0, t1) {
   const ks = metricKeys();
   const rows = (u.view === 'weekly' ? D.weeks : D.days).filter((r) => r.t >= t0 && r.t <= t1).slice().reverse();
   const head = `<tr><th>${u.view === 'weekly' ? 'Week' : 'Date'}</th>${ks.map((k) => `<th><i style="background:${M[k].color}"></i>${M[k].short}<small>${unitOf(k)}</small></th>`).join('')}</tr>`;
-  const body = rows.map((r) => `<tr><td>${u.view === 'weekly' ? C.fmtRange(r.start, r.end) : C.fmtDate(r.date, { wd: true })}</td>${ks.map((k) => `<td>${r[k] != null ? n1(conv(k, r[k])) : '<span class="muted">·</span>'}${k === 'w' && u.view === 'weekly' && r.n ? `<small> ×${r.n}</small>` : ''}</td>`).join('')}</tr>`).join('');
+  const body = rows.map((r) => `<tr><td>${u.view === 'weekly' ? C.fmtRange(r.start, r.end) : C.fmtDate(r.date, { wd: true })}</td>${ks.map((k) => `<td>${r[k] != null ? nk(k, conv(k, r[k])) : '<span class="muted">·</span>'}${k === 'w' && u.view === 'weekly' && r.n ? `<small> ×${r.n}</small>` : ''}</td>`).join('')}</tr>`).join('');
   box.innerHTML = `<section class="card tbl-card"><div class="tbl-wrap"><table class="tbl"><thead>${head}</thead><tbody>${body || `<tr><td colspan="9" class="muted">No rows in this range</td></tr>`}</tbody></table></div></section>`;
 }
 
@@ -452,17 +460,17 @@ function historyHTML() {
     const open = ui.histOpen.has(w.start) || (i === 0 && !ui.histOpen.has('_closed' + w.start));
     const days = w.days.slice().reverse().map((d) => `<button class="hday" data-act="log" data-date="${d.date}">
         <span class="hd-d">${C.fmtDate(d.date, { wd: true })}</span>
-        <span class="hd-w">${d.w != null ? `${n1(toMass(d.w))} <small>${mU()}</small>` : '<span class="muted">—</span>'}</span>
+        <span class="hd-w">${d.w != null ? `${rawW(d.w)} <small>${mU()}</small>` : '<span class="muted">—</span>'}</span>
         <span class="hd-m">${d.meas ? `${I.tape} ${n1(toLen(d.neck))} / ${n1(toLen(d.waist))}${d.hip != null && P().sex === 'female' ? ' / ' + n1(toLen(d.hip)) : ''}` : ''}${d.note ? `<span class="hd-note">${esc(d.note)}</span>` : ''}</span>
         ${I.chev}</button>`).join('');
     return `<section class="card hweek ${open ? 'open' : ''}">
       <button class="hweek-h" data-act="hist" data-s="${w.start}">
         <span class="hw-t"><b>${C.fmtRange(w.start, w.end)}</b><span class="muted sm">${C.toDate(w.end).getUTCFullYear()} · ${w.n} weigh-in${w.n === 1 ? '' : 's'}${w.nMeas ? ' · measured' : ''}</span></span>
         <span class="hw-s">
-          <span><small>Avg</small>${w.w != null ? n1(toMass(w.w)) : '—'}</span>
-          <span style="--c:${M.bf.color}"><small>BF</small>${w.bf != null ? n1(w.bf) + '%' : '—'}</span>
-          <span><small>Fat</small>${w.fm != null ? n1(toMass(w.fm)) : '—'}</span>
-          <span><small>Lean</small>${w.lbm != null ? n1(toMass(w.lbm)) : '—'}</span>
+          <span><small>Avg</small>${w.w != null ? nd(toMass(w.w)) : '—'}</span>
+          <span style="--c:${M.bf.color}"><small>BF</small>${w.bf != null ? nd(w.bf) + '%' : '—'}</span>
+          <span><small>Fat</small>${w.fm != null ? nd(toMass(w.fm)) : '—'}</span>
+          <span><small>Lean</small>${w.lbm != null ? nd(toMass(w.lbm)) : '—'}</span>
         </span></button>
       <div class="hdays">${days}<button class="link pad" data-act="week" data-date="${w.start}">${I.edit} Edit this week</button></div></section>`;
   }).join('');
@@ -476,9 +484,9 @@ function settingsHTML() {
   return `
     <section class="card set">
       <h2>${I.user} Profile</h2>
-      <label class="srow"><span>Name <small class="muted">optional</small></span><input data-set="name" value="${esc(p.name)}" placeholder="For the greeting" autocomplete="off"></label>
-      <label class="srow"><span>Sex</span>${sel('sex', [['male', 'Male'], ['female', 'Female']], p.sex)}</label>
+            <label class="srow"><span>Sex</span>${sel('sex', [['male', 'Male'], ['female', 'Female']], p.sex)}</label>
       <label class="srow"><span>Height <small class="muted">${heightText(p.height)}</small></span><span class="inp sm"><input data-set="height" inputmode="decimal" value="${n1(toLen(p.height))}"><span class="suf">${lU()}</span></span></label>
+      <label class="srow"><span>Decimal places <small class="muted">e.g. 72.4 or 72.42</small></span>${sel('decimals', [[1, '1'], [2, '2']], dp())}</label>
       <label class="srow"><span>Units</span>${sel('units', [['metric', 'Metric (kg, cm)'], ['imperial', 'Imperial (lb, in)']], p.units)}</label>
     </section>
     <section class="card set">
@@ -547,8 +555,8 @@ function openLog(date, forceMeas) {
       <button type="button" class="icon-btn" data-act="logShift" data-n="1" aria-label="Next day" ${d >= C.todayKey() ? 'disabled' : ''}>${I.chev}</button>
     </div>
     <label class="field hero-field"><span class="lab">${I.scale} Weight</span>
-      <div class="inp xl"><input name="w" inputmode="decimal" value="${e.w != null ? n1(toMass(e.w)) : ''}" placeholder="${lastW ? n1(toMass(lastW.w)) : imp() ? '180.0' : '80.0'}" ${!openMeas ? 'autofocus' : ''}><span class="suf">${mU()}</span></div>
-      ${lastW ? `<span class="hint">Last: ${n1(toMass(lastW.w))} ${mU()} on ${C.fmtDate(lastW.date, { wd: true })}</span>` : ''}</label>
+      <div class="inp xl"><input name="w" inputmode="decimal" value="${rawW(e.w)}" placeholder="${lastW ? rawW(lastW.w) : imp() ? '180.0' : '80.0'}" ${!openMeas ? 'autofocus' : ''}><span class="suf">${mU()}</span></div>
+      ${lastW ? `<span class="hint">Last: ${rawW(lastW.w)} ${mU()} on ${C.fmtDate(lastW.date, { wd: true })}</span>` : ''}</label>
     <details class="meas" ${openMeas ? 'open' : ''}>
       <summary>${I.tape}<span><b>Tape measurements</b><small class="muted">${due ? 'Due today' : 'Optional'} · neck, waist${p.sex === 'female' ? ', hip' : ''}</small></span></summary>
       <div class="grid2">
@@ -603,10 +611,10 @@ function updatePreview() {
   if (x.bf == null) { box.innerHTML = `<p class="warn sm">These measurements don’t give a valid result. Check that waist is larger than neck.</p>`; return; }
   const basis = { week: 'this week’s average', trail7: '7-day average', day: 'today’s weight' }[p.weightBasis];
   box.innerHTML = `<div class="pv-grid">
-    <div style="--c:${M.bf.color}"><small>Body fat</small><b>${n1(x.bf)}%</b></div>
-    <div style="--c:${M.fm.color}"><small>Fat mass</small><b>${x.fm != null ? n1(toMass(x.fm)) : '—'}</b></div>
-    <div style="--c:${M.lbm.color}"><small>Lean mass</small><b>${x.lbm != null ? n1(toMass(x.lbm)) : '—'}</b></div></div>
-    <p class="muted sm">${x.basisW != null ? `Using ${basis}: ${n1(toMass(x.basisW))} ${mU()}` : 'Add a weigh-in this week to get fat and lean mass.'}</p>`;
+    <div style="--c:${M.bf.color}"><small>Body fat</small><b>${nd(x.bf)}%</b></div>
+    <div style="--c:${M.fm.color}"><small>Fat mass</small><b>${x.fm != null ? nd(toMass(x.fm)) : '—'}</b></div>
+    <div style="--c:${M.lbm.color}"><small>Lean mass</small><b>${x.lbm != null ? nd(toMass(x.lbm)) : '—'}</b></div></div>
+    <p class="muted sm">${x.basisW != null ? `Using ${basis}: ${nd(toMass(x.basisW))} ${mU()}` : 'Add a weigh-in this week to get fat and lean mass.'}</p>`;
 }
 
 /* ---------- a whole week (back-fill) ---------- */
@@ -622,7 +630,7 @@ function openWeek(date) {
   const rows = days.map((d) => {
     const e = state.entries[d] || {};
     return `<label class="wrow ${d > today ? 'fut' : ''}"><span><b>${C.DOW[C.dow(d)].slice(0, 3)}</b> <span class="muted">${C.fmtDate(d)}</span></span>
-      <span class="inp sm"><input name="w_${d}" inputmode="decimal" value="${e.w != null ? n1(toMass(e.w)) : ''}" ${d > today ? 'disabled' : ''} placeholder="—"><span class="suf">${mU()}</span></span></label>`;
+      <span class="inp sm"><input name="w_${d}" inputmode="decimal" value="${rawW(e.w)}" ${d > today ? 'disabled' : ''} placeholder="—"><span class="suf">${mU()}</span></span></label>`;
   }).join('');
   const f = (name, label, val) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" inputmode="decimal" value="${val != null ? n1(val) : ''}"><span class="suf">${lU()}</span></div></label>`;
   openSheet(`<form data-form="week" autocomplete="off">
@@ -813,7 +821,7 @@ document.addEventListener('change', (e) => {
     let v = t.value;
     if (k === 'height') { const n = parseNum(v); const cm = fromLen(n); if (!(cm >= LIMITS.height[0] && cm <= LIMITS.height[1])) { toast('That height looks off'); render(); return; } v = Math.round(cm * 10) / 10; }
     else if (k === 'goalBF') { const n = parseNum(v); v = n && n > 2 && n < 60 ? n : null; }
-    else if (['weekStart', 'measureDay'].includes(k)) v = +v;
+    else if (['weekStart', 'measureDay', 'decimals'].includes(k)) v = +v;
     else if (k === 'name') v = v.trim().slice(0, 40);
     p[k] = v;
     commit('Saved');
