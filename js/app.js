@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -115,7 +115,7 @@ function render() {
     ${updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
     <div class="band ${ui.tab === 'home' ? 'band-home' : ''}">
       <header class="top">
-        <div class="brand">${logo(true)}<span class="wm">kaeji</span>${titles[ui.tab] ? `<span class="crumb">/ ${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}</div>
+        <div class="brand">${logo(true)}${wordmark()}${titles[ui.tab] ? `<span class="crumb">/ ${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}</div>
         <button class="icon-btn" data-act="refresh" aria-label="Refresh and check for updates">${I.refresh}</button>
       </header>
       ${ui.tab === 'home' ? bandHero() : ''}
@@ -126,7 +126,8 @@ function render() {
 }
 
 // On the yellow band the mark flips to black with a yellow K.
-const logo = (inv) => `<svg class="logo ${inv ? 'inv' : ''}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="${inv ? '#0b0f05' : '#d4ff3a'}"/><path d="M10.5 7.5v17M21.5 7.5 10.5 18M14.6 14.2 22 24.5" stroke="${inv ? '#d4ff3a' : '#0b0f05'}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+const logo = (inv) => `<svg class="logo ${inv ? 'inv' : ''}" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="26" fill="${inv ? '#0b0f05' : '#d4ff3a'}"/><path d="M21 17V71M21 52 41 36M30 48 43 71M76 35V65a14 14 0 0 1-14 14H57" stroke="${inv ? '#d4ff3a' : '#0b0f05'}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="64" cy="47" r="12" stroke="${inv ? '#d4ff3a' : '#0b0f05'}" stroke-width="7" fill="none"/></svg>`;
+const wordmark = (cls = '') => `<span class="wm ${cls}">kaeji<sup class="tm">kg</sup></span>`;
 
 function navHTML() {
   const b = (t, ic, label) => `<button class="nav-b ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}">${ic}<span>${label}</span></button>`;
@@ -140,7 +141,7 @@ function onboardingHTML() {
   const p = P();
   const seg = (name, opts, cur) => `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label class="seg-o"><input type="radio" name="${name}" value="${v}" ${String(cur) === String(v) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
   return `<div class="onb">
-    <div class="onb-hero">${logo()}<h1>kaeji</h1><p>Track your weight, or go further with body fat, fat mass and lean mass from the US Navy tape method. Your data stays on this device.</p></div>
+    <div class="onb-hero">${logo()}<h1>${wordmark("wm-xl")}</h1><p>Track your weight, or go further with body fat, fat mass and lean mass from the US Navy tape method. Your data stays on this device.</p></div>
     <form class="card form ${p.trackMode === 'weight' ? 'wo' : ''}" data-form="onboard">
       <div class="field"><span class="lab">What do you want to track?</span>${seg('trackMode', [['weight', 'Weight only'], ['full', 'Weight + body fat']], p.trackMode)}
         <span class="hint">Body fat needs a tape measure (neck, waist) once a week. You can switch any time in Settings.</span></div>
@@ -180,7 +181,7 @@ function homeHTML() {
   h += tilesHTML(cur, prev);
   if (cur) h += progressHTML(cur, first);
   if (cur) h += goalHTML(cur, MW);
-  return h;
+  return h + brandFoot();
 }
 
 /* ---------- weight-only mode ---------- */
@@ -195,7 +196,7 @@ function homeWeightHTML(today) {
       <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>`;
   }
   const lw = weightWeeks();
-  return weekStripHTML(today) + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '');
+  return weekStripHTML(today) + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + brandFoot();
 }
 
 function weightHeroHTML() {
@@ -257,6 +258,8 @@ function weightGoalHTML(lw) {
     </div>
     <p class="muted sm eta">${eta}</p></section>`;
 }
+
+const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="muted sm">Say it “kay-gee”. Your data stays on this device.</span></footer>`;
 
 function bandHero() {
   if (!D.days.length) return '';
