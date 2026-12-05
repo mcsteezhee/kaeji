@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -219,9 +219,9 @@ function heroHTML(cur, prev, first) {
         <div class="chips">${prev ? `${delta('bf', cur.bf - prev.bf, { sign: true })}<span class="muted sm">vs prev week</span>` : ''}</div>
         ${first && first !== cur ? `<div class="chips">${delta('bf', cur.bf - first.bf, { sign: true })}<span class="muted sm">since ${C.fmtDate(first.end)}</span></div>` : ''}
       </div>
-      <div class="hero-r"><span class="pill">${esc(C.categoryOf(p.sex, cur.bf))}</span><span class="muted sm">Week ending ${C.fmtDate(cur.end)}</span></div>
+      <div class="hero-r"><button class="pill" data-act="bfScale">${esc(C.categoryOf(p.sex, cur.bf))}</button><span class="muted sm">Week ending ${C.fmtDate(cur.end)}</span></div>
     </div>
-    <div class="gauge" aria-label="Body fat category scale">${gauge}<i class="gmark" style="left:${pos}%"></i></div>
+    <button class="gauge" data-act="bfScale" aria-label="Body-fat categories: tap for details">${gauge}<i class="gmark" style="left:${pos}%"></i><span class="g-hint">${I.info}</span></button>
     ${cur.fm != null ? `<div class="comp">
       <div class="comp-bar"><i class="cf" style="flex:${fatPct}"></i><i class="cl" style="flex:${100 - fatPct}"></i></div>
       <div class="comp-legend">
@@ -406,12 +406,13 @@ function mountTrends() {
 
   const series = u.metrics.map((k) => ({ k, ...seriesFor(k, u.view, t0, t1) }));
   const fmtDec = (k, v) => `${nk(k, v)}${unitOf(k) === '%' ? '%' : ' ' + unitOf(k)}`;
+const sgn = (v, d = 1) => `${v > 0 ? '+' : ''}${n1(v, d)}`;
   const tipFor = (k) => (t, q) => {
     const r = q.row;
     let s = fmtDec(k, q.raw ? toMass(r.w) : conv(k, u.view === 'weekly' ? r[k] : k === 'w' ? r.w : r[k]));
     if (k === 'w' && u.view === 'weekly') s += ` · ${r.n} weigh-in${r.n === 1 ? '' : 's'}`;
     if (k === 'w' && u.view === 'daily') s += ` · 7-day ${nd(toMass(r.trend))}`;
-    if (q.chg != null) s += ` (${q.chg > 0 ? '+' : ''}${n1(q.chg)}%)`;
+    if (q.chg != null) s += k === 'bf' ? ` · ${sgn(q.pts, dp())} pts (${sgn(q.chg)}%)` : ` (${sgn(q.chg)}%)`;
     return s;
   };
   let panels;
@@ -419,8 +420,10 @@ function mountTrends() {
     const base = Math.min(...series.filter((s) => s.pts.length).map((s) => s.pts[0].t));
     const sr = series.map((s) => {
       const b = s.pts[0]?.v;
-      const ch = (q) => ({ ...q, v: ((q.v / b) - 1) * 100, chg: ((q.v / b) - 1) * 100 });
-      return { key: s.k, label: M[s.k].label, short: M[s.k].short, color: M[s.k].color, dash: M[s.k].dash, pts: b ? s.pts.map(ch) : [], dots: b ? s.dots.map(ch) : [], tip: tipFor(s.k) };
+      const ch = (q) => ({ ...q, v: ((q.v / b) - 1) * 100, chg: ((q.v / b) - 1) * 100, pts: q.v - b });
+      // Body fat is itself a percentage, so its label speaks in points; the line still sits at its relative change.
+      const endLabel = s.k === 'bf' ? (q) => [`Body fat ${sgn(q.chg, 0)}%`, `${sgn(q.pts, dp())} pts`] : null;
+      return { key: s.k, label: M[s.k].label, short: M[s.k].short, color: M[s.k].color, dash: M[s.k].dash, pts: b ? s.pts.map(ch) : [], dots: b ? s.dots.map(ch) : [], tip: tipFor(s.k), endLabel };
     });
     panels = [{ title: 'Relative change', sub: Number.isFinite(base) ? `since ${C.fmtDate(C.toKey(new Date(base)))}` : '', zero: true, height: 300, fmt: (v) => `${v > 0 ? '+' : ''}${n1(v)}%`, series: sr }];
   } else {
@@ -456,11 +459,13 @@ function mountTrends() {
     if (u.view === 'weekly') { const w = D.weeks.find((x) => x.t === t); return w ? `Week ${C.fmtRange(w.start, w.end)}` : C.fmtDate(k, { year: true }); }
     return C.fmtDate(k, { wd: true, year: true });
   };
-  disposeChart = mountChart(el, { t0, t1, fmtX, fmtTip, panels });
+  disposeChart = mountChart(el, { t0, t1, fmtX, fmtTip, panels, mr: u.mode === 'change' && u.metrics.includes('bf') ? 96 : 84 });
   const basis = { week: 'that week’s average weight', trail7: 'the 7-day average weight', day: 'that day’s weight' }[P().weightBasis];
-  note.innerHTML = u.view === 'weekly'
+  const chgNote = u.mode === 'change'
+    ? ` Lines show relative change, so kg, cm and % can be compared on one chart.${u.metrics.includes('bf') ? ' Body fat is labelled in percentage points (20% → 15% is −5 pts), with its relative change beside it.' : ''}` : '';
+  note.innerHTML = (u.view === 'weekly'
     ? `Each point is one ${C.DOW[P().weekStart]}–${C.DOW[(P().weekStart + 6) % 7]} week: average weight, plus tape measures averaged over the week. Drag across the chart to read values.`
-    : `Dots are single weigh-ins; the weight line is a 7-day average. Fat and lean mass use ${basis}. Drag across the chart to read values.`;
+    : `Dots are single weigh-ins; the weight line is a 7-day average. Fat and lean mass use ${basis}. Drag across the chart to read values.`) + chgNote;
   renderTable(series, t0, t1);
 }
 
@@ -766,6 +771,32 @@ function openGuide() {
     </div>`);
 }
 
+function openScale() {
+  const p = P(), cur = measured().at(-1);
+  const sex = p.sex === 'female' ? 'female' : 'male';
+  const cats = C.CATEGORIES[sex], max = sex === 'female' ? 45 : 40, min = cats[0][1];
+  const bf = cur?.bf;
+  const idx = bf == null ? -1 : cats.findIndex(([n]) => n === C.categoryOf(p.sex, bf));
+  const pos = bf == null ? null : Math.max(0, Math.min(1, (bf - min) / (max - min))) * 100;
+  const rows = cats.map(([n, lo], i) => {
+    const hi = cats[i + 1]?.[1];
+    return `<div class="sc-row ${i === idx ? 'on' : ''}"><span>${n}${i === cats.length - 1 ? '<small> (ACE: “Obese”)</small>' : ''}</span><b>${hi ? `${lo}–${hi - 1}%` : `${lo}%+`}</b>${i === idx ? '<em>You</em>' : '<em></em>'}</div>`;
+  }).join('');
+  let near = '';
+  if (idx >= 0) {
+    const lo = cats[idx][1], up = cats[idx + 1]?.[1];
+    const parts = [];
+    if (idx > 0) parts.push(`<b>${nd(bf - lo)}</b> pts to <b>${cats[idx - 1][0]}</b> (under ${lo}%)`);
+    if (up) parts.push(`<b>${nd(up - bf)}</b> pts above you is <b>${cats[idx + 1][0]}</b> (${up}%)`);
+    near = `<p class="sc-near">You’re at <b>${nd(bf)}%</b>, in <b>${cats[idx][0]}</b>. ${parts.join(' · ')}.</p>`;
+  }
+  openSheet(`${sheetHead('Body-fat categories', `American Council on Exercise (ACE) · ${sex === 'female' ? 'women' : 'men'}`)}
+    ${near}
+    ${pos != null ? `<div class="sc-gauge">${cats.map(([n, lo], i) => `<div class="gseg ${i === idx ? 'on' : ''}" style="flex:${(cats[i + 1]?.[1] ?? max) - lo}"></div>`).join('')}<i class="gmark" style="left:${pos}%"></i></div>` : ''}
+    <div class="sc-table">${rows}</div>
+    <div class="guide"><p class="muted sm">These are general ranges, the same at every age. The tape method is typically within about ±3–4 points for one person, so near a boundary you could be in either band. Your trend over weeks matters more than the label.</p></div>`);
+}
+
 function openGoal() {
   openSheet(`<form data-form="goal">${sheetHead('Body-fat goal')}
     <label class="field"><span class="lab">Target body fat</span><div class="inp xl"><input name="g" inputmode="decimal" value="${P().goalBF ?? ''}" placeholder="${P().sex === 'female' ? '22' : '15'}" autofocus><span class="suf">%</span></div>
@@ -821,6 +852,7 @@ const actions = {
   trendOf: (b) => { const k = b.dataset.k; state.ui.metrics = k === 'w' ? ['w', 'fm', 'lbm'] : k === 'waist' ? ['waist', 'neck', 'hip'].filter((x) => metricKeys().includes(x)) : ['bf', 'fm', 'lbm']; state.ui.mode = 'values'; save(); ui.tab = 'trends'; render(); window.scrollTo(0, 0); },
   hist: (b) => { const s = b.dataset.s; const sec = b.closest('.hweek'); const open = sec.classList.toggle('open'); if (open) { ui.histOpen.add(s); ui.histOpen.delete('_closed' + s); } else { ui.histOpen.delete(s); ui.histOpen.add('_closed' + s); } },
   goal: () => openGoal(),
+  bfScale: () => openScale(),
   clearGoal: () => { P().goalBF = null; closeSheet(); commit('Goal removed'); },
   guide: () => openGuide(),
   import: () => openImport(),
