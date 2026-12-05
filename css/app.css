@@ -217,6 +217,10 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; }
 .form .seg { display: flex; }
 
 .controls { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.custom-range { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.custom-range label { flex: 1; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.custom-range input { padding: 9px 10px; font-size: 15px; font-weight: 650; }
+.cr-arrow { color: var(--mu); padding-bottom: 10px; font-weight: 700; }
 .presets { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
 .presets::-webkit-scrollbar { display: none; }
 .preset { flex: none; padding: 7px 13px; border-radius: 99px; font-size: 13px; font-weight: 650; color: var(--tx2); border: 1px dashed var(--line2); }

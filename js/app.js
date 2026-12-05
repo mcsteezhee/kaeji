@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -329,7 +329,8 @@ function goalHTML(cur, MW) {
 }
 
 /* ---------- trends ---------- */
-const RANGES = [['1m', '1M', 31], ['3m', '3M', 92], ['6m', '6M', 183], ['1y', '1Y', 366], ['all', 'All', null]];
+const RANGES = [['1m', '1M', 31], ['3m', '3M', 92], ['6m', '6M', 183], ['1y', '1Y', 366], ['all', 'All', null], ['custom', 'Custom', null]];
+const dataSpan = () => (D.days.length ? [D.days[0].date, D.days.at(-1).date] : [C.todayKey(), C.todayKey()]);
 
 function trendsHTML() {
   const u = state.ui;
@@ -342,6 +343,10 @@ function trendsHTML() {
       <div class="seg sm">${chip('view', 'weekly', u.view, 'Weekly')}${chip('view', 'daily', u.view, 'Daily')}</div>
       <div class="seg sm">${RANGES.map(([v, l]) => chip('range', v, u.range, l)).join('')}</div>
     </div>
+    ${u.range === 'custom' ? (() => { const [lo, hi] = dataSpan(); return `<div class="custom-range">
+      <label><span class="lab">From</span><input type="date" value="${u.from}" min="${lo}" max="${hi}" data-act-change="rangeFrom"></label>
+      <span class="cr-arrow">→</span>
+      <label><span class="lab">To</span><input type="date" value="${u.to}" min="${lo}" max="${hi}" data-act-change="rangeTo"></label></div>`; })() : ''}
     <div class="presets">${PRESETS.map(([n, ks], i) => `<button class="preset ${presetOn(ks) ? 'on' : ''}" data-act="preset" data-i="${i}">${n}</button>`).join('')}</div>
     <div class="mchips" role="group" aria-label="Metrics on the chart">${keys.map((k) => `<button class="mchip ${u.metrics.includes(k) ? 'on' : ''}" data-act="metric" data-k="${k}" aria-pressed="${u.metrics.includes(k)}" style="--c:${M[k].color}"><i></i>${M[k].label}</button>`).join('')}</div>
     <section class="card chart-card">
@@ -377,6 +382,12 @@ function mountTrends() {
   const tMax = Math.max(...allT), tMin = Math.min(...allT);
   const days = RANGES.find((r) => r[0] === u.range)[2];
   let t0 = days ? Math.max(tMin, tMax - days * C.DAY) : tMin, t1 = tMax;
+  if (u.range === 'custom' && u.from && u.to) {
+    t0 = C.toT(u.from);
+    // weekly points sit on the week's last day, so stretch the end to cover the week that contains "To"
+    t1 = u.view === 'weekly' ? C.toT(C.addDays(C.weekStartOf(u.to, P().weekStart), 6)) : C.toT(u.to);
+    if (u.view === 'weekly') t0 = C.toT(C.addDays(C.weekStartOf(u.from, P().weekStart), 6));
+  }
   if (t1 - t0 < 6 * C.DAY) { t0 -= 3 * C.DAY; t1 += 3 * C.DAY; }
 
   const series = u.metrics.map((k) => ({ k, ...seriesFor(k, u.view, t0, t1) }));
@@ -777,7 +788,17 @@ const actions = {
   weekShift: (b) => openWeek(C.addDays(ui.weekDate, +b.dataset.n)),
   delEntry: () => { if (confirm(`Delete everything logged on ${C.fmtDate(ui.logDate, { year: true })}?`)) { deleteEntry(ui.logDate); closeSheet(); commit('Entry deleted'); } },
   view: (b) => { state.ui.view = b.dataset.v; save(); render(); },
-  range: (b) => { state.ui.range = b.dataset.v; save(); render(); },
+  range: (b) => {
+    const u = state.ui, v = b.dataset.v;
+    if (v === 'custom' && !(u.from && u.to)) {
+      // start from whatever was on screen, so switching to Custom doesn't jump
+      const [lo, hi] = dataSpan();
+      const days = RANGES.find((r) => r[0] === u.range)?.[2];
+      u.from = days ? [C.addDays(hi, -days), lo].sort()[1] : lo;
+      u.to = hi;
+    }
+    u.range = v; save(); render();
+  },
   mode: (b) => { state.ui.mode = b.dataset.v; save(); render(); },
   table: () => { state.ui.table = !state.ui.table; save(); render(); },
   metric: (b) => { const k = b.dataset.k, m = state.ui.metrics; state.ui.metrics = m.includes(k) ? m.filter((x) => x !== k) : ORDER.filter((x) => x === k || m.includes(x)); save(); render(); },
@@ -815,6 +836,12 @@ document.addEventListener('change', (e) => {
   const a = t.dataset.actChange;
   if (a === 'logDate' && t.value) openLog(t.value > C.todayKey() ? C.todayKey() : t.value);
   if (a === 'weekDate' && t.value) openWeek(t.value);
+  if ((a === 'rangeFrom' || a === 'rangeTo') && t.value) {
+    const u = state.ui;
+    u[a === 'rangeFrom' ? 'from' : 'to'] = t.value;
+    if (u.from > u.to) [u.from, u.to] = [u.to, u.from];
+    save(); render();
+  }
   if (a === 'importFile' && t.files[0]) { t.files[0].text().then((txt) => { $('#impText').value = txt; importPreview(txt); }); }
   if (t.dataset.set) {
     const k = t.dataset.set, p = P();
