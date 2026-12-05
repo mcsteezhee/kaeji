@@ -167,7 +167,9 @@ export function mountChart(root, cfg) {
     tip.innerHTML = `<div class="ctip-h">${esc(cfg.fmtTip(t))}</div>${rows.map((rw) => `<div class="ctip-r"><i style="background:${rw.s.color}"></i><span>${esc(rw.s.label)}</span><b>${esc(rw.txt)}</b></div>`).join('') || '<div class="muted">—</div>'}`;
     tip.style.display = '';
     const tw = tip.offsetWidth;
-    tip.style.left = `${sx + 14 + tw > W ? sx - tw - 14 : sx + 14}px`;
+    let left = sx + 14 + tw > W ? sx - tw - 14 : sx + 14;
+    left = Math.max(4, Math.min(left, W - tw - 4)); // keep fully on-screen when wide
+    tip.style.left = `${left}px`;
   }
   function hide() {
     root.querySelectorAll('.hov').forEach((g) => { g.style.display = 'none'; });
