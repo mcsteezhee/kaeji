@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -112,16 +112,20 @@ function render() {
   const titles = { home: '', trends: 'Trends', history: 'History', settings: 'Settings' };
   app.innerHTML = `
     ${updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
-    <header class="top">
-      <div class="brand">${logo()}<span class="wm">kaeji</span>${titles[ui.tab] ? `<span class="crumb">/ ${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}</div>
-      <button class="icon-btn" data-act="refresh" aria-label="Refresh and check for updates">${I.refresh}</button>
-    </header>
+    <div class="band ${ui.tab === 'home' ? 'band-home' : ''}">
+      <header class="top">
+        <div class="brand">${logo(true)}<span class="wm">kaeji</span>${titles[ui.tab] ? `<span class="crumb">/ ${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}</div>
+        <button class="icon-btn" data-act="refresh" aria-label="Refresh and check for updates">${I.refresh}</button>
+      </header>
+      ${ui.tab === 'home' ? bandHero() : ''}
+    </div>
     <main class="view view-${ui.tab}">${body}</main>
     ${navHTML()}`;
   if (ui.tab === 'trends') mountTrends();
 }
 
-const logo = () => `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#d4ff3a"/><path d="M10.5 7.5v17M21.5 7.5 10.5 18M14.6 14.2 22 24.5" stroke="#0b0f05" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+// On the yellow band the mark flips to black with a yellow K.
+const logo = (inv) => `<svg class="logo ${inv ? 'inv' : ''}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="${inv ? '#0b0f05' : '#d4ff3a'}"/><path d="M10.5 7.5v17M21.5 7.5 10.5 18M14.6 14.2 22 24.5" stroke="${inv ? '#d4ff3a' : '#0b0f05'}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
 
 function navHTML() {
   const b = (t, ic, label) => `<button class="nav-b ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}">${ic}<span>${label}</span></button>`;
@@ -168,12 +172,17 @@ function homeHTML() {
       <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
       <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>`;
   }
-  h += heroHTML(cur, prev, first);
   h += weekStripHTML(today);
   h += tilesHTML(cur, prev);
   if (cur) h += progressHTML(cur, first);
   if (cur) h += goalHTML(cur, MW);
   return h;
+}
+
+function bandHero() {
+  if (!D.days.length) return '';
+  const MW = measured();
+  return heroHTML(MW.at(-1), MW.at(-2), MW[0]);
 }
 
 function measureCTA(today) {
@@ -189,7 +198,7 @@ function heroHTML(cur, prev, first) {
   const p = P();
   if (!cur) {
     const lw = D.weeks.filter((w) => w.w != null).at(-1);
-    return `<section class="card hero">
+    return `<section class="hero">
       <div class="hero-l"><span class="eyebrow">Weekly average weight</span>
       <div class="big">${nd(toMass(lw?.w))}<small>${mU()}</small></div>
       <p class="muted">Body fat appears after your first tape measurement.</p></div>
@@ -203,7 +212,7 @@ function heroHTML(cur, prev, first) {
     return `<div class="gseg ${C.categoryOf(p.sex, cur.bf) === n ? 'on' : ''}" style="flex:${hi - lo}"><span>${n}</span></div>`;
   }).join('');
   const fatPct = cur.bf;
-  return `<section class="card hero">
+  return `<section class="hero">
     <div class="hero-top">
       <div><span class="eyebrow">Body fat</span>
         <div class="big">${nd(cur.bf)}<small>%</small></div>
@@ -214,10 +223,10 @@ function heroHTML(cur, prev, first) {
     </div>
     <div class="gauge" aria-label="Body fat category scale">${gauge}<i class="gmark" style="left:${pos}%"></i></div>
     ${cur.fm != null ? `<div class="comp">
-      <div class="comp-bar"><i style="flex:${fatPct};background:${M.fm.color}"></i><i style="flex:${100 - fatPct};background:${M.lbm.color}"></i></div>
+      <div class="comp-bar"><i class="cf" style="flex:${fatPct}"></i><i class="cl" style="flex:${100 - fatPct}"></i></div>
       <div class="comp-legend">
-        <span><i style="background:${M.fm.color}"></i>Fat mass <b>${fmtK('fm', cur.fm)}</b></span>
-        <span><i style="background:${M.lbm.color}"></i>Lean mass <b>${fmtK('lbm', cur.lbm)}</b></span>
+        <span><i class="cf"></i>Fat mass <b>${fmtK('fm', cur.fm)}</b></span>
+        <span><i class="cl"></i>Lean mass <b>${fmtK('lbm', cur.lbm)}</b></span>
       </div></div>` : ''}
   </section>`;
 }

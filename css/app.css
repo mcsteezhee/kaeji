@@ -48,8 +48,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; }
 #app { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 0 16px calc(104px + var(--safe-b)); }
 
 /* ---------- top bar ---------- */
-.top { display: flex; align-items: center; justify-content: space-between; padding: 10px 2px 8px; position: sticky; top: 0; z-index: 5;
-  background: linear-gradient(var(--bg) 55%, transparent); margin: 0 -16px; padding-left: 18px; padding-right: 14px; padding-top: calc(var(--safe-t) + 6px); }
+.top { display: flex; align-items: center; justify-content: space-between; padding: 12px 2px 10px; }
 .brand { display: flex; align-items: center; gap: 10px; }
 .logo { width: 30px; height: 30px; border-radius: 9px; box-shadow: 0 0 24px rgba(212, 255, 58, .35); }
 .wm { font-size: 22px; font-weight: 800; letter-spacing: -.045em; }
@@ -425,3 +424,41 @@ textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-siz
   .sp-k path, .sp-word span, .sp-line i, .sp-tag { animation: none; stroke-dashoffset: 0; opacity: 1; transform: none; filter: none; }
   @keyframes sp-fadeout { to { opacity: 0; visibility: hidden; } }
 }
+
+/* ---------- yellow band: header (and on Today, the body-fat headline) on solid brand yellow ---------- */
+:root { --ink: #0b0f05; --ink2: rgba(11, 15, 5, .64); --ink3: rgba(11, 15, 5, .12); }
+body::after { /* keep the status bar area dark so the clock and battery stay readable */
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 20; pointer-events: none; }
+.band { position: relative; margin: calc(var(--safe-t) + 8px) -8px 14px; padding: 2px 16px 6px; border-radius: 28px; color: var(--ink); overflow: hidden;
+  background: radial-gradient(120% 90% at 20% 0%, #ecff9a 0%, var(--volt) 42%, #c6f21c 100%);
+  box-shadow: 0 18px 50px rgba(212, 255, 58, .14), inset 0 -1px 0 rgba(0,0,0,.08); }
+.band::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35;
+  background-image: repeating-linear-gradient(115deg, rgba(0,0,0,.03) 0 2px, transparent 2px 7px); }
+.band > * { position: relative; z-index: 1; }
+.band-home { padding-bottom: 18px; }
+.band .logo { box-shadow: none; }
+.band .wm { color: var(--ink); }
+.band .hdate, .band .crumb { color: var(--ink2); }
+.band .icon-btn { background: var(--ink3); border-color: rgba(11,15,5,.1); color: var(--ink); }
+.band .muted { color: var(--ink2); }
+
+.band .hero { padding: 8px 2px 0; overflow: visible; }
+.band .hero::after { display: none; }
+.band .eyebrow { color: var(--ink2); }
+.band .big { color: var(--ink); }
+.band .big small { color: var(--ink2); }
+.band .pill { background: var(--ink); color: var(--volt); border-color: var(--ink); }
+.band .dl { background: var(--ink3); color: var(--ink); }
+.band .dl.good { color: #14532d; background: rgba(20, 83, 45, .13); }
+.band .dl.bad { color: #9f1239; background: rgba(159, 18, 57, .11); }
+.band .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--volt); box-shadow: none; }
+.band .gseg { background: rgba(11, 15, 5, .14); }
+.band .gseg.on { background: rgba(11, 15, 5, .62); }
+.band .gseg.on span { color: var(--ink); font-weight: 750; }
+.band .gmark { background: var(--ink); box-shadow: 0 0 0 3px var(--volt); }
+.band .comp-legend { color: var(--ink2); }
+.band .comp-legend b { color: var(--ink); }
+.cf { background: #e76624; }
+.cl { background: #338ced; }
+.band .cf { background: #b23a0c; }
+.band .cl { background: #1d4ed8; }
