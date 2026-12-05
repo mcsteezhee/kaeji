@@ -48,7 +48,7 @@ export function mountChart(root, cfg) {
 
   function draw() {
     W = Math.max(280, Math.round(root.clientWidth));
-    const ml = 42, mr = 84;
+    const ml = 42, mr = cfg.mr || 84;
     const pw = W - ml - mr;
     const span = Math.max(1, cfg.t1 - cfg.t0);
     const X = (t) => ml + ((t - cfg.t0) / span) * pw;
@@ -117,8 +117,9 @@ export function mountChart(root, cfg) {
       for (const L of labels) {
         if (L.x < ml + pw - 2 || Math.abs(L.ly - L.y) > 2) g += `<path d="M${(L.x + 6).toFixed(1)},${L.y.toFixed(1)}L${lx0 - 4},${L.ly.toFixed(1)}" stroke="${L.s.color}" stroke-width="1" stroke-dasharray="2 3" opacity=".6" fill="none"/>`;
         g += `<rect x="${lx0}" y="${(L.ly - 11).toFixed(1)}" width="3" height="22" rx="1.5" fill="${L.s.color}"/>`;
-        g += `<text x="${lx0 + 9}" y="${(L.ly - 3).toFixed(1)}" class="el-n">${esc(L.s.short || L.s.label)}</text>`;
-        g += `<text x="${lx0 + 9}" y="${(L.ly + 10).toFixed(1)}" class="el-v">${esc(P.fmt(L.v))}</text>`;
+        const [nm, val] = L.s.endLabel ? L.s.endLabel(L.s.pts.at(-1)) : [L.s.short || L.s.label, P.fmt(L.v)];
+        g += `<text x="${lx0 + 9}" y="${(L.ly - 3).toFixed(1)}" class="el-n">${esc(nm)}</text>`;
+        g += `<text x="${lx0 + 9}" y="${(L.ly + 10).toFixed(1)}" class="el-v">${esc(val)}</text>`;
       }
 
       // crosshair layer
@@ -173,17 +174,28 @@ export function mountChart(root, cfg) {
     const tip = root.querySelector('.ctip'); if (tip) tip.style.display = 'none';
   }
 
-  const onMove = (e) => show(e.clientX);
+  let hideT;
+  const onMove = (e) => { clearTimeout(hideT); show(e.clientX); };
   const onLeave = (e) => { if (e.pointerType === 'mouse') hide(); };
+  const onUp = (e) => { if (e.pointerType !== 'mouse') { clearTimeout(hideT); hideT = setTimeout(hide, 2500); } };
+  const onOutside = (e) => { if (!root.contains(e.target)) { clearTimeout(hideT); hide(); } };
   root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerdown', onMove);
   root.addEventListener('pointerleave', onLeave);
+  root.addEventListener('pointerup', onUp);
+  root.addEventListener('pointercancel', onUp);
+  document.addEventListener('pointerdown', onOutside);
 
   draw();
   let lastW = W;
   const ro = new ResizeObserver(() => { if (Math.abs(root.clientWidth - lastW) > 4) { lastW = root.clientWidth; draw(); } });
   ro.observe(root);
-  return () => { ro.disconnect(); root.removeEventListener('pointermove', onMove); root.removeEventListener('pointerdown', onMove); root.removeEventListener('pointerleave', onLeave); };
+  return () => {
+    clearTimeout(hideT); ro.disconnect();
+    root.removeEventListener('pointermove', onMove); root.removeEventListener('pointerdown', onMove); root.removeEventListener('pointerleave', onLeave);
+    root.removeEventListener('pointerup', onUp); root.removeEventListener('pointercancel', onUp);
+    document.removeEventListener('pointerdown', onOutside);
+  };
 }
 
 /* A tiny one-series sparkline for stat tiles. */
