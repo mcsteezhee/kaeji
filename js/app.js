@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.8.1';
+const APP_VERSION = '1.8.2';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -115,7 +115,7 @@ function render() {
     ${updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
     <div class="band ${ui.tab === 'home' ? 'band-home' : ''}">
       <header class="top">
-        <div class="brand">${logo(true)}${wordmark()}${titles[ui.tab] ? `<span class="crumb">/ ${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}</div>
+        <div class="brand">${wordmark()}${titles[ui.tab] ? `<span class="crumb">/ ${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}</div>
         <button class="icon-btn" data-act="refresh" aria-label="Refresh and check for updates">${I.refresh}</button>
       </header>
       ${ui.tab === 'home' ? bandHero() : ''}

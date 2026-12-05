@@ -405,11 +405,6 @@ textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-siz
   background-image: repeating-linear-gradient(115deg, rgba(0,0,0,.035) 0 2px, transparent 2px 7px); }
 .sp-word { display: flex; align-items: baseline; font-size: 84px; font-weight: 850; letter-spacing: -.05em; line-height: 1; position: relative; z-index: 1;
   animation: sp-lift .55s cubic-bezier(.7, 0, .2, 1) 1.9s forwards; }
-.sp-k { width: .56em; height: .76em; overflow: visible; margin-right: .03em; }
-.sp-k path { fill: none; stroke: currentColor; stroke-width: 15; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
-.sp-k .s1 { animation: sp-draw .3s cubic-bezier(.6, 0, .3, 1) .12s forwards; }
-.sp-k .s2 { animation: sp-draw .22s cubic-bezier(.6, 0, .3, 1) .38s forwards; }
-.sp-k .s3 { animation: sp-draw .22s cubic-bezier(.6, 0, .3, 1) .54s forwards; }
 .sp-word span { display: inline-block; opacity: 0; transform: translateY(.32em) scale(.9); filter: blur(4px);
   animation: sp-letter .38s cubic-bezier(.2, 1.4, .4, 1) calc(.72s + var(--i) * .075s) forwards; }
 .sp-word .sp-tm { animation: sp-letter .4s cubic-bezier(.2, 1.7, .4, 1) 1.15s forwards; }
@@ -420,7 +415,6 @@ textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-siz
   animation: sp-bar .65s cubic-bezier(.6, 0, .2, 1) .8s forwards; }
 .sp-tag { font-size: 12px; font-weight: 750; text-transform: uppercase; letter-spacing: .34em; margin-right: -.34em; opacity: 0; position: relative; z-index: 1;
   animation: sp-fade .4s ease 1.05s forwards; }
-@keyframes sp-draw { to { stroke-dashoffset: 0; } }
 @keyframes sp-letter { to { opacity: 1; transform: none; filter: none; } }
 @keyframes sp-bar { to { transform: scaleX(1); } }
 @keyframes sp-fade { to { opacity: .75; } }
@@ -429,7 +423,7 @@ textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-siz
 #splash.gone { display: none; }
 @media (prefers-reduced-motion: reduce) {
   #splash, .sp-word { animation: sp-fadeout .3s ease .6s forwards; }
-  .sp-k path, .sp-word span, .sp-word .sp-tm, .sp-line i, .sp-tag { animation: none; stroke-dashoffset: 0; opacity: 1; transform: none; filter: none; }
+  .sp-word span, .sp-word .sp-tm, .sp-line i, .sp-tag { animation: none; stroke-dashoffset: 0; opacity: 1; transform: none; filter: none; }
   @keyframes sp-fadeout { to { opacity: 0; visibility: hidden; } }
 }
 
