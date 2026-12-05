@@ -1,0 +1,159 @@
+// Kaeji · calculations. Everything is stored in metric (kg, cm) and converted only for display.
+
+export const DAY = 86400000;
+const pad = (n) => String(n).padStart(2, '0');
+
+/* ---------- dates: plain 'YYYY-MM-DD' keys, math in UTC so time zones never shift a day ---------- */
+export const toDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+export const toKey = (dt) => dt.toISOString().slice(0, 10);
+export const toT = (s) => toDate(s).getTime();
+export const addDays = (s, n) => toKey(new Date(toT(s) + n * DAY));
+export const dow = (s) => toDate(s).getUTCDay();
+export const daysBetween = (a, b) => Math.round((toT(b) - toT(a)) / DAY);
+export const weekStartOf = (s, ws = 1) => addDays(s, -((dow(s) - ws + 7) % 7));
+export const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const fmtDate = (s, { year = false, wd = false } = {}) => {
+  const d = toDate(s);
+  const base = `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
+  return `${wd ? DOW[d.getUTCDay()].slice(0, 3) + ', ' : ''}${base}${year ? ' ' + d.getUTCFullYear() : ''}`;
+};
+export const fmtRange = (a, b) => {
+  const A = toDate(a), B = toDate(b);
+  if (A.getUTCMonth() === B.getUTCMonth()) return `${A.getUTCDate()}–${B.getUTCDate()} ${MON[B.getUTCMonth()]}`;
+  return `${A.getUTCDate()} ${MON[A.getUTCMonth()]} – ${B.getUTCDate()} ${MON[B.getUTCMonth()]}`;
+};
+
+/* Accepts 2025-12-07, 7/12/2025 (day first), 7-Dec-2025, 7 Dec 2025, Dec 7, 2025, and Google Sheets serial numbers. */
+export function parseDate(raw) {
+  const s = String(raw ?? '').trim().replace(/^"|"$/g, '');
+  if (!s) return null;
+  let m;
+  const ok = (y, mo, d) => {
+    if (y < 100) y += 2000;
+    if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return null;
+    const k = `${y}-${pad(mo)}-${pad(d)}`;
+    return toKey(toDate(k)) === k ? k : null;
+  };
+  if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))) return ok(+m[1], +m[2], +m[3]);
+  if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/))) return ok(+m[3], +m[2], +m[1]);
+  const mi = (t) => MON.findIndex((x) => t.toLowerCase().startsWith(x.toLowerCase())) + 1;
+  if ((m = s.match(/^(?:[A-Za-z]+,?\s+)?(\d{1,2})[\s-]+([A-Za-z]{3,})[\s-,]+(\d{2,4})$/))) return ok(+m[3], mi(m[2]), +m[1]);
+  if ((m = s.match(/^(?:[A-Za-z]+,?\s+)?([A-Za-z]{3,})\s+(\d{1,2}),?\s+(\d{2,4})$/))) return ok(+m[3], mi(m[1]), +m[2]);
+  if (/^\d{5}(\.\d+)?$/.test(s)) return toKey(new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * DAY));
+  return null;
+}
+
+/* ---------- US Navy body-fat formula ---------- */
+// metric: Hodgdon & Beckett (cm).  imperial: the DoD tape-test form (inches). Both are "US Navy"; they differ by a few tenths.
+export function navyBF(sex, h, neck, waist, hip, formula = 'metric') {
+  if (!(h > 0 && neck > 0 && waist > 0)) return null;
+  const L = Math.log10;
+  let bf;
+  if (sex === 'female') {
+    if (!(hip > 0)) return null;
+    const x = waist + hip - neck;
+    if (x <= 0) return null;
+    bf = formula === 'imperial'
+      ? 163.205 * L(x / 2.54) - 97.684 * L(h / 2.54) - 78.387
+      : 495 / (1.29579 - 0.35004 * L(x) + 0.221 * L(h)) - 450;
+  } else {
+    const x = waist - neck;
+    if (x <= 0) return null;
+    bf = formula === 'imperial'
+      ? 86.01 * L(x / 2.54) - 70.041 * L(h / 2.54) + 36.76
+      : 495 / (1.0324 - 0.19077 * L(x) + 0.15456 * L(h)) - 450;
+  }
+  return Number.isFinite(bf) && bf > 0 && bf < 75 ? bf : null;
+}
+
+// American Council on Exercise ranges.
+export const CATEGORIES = {
+  male: [['Essential', 2], ['Athletic', 6], ['Fitness', 14], ['Average', 18], ['Above average', 25]],
+  female: [['Essential', 10], ['Athletic', 14], ['Fitness', 21], ['Average', 25], ['Above average', 32]],
+};
+export const categoryOf = (sex, bf) => {
+  const c = CATEGORIES[sex === 'female' ? 'female' : 'male'];
+  let r = c[0][0];
+  for (const [n, lo] of c) if (bf >= lo) r = n;
+  return r;
+};
+
+const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
+export const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/* Least-squares slope per day over [{t, v}] (t in ms). */
+export function slopePerDay(pts) {
+  if (pts.length < 2) return null;
+  const xs = pts.map((p) => p.t / DAY), ys = pts.map((p) => p.v);
+  const mx = mean(xs), my = mean(ys);
+  let num = 0, den = 0;
+  for (let i = 0; i < xs.length; i++) { num += (xs[i] - mx) * (ys[i] - my); den += (xs[i] - mx) ** 2; }
+  return den ? num / den : null;
+}
+
+/* ---------- derive daily and weekly series from raw entries ---------- */
+export function derive(st) {
+  const p = st.profile;
+  const fem = p.sex === 'female';
+  const keys = Object.keys(st.entries).sort();
+  const raw = keys.map((k) => ({ date: k, ...st.entries[k] }));
+  const hasMeas = (e) => isNum(e.neck) && isNum(e.waist) && (!fem || isNum(e.hip));
+
+  // weight look-ups
+  const wByDate = new Map(raw.filter((e) => isNum(e.w)).map((e) => [e.date, e.w]));
+  const avgBetween = (a, b) => {
+    const v = [];
+    for (let d = a; d <= b; d = addDays(d, 1)) if (wByDate.has(d)) v.push(wByDate.get(d));
+    return { avg: mean(v), n: v.length };
+  };
+  const trail7 = (d) => avgBetween(addDays(d, -6), d);
+  const weekAvg = (d) => { const s = weekStartOf(d, p.weekStart); return avgBetween(s, addDays(s, 6)); };
+  const weightFor = (d) => {
+    if (p.weightBasis === 'day' && wByDate.has(d)) return wByDate.get(d);
+    if (p.weightBasis === 'trail7') return trail7(d).avg ?? weekAvg(d).avg;
+    return weekAvg(d).avg ?? trail7(d).avg; // 'week' (default)
+  };
+  const comp = (sex, h, neck, waist, hip, w) => {
+    const bf = navyBF(sex, h, neck, waist, hip, p.formula);
+    if (bf == null) return { bf: null, fm: null, lbm: null };
+    if (!isNum(w)) return { bf, fm: null, lbm: null };
+    const fm = (w * bf) / 100;
+    return { bf, fm, lbm: w - fm };
+  };
+
+  const days = raw.map((e) => {
+    const h = isNum(e.height) ? e.height : p.height;
+    const t = toT(e.date);
+    const d = { date: e.date, t, w: isNum(e.w) ? e.w : null, trend: trail7(e.date).avg, note: e.note || '',
+      neck: e.neck ?? null, waist: e.waist ?? null, hip: e.hip ?? null, height: h, meas: hasMeas(e), bf: null, fm: null, lbm: null, basisW: null };
+    if (d.meas) {
+      d.basisW = weightFor(e.date);
+      Object.assign(d, comp(p.sex, h, e.neck, e.waist, e.hip, d.basisW));
+    }
+    return d;
+  });
+
+  // weeks: average weight of the week; tape measures averaged over the week's measurement days
+  const map = new Map();
+  for (const d of days) {
+    const s = weekStartOf(d.date, p.weekStart);
+    if (!map.has(s)) map.set(s, { start: s, end: addDays(s, 6), days: [] });
+    map.get(s).days.push(d);
+  }
+  const weeks = [...map.values()].sort((a, b) => (a.start < b.start ? -1 : 1)).map((wk) => {
+    const ws = wk.days.filter((d) => d.w != null).map((d) => d.w);
+    const ms = wk.days.filter((d) => d.meas);
+    const avg = (k) => mean(ms.map((d) => d[k]).filter(isNum));
+    const r = { start: wk.start, end: wk.end, t: toT(wk.end), days: wk.days, n: ws.length, w: mean(ws),
+      wMin: ws.length ? Math.min(...ws) : null, wMax: ws.length ? Math.max(...ws) : null,
+      neck: avg('neck'), waist: avg('waist'), hip: avg('hip'), height: avg('height') ?? p.height, nMeas: ms.length, measDate: ms.at(-1)?.date || null };
+    const W = r.w ?? (ms.length ? weightFor(ms.at(-1).date) : null);
+    Object.assign(r, ms.length ? comp(p.sex, r.height, r.neck, r.waist, r.hip, W) : { bf: null, fm: null, lbm: null });
+    return r;
+  });
+
+  return { days, weeks, byDate: new Map(days.map((d) => [d.date, d])) };
+}

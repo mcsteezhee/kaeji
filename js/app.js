@@ -1,0 +1,907 @@
+// Kaeji · body composition tracker. Offline PWA; all data stays in this browser.
+import { state, save, setEntry, deleteEntry, replaceAll, eraseAll } from './store.js';
+import * as C from './calc.js';
+import { mountChart, sparkline } from './chart.js';
+import { I } from './icons.js';
+
+const APP_VERSION = '1.0.0';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const P = () => state.profile;
+
+/* ---------- metrics: colours validated as a categorical set on the dark chart surface ---------- */
+const M = {
+  bf: { label: 'Body fat %', short: 'Body fat', color: '#9887ef', group: 'pct', good: 'down' },
+  fm: { label: 'Fat mass', short: 'Fat', color: '#e76624', group: 'mass', good: 'down' },
+  lbm: { label: 'Lean mass', short: 'Lean', color: '#338ced', group: 'mass', good: 'up' },
+  w: { label: 'Weight', short: 'Weight', color: '#00a888', group: 'mass', good: 'none' },
+  waist: { label: 'Waist', short: 'Waist', color: '#d28e05', group: 'len', good: 'down' },
+  neck: { label: 'Neck', short: 'Neck', color: '#e24d8b', group: 'len', good: 'none' },
+  hip: { label: 'Hip', short: 'Hip', color: '#0aac23', group: 'len', good: 'down', dash: '7 5', female: true },
+};
+const ORDER = ['bf', 'fm', 'lbm', 'w', 'waist', 'neck', 'hip'];
+const metricKeys = () => ORDER.filter((k) => !M[k].female || P().sex === 'female');
+const PRESETS = [
+  ['Composition', ['bf', 'fm', 'lbm']],
+  ['Scale', ['w', 'fm', 'lbm']],
+  ['Tape', ['waist', 'neck', 'hip']],
+  ['Fat vs waist', ['bf', 'waist']],
+];
+
+/* ---------- units ---------- */
+const imp = () => P().units === 'imperial';
+const KG_LB = 2.2046226218, CM_IN = 2.54;
+const mU = () => (imp() ? 'lb' : 'kg');
+const lU = () => (imp() ? 'in' : 'cm');
+const toMass = (kg) => (kg == null ? null : imp() ? kg * KG_LB : kg);
+const fromMass = (v) => (v == null ? null : imp() ? v / KG_LB : v);
+const toLen = (cm) => (cm == null ? null : imp() ? cm / CM_IN : cm);
+const fromLen = (v) => (v == null ? null : imp() ? v * CM_IN : v);
+const conv = (k, v) => (v == null ? null : M[k].group === 'mass' ? toMass(v) : M[k].group === 'len' ? toLen(v) : v);
+const unitOf = (k) => (M[k].group === 'mass' ? mU() : M[k].group === 'len' ? lU() : '%');
+const n1 = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+const fmtK = (k, v, withUnit = true) => (v == null ? '—' : `${n1(conv(k, v))}${withUnit ? (unitOf(k) === '%' ? '%' : ' ' + unitOf(k)) : ''}`);
+const heightText = (cm) => {
+  if (!cm) return '—';
+  if (!imp()) return `${n1(cm)} cm`;
+  const inch = cm / CM_IN; return `${Math.floor(inch / 12)}′ ${n1(inch % 12)}″`;
+};
+const parseNum = (v) => { const s = String(v ?? '').trim().replace(',', '.'); if (!s) return null; const n = parseFloat(s); return Number.isFinite(n) ? n : NaN; };
+const LIMITS = { w: [20, 400], neck: [15, 80], waist: [35, 260], hip: [40, 260], height: [90, 250] };
+
+function delta(k, d, { unit = true, sign = false } = {}) {
+  if (d == null || !Number.isFinite(d)) return '';
+  const v = M[k].group === 'pct' ? d : conv(k, d);
+  const r = +v.toFixed(1);
+  const u = unit ? (unitOf(k) === '%' ? (sign ? ' pts' : '%') : ' ' + unitOf(k)) : '';
+  if (r === 0) return `<span class="dl flat">±0${u}</span>`;
+  const up = r > 0, g = M[k].good;
+  const cls = g === 'none' ? 'flat' : (up && g === 'up') || (!up && g === 'down') ? 'good' : 'bad';
+  return `<span class="dl ${cls}"><span class="ar">${up ? '▲' : '▼'}</span>${Math.abs(r).toFixed(1)}${u}</span>`;
+}
+
+/* ---------- derived data ---------- */
+let D = C.derive(state);
+const recompute = () => { D = C.derive(state); };
+const measured = () => D.weeks.filter((w) => w.bf != null);
+function commit(msg) { save(); recompute(); render(); if (msg) toast(msg); }
+
+/* ---------- ui state ---------- */
+const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, histOpen: new Set(), importPreview: null };
+let disposeChart = null;
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400);
+}
+
+/* ---------- updates ---------- */
+let updateReady = false, manualUpdate = false;
+async function checkUpdate(manual) {
+  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+  if (!reg) { if (manual) location.reload(); return; }
+  if (manual) { manualUpdate = true; toast('Checking for updates…'); spin(true); }
+  try { await reg.update(); } catch { if (manual) { manualUpdate = false; spin(false); toast('Couldn’t check. Are you online?'); } return; }
+  if (reg.installing || reg.waiting) { if (manual) toast('Downloading the new version…'); return; }
+  if (manual) { manualUpdate = false; spin(false); toast(`You’re on the latest version (v${APP_VERSION})`); }
+}
+const spin = (on) => document.querySelectorAll('[data-act="refresh"]').forEach((b) => b.classList.toggle('spin', on));
+
+/* ============================== render ============================== */
+
+function render() {
+  if (disposeChart) { disposeChart(); disposeChart = null; }
+  const app = $('#app');
+  if (!P().sex || !P().height) { app.innerHTML = onboardingHTML(); return; }
+  const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, settings: settingsHTML }[ui.tab]();
+  const titles = { home: '', trends: 'Trends', history: 'History', settings: 'Settings' };
+  app.innerHTML = `
+    ${updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
+    <header class="top">
+      <div class="brand">${logo()}<span class="wm">kaeji</span>${titles[ui.tab] ? `<span class="crumb">/ ${titles[ui.tab]}</span>` : ''}</div>
+      <button class="icon-btn" data-act="refresh" aria-label="Refresh and check for updates">${I.refresh}</button>
+    </header>
+    <main class="view view-${ui.tab}">${body}</main>
+    ${navHTML()}`;
+  if (ui.tab === 'trends') mountTrends();
+}
+
+const logo = () => `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#d4ff3a"/><path d="M9 7.5v17M9 17.5l8.5-8.5M12.6 14.2 22.5 24.5" stroke="#0b0f05" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+
+function navHTML() {
+  const b = (t, ic, label) => `<button class="nav-b ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}">${ic}<span>${label}</span></button>`;
+  return `<nav class="nav">${b('home', I.home, 'Today')}${b('trends', I.chart, 'Trends')}
+    <button class="nav-fab" data-act="log" aria-label="Log weight or measurements">${I.plus}</button>
+    ${b('history', I.list, 'History')}${b('settings', I.settings, 'Settings')}</nav>`;
+}
+
+/* ---------- onboarding ---------- */
+function onboardingHTML() {
+  const p = P();
+  const seg = (name, opts, cur) => `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label class="seg-o"><input type="radio" name="${name}" value="${v}" ${String(cur) === String(v) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+  return `<div class="onb">
+    <div class="onb-hero">${logo()}<h1>kaeji</h1><p>Track body fat, fat mass and lean mass with the US Navy tape method. Your data stays on this device.</p></div>
+    <form class="card form" data-form="onboard">
+      <div class="field"><span class="lab">Sex</span>${seg('sex', [['male', 'Male'], ['female', 'Female']], p.sex || 'male')}
+        <span class="hint">Women also measure the hip. The Navy formula differs by sex.</span></div>
+      <div class="field"><span class="lab">Units</span>${seg('units', [['metric', 'kg · cm'], ['imperial', 'lb · in']], p.units)}</div>
+      <label class="field"><span class="lab">Height</span>
+        <div class="inp"><input name="height" inputmode="decimal" placeholder="${imp() ? '70' : '178'}" value="${p.height ? n1(toLen(p.height)) : ''}" required><span class="suf" data-unit="len">${lU()}</span></div>
+        <span class="hint">You only enter this once. Change it in Settings if needed.</span></label>
+      <div class="field"><span class="lab">How often do you weigh in?</span>${seg('weighFreq', [['daily', 'Every day'], ['weekly', 'Once a week']], p.weighFreq)}</div>
+      <div class="field"><span class="lab">How often do you take tape measurements?</span>${seg('measureFreq', [['weekly', 'Once a week'], ['daily', 'Every day']], p.measureFreq)}</div>
+      <label class="field"><span class="lab">Measurement day</span>
+        <select name="measureDay">${C.DOW.map((d, i) => `<option value="${i}" ${p.measureDay === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+      <label class="field"><span class="lab">Weeks start on</span>
+        <select name="weekStart">${C.DOW.map((d, i) => `<option value="${i}" ${p.weekStart === i ? 'selected' : ''}>${d}</option>`).join('')}</select>
+        <span class="hint">Your weekly average weight runs over this 7-day week.</span></label>
+      <button class="btn primary big" type="submit">Start tracking</button>
+      <button class="btn ghost" type="button" data-act="import">Import existing data (CSV)</button>
+    </form></div>`;
+}
+
+/* ---------- home ---------- */
+function homeHTML() {
+  const p = P(), today = C.todayKey();
+  const MW = measured(), cur = MW.at(-1), prev = MW.at(-2), first = MW[0];
+  const hasAny = D.days.length > 0;
+  const hour = new Date().getHours();
+  const greet = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${p.name ? ', ' + esc(p.name) : ''}`;
+
+  let h = `<section class="greet"><h1>${greet}</h1><p class="muted">${C.fmtDate(today, { wd: true, year: true })}</p></section>`;
+  h += measureCTA(today);
+  if (!hasAny) {
+    return h + `<section class="card empty">
+      <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
+      <p class="muted">Weigh in each morning after the bathroom, before food. On ${C.DOW[p.measureDay]}s add neck and waist${p.sex === 'female' ? ' and hip' : ''} to calculate body fat.</p>
+      <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
+      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>`;
+  }
+  h += heroHTML(cur, prev, first);
+  h += weekStripHTML(today);
+  h += tilesHTML(cur, prev);
+  if (cur) h += progressHTML(cur, first);
+  if (cur) h += goalHTML(cur, MW);
+  return h;
+}
+
+function measureCTA(today) {
+  const p = P();
+  const due = p.measureFreq === 'daily' || C.dow(today) === p.measureDay;
+  if (!due || D.byDate.get(today)?.meas) return '';
+  return `<button class="cta" data-act="log" data-date="${today}" data-meas="1">
+    <span class="cta-ic">${I.tape}</span><span><b>${p.measureFreq === 'daily' ? 'Take today’s measurements' : 'It’s measurement day'}</b>
+    <span class="muted">Log neck and waist${p.sex === 'female' ? ' and hip' : ''} to update your body fat</span></span>${I.chev}</button>`;
+}
+
+function heroHTML(cur, prev, first) {
+  const p = P();
+  if (!cur) {
+    const lw = D.weeks.filter((w) => w.w != null).at(-1);
+    return `<section class="card hero">
+      <div class="hero-l"><span class="eyebrow">Weekly average weight</span>
+      <div class="big">${n1(toMass(lw?.w))}<small>${mU()}</small></div>
+      <p class="muted">Body fat appears after your first tape measurement.</p></div>
+      <button class="btn primary" data-act="log" data-meas="1">${I.tape} Add measurements</button></section>`;
+  }
+  const sexKey = p.sex === 'female' ? 'female' : 'male';
+  const cats = C.CATEGORIES[sexKey], max = sexKey === 'female' ? 45 : 40, min = cats[0][1];
+  const pos = Math.max(0, Math.min(1, (cur.bf - min) / (max - min))) * 100;
+  const gauge = cats.map(([n, lo], i) => {
+    const hi = cats[i + 1]?.[1] ?? max;
+    return `<div class="gseg ${C.categoryOf(p.sex, cur.bf) === n ? 'on' : ''}" style="flex:${hi - lo}"><span>${n}</span></div>`;
+  }).join('');
+  const fatPct = cur.bf;
+  return `<section class="card hero">
+    <div class="hero-top">
+      <div><span class="eyebrow">Body fat</span>
+        <div class="big">${n1(cur.bf)}<small>%</small></div>
+        <div class="chips">${prev ? `${delta('bf', cur.bf - prev.bf, { sign: true })}<span class="muted sm">vs prev week</span>` : ''}</div>
+        ${first && first !== cur ? `<div class="chips">${delta('bf', cur.bf - first.bf, { sign: true })}<span class="muted sm">since ${C.fmtDate(first.end)}</span></div>` : ''}
+      </div>
+      <div class="hero-r"><span class="pill">${esc(C.categoryOf(p.sex, cur.bf))}</span><span class="muted sm">Week of ${C.fmtRange(cur.start, cur.end)}</span></div>
+    </div>
+    <div class="gauge" aria-label="Body fat category scale">${gauge}<i class="gmark" style="left:${pos}%"></i></div>
+    ${cur.fm != null ? `<div class="comp">
+      <div class="comp-bar"><i style="flex:${fatPct};background:${M.fm.color}"></i><i style="flex:${100 - fatPct};background:${M.lbm.color}"></i></div>
+      <div class="comp-legend">
+        <span><i style="background:${M.fm.color}"></i>Fat mass <b>${fmtK('fm', cur.fm)}</b></span>
+        <span><i style="background:${M.lbm.color}"></i>Lean mass <b>${fmtK('lbm', cur.lbm)}</b></span>
+      </div></div>` : ''}
+  </section>`;
+}
+
+function weekStripHTML(today) {
+  const p = P();
+  const ws = C.weekStartOf(today, p.weekStart);
+  const wk = D.weeks.find((w) => w.start === ws);
+  const lastWk = D.weeks.filter((w) => w.start < ws && w.w != null).at(-1);
+  let cells = '';
+  for (let i = 0; i < 7; i++) {
+    const d = C.addDays(ws, i), e = D.byDate.get(d), fut = d > today;
+    const mday = p.measureFreq === 'weekly' && C.dow(d) === p.measureDay;
+    cells += `<button class="day ${e?.w != null ? 'has' : ''} ${d === today ? 'today' : ''} ${e?.meas ? 'meas' : ''}" ${fut ? 'disabled' : ''} data-act="log" data-date="${d}">
+      <span class="dw">${C.DOW[C.dow(d)][0]}</span><span class="dn">${C.toDate(d).getUTCDate()}</span>
+      <span class="dv">${e?.w != null ? n1(toMass(e.w)) : fut ? '' : '+'}</span>
+      ${mday || e?.meas ? `<span class="dm ${e?.meas ? 'done' : ''}" title="Measurement day">${I.tape}</span>` : ''}</button>`;
+  }
+  const avg = wk?.w;
+  return `<section class="card week">
+    <div class="card-h"><h2>This week</h2><span class="muted sm">${C.fmtRange(ws, C.addDays(ws, 6))}</span></div>
+    <div class="days">${cells}</div>
+    <div class="week-sum">
+      <div><span class="eyebrow">Average so far</span><b class="mid">${avg != null ? `${n1(toMass(avg))} <small>${mU()}</small>` : '—'}</b></div>
+      <div><span class="eyebrow">Weigh-ins</span><b class="mid">${wk?.n || 0}<small>/7</small></b></div>
+      <div><span class="eyebrow">vs last week</span><b class="mid">${avg != null && lastWk ? delta('w', avg - lastWk.w) : '—'}</b></div>
+    </div></section>`;
+}
+
+function tilesHTML(cur, prev) {
+  const MW = measured();
+  const recent = D.weeks.slice(-12);
+  const recentM = MW.slice(-12);
+  const lw = D.weeks.filter((w) => w.w != null);
+  const tile = (k, val, d, spark, sub) => `<button class="tile" data-act="trendOf" data-k="${k}">
+      <span class="tl"><i style="background:${M[k].color}"></i>${M[k].label}</span>
+      <span class="tv">${val}</span><span class="td">${d || '<span class="muted sm">—</span>'}${sub ? `<span class="muted sm">${sub}</span>` : ''}</span>${spark}</button>`;
+  const v = (k, x) => (x == null ? '—' : `${n1(conv(k, x))}<small>${unitOf(k)}</small>`);
+  const wNow = lw.at(-1), wPrev = lw.at(-2);
+  return `<section class="tiles">
+    ${tile('w', v('w', wNow?.w), wNow && wPrev ? delta('w', wNow.w - wPrev.w) : '', sparkline(recent.map((w) => toMass(w.w)), M.w.color), 'week avg')}
+    ${tile('fm', v('fm', cur?.fm), cur && prev ? delta('fm', cur.fm - prev.fm) : '', sparkline(recentM.map((w) => w.fm), M.fm.color))}
+    ${tile('lbm', v('lbm', cur?.lbm), cur && prev ? delta('lbm', cur.lbm - prev.lbm) : '', sparkline(recentM.map((w) => w.lbm), M.lbm.color))}
+    ${tile('waist', v('waist', cur?.waist), cur && prev ? delta('waist', cur.waist - prev.waist) : '', sparkline(recentM.map((w) => w.waist), M.waist.color))}
+  </section>`;
+}
+
+function progressHTML(cur, first) {
+  const p = P();
+  const weeks = Math.max(1, Math.round(C.daysBetween(first.end, cur.end) / 7));
+  const dW = cur.w - first.w, dF = cur.fm - first.fm, dL = cur.lbm - first.lbm;
+  let insight = '';
+  if (first !== cur && Number.isFinite(dW) && Number.isFinite(dF)) {
+    if (dW < -0.2 && dF < 0) {
+      const share = Math.round((dF / dW) * 100);
+      insight = dL >= 0
+        ? `Recomposition: you lost <b>${fmtK('fm', -dF)}</b> of fat while lean mass went <b>up ${fmtK('lbm', dL)}</b>.`
+        : `<b>${Math.min(100, share)}%</b> of the weight you’ve lost was fat.`;
+    } else if (dF < 0 && dL > 0) insight = `Recomposition: fat <b>down ${fmtK('fm', -dF)}</b>, lean <b>up ${fmtK('lbm', dL)}</b>.`;
+    else if (dW > 0.2 && dL > 0) insight = `<b>${Math.round(Math.max(0, (dL / dW) * 100))}%</b> of the weight you’ve gained is lean mass.`;
+  }
+  // pace: slope of weekly average weight over the last 4 weeks with data
+  const lw = D.weeks.filter((w) => w.w != null).slice(-5);
+  const slope = C.slopePerDay(lw.map((w) => ({ t: w.t, v: w.w })));
+  const perWk = slope != null ? slope * 7 : null;
+  const pctBW = perWk != null && lw.at(-1)?.w ? (perWk / lw.at(-1).w) * 100 : null;
+  const hM = (cur.height || p.height) / 100;
+  const ffmi = cur.lbm != null ? cur.lbm / (hM * hM) : null;
+  const ffmiN = ffmi != null ? ffmi + 6.1 * (1.8 - hM) : null;
+  const row = (k, d, extra = '') => `<div class="prow"><span><i style="background:${M[k].color}"></i>${M[k].label}</span><span class="pv">${fmtK(k, first[k])} → <b>${fmtK(k, cur[k])}</b></span>${delta(k, d, { sign: true })}${extra}</div>`;
+  return `<section class="card">
+    <div class="card-h"><h2>Progress</h2><span class="muted sm">${weeks} week${weeks > 1 ? 's' : ''} since ${C.fmtDate(first.end)}</span></div>
+    ${insight ? `<p class="insight">${I.bolt}<span>${insight}</span></p>` : ''}
+    <div class="plist">${row('bf', cur.bf - first.bf)}${row('w', dW)}${row('fm', dF)}${row('lbm', dL)}${row('waist', cur.waist - first.waist)}</div>
+    <div class="stats3">
+      <div><span class="eyebrow">Weekly pace</span><b class="mid">${perWk != null ? `${perWk > 0 ? '+' : ''}${n1(toMass(perWk), 2)} <small>${mU()}/wk</small>` : '—'}</b><span class="muted sm">${pctBW != null ? `${pctBW > 0 ? '+' : ''}${n1(pctBW, 2)}% of body weight` : 'needs 2+ weeks'}</span></div>
+      <div><span class="eyebrow">FFMI</span><b class="mid">${n1(ffmi)}</b><span class="muted sm">${ffmiN != null ? `normalised ${n1(ffmiN)}` : ''}</span></div>
+      <div><span class="eyebrow">Measured weeks</span><b class="mid">${measured().length}</b><span class="muted sm">${D.days.filter((d) => d.w != null).length} weigh-ins</span></div>
+    </div></section>`;
+}
+
+function goalHTML(cur, MW) {
+  const g = P().goalBF;
+  if (!g) return `<button class="cta subtle" data-act="goal"><span class="cta-ic">${I.target}</span><span><b>Set a body-fat goal</b><span class="muted">See your goal weight and an estimated date</span></span>${I.chev}</button>`;
+  const first = MW[0];
+  const targetW = cur.lbm != null ? cur.lbm / (1 - g / 100) : null;
+  const toLose = targetW != null ? cur.w - targetW : null;
+  const span = first.bf - g;
+  const prog = span > 0 ? Math.max(0, Math.min(1, (first.bf - cur.bf) / span)) : cur.bf <= g ? 1 : 0;
+  const recent = MW.slice(-8).map((w) => ({ t: w.t, v: w.bf }));
+  const s = C.slopePerDay(recent);
+  let eta = '';
+  if (cur.bf <= g) eta = 'Goal reached. Set a new one in Settings.';
+  else if (s != null && s < -0.0005 && recent.length >= 3) {
+    const days = (cur.bf - g) / -s;
+    const when = C.addDays(cur.end, Math.round(days));
+    eta = `At your recent pace (${n1(s * 7, 2)} pts/week) you’d reach it around <b>${C.fmtDate(when, { year: true })}</b> · ~${Math.ceil(days / 7)} weeks.`;
+  } else eta = recent.length < 3 ? 'An estimated date appears after 3 measured weeks.' : 'Body fat is flat or rising lately, so there’s no date estimate yet.';
+  return `<section class="card goal">
+    <div class="card-h"><h2>${I.target} Goal: ${n1(g)}% body fat</h2><button class="link" data-act="goal">Edit</button></div>
+    <div class="gbar"><i style="width:${prog * 100}%"></i></div>
+    <div class="gbar-l"><span>${n1(first.bf)}%</span><span>${Math.round(prog * 100)}% there</span><span>${n1(g)}%</span></div>
+    <div class="stats3">
+      <div><span class="eyebrow">Goal weight</span><b class="mid">${targetW != null ? `${n1(toMass(targetW))} <small>${mU()}</small>` : '—'}</b><span class="muted sm">if lean mass holds</span></div>
+      <div><span class="eyebrow">Fat to lose</span><b class="mid">${toLose != null ? `${n1(toMass(Math.max(0, toLose)))} <small>${mU()}</small>` : '—'}</b></div>
+      <div><span class="eyebrow">To go</span><b class="mid">${n1(Math.max(0, cur.bf - g))} <small>pts</small></b></div>
+    </div>
+    <p class="muted sm eta">${eta}</p></section>`;
+}
+
+/* ---------- trends ---------- */
+const RANGES = [['1m', '1M', 31], ['3m', '3M', 92], ['6m', '6M', 183], ['1y', '1Y', 366], ['all', 'All', null]];
+
+function trendsHTML() {
+  const u = state.ui;
+  const keys = metricKeys();
+  u.metrics = u.metrics.filter((k) => keys.includes(k));
+  const chip = (act, val, cur, label) => `<button class="chip ${cur === val ? 'on' : ''}" data-act="${act}" data-v="${val}">${label}</button>`;
+  const presetOn = (ks) => { const a = ks.filter((k) => keys.includes(k)); return a.length === u.metrics.length && a.every((k) => u.metrics.includes(k)); };
+  return `
+    <div class="controls">
+      <div class="seg sm">${chip('view', 'weekly', u.view, 'Weekly')}${chip('view', 'daily', u.view, 'Daily')}</div>
+      <div class="seg sm">${RANGES.map(([v, l]) => chip('range', v, u.range, l)).join('')}</div>
+    </div>
+    <div class="presets">${PRESETS.map(([n, ks], i) => `<button class="preset ${presetOn(ks) ? 'on' : ''}" data-act="preset" data-i="${i}">${n}</button>`).join('')}</div>
+    <div class="mchips" role="group" aria-label="Metrics on the chart">${keys.map((k) => `<button class="mchip ${u.metrics.includes(k) ? 'on' : ''}" data-act="metric" data-k="${k}" aria-pressed="${u.metrics.includes(k)}" style="--c:${M[k].color}"><i></i>${M[k].label}</button>`).join('')}</div>
+    <section class="card chart-card">
+      <div class="card-h"><div class="seg sm">${chip('mode', 'values', u.mode, 'Values')}${chip('mode', 'change', u.mode, 'Change %')}</div>
+        <button class="icon-btn sm ${u.table ? 'on' : ''}" data-act="table" aria-label="Show data table">${I.table}</button></div>
+      <div id="chart" class="chart"></div>
+      <p class="muted sm chart-note" id="chartNote"></p>
+    </section>
+    <div id="dtable"></div>`;
+}
+
+function seriesFor(k, view, t0, t1) {
+  const inR = (t) => t >= t0 && t <= t1;
+  if (view === 'weekly') {
+    const rows = D.weeks.filter((w) => w[k] != null && inR(w.t));
+    return { pts: rows.map((w) => ({ t: w.t, v: conv(k, w[k]), row: w })), dots: [] };
+  }
+  if (k === 'w') {
+    const rows = D.days.filter((d) => d.w != null && inR(d.t));
+    return { pts: rows.map((d) => ({ t: d.t, v: toMass(d.trend), row: d })), dots: rows.map((d) => ({ t: d.t, v: toMass(d.w), row: d, raw: true })) };
+  }
+  const rows = D.days.filter((d) => d[k] != null && inR(d.t));
+  return { pts: rows.map((d) => ({ t: d.t, v: conv(k, d[k]), row: d })), dots: [] };
+}
+
+function mountTrends() {
+  const u = state.ui;
+  const el = $('#chart'), note = $('#chartNote');
+  const src = u.view === 'weekly' ? D.weeks : D.days;
+  const allT = src.map((r) => r.t);
+  if (!u.metrics.length) { el.innerHTML = `<div class="chart-empty">Pick at least one metric above.</div>`; note.textContent = ''; renderTable([], 0, 0); return; }
+  if (!allT.length) { el.innerHTML = `<div class="chart-empty">No data yet. Log a weigh-in to start your chart.</div>`; return; }
+  const tMax = Math.max(...allT), tMin = Math.min(...allT);
+  const days = RANGES.find((r) => r[0] === u.range)[2];
+  let t0 = days ? Math.max(tMin, tMax - days * C.DAY) : tMin, t1 = tMax;
+  if (t1 - t0 < 6 * C.DAY) { t0 -= 3 * C.DAY; t1 += 3 * C.DAY; }
+
+  const series = u.metrics.map((k) => ({ k, ...seriesFor(k, u.view, t0, t1) }));
+  const fmtDec = (k, v) => `${n1(v)}${unitOf(k) === '%' ? '%' : ' ' + unitOf(k)}`;
+  const tipFor = (k) => (t, q) => {
+    const r = q.row;
+    let s = fmtDec(k, q.raw ? toMass(r.w) : conv(k, u.view === 'weekly' ? r[k] : k === 'w' ? r.w : r[k]));
+    if (k === 'w' && u.view === 'weekly') s += ` · ${r.n} weigh-in${r.n === 1 ? '' : 's'}`;
+    if (k === 'w' && u.view === 'daily') s += ` · 7-day ${n1(toMass(r.trend))}`;
+    if (q.chg != null) s += ` (${q.chg > 0 ? '+' : ''}${n1(q.chg)}%)`;
+    return s;
+  };
+  let panels;
+  if (u.mode === 'change') {
+    const base = Math.min(...series.filter((s) => s.pts.length).map((s) => s.pts[0].t));
+    const sr = series.map((s) => {
+      const b = s.pts[0]?.v;
+      const ch = (q) => ({ ...q, v: ((q.v / b) - 1) * 100, chg: ((q.v / b) - 1) * 100 });
+      return { key: s.k, label: M[s.k].label, short: M[s.k].short, color: M[s.k].color, dash: M[s.k].dash, pts: b ? s.pts.map(ch) : [], dots: b ? s.dots.map(ch) : [], tip: tipFor(s.k) };
+    });
+    panels = [{ title: 'Relative change', sub: Number.isFinite(base) ? `since ${C.fmtDate(C.toKey(new Date(base)))}` : '', zero: true, height: 300, fmt: (v) => `${v > 0 ? '+' : ''}${n1(v)}%`, series: sr }];
+  } else {
+    const groups = [['pct', 'Body fat', '%'], ['mass', 'Mass', mU()], ['len', 'Tape', lU()]];
+    const used = groups.filter(([g]) => series.some((s) => M[s.k].group === g));
+    // Same unit, but very different levels (e.g. lean 66 kg vs fat 16 kg) would flatten both lines on one scale,
+    // so such series get their own panel. Series whose ranges sit close together share one.
+    const toS = (s) => ({ key: s.k, label: M[s.k].label, short: M[s.k].short, color: M[s.k].color, dash: M[s.k].dash, pts: s.pts, dots: s.dots, tip: tipFor(s.k) });
+    const ext = (s) => { const v = [...s.pts, ...s.dots].map((q) => q.v); return v.length ? [Math.min(...v), Math.max(...v)] : null; };
+    panels = [];
+    for (const [g, title, unit] of used) {
+      const clusters = [];
+      for (const s of series.filter((x) => M[x.k].group === g)) {
+        const e = ext(s);
+        const fit = e && clusters.find((c) => {
+          const lo = Math.min(c.lo, e[0]), hi = Math.max(c.hi, e[1]);
+          return hi - lo <= 2.5 * Math.max(c.span, e[1] - e[0], 0.8);
+        });
+        if (fit) { fit.lo = Math.min(fit.lo, e[0]); fit.hi = Math.max(fit.hi, e[1]); fit.span = Math.max(fit.span, e[1] - e[0]); fit.s.push(s); }
+        else clusters.push({ lo: e ? e[0] : 0, hi: e ? e[1] : 0, span: e ? e[1] - e[0] : 0, s: [s] });
+      }
+      for (const c of clusters) panels.push({
+        title: c.s.length === 1 && clusters.length > 1 ? M[c.s[0].k].label : title, sub: unit,
+        fmt: (v) => `${n1(v)}${unit === '%' ? '%' : ''}`, series: c.s.map(toS),
+      });
+    }
+    const hEach = [0, 290, 220, 180, 160][panels.length] || 140;
+    panels.forEach((p) => { p.height = hEach; });
+  }
+  const fmtX = (t) => C.fmtDate(C.toKey(new Date(t)));
+  const fmtTip = (t) => {
+    const k = C.toKey(new Date(t));
+    if (u.view === 'weekly') { const w = D.weeks.find((x) => x.t === t); return w ? `Week ${C.fmtRange(w.start, w.end)}` : C.fmtDate(k, { year: true }); }
+    return C.fmtDate(k, { wd: true, year: true });
+  };
+  disposeChart = mountChart(el, { t0, t1, fmtX, fmtTip, panels });
+  const basis = { week: 'that week’s average weight', trail7: 'the 7-day average weight', day: 'that day’s weight' }[P().weightBasis];
+  note.innerHTML = u.view === 'weekly'
+    ? `Each point is one ${C.DOW[P().weekStart]}–${C.DOW[(P().weekStart + 6) % 7]} week: average weight, plus tape measures averaged over the week. Drag across the chart to read values.`
+    : `Dots are single weigh-ins; the weight line is a 7-day average. Fat and lean mass use ${basis}. Drag across the chart to read values.`;
+  renderTable(series, t0, t1);
+}
+
+function renderTable(series, t0, t1) {
+  const box = $('#dtable');
+  if (!box) return;
+  if (!state.ui.table) { box.innerHTML = ''; return; }
+  const u = state.ui;
+  const ks = metricKeys();
+  const rows = (u.view === 'weekly' ? D.weeks : D.days).filter((r) => r.t >= t0 && r.t <= t1).slice().reverse();
+  const head = `<tr><th>${u.view === 'weekly' ? 'Week' : 'Date'}</th>${ks.map((k) => `<th><i style="background:${M[k].color}"></i>${M[k].short}<small>${unitOf(k)}</small></th>`).join('')}</tr>`;
+  const body = rows.map((r) => `<tr><td>${u.view === 'weekly' ? C.fmtRange(r.start, r.end) : C.fmtDate(r.date, { wd: true })}</td>${ks.map((k) => `<td>${r[k] != null ? n1(conv(k, r[k])) : '<span class="muted">·</span>'}${k === 'w' && u.view === 'weekly' && r.n ? `<small> ×${r.n}</small>` : ''}</td>`).join('')}</tr>`).join('');
+  box.innerHTML = `<section class="card tbl-card"><div class="tbl-wrap"><table class="tbl"><thead>${head}</thead><tbody>${body || `<tr><td colspan="9" class="muted">No rows in this range</td></tr>`}</tbody></table></div></section>`;
+}
+
+/* ---------- history ---------- */
+function historyHTML() {
+  const weeks = D.weeks.slice().reverse();
+  const top = `<div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Add a day</button><button class="btn" data-act="week">${I.calendar} Add a full week</button></div>`;
+  if (!weeks.length) return top + `<section class="card empty"><p class="muted">Nothing logged yet. Use <b>Add a full week</b> to back-fill past weeks quickly.</p></section>`;
+  return top + weeks.map((w, i) => {
+    const open = ui.histOpen.has(w.start) || (i === 0 && !ui.histOpen.has('_closed' + w.start));
+    const days = w.days.slice().reverse().map((d) => `<button class="hday" data-act="log" data-date="${d.date}">
+        <span class="hd-d">${C.fmtDate(d.date, { wd: true })}</span>
+        <span class="hd-w">${d.w != null ? `${n1(toMass(d.w))} <small>${mU()}</small>` : '<span class="muted">—</span>'}</span>
+        <span class="hd-m">${d.meas ? `${I.tape} ${n1(toLen(d.neck))} / ${n1(toLen(d.waist))}${d.hip != null && P().sex === 'female' ? ' / ' + n1(toLen(d.hip)) : ''}` : ''}${d.note ? `<span class="hd-note">${esc(d.note)}</span>` : ''}</span>
+        ${I.chev}</button>`).join('');
+    return `<section class="card hweek ${open ? 'open' : ''}">
+      <button class="hweek-h" data-act="hist" data-s="${w.start}">
+        <span class="hw-t"><b>${C.fmtRange(w.start, w.end)}</b><span class="muted sm">${C.toDate(w.end).getUTCFullYear()} · ${w.n} weigh-in${w.n === 1 ? '' : 's'}${w.nMeas ? ' · measured' : ''}</span></span>
+        <span class="hw-s">
+          <span><small>Avg</small>${w.w != null ? n1(toMass(w.w)) : '—'}</span>
+          <span style="--c:${M.bf.color}"><small>BF</small>${w.bf != null ? n1(w.bf) + '%' : '—'}</span>
+          <span><small>Fat</small>${w.fm != null ? n1(toMass(w.fm)) : '—'}</span>
+          <span><small>Lean</small>${w.lbm != null ? n1(toMass(w.lbm)) : '—'}</span>
+        </span></button>
+      <div class="hdays">${days}<button class="link pad" data-act="week" data-date="${w.start}">${I.edit} Edit this week</button></div></section>`;
+  }).join('');
+}
+
+/* ---------- settings ---------- */
+function settingsHTML() {
+  const p = P();
+  const sel = (name, opts, cur) => `<select data-set="${name}">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const dows = C.DOW.map((d, i) => [i, d]);
+  return `
+    <section class="card set">
+      <h2>${I.user} Profile</h2>
+      <label class="srow"><span>Name <small class="muted">optional</small></span><input data-set="name" value="${esc(p.name)}" placeholder="For the greeting" autocomplete="off"></label>
+      <label class="srow"><span>Sex</span>${sel('sex', [['male', 'Male'], ['female', 'Female']], p.sex)}</label>
+      <label class="srow"><span>Height <small class="muted">${heightText(p.height)}</small></span><span class="inp sm"><input data-set="height" inputmode="decimal" value="${n1(toLen(p.height))}"><span class="suf">${lU()}</span></span></label>
+      <label class="srow"><span>Units</span>${sel('units', [['metric', 'Metric (kg, cm)'], ['imperial', 'Imperial (lb, in)']], p.units)}</label>
+    </section>
+    <section class="card set">
+      <h2>${I.calendar} Routine</h2>
+      <label class="srow"><span>Weigh-ins</span>${sel('weighFreq', [['daily', 'Every day'], ['weekly', 'Once a week']], p.weighFreq)}</label>
+      <label class="srow"><span>Tape measurements</span>${sel('measureFreq', [['weekly', 'Once a week'], ['daily', 'Every day']], p.measureFreq)}</label>
+      ${p.measureFreq === 'weekly' ? `<label class="srow"><span>Measurement day</span>${sel('measureDay', dows, p.measureDay)}</label>` : ''}
+      <label class="srow"><span>Week starts on</span>${sel('weekStart', dows, p.weekStart)}</label>
+    </section>
+    <section class="card set">
+      <h2>${I.flame} Calculation</h2>
+      <label class="srow col"><span>Weight used for fat and lean mass</span>${sel('weightBasis', [['week', 'Average of that week (recommended)'], ['trail7', '7-day rolling average'], ['day', 'Weight on the measurement day']], p.weightBasis)}</label>
+      <label class="srow col"><span>US Navy formula</span>${sel('formula', [['metric', 'Metric form (Hodgdon & Beckett)'], ['imperial', 'Imperial form (DoD tape test)']], p.formula)}</label>
+      <label class="srow"><span>Body-fat goal</span><span class="inp sm"><input data-set="goalBF" inputmode="decimal" value="${p.goalBF ?? ''}" placeholder="e.g. 15"><span class="suf">%</span></span></label>
+      <button class="link" data-act="guide">${I.info} How to measure, and how the maths works</button>
+    </section>
+    <section class="card set">
+      <h2>${I.download} Your data</h2>
+      <p class="muted sm">Stored only in this browser on this device. Export a backup now and then.</p>
+      <div class="row-btns wrap">
+        <button class="btn" data-act="exportCSV">${I.download} Export CSV</button>
+        <button class="btn" data-act="exportJSON">${I.download} Full backup</button>
+        <button class="btn" data-act="import">${I.upload} Import / restore</button>
+      </div>
+      <p class="muted sm">${D.days.length} days logged · ${measured().length} measured weeks</p>
+      <button class="btn danger ghost" data-act="erase">${I.trash} Erase all data</button>
+    </section>
+    <section class="card set">
+      <h2>${I.refresh} App</h2>
+      <button class="srow btnrow" data-act="refresh"><span>Check for updates</span><span class="muted">v${APP_VERSION}</span></button>
+      <p class="muted sm">The refresh button at the top does the same. Updates install without re-adding the app to your home screen.</p>
+    </section>`;
+}
+
+/* ============================== sheets ============================== */
+
+function openSheet(html, cls = '') {
+  const root = $('#sheets');
+  root.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+  root.classList.add('on');
+  document.body.classList.add('noscroll');
+}
+function closeSheet() {
+  const root = $('#sheets');
+  root.classList.remove('on'); root.innerHTML = '';
+  document.body.classList.remove('noscroll');
+  ui.sheet = null;
+}
+const sheetHead = (title, sub = '') => `<div class="sheet-h"><div><h2>${title}</h2>${sub ? `<p class="muted sm">${sub}</p>` : ''}</div><button class="icon-btn" data-act="closeSheet" aria-label="Close">${I.x}</button></div>`;
+
+/* ---------- log a day ---------- */
+function openLog(date, forceMeas) {
+  ui.sheet = 'log';
+  ui.logDate = date || C.todayKey();
+  const p = P(), d = ui.logDate, e = state.entries[d] || {};
+  const lastW = D.days.filter((x) => x.w != null && x.date !== d).at(-1);
+  const lastM = D.days.filter((x) => x.meas && x.date !== d).at(-1);
+  const due = p.measureFreq === 'daily' || C.dow(d) === p.measureDay;
+  const openMeas = forceMeas || due || e.neck != null || e.waist != null;
+  const f = (name, label, val, ph, unit, extra = '') => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" inputmode="decimal" value="${val != null ? n1(val) : ''}" placeholder="${ph != null ? n1(ph) : ''}" ${extra}><span class="suf">${unit}</span></div></label>`;
+  openSheet(`<form data-form="log" autocomplete="off">
+    ${sheetHead(state.entries[d] ? 'Edit entry' : 'Log', `${C.fmtDate(d, { wd: true, year: true })}${d === C.todayKey() ? ' · today' : ''}`)}
+    <div class="date-row">
+      <button type="button" class="icon-btn" data-act="logShift" data-n="-1" aria-label="Previous day">${I.chevL}</button>
+      <input type="date" name="date" value="${d}" max="${C.todayKey()}" data-act-change="logDate">
+      <button type="button" class="icon-btn" data-act="logShift" data-n="1" aria-label="Next day" ${d >= C.todayKey() ? 'disabled' : ''}>${I.chev}</button>
+    </div>
+    <label class="field hero-field"><span class="lab">${I.scale} Weight</span>
+      <div class="inp xl"><input name="w" inputmode="decimal" value="${e.w != null ? n1(toMass(e.w)) : ''}" placeholder="${lastW ? n1(toMass(lastW.w)) : imp() ? '180.0' : '80.0'}" ${!openMeas ? 'autofocus' : ''}><span class="suf">${mU()}</span></div>
+      ${lastW ? `<span class="hint">Last: ${n1(toMass(lastW.w))} ${mU()} on ${C.fmtDate(lastW.date, { wd: true })}</span>` : ''}</label>
+    <details class="meas" ${openMeas ? 'open' : ''}>
+      <summary>${I.tape}<span><b>Tape measurements</b><small class="muted">${due ? 'Due today' : 'Optional'} · neck, waist${p.sex === 'female' ? ', hip' : ''}</small></span></summary>
+      <div class="grid2">
+        ${f('neck', 'Neck', toLen(e.neck), toLen(lastM?.neck), lU())}
+        ${f('waist', p.sex === 'female' ? 'Waist (narrowest)' : 'Waist (at navel)', toLen(e.waist), toLen(lastM?.waist), lU())}
+        ${p.sex === 'female' ? f('hip', 'Hip (widest)', toLen(e.hip), toLen(lastM?.hip), lU()) : ''}
+        ${f('height', 'Height', toLen(e.height ?? p.height), null, lU())}
+      </div>
+      <button type="button" class="link" data-act="guide">${I.info} How to measure</button>
+    </details>
+    <div class="preview" id="preview"></div>
+    <label class="field"><span class="lab">Note</span><input name="note" value="${esc(e.note || '')}" placeholder="Optional, e.g. late dinner, travel"></label>
+    <div class="row-btns">
+      ${state.entries[d] ? `<button type="button" class="btn danger ghost" data-act="delEntry">${I.trash}</button>` : ''}
+      <button class="btn primary big grow" type="submit">Save</button>
+    </div></form>`);
+  updatePreview();
+}
+
+function readLogForm(form) {
+  const fd = new FormData(form);
+  const get = (k) => parseNum(fd.get(k));
+  const out = { w: get('w'), neck: get('neck'), waist: get('waist'), hip: form.hip ? get('hip') : undefined, height: get('height'), note: (fd.get('note') || '').trim() };
+  const errs = [];
+  const chk = (k, v, from) => {
+    if (v === undefined) return undefined;
+    if (v === null) return null;
+    if (Number.isNaN(v)) { errs.push(`${M[k]?.label || 'Height'} isn’t a number`); return undefined; }
+    const m = from(v);
+    const [lo, hi] = LIMITS[k];
+    if (m < lo || m > hi) { errs.push(`${M[k]?.label || 'Height'} looks off (${n1(v)})`); return undefined; }
+    return Math.round(m * 1000) / 1000;
+  };
+  const r = { w: chk('w', out.w, fromMass), neck: chk('neck', out.neck, fromLen), waist: chk('waist', out.waist, fromLen), hip: chk('hip', out.hip, fromLen), height: chk('height', out.height, fromLen), note: out.note || null };
+  if (r.height != null && P().height && Math.abs(r.height - P().height) < 0.05) r.height = null; // same as profile: don't store
+  return { r, errs };
+}
+
+function updatePreview() {
+  const form = $('form[data-form="log"]'), box = $('#preview');
+  if (!form || !box) return;
+  const { r } = readLogForm(form);
+  const d = ui.logDate, p = P();
+  const tmp = { profile: p, entries: { ...state.entries, [d]: { ...(state.entries[d] || {}) } } };
+  for (const [k, v] of Object.entries(r)) { if (v === undefined) continue; if (v === null) delete tmp.entries[d][k]; else tmp.entries[d][k] = v; }
+  const x = C.derive(tmp).byDate.get(d);
+  if (!x?.meas) {
+    const need = p.sex === 'female' ? 'neck, waist and hip' : 'neck and waist';
+    box.innerHTML = form.neck.value || form.waist.value ? `<p class="muted sm">Enter ${need} to see body fat.</p>` : '';
+    return;
+  }
+  if (x.bf == null) { box.innerHTML = `<p class="warn sm">These measurements don’t give a valid result. Check that waist is larger than neck.</p>`; return; }
+  const basis = { week: 'this week’s average', trail7: '7-day average', day: 'today’s weight' }[p.weightBasis];
+  box.innerHTML = `<div class="pv-grid">
+    <div style="--c:${M.bf.color}"><small>Body fat</small><b>${n1(x.bf)}%</b></div>
+    <div style="--c:${M.fm.color}"><small>Fat mass</small><b>${x.fm != null ? n1(toMass(x.fm)) : '—'}</b></div>
+    <div style="--c:${M.lbm.color}"><small>Lean mass</small><b>${x.lbm != null ? n1(toMass(x.lbm)) : '—'}</b></div></div>
+    <p class="muted sm">${x.basisW != null ? `Using ${basis}: ${n1(toMass(x.basisW))} ${mU()}` : 'Add a weigh-in this week to get fat and lean mass.'}</p>`;
+}
+
+/* ---------- a whole week (back-fill) ---------- */
+function openWeek(date) {
+  ui.sheet = 'week';
+  const p = P();
+  const ws = C.weekStartOf(date || C.todayKey(), p.weekStart);
+  ui.weekDate = ws;
+  const today = C.todayKey();
+  const days = [...Array(7)].map((_, i) => C.addDays(ws, i));
+  const md = days.find((d) => state.entries[d]?.neck != null) || days.find((d) => C.dow(d) === p.measureDay) || days[6];
+  const me = state.entries[md] || {};
+  const rows = days.map((d) => {
+    const e = state.entries[d] || {};
+    return `<label class="wrow ${d > today ? 'fut' : ''}"><span><b>${C.DOW[C.dow(d)].slice(0, 3)}</b> <span class="muted">${C.fmtDate(d)}</span></span>
+      <span class="inp sm"><input name="w_${d}" inputmode="decimal" value="${e.w != null ? n1(toMass(e.w)) : ''}" ${d > today ? 'disabled' : ''} placeholder="—"><span class="suf">${mU()}</span></span></label>`;
+  }).join('');
+  const f = (name, label, val) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" inputmode="decimal" value="${val != null ? n1(val) : ''}"><span class="suf">${lU()}</span></div></label>`;
+  openSheet(`<form data-form="week" autocomplete="off">
+    ${sheetHead('Week entry', 'Fill in a whole week at once. Blank fields are left as they are.')}
+    <div class="date-row">
+      <button type="button" class="icon-btn" data-act="weekShift" data-n="-7" aria-label="Previous week">${I.chevL}</button>
+      <div class="wk-t"><b>${C.fmtRange(ws, days[6])}</b><input type="date" value="${ws}" max="${today}" data-act-change="weekDate" aria-label="Pick any day in the week"></div>
+      <button type="button" class="icon-btn" data-act="weekShift" data-n="7" aria-label="Next week" ${days[6] >= today ? 'disabled' : ''}>${I.chev}</button>
+    </div>
+    <div class="wrows">${rows}</div>
+    <div class="meas static"><div class="meas-h">${I.tape}<b>Tape measurements</b>
+      <select name="md">${days.filter((d) => d <= today).map((d) => `<option value="${d}" ${d === md ? 'selected' : ''}>${C.fmtDate(d, { wd: true })}</option>`).join('')}</select></div>
+      <div class="grid2">${f('neck', 'Neck', toLen(me.neck))}${f('waist', 'Waist', toLen(me.waist))}${p.sex === 'female' ? f('hip', 'Hip', toLen(me.hip)) : ''}</div></div>
+    <button class="btn primary big" type="submit">Save week</button></form>`);
+}
+
+/* ---------- import ---------- */
+function openImport() {
+  ui.sheet = 'import'; ui.importPreview = null;
+  openSheet(`${sheetHead('Import data', 'From a spreadsheet (CSV) or a Kaeji backup')}
+    <div class="form">
+      <label class="btn file">${I.upload} Choose a file<input type="file" accept=".csv,.txt,.json,text/csv,application/json" data-act-change="importFile" hidden></label>
+      <label class="field"><span class="lab">…or paste rows</span><textarea id="impText" rows="7" placeholder="date,weight,neck,waist,hip,height
+2025-11-30,82.4,39.5,88.0,,178"></textarea></label>
+      <label class="field"><span class="lab">Units in the data</span><select id="impUnits"><option value="metric">kg and cm</option><option value="imperial">lb and in</option></select></label>
+      <p class="muted sm">Needs a header row with a <b>date</b> column and any of: <b>weight</b>, <b>neck</b>, <b>waist</b>, <b>hip</b>, <b>height</b>, <b>note</b>. Dates like 2025-11-30, 30/11/2025 or 30 Nov 2025 all work. Existing days are updated, never deleted.</p>
+      <button class="btn" data-act="importPreview">Check data</button>
+      <div id="impOut"></div></div>`);
+}
+
+function parseCSV(text) {
+  const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim());
+  if (!lines.length) return { rows: [], errors: ['Nothing to import'] };
+  const delim = [',', '\t', ';'].sort((a, b) => lines[0].split(b).length - lines[0].split(a).length)[0];
+  const split = (l) => {
+    const out = []; let cur = '', q = false;
+    for (const ch of l) { if (ch === '"') q = !q; else if (ch === delim && !q) { out.push(cur); cur = ''; } else cur += ch; }
+    out.push(cur); return out.map((s) => s.trim());
+  };
+  const head = split(lines[0]).map((h) => h.toLowerCase());
+  const find = (...names) => head.findIndex((h) => names.some((n) => h.includes(n)));
+  const col = { date: find('date', 'day'), w: find('weight', 'wt', 'kg', 'lb'), neck: find('neck'), waist: find('waist', 'abdom', 'belly'), hip: find('hip'), height: find('height'), note: find('note', 'comment') };
+  if (col.date < 0) return { rows: [], errors: ['No “date” column in the header row'] };
+  const rows = [], errors = [];
+  lines.slice(1).forEach((l, i) => {
+    const c = split(l);
+    const date = C.parseDate(c[col.date]);
+    if (!date) { if (c.some((x) => x)) errors.push(`Line ${i + 2}: can’t read date “${c[col.date] || ''}”`); return; }
+    const r = { date };
+    for (const k of ['w', 'neck', 'waist', 'hip', 'height']) {
+      if (col[k] < 0) continue;
+      const v = parseNum((c[col[k]] || '').replace(/[^\d.,-]/g, ''));
+      if (v != null && !Number.isNaN(v) && v > 0) r[k] = v;
+    }
+    if (col.note >= 0 && c[col.note]) r.note = c[col.note];
+    if (Object.keys(r).length > 1) rows.push(r);
+  });
+  return { rows, errors };
+}
+
+function importPreview(text) {
+  const out = $('#impOut');
+  text = text.trim();
+  if (text.startsWith('{')) {
+    try {
+      const j = JSON.parse(text);
+      if (!j.entries) throw new Error();
+      ui.importPreview = { json: j };
+      out.innerHTML = `<div class="ok-box">Kaeji backup with <b>${Object.keys(j.entries).length}</b> days. Restoring replaces everything on this device.</div><button class="btn primary big" data-act="importGo">Restore backup</button>`;
+    } catch { out.innerHTML = `<p class="warn sm">That isn’t a valid Kaeji backup.</p>`; }
+    return;
+  }
+  const units = $('#impUnits').value;
+  const { rows, errors } = parseCSV(text);
+  const conv1 = (k, v) => (units === 'imperial' ? (k === 'w' ? v / KG_LB : v * CM_IN) : v);
+  const clean = rows.map((r) => { const o = { date: r.date }; for (const k of ['w', 'neck', 'waist', 'hip', 'height']) if (r[k] != null) { const m = conv1(k, r[k]); if (m >= LIMITS[k][0] && m <= LIMITS[k][1]) o[k] = Math.round(m * 1000) / 1000; else errors.push(`${C.fmtDate(r.date, { year: true })}: ${k} ${r[k]} is out of range, skipped`); } if (r.note) o.note = r.note; return o; });
+  ui.importPreview = { rows: clean };
+  const dates = clean.map((r) => r.date).sort();
+  const nW = clean.filter((r) => r.w != null).length, nM = clean.filter((r) => r.waist != null).length;
+  out.innerHTML = clean.length
+    ? `<div class="ok-box"><b>${clean.length}</b> days from ${C.fmtDate(dates[0], { year: true })} to ${C.fmtDate(dates.at(-1), { year: true })} · ${nW} weigh-ins · ${nM} with tape measures</div>
+       ${errors.length ? `<details class="errs"><summary>${errors.length} line${errors.length > 1 ? 's' : ''} skipped</summary>${errors.slice(0, 30).map((e) => `<div>${esc(e)}</div>`).join('')}</details>` : ''}
+       <button class="btn primary big" data-act="importGo">Import ${clean.length} days</button>`
+    : `<p class="warn sm">${esc(errors[0] || 'No rows found')}</p>`;
+}
+
+/* ---------- guide ---------- */
+function openGuide() {
+  const fem = P().sex === 'female';
+  openSheet(`${sheetHead('How it works')}
+    <div class="guide">
+      <h3>${I.scale} Weigh-ins</h3>
+      <p>Weigh yourself first thing in the morning, after the bathroom and before eating or drinking. Daily weight swings by 1–2 kg with water and food, so Kaeji uses your <b>weekly average</b>, not a single reading.</p>
+      <h3>${I.tape} Tape measurements</h3>
+      <ul>
+        <li><b>Neck:</b> just below the larynx (Adam’s apple), tape sloping slightly down to the front.</li>
+        <li><b>Waist:</b> ${fem ? 'at the narrowest point, usually just above the navel' : 'horizontally at the navel'}, relaxed, at the end of a normal breath out. Don’t suck in.</li>
+        ${fem ? '<li><b>Hip:</b> at the widest point of the buttocks.</li>' : ''}
+        <li>Tape snug on the skin without pressing in. Measure 2–3 times and use the average.</li>
+        <li>Same time of day each time, ideally the same morning as your weigh-in.</li>
+      </ul>
+      <h3>${I.flame} The maths</h3>
+      <p>US Navy method (Hodgdon & Beckett), metric:</p>
+      <code>${fem ? 'BF% = 495 / (1.29579 − 0.35004·log₁₀(waist + hip − neck) + 0.22100·log₁₀(height)) − 450' : 'BF% = 495 / (1.0324 − 0.19077·log₁₀(waist − neck) + 0.15456·log₁₀(height)) − 450'}</code>
+      <p>Fat mass = weight × BF% &nbsp;·&nbsp; Lean mass = weight − fat mass. The weight used is set in Settings; by default it’s the average of that week’s weigh-ins.</p>
+      <p>FFMI = lean mass ÷ height² (m). The “normalised” figure adjusts to a 1.8 m height so people of different heights can compare.</p>
+      <p class="muted sm">Tape methods are typically within about ±3–4% of lab methods for an individual. The trend over weeks matters more than any one reading.</p>
+    </div>`);
+}
+
+function openGoal() {
+  openSheet(`<form data-form="goal">${sheetHead('Body-fat goal')}
+    <label class="field"><span class="lab">Target body fat</span><div class="inp xl"><input name="g" inputmode="decimal" value="${P().goalBF ?? ''}" placeholder="${P().sex === 'female' ? '22' : '15'}" autofocus><span class="suf">%</span></div>
+    <span class="hint">Your goal weight is worked out from your current lean mass.</span></label>
+    <div class="row-btns">${P().goalBF ? '<button type="button" class="btn ghost" data-act="clearGoal">Remove goal</button>' : ''}<button class="btn primary big grow" type="submit">Save goal</button></div></form>`);
+}
+
+/* ============================== export ============================== */
+
+function download(name, text, type) {
+  const blob = new Blob([text], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function csvText() {
+  const r3 = (v) => (v == null ? '' : +v.toFixed(2));
+  const lines = ['date,weight_kg,neck_cm,waist_cm,hip_cm,height_cm,body_fat_pct,fat_mass_kg,lean_mass_kg,note'];
+  for (const d of D.days) lines.push([d.date, r3(d.w), r3(d.neck), r3(d.waist), r3(d.hip), state.entries[d.date].height ?? '', r3(d.bf), r3(d.fm), r3(d.lbm), d.note ? `"${d.note.replace(/"/g, "'")}"` : ''].join(','));
+  return lines.join('\n');
+}
+
+/* ============================== events ============================== */
+
+const actions = {
+  tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
+  log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
+  week: (b) => openWeek(b.dataset.date),
+  closeSheet: () => closeSheet(),
+  refresh: () => checkUpdate(true),
+  applyUpdate: () => location.reload(),
+  logShift: (b) => { const n = C.addDays(ui.logDate, +b.dataset.n); if (n <= C.todayKey()) openLog(n); },
+  weekShift: (b) => openWeek(C.addDays(ui.weekDate, +b.dataset.n)),
+  delEntry: () => { if (confirm(`Delete everything logged on ${C.fmtDate(ui.logDate, { year: true })}?`)) { deleteEntry(ui.logDate); closeSheet(); commit('Entry deleted'); } },
+  view: (b) => { state.ui.view = b.dataset.v; save(); render(); },
+  range: (b) => { state.ui.range = b.dataset.v; save(); render(); },
+  mode: (b) => { state.ui.mode = b.dataset.v; save(); render(); },
+  table: () => { state.ui.table = !state.ui.table; save(); render(); },
+  metric: (b) => { const k = b.dataset.k, m = state.ui.metrics; state.ui.metrics = m.includes(k) ? m.filter((x) => x !== k) : ORDER.filter((x) => x === k || m.includes(x)); save(); render(); },
+  preset: (b) => { state.ui.metrics = PRESETS[+b.dataset.i][1].filter((k) => metricKeys().includes(k)); save(); render(); },
+  trendOf: (b) => { const k = b.dataset.k; state.ui.metrics = k === 'w' ? ['w', 'fm', 'lbm'] : k === 'waist' ? ['waist', 'neck', 'hip'].filter((x) => metricKeys().includes(x)) : ['bf', 'fm', 'lbm']; state.ui.mode = 'values'; save(); ui.tab = 'trends'; render(); window.scrollTo(0, 0); },
+  hist: (b) => { const s = b.dataset.s; const sec = b.closest('.hweek'); const open = sec.classList.toggle('open'); if (open) { ui.histOpen.add(s); ui.histOpen.delete('_closed' + s); } else { ui.histOpen.delete(s); ui.histOpen.add('_closed' + s); } },
+  goal: () => openGoal(),
+  clearGoal: () => { P().goalBF = null; closeSheet(); commit('Goal removed'); },
+  guide: () => openGuide(),
+  import: () => openImport(),
+  importPreview: () => importPreview($('#impText').value),
+  importGo: () => {
+    const pv = ui.importPreview; if (!pv) return;
+    if (pv.json) {
+      if (!confirm('Replace all data on this device with this backup?')) return;
+      replaceAll(pv.json); closeSheet(); recompute(); render(); toast('Backup restored'); return;
+    }
+    for (const r of pv.rows) { const { date, ...rest } = r; setEntry(date, rest); }
+    closeSheet(); commit(`Imported ${pv.rows.length} days`);
+  },
+  exportCSV: () => download(`kaeji-${C.todayKey()}.csv`, csvText(), 'text/csv'),
+  exportJSON: () => download(`kaeji-backup-${C.todayKey()}.json`, JSON.stringify({ app: 'kaeji', v: 1, exported: new Date().toISOString(), profile: state.profile, entries: state.entries, ui: state.ui }, null, 1), 'application/json'),
+  erase: () => { if (confirm('Erase all Kaeji data on this device? This can’t be undone.') && confirm('Really erase everything?')) { eraseAll(); recompute(); ui.tab = 'home'; render(); toast('All data erased'); } },
+};
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.tagName === 'INPUT') return;
+  const fn = actions[b.dataset.act];
+  if (fn) { e.preventDefault(); fn(b); }
+});
+
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  const a = t.dataset.actChange;
+  if (a === 'logDate' && t.value) openLog(t.value > C.todayKey() ? C.todayKey() : t.value);
+  if (a === 'weekDate' && t.value) openWeek(t.value);
+  if (a === 'importFile' && t.files[0]) { t.files[0].text().then((txt) => { $('#impText').value = txt; importPreview(txt); }); }
+  if (t.dataset.set) {
+    const k = t.dataset.set, p = P();
+    let v = t.value;
+    if (k === 'height') { const n = parseNum(v); const cm = fromLen(n); if (!(cm >= LIMITS.height[0] && cm <= LIMITS.height[1])) { toast('That height looks off'); render(); return; } v = Math.round(cm * 10) / 10; }
+    else if (k === 'goalBF') { const n = parseNum(v); v = n && n > 2 && n < 60 ? n : null; }
+    else if (['weekStart', 'measureDay'].includes(k)) v = +v;
+    else if (k === 'name') v = v.trim().slice(0, 40);
+    p[k] = v;
+    commit('Saved');
+  }
+});
+
+document.addEventListener('input', (e) => { if (e.target.closest('form[data-form="log"]')) updatePreview(); });
+
+document.addEventListener('submit', (e) => {
+  const f = e.target;
+  e.preventDefault();
+  const kind = f.dataset.form;
+  if (kind === 'onboard') {
+    const fd = new FormData(f);
+    const p = P();
+    p.units = fd.get('units'); p.sex = fd.get('sex');
+    const h = fromLen(parseNum(fd.get('height')));
+    if (!(h >= LIMITS.height[0] && h <= LIMITS.height[1])) { toast(`Enter your height in ${lU()}`); p.sex = null; return; }
+    p.height = Math.round(h * 10) / 10;
+    p.weighFreq = fd.get('weighFreq'); p.measureFreq = fd.get('measureFreq');
+    p.measureDay = +fd.get('measureDay'); p.weekStart = +fd.get('weekStart');
+    if (p.sex === 'female' && state.ui.metrics.join() === 'bf,fm,lbm') state.ui.metrics = ['bf', 'fm', 'lbm'];
+    commit('You’re all set');
+  }
+  if (kind === 'log') {
+    const { r, errs } = readLogForm(f);
+    if (errs.length) { toast(errs[0]); return; }
+    const d = ui.logDate;
+    const had = !!state.entries[d];
+    setEntry(d, r);
+    closeSheet();
+    commit(state.entries[d] ? (had ? 'Updated' : 'Logged') : 'Entry cleared');
+  }
+  if (kind === 'week') {
+    const fd = new FormData(f);
+    let n = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = C.addDays(ui.weekDate, i);
+      const v = parseNum(fd.get(`w_${d}`));
+      if (v == null) continue;
+      const kg = fromMass(v);
+      if (Number.isNaN(v) || kg < LIMITS.w[0] || kg > LIMITS.w[1]) { toast(`Weight on ${C.fmtDate(d, { wd: true })} looks off`); return; }
+      setEntry(d, { w: Math.round(kg * 1000) / 1000 }); n++;
+    }
+    const md = fd.get('md');
+    const meas = {};
+    for (const k of ['neck', 'waist', 'hip']) {
+      if (!f[k]) continue;
+      const v = parseNum(fd.get(k));
+      if (v == null) continue;
+      const cm = fromLen(v);
+      if (Number.isNaN(v) || cm < LIMITS[k][0] || cm > LIMITS[k][1]) { toast(`${M[k].label} looks off`); return; }
+      meas[k] = Math.round(cm * 1000) / 1000;
+    }
+    if (Object.keys(meas).length && md) {
+      // move measurements to the chosen day if they were on another day this week
+      for (let i = 0; i < 7; i++) { const d = C.addDays(ui.weekDate, i); if (d !== md && state.entries[d]?.neck != null) setEntry(d, { neck: null, waist: null, hip: null }); }
+      setEntry(md, meas);
+    }
+    closeSheet();
+    commit(`Week saved${n ? ` · ${n} weigh-ins` : ''}`);
+  }
+  if (kind === 'goal') {
+    const v = parseNum(new FormData(f).get('g'));
+    if (!(v > 2 && v < 60)) { toast('Enter a goal between 3 and 59%'); return; }
+    P().goalBF = v; closeSheet(); commit('Goal saved');
+  }
+});
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet !== undefined && $('#sheets').classList.contains('on')) closeSheet(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { recompute(); if (!$('#sheets').classList.contains('on')) render(); checkUpdate(false); } });
+
+// Units toggle in onboarding updates the height suffix live.
+document.addEventListener('change', (e) => {
+  if (e.target.name === 'units' && e.target.closest('form[data-form="onboard"]')) {
+    P().units = e.target.value;
+    document.querySelectorAll('[data-unit="len"]').forEach((s) => { s.textContent = lU(); });
+  }
+});
+
+render();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('/sw.js');
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    if (manualUpdate || !$('#sheets').classList.contains('on')) location.reload();
+    else { updateReady = true; render(); }
+  });
+}

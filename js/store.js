@@ -1,0 +1,65 @@
+// Kaeji · storage. Everything lives in this browser's localStorage. Nothing is sent anywhere.
+
+const KEY = 'kaeji:v1';
+
+export const DEFAULT_PROFILE = {
+  name: '',
+  sex: null,              // 'male' | 'female'; null until onboarding is finished
+  height: null,           // cm
+  units: 'metric',        // 'metric' | 'imperial'
+  weekStart: 1,           // 0 Sun … 6 Sat
+  weighFreq: 'daily',     // 'daily' | 'weekly'
+  measureFreq: 'weekly',  // 'weekly' | 'daily'
+  measureDay: 0,          // when measureFreq is weekly
+  weightBasis: 'week',    // weight used for fat/lean mass: 'week' average | 'trail7' | 'day'
+  formula: 'metric',      // US Navy, metric (Hodgdon-Beckett) or imperial (DoD) form
+  goalBF: null,
+};
+
+const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false };
+
+function fresh() {
+  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, ui: { ...DEFAULT_UI } };
+}
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.entries) return { ...fresh(), ...s, profile: { ...DEFAULT_PROFILE, ...s.profile }, ui: { ...DEFAULT_UI, ...s.ui } };
+  } catch { /* start fresh */ }
+  return fresh();
+}
+
+export const state = load();
+
+export function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; }
+}
+
+export function replaceAll(next) {
+  const f = fresh();
+  state.profile = { ...f.profile, ...(next.profile || {}) };
+  state.entries = next.entries || {};
+  state.ui = { ...f.ui, ...(next.ui || {}) };
+  save();
+}
+
+export function eraseAll() {
+  localStorage.removeItem(KEY);
+  replaceAll(fresh());
+}
+
+/* Merge one day's values. A null field clears it; an undefined one is left alone. */
+export function setEntry(date, patch) {
+  const cur = { ...(state.entries[date] || {}) };
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) continue;
+    if (v === null || v === '') delete cur[k]; else cur[k] = v;
+  }
+  if (Object.keys(cur).length) state.entries[date] = cur; else delete state.entries[date];
+}
+
+export function deleteEntry(date) { delete state.entries[date]; }
+
+// Ask the browser not to evict our data under storage pressure.
+navigator.storage?.persist?.().catch(() => {});
