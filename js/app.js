@@ -217,7 +217,7 @@ function heroHTML(cur, prev, first) {
       <div><span class="eyebrow">Body fat</span>
         <div class="big">${nd(cur.bf)}<small>%</small></div>
         <div class="chips">${prev ? `${delta('bf', cur.bf - prev.bf, { sign: true })}<span class="muted sm">vs prev week</span>` : ''}</div>
-        ${first && first !== cur ? `<div class="chips">${delta('bf', cur.bf - first.bf, { sign: true })}<span class="muted sm">since ${C.fmtDate(first.end)}</span></div>` : ''}
+        ${first && first !== cur ? `<div class="chips">${delta('bf', cur.bf - first.bf, { sign: true })}<span class="muted sm">since week of ${C.fmtDate(first.start)}</span></div>` : ''}
       </div>
       <div class="hero-r"><button class="pill" data-act="bfScale">${esc(C.categoryOf(p.sex, cur.bf))}</button><span class="muted sm">Week ending ${C.fmtDate(cur.end)}</span></div>
     </div>
@@ -298,7 +298,7 @@ function progressHTML(cur, first) {
   const ffmiN = ffmi != null ? ffmi + 6.1 * (1.8 - hM) : null;
   const row = (k, d, extra = '') => `<div class="prow"><span><i style="background:${M[k].color}"></i>${M[k].label}</span><span class="pv">${fmtK(k, first[k])} → <b>${fmtK(k, cur[k])}</b></span>${delta(k, d, { sign: true })}${extra}</div>`;
   return `<section class="card">
-    <div class="card-h"><h2>Progress</h2><span class="muted sm">${weeks} week${weeks > 1 ? 's' : ''} since ${C.fmtDate(first.end)}</span></div>
+    <div class="card-h"><h2>Progress</h2><span class="muted sm">${weeks} week${weeks > 1 ? 's' : ''} since week of ${C.fmtDate(first.start)}</span></div>
     ${insight ? `<p class="insight">${I.bolt}<span>${insight}</span></p>` : ''}
     <div class="plist">${row('bf', cur.bf - first.bf)}${row('w', dW)}${row('fm', dF)}${row('lbm', dL)}${row('waist', cur.waist - first.waist)}</div>
     <div class="stats3">
@@ -425,7 +425,7 @@ const sgn = (v, d = 1) => `${v > 0 ? '+' : ''}${n1(v, d)}`;
       const endLabel = s.k === 'bf' ? (q) => [`Body fat ${sgn(q.chg, 0)}%`, `${sgn(q.pts, dp())} pts`] : null;
       return { key: s.k, label: M[s.k].label, short: M[s.k].short, color: M[s.k].color, dash: M[s.k].dash, pts: b ? s.pts.map(ch) : [], dots: b ? s.dots.map(ch) : [], tip: tipFor(s.k), endLabel };
     });
-    panels = [{ title: 'Relative change', sub: Number.isFinite(base) ? `since ${C.fmtDate(C.toKey(new Date(base)))}` : '', zero: true, height: 300, fmt: (v) => `${v > 0 ? '+' : ''}${n1(v)}%`, series: sr }];
+    panels = [{ title: 'Relative change', sub: Number.isFinite(base) ? (u.view === 'weekly' ? `since week of ${C.fmtDate(C.toKey(new Date(base - 6 * C.DAY)))}` : `since ${C.fmtDate(C.toKey(new Date(base)))}`) : '', zero: true, height: 300, fmt: (v) => `${v > 0 ? '+' : ''}${n1(v)}%`, series: sr }];
   } else {
     const groups = [['pct', 'Body fat', '%'], ['mass', 'Mass', mU()], ['len', 'Tape', lU()]];
     const used = groups.filter(([g]) => series.some((s) => M[s.k].group === g));
