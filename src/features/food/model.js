@@ -98,8 +98,17 @@ export const ACTIVITY = [
   [1.725, 'Very active', 'Hard training 6–7 days a week, or a physical job'],
   [1.9, 'Extra active', 'Physical job plus hard training'],
 ];
-export const RATES = [[-1, 'Lose 1 kg/week'], [-0.75, 'Lose 0.75 kg/week'], [-0.5, 'Lose 0.5 kg/week'], [-0.25, 'Lose 0.25 kg/week'], [0, 'Maintain'], [0.25, 'Gain 0.25 kg/week']];
-export const KCAL_PER_KG = 7700;
+export const KCAL_PER_KG = 7700, KCAL_PER_LB = 3500;
+// Weekly goals, stored as kg/week. Pound goals are stored so lb × 3,500 kcal matches kg × 7,700 exactly.
+const KG = [-1, -0.75, -0.5, -0.25, 0, 0.25], LB = [-2, -1.5, -1, -0.5, 0, 0.5];
+export const lbToRate = (lb) => (lb * KCAL_PER_LB) / KCAL_PER_KG;
+export const rateToLb = (rate) => Math.round(((rate * KCAL_PER_KG) / KCAL_PER_LB) * 100) / 100;
+const fmt = (v, u) => (v === 0 ? 'Maintain' : `${v < 0 ? 'Lose' : 'Gain'} ${Math.abs(v)} ${u}/week`);
+export const rates = (imperial) => (imperial ? LB.map((v) => [lbToRate(v), fmt(v, 'lb')]) : KG.map((v) => [v, fmt(v, 'kg')]));
+// The option closest to a stored rate (after switching units the exact value may not be in the list).
+export const nearestRate = (list, rate) => list.reduce((b, o) => (Math.abs(o[0] - (rate ?? 0)) < Math.abs(b[0] - (rate ?? 0)) ? o : b), list[0])[0];
+// "0.5 kg" or "1 lb" for a stored rate.
+export const rateText = (rate, imperial) => (imperial ? `${Math.abs(rateToLb(rate))} lb` : `${Math.abs(rate)} kg`);
 
 export const bmrMifflin = (sex, kg, cm, age) => 10 * kg + 6.25 * cm - 5 * age + (sex === 'female' ? -161 : 5);
 export const bmrKatch = (lbm) => 370 + 21.6 * lbm;

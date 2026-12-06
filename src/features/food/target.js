@@ -6,7 +6,7 @@ import * as F from './model.js';
 import { wo } from '../../app/metrics.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, D, P, esc, measured, ui } from '../../app/state.js';
-import { LIMITS, fromLen, fromMass, imp, lU, mU, n1, nd, parseNum, toMass } from '../../app/units.js';
+import { LIMITS, fromLen, fromMass, heightText, imp, lU, mU, n1, nd, parseNum, toMass } from '../../app/units.js';
 import { kc } from './food.js';
 
 /* ---------- daily calorie target ---------- */
@@ -19,7 +19,8 @@ export function openTarget(mode) {
   const p = P(), w = latestW(), lbm = latestLBM(), m = ui.targetMode;
   const radio = (name, v, cur, label, sub = '') => `<label class="opt"><input type="radio" name="${name}" value="${v}" ${String(v) === String(cur) ? 'checked' : ''}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`;
   const tabs = `<div class="seg sm t-modes">${[['calc', 'Work it out'], ['ai', 'Ask my AI'], ['manual', 'Type it in']].map(([v, l]) => `<button type="button" class="chip ${m === v ? 'on' : ''}" data-act="targetMode" data-v="${v}">${l}</button>`).join('')}</div>`;
-  const rateSel = `<label class="field"><span class="lab">Goal</span><select name="rate">${F.RATES.map(([v, l]) => `<option value="${v}" ${v === p.rate ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('')}</select></label>`;
+  const opts = F.rates(imp()), cur = F.nearestRate(opts, p.rate);
+  const rateSel = `<label class="field"><span class="lab">Goal</span><select name="rate">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('')}</select></label>`;
   const stats = `<div class="grid2">
       ${!p.sex ? `<label class="field"><span class="lab">Sex</span><select name="sex"><option value="male">Male</option><option value="female">Female</option></select></label>` : ''}
       <label class="field"><span class="lab">Age</span><div class="inp"><input name="age" inputmode="numeric" value="${p.age ?? ''}" placeholder="30"><span class="suf">yrs</span></div></label>
@@ -84,12 +85,12 @@ export function targetPromptText() {
   const wv = parseNum(fd.get('w')), cm = p.height || fromLen(parseNum(fd.get('h')));
   const bf = wo() ? null : measured().at(-1)?.bf;
   const rate = +fd.get('rate'), ex = String(fd.get('ex') || '').trim();
-  const goal = rate < 0 ? `lose about ${Math.abs(rate)} kg a week` : rate > 0 ? `gain about ${rate} kg a week` : 'maintain my weight';
+  const goal = rate < 0 ? `lose about ${F.rateText(rate, imp())} a week` : rate > 0 ? `gain about ${F.rateText(rate, imp())} a week` : 'maintain my weight';
   return `Calculate my daily calorie and protein targets. Don't use a generic "moderately/very active" multiplier: work out my sedentary baseline first, then add the net calories from my actual weekly workouts, so activity isn't counted twice.
 
 Me:
 - Sex / age: ${sex === 'female' ? 'Female' : 'Male'}, ${age}
-- Height / current weight: ${cm ? `${Math.round(cm)} cm` : '[height]'}, ${Number.isFinite(wv) ? `${n1(fromMass(wv))} kg` : '[weight]'}
+- Height / current weight: ${cm ? heightText(cm) : '[height]'}, ${Number.isFinite(wv) ? `${n1(wv)} ${mU()}` : '[weight]'}
 - Body fat: ${bf != null ? `about ${n1(bf)}% (US Navy tape method)` : 'unknown'}
 
 Daily life (not exercise):
@@ -152,7 +153,7 @@ export function drawTarget() {
     <div class="t-row"><span>Resting burn (BMR)<small>${r.method === 'katch' ? 'Katch-McArdle' : 'Mifflin-St Jeor'}</small></span><b>${kc(r.bmr)}</b></div>
     <div class="t-row"><span>× ${r.act} activity<small>${F.ACTIVITY.find((a) => a[0] === r.act)?.[1] || ''}</small></span><b>${kc(r.tdee)}</b></div>
     <div class="t-row"><span>Maintenance<small>Eat this to stay the same weight</small></span><b>${kc(r.tdee)}</b></div>
-    ${r.rate ? `<div class="t-row"><span>${r.rate < 0 ? 'Deficit' : 'Surplus'}<small>${Math.abs(r.rate)} kg/week × 7,700 kcal ÷ 7</small></span><b>${r.delta > 0 ? '+' : '−'}${kc(Math.abs(r.delta))}</b></div>` : ''}
+    ${r.rate ? `<div class="t-row"><span>${r.rate < 0 ? 'Deficit' : 'Surplus'}<small>${F.rateText(r.rate, imp())}/week × ${imp() ? '3,500' : '7,700'} kcal ÷ 7</small></span><b>${r.delta > 0 ? '+' : '−'}${kc(Math.abs(r.delta))}</b></div>` : ''}
     <div class="t-res"><span class="eyebrow">Your daily target</span><b>${kc(r.kcal)} <small>kcal</small></b></div>
     ${low ? `<p class="muted sm t-low">This is below your resting burn, which is common with a desk job. If it feels hard to stick to, try a slower rate.</p>` : ''}
     <button type="button" class="btn primary big" data-act="targetUse">Use ${kc(r.kcal)} kcal a day</button>
@@ -162,6 +163,6 @@ export function drawTarget() {
     ${obs.ok
       ? `<p>Over the last 3 weeks you ate about <b>${kc(obs.intake)} kcal</b> a day and your weight trend moved <b>${obs.perWeek > 0 ? '+' : ''}${nd(toMass(obs.perWeek), 2)} ${mU()}/week</b>. That puts your real maintenance near <b>${kc(obs.tdee)} kcal</b>${Math.abs(obs.tdee - r.tdee) > 150 ? `, ${obs.tdee > r.tdee ? 'higher' : 'lower'} than the formula. Trust your real number, or adjust your activity level.` : ', close to the formula.'}</p>`
       : `<p>Formulas are a starting point: activity level is the biggest guess. Log food on 10 of the next 21 days with your daily weigh-ins, and kaeji will show your <b>real</b> maintenance from what the scale does. <span class="muted">(${obs.logged}/10 days so far)</span></p>`}
-    <p class="muted sm">Uses about 7,700 kcal per kg of body weight. Real loss is often a bit slower than this rule predicts as your body adapts, which is why the reality check matters.</p>
+    <p class="muted sm">Uses about ${imp() ? '3,500 kcal per lb' : '7,700 kcal per kg'} of body weight. Real loss is often a bit slower than this rule predicts as your body adapts, which is why the reality check matters.</p>
   </div>`;
 }

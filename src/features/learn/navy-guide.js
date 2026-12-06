@@ -101,7 +101,7 @@ export function openGuide() {
     <section class="ln-sec">
       <span class="eyebrow">05 · The maths</span>
       <h3>Where it comes from</h3>
-      <p>Developed by Hodgdon and Beckett at the US Naval Health Research Center in the 1980s, and used by the US military for body-composition standards. Kaeji uses the metric form${p.formula === 'imperial' ? ' by default (you’ve chosen the imperial form in Settings)' : ''}:</p>
+      <p>Developed by Hodgdon and Beckett at the US Naval Health Research Center in the 1980s, and used by the US military for body-composition standards. Kaeji uses the metric form${p.formula === 'imperial' ? ' by default (you’ve chosen the imperial form in Settings)' : ''}, with measurements in cm${p.units === 'imperial' ? ' (kaeji converts your inches for you)' : ''}:</p>
       <p class="ln-f">Men</p><code>BF% = 495 / (1.0324 − 0.19077·log₁₀(waist − neck) + 0.15456·log₁₀(height)) − 450</code>
       <p class="ln-f">Women</p><code>BF% = 495 / (1.29579 − 0.35004·log₁₀(waist + hip − neck) + 0.22100·log₁₀(height)) − 450</code>
       <p>Fat mass = weight × BF% · Lean mass = weight − fat mass.</p>
