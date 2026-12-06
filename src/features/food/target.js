@@ -41,7 +41,7 @@ export function openTarget(mode) {
     body = `<p class="muted sm t-lead">Your AI can work out a sedentary baseline and add your actual workouts on top, so activity isn’t counted twice. Fill in what you do, and kaeji writes the prompt.</p>
     ${stats}
     <label class="field"><span class="lab">Steps a day outside workouts</span><select name="steps">${['under 5,000', '5,000–7,500', '7,500–10,000', 'over 10,000'].map((v) => `<option ${v === (p.tSteps || '5,000–7,500') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-    <label class="field"><span class="lab">Your weekly exercise</span><textarea name="ex" rows="3" placeholder="e.g. 3 runs, about 25 km in total (mostly easy, one speed session). 2 gym sessions of full-body strength, ~60 min each.">${esc(p.tEx || '')}</textarea></label>
+    <label class="field"><span class="lab">Your weekly exercise</span><textarea name="ex" rows="3" placeholder="e.g. 3 runs a week, 2 gym sessions of about an hour, lots of walking.">${esc(p.tEx || '')}</textarea></label>
     ${rateSel}
     <div class="seg sm ai-pick">${F.AIS.map((a) => `<button type="button" class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPickT" data-v="${a.id}">${a.chip || a.name}</button>`).join('')}</div>
     ${ai.url ? `<a class="btn primary big" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy prompt &amp; open ${ai.name}</a>` : `<button type="button" class="btn primary big" data-act="targetAsk">${I.copy} Copy prompt</button>`}
@@ -53,7 +53,7 @@ export function openTarget(mode) {
   }
   if (m === 'manual') body = `<p class="muted sm t-lead">Already know your number, from a coach, a dietitian or your own maths? Put it in here.</p>
     <div class="grid2">
-      <label class="field"><span class="lab">Calories a day</span><div class="inp"><input name="kcal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="1900" autofocus><span class="suf">kcal</span></div></label>
+      <label class="field"><span class="lab">Calories a day</span><div class="inp"><input name="kcal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="2000" autofocus><span class="suf">kcal</span></div></label>
       <label class="field"><span class="lab">Protein (optional)</span><div class="inp"><input name="prot" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="150"><span class="suf">g</span></div></label>
     </div>
     <button type="button" class="btn primary big" data-act="targetManual">Save target</button>
@@ -96,7 +96,7 @@ Daily life (not exercise):
 - Mostly ${p.act > 1.3 ? 'on my feet' : 'sitting / desk-based'}, about ${fd.get('steps') || '[steps]'} steps a day outside workouts.
 
 Weekly exercise:
-- ${ex || '[e.g. 3 runs, 25 km in total; 2 gym sessions of strength training, 60 min each]'}
+- ${ex || '[e.g. 3 runs a week, 2 gym sessions of about an hour]'}
 
 Goal: ${goal}, keeping as much muscle as possible${/run|cycl|swim/i.test(ex) ? ' and recovering well for my training' : ''}.
 
@@ -108,7 +108,7 @@ Please give me:
 
 Finish with a code block (so I can tap its copy button) containing exactly this one line, with your numbers:
 \`\`\`
-KAEJI {"kcal":1900,"protein":150}
+KAEJI {"kcal":2000,"protein":150}
 \`\`\``;
 }
 
