@@ -50,7 +50,7 @@ export function macroBars(t, compact = false) {
 }
 
 export function foodTodayHTML() {
-  const d = C.todayKey(), items = dayFood(d), t = F.totals(items), g = dayGoal(d);
+  const d = C.todayKey(), items = dayFood(d), t = F.totals(items), g = dayGoal();
   if (!items.length) return `<button class="ln-card food-cta" data-act="foodAI">
     <span class="fc-ic">${I.camera}</span>
     <span class="ln-card-t"><span class="eyebrow">Food${g ? ` · ${kc(g)} kcal today` : ''}</span><b>Log with your own AI</b><small>Snap a photo, your AI reads it, kaeji counts it</small></span>${I.chev}</button>`;
@@ -95,8 +95,8 @@ export function foodHTML() {
     </section>
     <section class="card">
       <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change target</button>` : ''}</div>
-      <div class="ft-row">${kcalRing(t.kcal, dayGoal(d))}${macroBars(t)}</div>
-      ${budgetLine(t.kcal, dayGoal(d))}
+      <div class="ft-row">${kcalRing(t.kcal, dayGoal())}${macroBars(t)}</div>
+      ${budgetLine(t.kcal, dayGoal())}
       ${weekLine(d)}
     </section>
     <section class="card logged">
@@ -130,8 +130,8 @@ export function openFoodInfo() {
       <p>It counts your <b>whole day</b>, not just workouts. Most people overestimate it, so if you sit most of the day, start at Sedentary even if you train. Or use <b>Ask my AI</b>, which adds your actual workouts on top of a sedentary baseline.</p>`)}
     ${sec('03', 'Deficit', 'Turning a weekly goal into a daily number', `<p>About <b>7,700 kcal</b> of deficit ≈ 1 kg of body weight. Losing 0.5 kg a week ≈ 0.5 × 7,700 ÷ 7 ≈ <b>550 kcal a day</b> below maintenance.</p>
       <p class="muted sm">Real loss is often a little slower than this rule predicts, because the body adapts as you lose.</p>`)}
-    ${sec('04', 'Weekly budget', 'It’s not a daily game', `<p>Your week’s budget is your daily target × 7. Every day you log is saved. Eat over one day and kaeji lowers what’s left for the rest of the week; eat under and you get it back.</p>
-      <p>Days you didn’t log are counted at your target, so a gap doesn’t hand you free calories.</p>`)}
+    ${sec('04', 'Weekly budget', 'It’s not a daily game', `<p>Your daily target stays the same every day. Your week’s budget is that target × 7, and the This week card shows how you’re tracking against it.</p>
+      <p>Eat under on one day and kaeji shows it as a bonus you can use later in the week if you want. Eat over and it tells you, so you can even it out. Days you didn’t log are left out.</p>`)}
     ${sec('05', 'Reality check', 'Trust the scale over the formula', `<p>After about 3 weeks of logging food and weighing in, kaeji compares what you ate with what your weight trend actually did, and shows your real maintenance in the target panel. If it differs from the formula, trust the real number.</p>
       <p class="muted sm">Logged calories are estimates too, especially from photos. Look at weekly trends, not single days.</p>`)}
     <div class="ln-cta"><button class="btn primary big" data-act="target">${I.target} ${p.kcalGoal ? 'Change my target' : 'Set my target'}</button></div>
