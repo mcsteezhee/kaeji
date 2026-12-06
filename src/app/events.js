@@ -22,13 +22,16 @@ import { dataSpan, rangeStart } from '../features/trends/trends.js';
 /* ============================== events ============================== */
 
 // Opens the food-logging sheet on the tab used last (AI by default).
+// Opening from the top card or the + button leaves the meal to a guess by time of day (and a picker); a meal's own + locks it.
+const freeMeal = () => { ui.mealLocked = false; ui.draftMeal = F.mealFor(); };
 const openFoodLog = () => (state.ui.foodMode === 'manual' ? openFoodItem(foodDay(), null, ui.draftMeal) : openFoodAI());
 
 export const actions = {
   tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
-  foodAI: () => openFoodAI(),
-  foodLog: () => openFoodLog(), // the + button: whichever tab was used last
+  foodAI: () => { freeMeal(); openFoodAI(); },
+  foodLog: () => { freeMeal(); openFoodLog(); },
+  mealAdd: (b) => { ui.draftMeal = b.dataset.meal; ui.mealLocked = true; if (b.dataset.date) ui.foodDate = b.dataset.date === C.todayKey() ? null : b.dataset.date; openFoodLog(); }, // the + button: whichever tab was used last
   foodMode: (b) => { state.ui.foodMode = b.dataset.v; save(); openFoodLog(); },
   target: () => openTarget(),
   foodInfo: () => openFoodInfo(),
@@ -68,7 +71,7 @@ export const actions = {
     if (!p.height) p.height = r.cm;
     closeSheet(); commit(`Daily target set to ${kc(r.kcal)} kcal`);
   },
-  foodAdd: (b) => openFoodItem(b.dataset.date || foodDay(), null, b.dataset.meal),
+  foodAdd: (b) => { freeMeal(); openFoodItem(b.dataset.date || foodDay(), null, ui.draftMeal); },
   foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
   foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
   foodToday: () => { ui.foodDate = null; render(); },

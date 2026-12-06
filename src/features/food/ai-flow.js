@@ -5,7 +5,7 @@ import * as F from './model.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, P, esc, ui } from '../../app/state.js';
 import { parseNum } from '../../app/units.js';
-import { MAC, foodDay, foodSub, foodTabs, kc, macColor } from './food.js';
+import { MAC, foodDay, foodTabs, logSub, kc, macColor } from './food.js';
 
 /* ---------- the AI flow: pick → copy & open → paste → check → save ---------- */
 export function openFoodAI() {
@@ -13,7 +13,7 @@ export function openFoodAI() {
   const p = P(), ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
   const back = !!state.ui.aiPendingAt;
   if (!ui.draftMeal) ui.draftMeal = F.mealFor();
-  openSheet(`${sheetHead('Log food', foodSub(foodDay()))}${foodTabs('ai')}
+  openSheet(`${sheetHead('Log food', logSub(foodDay()))}${foodTabs('ai')}
     <ol class="ai-steps">
       <li class="${back ? 'done' : ''}">
         <div class="as-h"><b>Pick your AI</b></div>
@@ -55,7 +55,7 @@ export function drawDraft() {
   out.innerHTML = `<div class="draft">
     <div class="d-tot"><span class="eyebrow">Check it, then save</span><b>${kc(t.kcal)} <small>kcal</small></b>
       <span class="d-mac">${MAC.map(([k, l]) => `<span><i style="background:${macColor(k)}"></i>${l} ${Math.round(t[k])} g</span>`).join('')}</span></div>
-    <div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="draftMeal" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>
+    ${ui.mealLocked ? '' : `<div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="draftMeal" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>`}
     <div class="fd-rows">
       ${ui.draft.map((x, i) => `<div class="fd-item">
         <div class="fd-top"><input data-i="${i}" data-k="name" value="${esc(x.name)}" aria-label="Food"><button class="fd-x" data-act="draftDel" data-i="${i}" aria-label="Remove">${I.x}</button></div>${x.note ? `<p class="muted sm fd-note">${esc(x.note)}</p>` : ''}
