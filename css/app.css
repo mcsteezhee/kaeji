@@ -590,13 +590,14 @@ textarea { font-family: var(--mono); font-size: 12px; resize: vertical; }
     repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 40px) 0 100% / 100% 9px no-repeat,
     repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 8px) 0 100% / 100% 4px no-repeat; }
 .ln-x { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; background: rgba(10, 10, 10, .1); border-color: transparent; color: var(--ink); z-index: 1; }
-.ln-hero-g { display: grid; grid-template-columns: 1fr 136px; gap: 8px; align-items: end; }
+.ln-hero-g { display: grid; grid-template-columns: 1fr 148px; gap: 8px; align-items: end; }
 .ln-hero .eyebrow { color: rgba(10, 10, 10, .7); font-weight: 600; }
 .ln-hero h2 { font-size: 36px; line-height: .98; letter-spacing: -.045em; margin: 10px 0 14px; padding-right: 30px; }
 .ln-hero p { margin: 0 0 9px; font-size: 15px; line-height: 1.35; color: rgba(10, 10, 10, .82); }
 .ln-note { font-size: 12.5px !important; margin: 6px 0 4px !important; color: rgba(10, 10, 10, .7) !important; }
 .nf { width: 100%; height: auto; overflow: visible; }
 .nf-b { fill: var(--ink); }
+.nf-l { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
 .nf-cut { stroke: var(--volt); stroke-width: 6; }
 .nf-dash { stroke-dasharray: 9 4; stroke-linecap: round; opacity: .55; }
 .nf-dash.on { opacity: 1; }
@@ -775,3 +776,16 @@ a.btn { text-decoration: none; }
 .st-ic .ic { width: 24px; height: 24px; }
 .set-target > .ic { color: var(--mu); }
 .ft-set { margin-top: 12px; }
+
+.t-modes { display: flex; margin: 10px 0 4px; }
+.t-modes .chip { flex: 1; }
+.t-lead { margin: 0; }
+#tReply { font-size: 13px; }
+.f-info h2 { font-size: 20px; letter-spacing: -.035em; margin: 6px 0 10px; }
+.fi-steps { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+.fi-steps b { font-size: 14.5px; }
+.fi-steps p { margin: 3px 0 0; font-size: 13.5px; color: var(--tx2); }
+.fi-steps p b { font-size: inherit; color: var(--tx); }
+.f-info > .muted.sm { margin: 0 0 10px; }
+
+form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }

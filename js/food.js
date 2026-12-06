@@ -108,3 +108,16 @@ export function observed(foodByDay, trendPoints, days = 21, today) {
   const perDay = slope * 864e5;
   return { ok: true, logged: logged.length, intake, perWeek: perDay * 7, tdee: intake - perDay * KCAL_PER_KG };
 }
+
+// Reads the KAEJI {"kcal":…, "protein":…} line from the AI's target reply.
+export function parseTarget(text) {
+  const t = String(text || '').replace(/[\u201C\u201D]/g, '"');
+  const k = t.search(/KAEJI\s*[:=]?\s*\{/i);
+  const starts = k >= 0 ? [t.indexOf('{', k)] : [];
+  for (let i = t.indexOf('{"kcal"'); i >= 0; i = t.indexOf('{"kcal"', i + 1)) starts.push(i);
+  for (const s of starts) {
+    const o = balanced(t, s); if (!o) continue;
+    try { const j = JSON.parse(o); const kcal = num(j.kcal ?? j.calories); if (kcal >= 800 && kcal <= 6000) return { kcal, protein: num(j.protein ?? j.p) }; } catch { /* next */ }
+  }
+  return null;
+}

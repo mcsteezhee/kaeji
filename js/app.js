@@ -5,7 +5,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.12.2-preview';
+const APP_VERSION = '1.12.4-preview';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -739,7 +739,6 @@ function foodTodayHTML() {
   return `<section class="card food-today" data-act="tab" data-tab="food">
     <div class="card-h"><h2>Food today</h2><span class="muted sm">${g ? `${kc(t.kcal)} / ${kc(g)} kcal` : `${items.length} item${items.length > 1 ? 's' : ''}`}</span></div>
     <div class="ft-row">${kcalRing(t.kcal, g, 76)}${macroBars(t, true)}</div>
-    ${g ? '' : `<button class="link ft-set" data-act="target">${I.target} Set a daily calorie target</button>`}
     <button class="btn ft-add" data-act="foodAI">${I.camera} Log food</button></section>`;
 }
 
@@ -759,7 +758,7 @@ function foodHTML() {
     </div>
     ${!p.kcalGoal ? `<button class="set-target" data-act="target">
       <span class="st-ic">${I.target}</span>
-      <span class="ln-card-t"><span class="eyebrow">Step 1 · 30 seconds</span><b>Set your daily calorie target</b><small>Kaeji works it out from your weight, height, age and activity, then counts down as you eat.</small></span>${I.chev}</button>` : ''}
+      <span class="ln-card-t"><b>Set your daily calorie target</b><small>Work it out here, ask your own AI, or type in your number. Kaeji then counts down as you eat.</small></span>${I.chev}</button>` : ''}
     <section class="ai-card">
       <span class="eyebrow">Photo → your AI → kaeji</span>
       <h2>Snap it with your AI</h2>
@@ -768,7 +767,7 @@ function foodHTML() {
       <button class="ai-man" data-act="foodAdd" data-date="${d}">or add it manually</button>
     </section>
     <section class="card">
-      <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2><button class="link" data-act="target">${p.kcalGoal ? 'Change target' : 'Set a calorie target'}</button></div>
+      <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change target</button>` : ''}</div>
       <div class="ft-row">${kcalRing(t.kcal, p.kcalGoal)}${macroBars(t)}</div>
       ${budgetLine(t.kcal, p.kcalGoal)}
     </section>
@@ -776,7 +775,24 @@ function foodHTML() {
       <div class="card-h"><h2>Logged</h2><span class="muted sm">${items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span></div>
       ${groups || `<p class="muted sm">Nothing logged ${d === today ? 'yet today' : 'on this day'}. Tap <b>+</b> to snap a meal.</p>`}
       <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap any item to adjust it.</p>
-    </section>`;
+    </section>
+    ${foodInfoHTML()}`;
+}
+
+function foodInfoHTML() {
+  return `<section class="card f-info">
+    <span class="eyebrow">How the numbers work</span>
+    <h2>Where your calorie target comes from</h2>
+    <div class="fi-steps">
+      <div><b>1 · Resting burn (BMR)</b><p>What your body burns at complete rest. Kaeji uses the <b>Mifflin-St Jeor</b> formula (weight, height, age, sex), generally the most accurate of the standard ones. If you track body fat, it can use <b>Katch-McArdle</b> instead, which works from your lean mass: 370 + 21.6 × lean kg.</p></div>
+      <div><b>2 · Daily burn (maintenance)</b><p>BMR × an activity factor, from 1.2 (desk job) to 1.9 (physical job plus hard training). This is the biggest guess in the whole sum, which is why it pays to be honest: count your whole day, not just workouts.</p></div>
+      <div><b>3 · Your target</b><p>Maintenance minus a deficit. About 7,700 kcal of deficit ≈ 1 kg of body weight, so losing 0.5 kg a week ≈ 550 kcal a day below maintenance.</p></div>
+      <div><b>4 · The countdown</b><p>Target − what you’ve logged today = what’s left. It resets at midnight.</p></div>
+      <div><b>5 · The reality check</b><p>Formulas are a starting point. After about 3 weeks of logging food and weighing in, kaeji compares what you ate with what your weight trend actually did, and shows your real maintenance. If it differs, trust the real number.</p></div>
+    </div>
+    <p class="muted sm">Real weight loss is often a little slower than the 7,700 kcal rule predicts, because the body adapts as you lose. Logged calories are estimates too, especially from photos. Look at the weekly trend, not single days.</p>
+    <button class="link" data-act="target">${I.target} ${P().kcalGoal ? 'Change your target' : 'Set your target'}</button>
+  </section>`;
 }
 
 /* ---------- the AI flow: pick → copy & open → paste → check → save ---------- */
@@ -850,28 +866,115 @@ function syncDraft() {
 const latestW = () => D.weeks.filter((w) => w.w != null).at(-1)?.w ?? null;
 const latestLBM = () => (wo() ? null : measured().at(-1)?.lbm ?? null);
 
-function openTarget() {
+function openTarget(mode) {
   ui.sheet = 'target';
-  const p = P(), w = latestW(), lbm = latestLBM();
+  ui.targetMode = mode || ui.targetMode || 'calc';
+  const p = P(), w = latestW(), lbm = latestLBM(), m = ui.targetMode;
   const radio = (name, v, cur, label, sub = '') => `<label class="opt"><input type="radio" name="${name}" value="${v}" ${String(v) === String(cur) ? 'checked' : ''}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`;
-  openSheet(`<form data-form="target" autocomplete="off">
-    ${sheetHead('Daily calorie target', 'An estimate to start from. Kaeji checks it against your scale later.')}
-    <div class="grid2">
+  const tabs = `<div class="seg sm t-modes">${[['calc', 'Work it out'], ['ai', 'Ask my AI'], ['manual', 'Type it in']].map(([v, l]) => `<button type="button" class="chip ${m === v ? 'on' : ''}" data-act="targetMode" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const rateSel = `<label class="field"><span class="lab">Goal</span><select name="rate">${F.RATES.map(([v, l]) => `<option value="${v}" ${v === p.rate ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('')}</select></label>`;
+  const stats = `<div class="grid2">
       ${!p.sex ? `<label class="field"><span class="lab">Sex</span><select name="sex"><option value="male">Male</option><option value="female">Female</option></select></label>` : ''}
       <label class="field"><span class="lab">Age</span><div class="inp"><input name="age" inputmode="numeric" value="${p.age ?? ''}" placeholder="30"><span class="suf">yrs</span></div></label>
       <label class="field"><span class="lab">Weight</span><div class="inp"><input name="w" inputmode="decimal" value="${w != null ? n1(toMass(w)) : ''}" placeholder="${imp() ? '180' : '80'}"><span class="suf">${mU()}</span></div></label>
       ${!p.height ? `<label class="field"><span class="lab">Height</span><div class="inp"><input name="h" inputmode="decimal" placeholder="${imp() ? '70' : '178'}"><span class="suf">${lU()}</span></div></label>` : ''}
-    </div>
+    </div>`;
+  let body = '';
+  if (m === 'calc') body = `${stats}
     ${w != null ? `<p class="hint t-hint">Weight is your latest weekly average.</p>` : ''}
     <div class="field"><span class="lab">How active is your day?</span>
       <div class="opts">${F.ACTIVITY.map(([v, l, d]) => radio('act', v, p.act, l, d)).join('')}</div>
       <span class="hint">Counted for the whole day, not just workouts. Most people overestimate this, so if you sit most of the day, start at Sedentary.</span></div>
-    <label class="field"><span class="lab">Goal</span><select name="rate">${F.RATES.map(([v, l]) => `<option value="${v}" ${v === p.rate ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('')}</select></label>
+    ${rateSel}
     ${lbm != null ? `<div class="field"><span class="lab">Formula</span>
       <div class="opts">${radio('method', 'mifflin', p.bmrMethod, 'Mifflin-St Jeor', 'Age, height and weight. The standard choice.')}${radio('method', 'katch', p.bmrMethod, 'Katch-McArdle', `Uses your measured lean mass (${nd(toMass(lbm))} ${mU()}). Often better if you’re lean or muscular.`)}</div></div>` : ''}
-    <div id="tOut"></div>
-  </form>`);
-  drawTarget();
+    <div id="tOut"></div>`;
+  if (m === 'ai') {
+    const ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
+    body = `<p class="muted sm t-lead">Your AI can work out a sedentary baseline and add your actual workouts on top, so activity isn’t counted twice. Fill in what you do, and kaeji writes the prompt.</p>
+    ${stats}
+    <label class="field"><span class="lab">Steps a day outside workouts</span><select name="steps">${['under 5,000', '5,000–7,500', '7,500–10,000', 'over 10,000'].map((v) => `<option ${v === (p.tSteps || '5,000–7,500') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label class="field"><span class="lab">Your weekly exercise</span><textarea name="ex" rows="3" placeholder="e.g. 3 runs, about 25 km in total (mostly easy, one speed session). 2 gym sessions of full-body strength, ~60 min each.">${esc(p.tEx || '')}</textarea></label>
+    ${rateSel}
+    <div class="seg sm ai-pick">${F.AIS.map((a) => `<button type="button" class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPickT" data-v="${a.id}">${a.name}</button>`).join('')}</div>
+    <a class="btn primary big" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy prompt &amp; open ${ai.name}</a>
+    <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><pre id="tPromptText"></pre></details>
+    <div class="field"><span class="lab">Then paste ${ai.name}’s reply</span>
+      <button type="button" class="btn" data-act="targetPaste">${I.download} Paste reply</button>
+      <textarea id="tReply" rows="2" placeholder="…or long-press here and paste"></textarea></div>
+    <div id="tAIOut"></div>`;
+  }
+  if (m === 'manual') body = `<p class="muted sm t-lead">Already know your number, from a coach, a dietitian or your own maths? Put it in here.</p>
+    <div class="grid2">
+      <label class="field"><span class="lab">Calories a day</span><div class="inp"><input name="kcal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="1900" autofocus><span class="suf">kcal</span></div></label>
+      <label class="field"><span class="lab">Protein (optional)</span><div class="inp"><input name="prot" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="150"><span class="suf">g</span></div></label>
+    </div>
+    <button type="button" class="btn primary big" data-act="targetManual">Save target</button>
+    ${p.kcalGoal ? `<button type="button" class="btn ghost" data-act="targetClear">Remove target</button>` : ''}`;
+  openSheet(`<form data-form="target" autocomplete="off">
+    ${sheetHead('Daily calorie target', 'Pick how you want to set it')}
+    ${tabs}${body}</form>`);
+  if (m === 'calc') drawTarget();
+  if (m === 'ai') drawTargetPrompt();
+}
+
+// The prompt for the user's own AI: sedentary baseline + their real workouts, ending in a line kaeji can read.
+function keepTargetForm() {
+  const f = $('form[data-form="target"]'); if (!f) return;
+  const fd = new FormData(f), p = P();
+  const age = parseNum(fd.get('age')); if (age >= 14 && age <= 100) p.age = Math.round(age);
+  if (fd.get('steps')) p.tSteps = fd.get('steps');
+  if (fd.get('ex') != null) p.tEx = String(fd.get('ex')).slice(0, 400);
+  if (fd.get('rate') != null) p.rate = +fd.get('rate');
+  save();
+}
+
+function targetPromptText() {
+  const f = $('form[data-form="target"]'); if (!f) return '';
+  const fd = new FormData(f), p = P();
+  const sex = p.sex || fd.get('sex') || 'male';
+  const age = fd.get('age') || '[age]';
+  const wv = parseNum(fd.get('w')), cm = p.height || fromLen(parseNum(fd.get('h')));
+  const bf = wo() ? null : measured().at(-1)?.bf;
+  const rate = +fd.get('rate'), ex = String(fd.get('ex') || '').trim();
+  const goal = rate < 0 ? `lose about ${Math.abs(rate)} kg a week` : rate > 0 ? `gain about ${rate} kg a week` : 'maintain my weight';
+  return `Calculate my daily calorie and protein targets. Don't use a generic "moderately/very active" multiplier: work out my sedentary baseline first, then add the net calories from my actual weekly workouts, so activity isn't counted twice.
+
+Me:
+- Sex / age: ${sex === 'female' ? 'Female' : 'Male'}, ${age}
+- Height / current weight: ${cm ? `${Math.round(cm)} cm` : '[height]'}, ${Number.isFinite(wv) ? `${n1(fromMass(wv))} kg` : '[weight]'}
+- Body fat: ${bf != null ? `about ${n1(bf)}% (US Navy tape method)` : 'unknown'}
+
+Daily life (not exercise):
+- Mostly ${p.act > 1.3 ? 'on my feet' : 'sitting / desk-based'}, about ${fd.get('steps') || '[steps]'} steps a day outside workouts.
+
+Weekly exercise:
+- ${ex || '[e.g. 3 runs, 25 km in total; 2 gym sessions of strength training, 60 min each]'}
+
+Goal: ${goal}, keeping as much muscle as possible${/run|cycl|swim/i.test(ex) ? ' and recovering well for my training' : ''}.
+
+Please give me:
+1. Estimated BMR and non-exercise daily burn.
+2. Estimated net exercise burn per week, averaged per day.
+3. Total average daily burn (TDEE).
+4. One fixed daily calorie target and a daily protein minimum in grams.
+
+End your reply with exactly one line, all on a single line:
+KAEJI {"kcal":1900,"protein":150}`;
+}
+
+function drawTargetPrompt() {
+  const pre = $('#tPromptText'); if (pre) pre.textContent = targetPromptText();
+}
+
+function readTargetReply(text) {
+  const out = $('#tAIOut'); if (!out) return;
+  const r = F.parseTarget(text);
+  if (!r) { out.innerHTML = text.trim() ? `<p class="warn sm">Couldn’t find the kaeji line. Copy the whole reply, including the line that starts with KAEJI.</p>` : ''; ui.aiTarget = null; return; }
+  ui.aiTarget = r;
+  out.innerHTML = `<div class="tcalc"><div class="t-res"><span class="eyebrow">Your AI suggests</span><b>${kc(r.kcal)} <small>kcal</small></b></div>
+    ${r.protein ? `<div class="t-row"><span>Protein minimum</span><b>${Math.round(r.protein)} g</b></div>` : ''}
+    <button type="button" class="btn primary big" data-act="targetUseAI">Use ${kc(r.kcal)} kcal a day</button></div>`;
 }
 
 function readTarget() {
@@ -1133,16 +1236,23 @@ function importPreview(text) {
 // Body figure for the method page: neck, waist and (dashed) hip bands cut out of a solid silhouette.
 function navyFigure(withLabels = true) {
   const fem = P().sex === 'female';
-  return `<svg class="nf" viewBox="0 0 ${withLabels ? 210 : 140} 300" aria-hidden="true">
-    <circle cx="70" cy="38" r="26" class="nf-b"/>
-    <rect x="57" y="60" width="26" height="24" class="nf-b"/>
-    <path d="M34 84h72l9 86H25z" class="nf-b"/>
-    <path d="M25 176h90l7 28-10 30H28l-10-30z" class="nf-b"/>
-    <rect x="31" y="234" width="34" height="62" class="nf-b"/><rect x="75" y="234" width="34" height="62" class="nf-b"/>
-    <line x1="52" x2="88" y1="72" y2="72" class="nf-cut"/>
-    <line x1="20" x2="120" y1="173" y2="173" class="nf-cut"/>
-    <line x1="22" x2="118" y1="216" y2="216" class="nf-cut nf-dash ${fem ? 'on' : ''}"/>
-    ${withLabels ? `<text x="134" y="77" class="nf-t">Neck</text><text x="134" y="178" class="nf-t">Waist</text><text x="134" y="221" class="nf-t ${fem ? '' : 'nf-dim'}">Hip</text><text x="134" y="237" class="nf-s ${fem ? '' : 'nf-dim'}">women</text>` : ''}
+  // Athletic figure, double-biceps flex: V-taper torso, arms up.
+  const arm = (m) => { const X = (x) => (m ? 140 - x : x); return `
+    <path d="M${X(34)} 72 L${X(2)} 80 L${X(6)} 40" class="nf-l"/>
+    <ellipse cx="${X(16)}" cy="70" rx="13" ry="10" transform="rotate(${m ? 18 : -18} ${X(16)} 70)" class="nf-b"/>
+    <circle cx="${X(7)}" cy="36" r="8.5" class="nf-b"/>`; };
+  return `<svg class="nf" viewBox="-12 0 ${withLabels ? 252 : 164} 300" aria-hidden="true">
+    <circle cx="70" cy="30" r="17" class="nf-b"/>
+    <path d="M62 42h16l3 20H59z" class="nf-b"/>
+    <path d="M30 66c10-8 25-10 40-10s30 2 40 10c6 5 6 14 3 22l-8 24c-4 12-7 30-9 46l-2 18H46l-2-18c-2-16-5-34-9-46l-8-24c-3-8-3-17 3-22z" class="nf-b"/>
+    <circle cx="33" cy="72" r="11" class="nf-b"/><circle cx="107" cy="72" r="11" class="nf-b"/>
+    ${arm(false)}${arm(true)}
+    <path d="M45 176h50l5 28-5 20H45l-5-20z" class="nf-b"/>
+    <path d="M45 222h24l-2 36-4 38H51l-4-38zM71 222h24l-2 36-4 38H77l-4-38z" class="nf-b"/>
+    <line x1="58" x2="82" y1="54" y2="54" class="nf-cut"/>
+    <line x1="40" x2="100" y1="164" y2="164" class="nf-cut"/>
+    <line x1="38" x2="102" y1="204" y2="204" class="nf-cut nf-dash ${fem ? 'on' : ''}"/>
+    ${withLabels ? `<text x="166" y="60" class="nf-t">Neck</text><text x="166" y="170" class="nf-t">Waist</text><text x="166" y="210" class="nf-t ${fem ? '' : 'nf-dim'}">Hip</text><text x="166" y="226" class="nf-s ${fem ? '' : 'nf-dim'}">women</text>` : ''}
   </svg>`;
 }
 
@@ -1296,6 +1406,32 @@ const actions = {
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
   foodAI: () => openFoodAI(),
   target: () => openTarget(),
+  targetMode: (b) => { keepTargetForm(); openTarget(b.dataset.v); },
+  aiPickT: (b) => { P().ai = b.dataset.v; save(); keepTargetForm(); openTarget('ai'); },
+  targetAsk: () => {
+    keepTargetForm(); state.ui.tPendingAt = Date.now(); save();
+    const ai = F.AIS.find((a) => a.id === P().ai) || F.AIS[0];
+    navigator.clipboard?.writeText(targetPromptText()).then(
+      () => toast(`Prompt copied. Paste it in ${ai.name} and send.`),
+      () => { const d = $('#tPrompt'); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the prompt below.'); });
+  },
+  targetPaste: async () => {
+    try { const t = await navigator.clipboard.readText(); $('#tReply').value = t; readTargetReply(t); }
+    catch { toast('Paste into the box with a long-press instead'); $('#tReply')?.focus(); }
+  },
+  targetUseAI: () => {
+    const r = ui.aiTarget; if (!r) return;
+    const p = P(); p.kcalGoal = Math.round(r.kcal); if (r.protein) p.pGoal = Math.round(r.protein); state.ui.tPendingAt = null;
+    closeSheet(); commit(`Daily target set to ${kc(p.kcalGoal)} kcal`);
+  },
+  targetManual: () => {
+    const fd = new FormData($('form[data-form="target"]'));
+    const k = parseNum(fd.get('kcal')), pr = parseNum(fd.get('prot'));
+    if (!(k >= 800 && k <= 6000)) { toast('Enter a daily target between 800 and 6,000 kcal'); return; }
+    const p = P(); p.kcalGoal = Math.round(k); if (pr > 0 && pr < 500) p.pGoal = Math.round(pr);
+    closeSheet(); commit(`Daily target set to ${kc(p.kcalGoal)} kcal`);
+  },
+  targetClear: () => { P().kcalGoal = null; closeSheet(); commit('Target removed'); },
   targetUse: () => {
     const r = readTarget(); if (!r) return;
     const p = P();
@@ -1394,7 +1530,7 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', (e) => {
   const t = e.target;
-  if (t.closest('form[data-form="target"]')) { drawTarget(); return; }
+  if (t.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); return; }
   const a = t.dataset.actChange;
   if (a === 'logDate' && t.value) openLog(t.value > C.todayKey() ? C.todayKey() : t.value);
   if (a === 'weekDate' && t.value) openWeek(t.value);
@@ -1430,7 +1566,8 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.closest('form[data-form="log"]')) updatePreview();
   if (e.target.id === 'aiReply') readReply(e.target.value);
-  if (e.target.closest('form[data-form="target"]')) drawTarget();
+  if (e.target.id === 'tReply') readTargetReply(e.target.value);
+  else if (e.target.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); }
   if (e.target.closest('.fd-rows')) syncDraft();
 });
 
@@ -1532,7 +1669,9 @@ render();
 // Came back from the AI app (or iOS restarted kaeji meanwhile)? Pick up at the paste step.
 const resumeAI = () => {
   const at = state.ui.aiPendingAt;
-  if (at && Date.now() - at < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openFoodAI(); }
+  if (at && Date.now() - at < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openFoodAI(); return; }
+  const tt = state.ui.tPendingAt;
+  if (tt && Date.now() - tt < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openTarget('ai'); }
 };
 resumeAI();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(resumeAI, 50); });
