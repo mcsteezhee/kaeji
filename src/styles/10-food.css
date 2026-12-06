@@ -239,3 +239,20 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .sv-k { font-family: var(--display); font-weight: 800; font-size: 17px; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
 .sv-k small { font-family: var(--mono); font-size: 9px; font-weight: 500; color: var(--mu); }
 .sheet.food-ai > .btn { width: 100%; justify-content: center; }
+
+/* month grid */
+.fd-d small .ic { width: 11px; height: 11px; vertical-align: -1px; margin-left: 3px; }
+.cal-nav { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 10px; }
+.cal-nav b { font-family: var(--display); font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+.cal-dow, .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-dow span { text-align: center; font-family: var(--mono); font-size: 9.5px; text-transform: uppercase; color: var(--mu); padding-bottom: 4px; }
+.cal-d { position: relative; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 600; background: var(--card); border: 1px solid var(--line); }
+.cal-d:disabled { opacity: .35; }
+.cal-d.tod { border-color: var(--ink); }
+.cal-d.sel { background: var(--ink); color: var(--volt); border-color: var(--ink); }
+[data-theme="dark"] .cal-d.sel { background: var(--volt); color: var(--ink); border-color: var(--volt); }
+.cal-d.has::after, .cal-key i { content: ""; position: absolute; left: 50%; bottom: 5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: currentColor; opacity: .7; }
+.cal-key { display: flex; align-items: center; gap: 6px; margin: 10px 0 12px; }
+.cal-key i { position: static; margin: 0; background: var(--tx2); }
+.cal-days > i { height: 44px; }
+.sheet .btn[data-act="foodToday"] { width: 100%; justify-content: center; }
