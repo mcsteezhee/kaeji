@@ -259,5 +259,5 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 
 /* meal names: a small volt tag with an ink border */
 .fg { border-top: 0; padding: 8px 0 4px; }
-.fg-h b { padding: 3px 10px; border: 2px solid var(--ink); border-radius: 9px; background: var(--volt); color: var(--ink); font-family: var(--display); font-size: 15px; font-weight: 800; letter-spacing: -.02em; text-transform: none; }
+.fg-h b { padding: 3px 8px; border: 1.5px solid var(--ink); border-radius: 7px; background: var(--volt); color: var(--ink); }
 [data-theme="dark"] .fg-h b { border-color: var(--volt); }
