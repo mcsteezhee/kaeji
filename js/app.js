@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.7.2';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
