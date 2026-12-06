@@ -115,7 +115,8 @@ export function mountChart(root, cfg) {
         g += `<rect x="${lx0}" y="${(L.ly - 11).toFixed(1)}" width="3" height="22" rx="1.5" fill="${L.s.color}"/>`;
         const [nm, val] = L.s.endLabel ? L.s.endLabel(L.s.pts.at(-1)) : [L.s.short || L.s.label, P.fmt(L.v)];
         g += `<text x="${lx0 + 9}" y="${(L.ly - 3).toFixed(1)}" class="el-n">${esc(nm)}</text>`;
-        g += `<text x="${lx0 + 9}" y="${(L.ly + 10).toFixed(1)}" class="el-v">${esc(val)}</text>`;
+        if (L.s.box) g += `<rect x="${lx0 + 6}" y="${(L.ly - 1).toFixed(1)}" width="${[...String(val)].reduce((w, ch) => w + (/[,.]/.test(ch) ? 3.4 : ch === '%' ? 10 : 7.6), 8).toFixed(0)}" height="17" rx="4" fill="${L.s.box}"/>`;
+        g += `<text x="${lx0 + 9}" y="${(L.ly + 11).toFixed(1)}" class="el-v"${L.s.box ? ' style="fill:#0a0a0a"' : ''}>${esc(val)}</text>`;
       }
 
       // crosshair layer

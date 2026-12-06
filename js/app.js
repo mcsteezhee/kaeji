@@ -5,7 +5,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.13.3-preview';
+const APP_VERSION = '1.13.4-preview';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -849,8 +849,8 @@ function mountWeek() {
   });
   const series = [mk('kcal', 'Calories', 'Calories', theme() === 'dark' ? '#f2f2f2' : '#0a0a0a', wk.g, 'kcal'),
     ...macs.map(([k, l]) => mk(k, l, l, macColor(k), p[k + 'Goal'], 'g'))];
-  // Target as a volt highlighter band, drawn first so the data lines sit on top of it.
-  if (wk.g) series.unshift({ key: 'goal', label: 'Target', short: 'Target', color: '#d4ff3a', width: 5,
+  // Target as a dashed volt line (value boxed in volt like ‘Left’), drawn first so the data lines sit on top of it.
+  if (wk.g) series.unshift({ key: 'goal', label: 'Target', short: 'Target', color: '#d4ff3a', dash: '4 4', box: '#d4ff3a',
     pts: [{ t: t0, v: pct ? 100 : wk.g }, { t: t1, v: pct ? 100 : wk.g }], tip: () => (pct ? '100%' : `${kc(wk.g)} kcal`),
     endLabel: () => ['Target', pct ? '100%' : kc(wk.g)] });
   disposeChart = mountChart(el, {
@@ -880,11 +880,12 @@ function weekCardHTML() {
   const d = foodDay(), wk = weekFood(d), p = P(), on = state.ui.fMac || [];
   if (!wk.days.some((x) => x.logged)) return '';
   const isThis = wk.days.some((x) => x.today);
-  const sum = wk.g ? (isThis ? `${kc(wk.used)} of ${kc(wk.budget)}` : `${kc(wk.used)} / ${kc(wk.budget)} kcal`) : `${kc(wk.used)} kcal`;
+  const over = wk.g && wk.used > wk.budget;
+  const sum = `<span class="wk-sum"><b class="${over ? 'over' : wk.g ? 'in' : ''}">${kc(wk.used)}</b>${wk.g ? `<span>of ${kc(wk.budget)} kcal</span>` : '<span>kcal</span>'}</span>`;
   return `<section class="card wk">
-    <div class="card-h"><h2>${isThis ? 'This week' : 'That week'}</h2><span class="muted sm">${sum}</span></div>
+    <div class="card-h"><h2>${isThis ? 'This week' : 'That week'}</h2>${sum}</div>
     <div id="wkChart" class="chart wk-chart"></div>
-    <div class="wc-macs">${MAC.map(([k, l]) => p[k + 'Goal'] && wk.g ? `<button class="chip sm ${on.includes(k) ? 'on' : ''}" data-act="fMac" data-k="${k}" aria-pressed="${on.includes(k)}"><i style="background:${macColor(k)}"></i>${l}</button>` : '').join('')}</div>
+    <div class="mchips wc-macs" role="group" aria-label="Macros on the chart">${MAC.map(([k, l]) => p[k + 'Goal'] && wk.g ? `<button class="mchip ${on.includes(k) ? 'on' : ''}" data-act="fMac" data-k="${k}" aria-pressed="${on.includes(k)}" style="--c:${macColor(k)}"><i></i>${l}</button>` : '').join('')}</div>
   </section>`;
 }
 
