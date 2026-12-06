@@ -939,7 +939,7 @@ function openFoodAI() {
         <div class="as-h"><b>${ai.url ? `Copy the instructions and open ${ai.name}` : 'Copy the instructions into your AI'}</b></div>
         ${ai.url ? `<a class="btn primary big" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy &amp; open ${ai.name}</a>` : `<button class="btn primary big" data-act="aiGo">${I.copy} Copy instructions</button>`}
         <p class="muted sm">In ${ai.name}, paste, attach your photo and send. Tip: save the instructions ${ai.id === 'gemini' ? 'in a Gem' : ai.url ? 'in a Project' : 'as a custom instruction or project'} and next time just send the photo.</p>
-        <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><button class="btn sm ap-copy" data-act="aiGo">${I.copy} Copy</button><pre>${esc(F.PROMPT)}</pre></details>
+        <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><div class="ap-box"><button class="ap-copy" data-act="aiGo" aria-label="Copy instructions" title="Copy">${I.copy}</button><pre>${esc(F.PROMPT)}</pre></div></details>
       </li>
       <li class="${back ? 'now' : ''}">
         <div class="as-h"><b>Tap copy on the code block at the end of the reply, then paste it here</b></div>
@@ -1027,7 +1027,7 @@ function openTarget(mode) {
     ${rateSel}
     <div class="seg sm ai-pick">${F.AIS.map((a) => `<button type="button" class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPickT" data-v="${a.id}">${a.chip || a.name}</button>`).join('')}</div>
     ${ai.url ? `<a class="btn primary big" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy prompt &amp; open ${ai.name}</a>` : `<button type="button" class="btn primary big" data-act="targetAsk">${I.copy} Copy prompt</button>`}
-    <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><button type="button" class="btn sm ap-copy" data-act="targetAsk">${I.copy} Copy</button><pre id="tPromptText"></pre></details>
+    <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><div class="ap-box"><button type="button" class="ap-copy" data-act="targetAsk" aria-label="Copy prompt" title="Copy">${I.copy}</button><pre id="tPromptText"></pre></div></details>
     <div class="field"><span class="lab">Then copy the code block at the end of the reply and paste it here</span>
       <button type="button" class="btn" data-act="targetPaste">${I.download} Paste reply</button>
       <textarea id="tReply" rows="2" placeholder="…or long-press here and paste"></textarea></div>
