@@ -106,9 +106,14 @@ a.btn { text-decoration: none; }
 .budget i { font-style: normal; color: var(--mu); font-size: 18px; padding-bottom: 3px; }
 .budget .left b { background: var(--volt); color: var(--ink); padding: 0 6px; border-radius: 6px; justify-self: end; align-self: flex-end; }
 .budget .over b { color: var(--bad); }
-.wk-bonus { margin: 12px 0 0; font-size: 14px; color: var(--mu); display: flex; align-items: center; gap: 8px; }
+.wk-bonus { margin: 12px 0 0; font-size: 14px; color: var(--mu); }
+.wk-bonus summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.wk-bonus summary::-webkit-details-marker { display: none; }
 .wk-bonus b { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--ink); background: var(--volt); padding: 2px 8px; border-radius: 6px; }
-.wk-bonus.over b { background: none; color: var(--bad); padding: 0; }
+.wk-q { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--mu); }
+.wk-bonus[open] .wk-q { background: var(--tx); color: var(--card); border-color: var(--tx); }
+.wk-bonus p { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--tx); }
+.wk-bonus.over b { background: none; color: var(--bad); padding: 2px 0; }
 
 /* calorie target sheet */
 .t-hint { margin: -6px 0 0; }

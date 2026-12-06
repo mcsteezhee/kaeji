@@ -60,14 +60,18 @@ export function dayGoal() {
 }
 
 // One short line under the day's numbers: the week's balance so far, on every day of the current week.
+// Tap it to see what it means.
 export function weekLine(d) {
   const wk = weekFood(d);
   if (!wk.g || !wk.days.some((x) => x.today)) return '';
   const n = Math.round(wk.carry);
   if (n === 0) return '';
-  return n > 0
-    ? `<p class="wk-bonus"><b>+${kc(n)} kcal</b> bonus this week</p>`
-    : `<p class="wk-bonus over"><b>${kc(-n)} kcal</b> over this week</p>`;
+  const under = n > 0, v = kc(Math.abs(n)), g = kc(wk.g);
+  const why = under
+    ? `So far this week you’ve eaten ${v} kcal less than your target. You can use it on any day this week if you want to. Your daily target stays ${g}.`
+    : `So far this week you’ve eaten ${v} kcal more than your target. Eating a little under on another day evens it out. Your daily target stays ${g}.`;
+  const gap = wk.unlogged ? ` Days with no meals logged aren’t counted.` : '';
+  return `<details class="wk-bonus ${under ? '' : 'over'}"><summary>${under ? 'Bonus' : 'Over'} <b>${under ? '+' : ''}${v} kcal</b><span class="wk-q" aria-hidden="true">?</span></summary><p>${why} Today’s meals count from tomorrow.${gap}</p></details>`;
 }
 
 export function weekCardHTML() {
