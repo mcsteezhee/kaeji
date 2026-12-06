@@ -257,12 +257,7 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .cal-days > i { height: 44px; }
 .sheet .btn[data-act="foodToday"] { width: 100%; justify-content: center; }
 
-/* meal headers: a volt box with an ink border, like the Log food card */
-.fg { border-top: 0; padding: 6px 0 4px; }
-.fg-h { padding: 5px 6px 5px 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--volt); color: var(--ink); margin-bottom: 4px; }
-[data-theme="dark"] .fg-h { border-color: var(--volt); }
-.fg-h b { font-family: var(--display); font-size: 17px; font-weight: 800; letter-spacing: -.02em; text-transform: none; color: var(--ink); }
-.fg-h span { font-size: 11px; color: var(--ink); opacity: .75; }
-.fg-add { margin-right: 0; background: var(--ink); color: var(--volt); }
-[data-theme="dark"] .fg-add { background: var(--ink); color: var(--volt); }
-.fg-del { margin-right: 0; color: var(--ink); opacity: .6; }
+/* meal names: a small volt tag with an ink border */
+.fg { border-top: 0; padding: 8px 0 4px; }
+.fg-h b { padding: 3px 10px; border: 2px solid var(--ink); border-radius: 9px; background: var(--volt); color: var(--ink); font-family: var(--display); font-size: 15px; font-weight: 800; letter-spacing: -.02em; text-transform: none; }
+[data-theme="dark"] .fg-h b { border-color: var(--volt); }
