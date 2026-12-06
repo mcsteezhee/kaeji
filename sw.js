@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION on every deploy so installed apps download the new files.
-const VERSION = 'kaeji-v1.13.2-preview';
+const VERSION = 'kaeji-v1.13.3-preview';
 const ASSETS = [
   '/', '/index.html', '/manifest.webmanifest', '/css/app.css',
   '/js/app.js', '/js/calc.js', '/js/chart.js', '/js/store.js', '/js/icons.js', '/js/food.js',

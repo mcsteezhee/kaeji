@@ -96,7 +96,7 @@ export function mountChart(root, cfg) {
         if (!pts.length) return;
         const d = monotone(pts);
         if (single && pts.length > 1) g += `<path d="${d}L${pts.at(-1)[0].toFixed(1)},${mt + ph}L${pts[0][0].toFixed(1)},${mt + ph}Z" fill="${s.color}" fill-opacity=".07"/>`;
-        g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
+        g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.25}" stroke-linecap="round" stroke-linejoin="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
         if (pts.length <= 26) for (const [x, y] of pts.slice(0, -1)) g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${s.color}" class="ring"/>`;
         const [lx, ly] = pts.at(-1);
         g += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5" fill="${s.color}" class="ring"/>`;

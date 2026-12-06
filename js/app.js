@@ -5,7 +5,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.13.2-preview';
+const APP_VERSION = '1.13.3-preview';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -849,7 +849,8 @@ function mountWeek() {
   });
   const series = [mk('kcal', 'Calories', 'Calories', theme() === 'dark' ? '#f2f2f2' : '#0a0a0a', wk.g, 'kcal'),
     ...macs.map(([k, l]) => mk(k, l, l, macColor(k), p[k + 'Goal'], 'g'))];
-  if (wk.g) series.push({ key: 'goal', label: 'Target', short: 'Target', color: theme() === 'dark' ? '#8a8a8a' : '#8f8f8f', dash: '4 4',
+  // Target as a volt highlighter band, drawn first so the data lines sit on top of it.
+  if (wk.g) series.unshift({ key: 'goal', label: 'Target', short: 'Target', color: '#d4ff3a', width: 5,
     pts: [{ t: t0, v: pct ? 100 : wk.g }, { t: t1, v: pct ? 100 : wk.g }], tip: () => (pct ? '100%' : `${kc(wk.g)} kcal`),
     endLabel: () => ['Target', pct ? '100%' : kc(wk.g)] });
   disposeChart = mountChart(el, {
