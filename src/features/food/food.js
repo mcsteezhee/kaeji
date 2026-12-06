@@ -14,6 +14,13 @@ export const foodDay = () => ui.foodDate || C.todayKey();
 export const dayFood = (d) => state.food?.[d] || [];
 export const MAC = [['p', 'Protein', 'lbm'], ['c', 'Carbs', 'waist'], ['f', 'Fat', 'fm']]; // macro colours reuse validated series hues
 export const macColor = (k) => M[MAC.find((m) => m[0] === k)[2]].color;
+// A long food name scrolls sideways inside its row (no scrollbar). Fade the edge that has more, so it is discoverable.
+export function fadeName(el) {
+  const room = el.scrollWidth - el.clientWidth;
+  el.classList.toggle('fade-r', room > 1 && el.scrollLeft < room - 1);
+  el.classList.toggle('fade-l', room > 1 && el.scrollLeft > 1);
+}
+export const fadeNames = () => document.querySelectorAll('.fi-t').forEach(fadeName);
 export const kc = (v) => Math.round(v).toLocaleString('en');
 
 export function kcalRing(eaten, goal, size = 92) {
@@ -54,7 +61,7 @@ export function foodHTML() {
     const its = items.filter((x) => x.meal === m);
     if (!its.length) return '';
     return `<div class="fg"><div class="fg-h"><b>${label}</b><span>${kc(F.totals(its).kcal)} kcal</span><button class="fg-del" data-act="mealDel" data-date="${d}" data-meal="${m}" aria-label="Delete all of ${label.toLowerCase()}">${I.trash}</button></div>
-      ${its.map((x) => `<button class="fi" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n">${esc(x.name)}${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></button>`).join('')}</div>`;
+      ${its.map((x) => `<div class="fi" role="button" tabindex="0" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.name)}</span>${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></div>`).join('')}</div>`;
   }).join('');
   return `
     <div class="fd-date">
