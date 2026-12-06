@@ -48,6 +48,6 @@ export function navHTML() {
   const b = (t, ic, label) => `<button class="nav-b ${on(t) ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}" aria-current="${on(t) ? 'page' : 'false'}" title="${label}">${ic}</button>`;
   const food = ui.tab === 'food';
   return `<nav class="nav">${b('home', NAV.today, 'Today')}${b('trends', NAV.trends, 'Trends')}
-    <button class="nav-fab" data-act="${food ? 'foodAI' : 'log'}" aria-label="${food ? 'Log food' : 'Log weight or measurements'}">${I.plus}</button>
+    <button class="nav-fab" data-act="${food ? 'foodLog' : 'log'}" aria-label="${food ? 'Log food' : 'Log weight or measurements'}">${I.plus}</button>
     ${b('food', NAV.food, 'Calorie calculator')}${b('settings', NAV.settings, 'Settings')}</nav>`;
 }

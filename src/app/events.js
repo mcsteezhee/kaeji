@@ -21,10 +21,15 @@ import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
 
+// Opens the food-logging sheet on the tab used last (AI by default).
+const openFoodLog = () => (state.ui.foodMode === 'manual' ? openFoodItem(foodDay(), null, ui.draftMeal) : openFoodAI());
+
 export const actions = {
   tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
   foodAI: () => openFoodAI(),
+  foodLog: () => openFoodLog(), // the + button: whichever tab was used last
+  foodMode: (b) => { state.ui.foodMode = b.dataset.v; save(); openFoodLog(); },
   target: () => openTarget(),
   foodInfo: () => openFoodInfo(),
   foodGo: (b) => { ui.foodDate = b.dataset.date > C.todayKey() ? C.todayKey() : b.dataset.date; render(); },
