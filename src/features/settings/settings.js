@@ -55,8 +55,9 @@ export function settingsHTML() {
       <h2>${I.download} Your data</h2>
       <p class="muted sm">Stored only in this browser on this device. Export a backup now and then.</p>
       <div class="row-btns wrap">
-        <button class="btn" data-act="exportCSV">${I.download} Export CSV</button>
-        <button class="btn" data-act="exportJSON">${I.download} Full backup</button>
+        <button class="btn" data-act="backup">${I.download} Back up…</button>
+        <button class="btn" data-act="exportCSV">${I.download} Measurements CSV</button>
+        <button class="btn" data-act="exportFoodCSV">${I.download} Food CSV</button>
         <button class="btn" data-act="import">${I.upload} Import / restore</button>
       </div>
       <p class="muted sm">${D.days.length} days logged${wo() ? '' : ` · ${measured().length} measured weeks`}</p>
