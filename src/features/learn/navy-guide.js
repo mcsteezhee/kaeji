@@ -30,7 +30,7 @@ export function navyFigure(withLabels = true) {
 }
 
 export function openGuide() {
-  const p = P(), fem = p.sex === 'female';
+  const p = P();
   const cost = [
     ['DEXA scan', 'Clinic visit, paid for each scan', '$$$'],
     ['Bod Pod or underwater weighing', 'Lab visit, paid for each test', '$$$'],
@@ -39,9 +39,9 @@ export function openGuide() {
   ];
   const steps = [
     ['Height', 'Once, standing straight without shoes. Kaeji remembers it.'],
-    ['Neck', 'Just below the Adam’s apple, tape sloping slightly down towards the front.'],
-    ['Waist', fem ? 'At the narrowest point, usually just above the navel. Relaxed, at the end of a normal breath out.' : 'Level with the navel. Relaxed, at the end of a normal breath out. Don’t suck in.'],
-    ...(fem ? [['Hip', 'Around the widest part of the buttocks, feet together.']] : []),
+    ['Neck', 'Just below the voice box (Adam’s apple), tape sloping slightly down towards the front.'],
+    ['Waist', 'Men: level with the navel. Women: at the narrowest point, usually just above the navel. Relaxed, at the end of a normal breath out. Don’t suck in.'],
+    ['Hip', 'Around the widest part of the buttocks, feet together.', 'Women'],
   ];
   const cta = !p.sex || !p.height ? `<button class="btn primary big" data-act="closeSheet">Got it</button>` : wo()
     ? `<button class="btn primary big" data-act="enableBF">${I.tape} Turn on body-fat tracking</button>`
@@ -53,7 +53,7 @@ export function openGuide() {
         <div>
           <span class="eyebrow">Free body-fat estimate</span>
           <h2>The US Navy method</h2>
-          <p>Measure neck and waist${fem ? ' and hip' : ' (plus hip for women)'} with a tape.</p>
+          <p>Measure neck and waist (plus hip for women) with a tape.</p>
           <p>Kaeji works out body fat %, fat mass and lean mass.</p>
           <p>Free and done at home, with no special device.</p>
         </div>
@@ -75,16 +75,16 @@ export function openGuide() {
 
     <section class="ln-sec">
       <span class="eyebrow">02 · What to measure</span>
-      <h3>${fem ? 'Four' : 'Three'} numbers, two minutes</h3>
-      <ol class="ln-steps">${steps.map(([n, d]) => `<li><b>${n}</b><span>${d}</span></li>`).join('')}</ol>
-      <p class="muted sm">${fem ? 'Women measure the hip as well because the formula for women uses waist + hip − neck.' : 'Women also measure the hip, because their formula uses waist + hip − neck.'}</p>
+      <h3>A few numbers, two minutes</h3>
+      <ol class="ln-steps">${steps.map(([n, d, tag]) => `<li><b>${n}${tag ? ` <em class="ln-tag">${tag}</em>` : ''}</b><span>${d}</span></li>`).join('')}</ol>
+      <p class="muted sm">The formula for women uses waist + hip − neck, so the hip is only needed for women.</p>
     </section>
 
     <section class="ln-sec">
       <span class="eyebrow">03 · Get consistent readings</span>
       <h3>Same tape, same time, same spot</h3>
       <ul class="ln-tips">
-        <li>Measure in the morning, after the bathroom and before eating, on the same day each week${p.measureFreq === 'weekly' ? ` (yours is ${C.DOW[p.measureDay]})` : ''}.</li>
+        <li>Measure in the morning, after the bathroom and before eating, on the same day each week${p.measureFreq === 'weekly' ? ` (you picked ${C.DOW[p.measureDay]} in Settings)` : ''}.</li>
         <li>Tape snug on bare skin, level, without pressing in.</li>
         <li>Measure 2–3 times and use the average.</li>
         <li>Weigh in every morning too: Kaeji uses your weekly average weight for fat and lean mass.</li>
@@ -101,8 +101,9 @@ export function openGuide() {
     <section class="ln-sec">
       <span class="eyebrow">05 · The maths</span>
       <h3>Where it comes from</h3>
-      <p>Developed by Hodgdon and Beckett at the US Naval Health Research Center in the 1980s, and used by the US military for body-composition standards. Kaeji uses the metric form${p.formula === 'imperial' ? ' by default (you’ve chosen the imperial form in Settings)' : ''}:</p>
-      <code>${fem ? 'BF% = 495 / (1.29579 − 0.35004·log₁₀(waist + hip − neck) + 0.22100·log₁₀(height)) − 450' : 'BF% = 495 / (1.0324 − 0.19077·log₁₀(waist − neck) + 0.15456·log₁₀(height)) − 450'}</code>
+      <p>Developed by Hodgdon and Beckett at the US Naval Health Research Center in the 1980s, and used by the US military for body-composition standards. Kaeji uses the metric form${p.formula === 'imperial' ? ' by default (you’ve chosen the imperial form in Settings)' : ''}, with measurements in cm${p.units === 'imperial' ? ' (kaeji converts your inches for you)' : ''}:</p>
+      <p class="ln-f">Men</p><code>BF% = 495 / (1.0324 − 0.19077·log₁₀(waist − neck) + 0.15456·log₁₀(height)) − 450</code>
+      <p class="ln-f">Women</p><code>BF% = 495 / (1.29579 − 0.35004·log₁₀(waist + hip − neck) + 0.22100·log₁₀(height)) − 450</code>
       <p>Fat mass = weight × BF% · Lean mass = weight − fat mass.</p>
       <p class="muted sm">FFMI = lean mass ÷ height² (m). The “normalised” figure adjusts it to a 1.8 m height so people of different heights can compare.</p>
     </section>

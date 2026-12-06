@@ -6,6 +6,7 @@ import * as F from './model.js';
 import { M } from '../../app/metrics.js';
 import { openSheet } from '../../app/sheets.js';
 import { P, esc, ui } from '../../app/state.js';
+import { imp } from '../../app/units.js';
 import { dayGoal, weekCardHTML, weekLine } from './week.js';
 
 /* ============================== food ============================== */
@@ -124,11 +125,11 @@ export function openFoodInfo() {
       <code class="fi-eq">target = BMR × activity − deficit</code>
     </div>
     ${sec('01', 'Resting burn', 'What you burn doing nothing', `<p>Your BMR is what your body uses at complete rest. Kaeji uses <b>Mifflin-St Jeor</b> (weight, height, age, sex), generally the most accurate of the standard formulas.</p>
-      <code>men: 10·kg + 6.25·cm − 5·age + 5\nwomen: 10·kg + 6.25·cm − 5·age − 161</code>
+      <code>men: 10·kg + 6.25·cm − 5·age + 5\nwomen: 10·kg + 6.25·cm − 5·age − 161</code>${imp() ? '<p class="muted sm">The formula works in kg and cm. Kaeji converts your pounds and inches for you.</p>' : ''}
       <p>If you track body fat, you can switch to <b>Katch-McArdle</b>, which uses your measured lean mass: <b>370 + 21.6 × lean kg</b>. It’s often better for lean or muscular people.</p>`)}
     ${sec('02', 'Activity', 'The biggest guess in the sum', `<p>Maintenance = BMR × an activity factor, from <b>1.2</b> (desk job) to <b>1.9</b> (physical job plus hard training).</p>
       <p>It counts your <b>whole day</b>, not just workouts. Most people overestimate it, so if you sit most of the day, start at Sedentary even if you train. Or use <b>Ask my AI</b>, which adds your actual workouts on top of a sedentary baseline.</p>`)}
-    ${sec('03', 'Deficit', 'Turning a weekly goal into a daily number', `<p>About <b>7,700 kcal</b> of deficit ≈ 1 kg of body weight. Losing 0.5 kg a week ≈ 0.5 × 7,700 ÷ 7 ≈ <b>550 kcal a day</b> below maintenance.</p>
+    ${sec('03', 'Deficit', 'Turning a weekly goal into a daily number', `<p>${imp() ? 'About <b>3,500 kcal</b> of deficit ≈ 1 lb of body weight. Losing 1 lb a week ≈ 3,500 ÷ 7 ≈ <b>500 kcal a day</b> below maintenance.' : 'About <b>7,700 kcal</b> of deficit ≈ 1 kg of body weight. Losing 0.5 kg a week ≈ 0.5 × 7,700 ÷ 7 ≈ <b>550 kcal a day</b> below maintenance.'}</p>
       <p class="muted sm">Real loss is often a little slower than this rule predicts, because the body adapts as you lose.</p>`)}
     ${sec('04', 'Weekly budget', 'It’s not a daily game', `<p>Your daily target stays the same every day. Your week’s budget is that target × 7, and the This week card shows how you’re tracking against it.</p>
       <p>Eat under on one day and kaeji shows it as a bonus you can use later in the week if you want. Eat over and it tells you, so you can even it out. Days you didn’t log are left out.</p>`)}

@@ -66,3 +66,14 @@ test('parseReply keeps an optional note', () => {
   const r = F.parseReply('KAEJI {"items":[{"name":"Chicken","g":70,"kcal":115,"p":22,"c":0,"f":3,"note":"100g with bone"}]}');
   assert.equal(r.items[0].note, '100g with bone');
 });
+
+test('goal rates follow the units: kg as is, lb matching 3,500 kcal per lb', () => {
+  assert.deepEqual(F.rates(false).map((r) => r[1]), ['Lose 1 kg/week', 'Lose 0.75 kg/week', 'Lose 0.5 kg/week', 'Lose 0.25 kg/week', 'Maintain', 'Gain 0.25 kg/week']);
+  const lb = F.rates(true);
+  assert.equal(lb[2][1], 'Lose 1 lb/week');
+  assert.equal(Math.round(F.target({ bmr: 2000, act: 1, rate: lb[2][0] }).delta), -500);
+  assert.equal(F.rateText(lb[2][0], true), '1 lb');
+  assert.equal(F.rateText(-0.5, false), '0.5 kg');
+  assert.equal(F.nearestRate(lb, -0.5), lb[2][0]); // 0.5 kg/week becomes 1 lb/week after switching units
+  assert.equal(F.nearestRate(F.rates(false), lb[1][0]), -0.75);
+});
