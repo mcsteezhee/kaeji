@@ -72,12 +72,13 @@ export const actions = {
   foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
   foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
   foodToday: () => { ui.foodDate = null; render(); },
-  aiPick: (b) => { P().ai = b.dataset.v; save(); openFoodAI(); },
+  aiPick: (b) => { ui.aiWeights = $('#aiWeights')?.value || ''; P().ai = b.dataset.v; save(); openFoodAI(); },
   // A real link (so iOS hands it to the AI app) that also copies the instructions on the way out.
   aiGo: () => {
     const ai = F.AIS.find((a) => a.id === P().ai) || F.AIS[0];
+    ui.aiWeights = $('#aiWeights')?.value ?? ui.aiWeights ?? '';
     state.ui.aiPendingAt = Date.now(); save();
-    navigator.clipboard?.writeText(F.PROMPT).then(
+    navigator.clipboard?.writeText(F.buildPrompt(ui.aiWeights)).then(
       () => toast(`Copied. In ${ai.name}: paste, add your photo, send.`),
       () => { const d = $('#aiPrompt'); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the instructions below.'); });
   },

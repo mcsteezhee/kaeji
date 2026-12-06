@@ -23,7 +23,7 @@ export function mealFor(date = new Date()) {
 
 export const PROMPT = `I'm logging food in my calorie tracker, kaeji. I'll attach a photo of what I ate (or describe it).
 
-1. Name each food and estimate the portion in grams. If something is hard to judge (cooking oil, sauces, hidden portions), make your best guess and say what you assumed.
+1. Name each food and give the portion in grams. If I tell you a weight, use it exactly and don't re-estimate it. Only estimate what I didn't weigh. If something is hard to judge (cooking oil, sauces, hidden portions), make your best guess and say what you assumed.
 2. Give me a short, readable breakdown with calories, protein, carbs and fat.
 3. Finish with a code block (so I can tap its copy button) containing exactly one line in this format:
 
@@ -31,7 +31,13 @@ export const PROMPT = `I'm logging food in my calorie tracker, kaeji. I'll attac
 KAEJI {"items":[{"name":"Chicken breast","g":120,"kcal":198,"p":37,"c":0,"f":4}]}
 \`\`\`
 
-g is the portion in grams; kcal is the calories for that portion; p, c and f are grams of protein, carbs and fat. Use plain numbers. Put every food in "items".`;
+g is the edible portion in grams; if I weighed something with bone, skin or shell, work out the edible part and put it in g, with a short "note" such as "100g with bone, about 70g edible". kcal is the calories for that portion; p, c and f are grams of protein, carbs and fat. Use plain numbers. Put every food in "items".`;
+
+// The prompt, plus anything the user weighed themselves.
+export function buildPrompt(weights) {
+  const w = String(weights || '').trim();
+  return w ? `${PROMPT}\n\nI weighed this myself (treat these weights as exact, and say if each is raw or cooked, with or without bone): ${w}` : PROMPT;
+}
 
 // Find the KAEJI line (or any {"items":[…]} object) anywhere in a pasted reply.
 export function parseReply(text) {
@@ -75,6 +81,7 @@ function clean(x) {
   const it = { name, g: num(x.g ?? x.grams), kcal: num(x.kcal ?? x.calories), p: num(x.p ?? x.protein), c: num(x.c ?? x.carbs), f: num(x.f ?? x.fat) };
   if (!name || it.kcal == null) return null;
   for (const m of ['p', 'c', 'f']) if (it[m] == null) it[m] = 0;
+  if (x.note) it.note = String(x.note).trim().slice(0, 80);
   return it;
 }
 

@@ -56,3 +56,13 @@ test('calorie week follows the measurement day unless chosen', () => {
   assert.equal(F.calWeekStart({ ...p, measureFreq: 'daily' }), 1); // no weekly measurement day → weight week
   assert.equal(F.calWeekStart({ ...p, trackMode: 'weight' }), 1); // weight-only → weight week
 });
+
+test('buildPrompt appends weights the user weighed', () => {
+  assert.equal(F.buildPrompt(''), F.PROMPT);
+  assert.match(F.buildPrompt('chicken 100g with bone'), /chicken 100g with bone/);
+});
+
+test('parseReply keeps an optional note', () => {
+  const r = F.parseReply('KAEJI {"items":[{"name":"Chicken","g":70,"kcal":115,"p":22,"c":0,"f":3,"note":"100g with bone"}]}');
+  assert.equal(r.items[0].note, '100g with bone');
+});
