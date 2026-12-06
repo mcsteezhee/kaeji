@@ -12,6 +12,7 @@ export const FB_TEXT = [
   { id: 'helped', q: 'How has it helped you?' },
   { id: 'add', q: 'What’s one feature you’d add?' },
   { id: 'annoy', q: 'Anything confusing or annoying?', optional: true },
+  { id: 'else', q: 'Anything else weighing on you?', aside: '(LOL, get it?)', optional: true },
 ];
 
 const val = (v) => (Array.isArray(v) ? v.join(', ') : String(v || '').trim());
@@ -26,7 +27,7 @@ export function feedbackMail(a = {}, meta = '') {
   const feat = (a.feat || []).map((f) => (f === 'Other' && val(a.featOther) ? `Other (${val(a.featOther)})` : f));
   const pick = (id) => val(id === 'feat' ? feat : a[id]) || '—';
   const lines = FB_CHOICE.map((x) => `${x.q}\n${pick(x.id)}`);
-  const texts = FB_TEXT.map((x) => `${x.q}\n${val(a[x.id]) || '—'}`);
+  const texts = FB_TEXT.map((x) => `${x.q}${x.aside ? ` ${x.aside}` : ''}\n${val(a[x.id]) || '—'}`);
   const body = [...lines, ...texts].join('\n\n') + (meta ? `\n\n---\n${meta}` : '');
   return { subject: 'kaeji: feedback', body };
 }

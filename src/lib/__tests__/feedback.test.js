@@ -18,6 +18,7 @@ test('feedbackMail lists every question, fills gaps with a dash and names "Other
   assert.match(body, /Trends charts, Other \(step counter\)/);
   assert.match(body, /How has it helped you\?\nDown 3 kg/);
   assert.match(body, /Anything confusing or annoying\?\n—/);
+  assert.match(body, /Anything else weighing on you\? \(LOL, get it\?\)\n—/);
   assert.ok(body.endsWith('---\nkaeji v1 · iPhone'));
 });
 

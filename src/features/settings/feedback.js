@@ -16,7 +16,7 @@ export function openFeedback() {
       <div class="fb-opts">${x.opts.map((v) => `<button class="fb-o ${on(x, v) ? 'on' : ''}" data-act="fbPick" data-q="${x.id}" data-v="${esc(v)}" aria-pressed="${on(x, v)}">${v}</button>`).join('')}</div>
       ${x.other ? `<input class="fb-other" data-fb="${x.id}Other" placeholder="Which one?" value="${esc(a[`${x.id}Other`] || '')}">` : ''}
     </div>`;
-  const text = (x) => `<label class="fb-q"><span class="fb-l">${x.q}${x.optional ? ' <small>Optional</small>' : ''}</span>
+  const text = (x) => `<label class="fb-q"><span class="fb-l">${x.q}${x.aside ? ` <i class="fb-aside">${x.aside}</i>` : ''}${x.optional ? ' <small>Optional</small>' : ''}</span>
       <textarea data-fb="${x.id}" rows="3">${esc(a[x.id] || '')}</textarea></label>`;
   openSheet(`${sheetHead('How’s kaeji working for you?', 'A minute or two. Tap what fits, skip what doesn’t.')}
     <div class="fb-form">${FB_CHOICE.map(choice).join('')}${FB_TEXT.map(text).join('')}</div>

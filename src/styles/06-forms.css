@@ -83,3 +83,4 @@ input:focus, select:focus, textarea:focus { border-color: var(--acc); box-shadow
 .fb-note { text-align: center; margin-top: 10px; }
 .fb-links .link { background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
 .sheet.feedback [data-act="fbSend"] { width: 100%; justify-content: center; }
+.fb-aside { font-style: normal; font-weight: 500; color: var(--mu); }
