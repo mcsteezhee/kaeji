@@ -21,7 +21,8 @@ export function weekFood(d) {
   const todayUsed = days.find((x) => x.today)?.t.kcal || 0;
   const budget = g * 7;
   const carry = days.filter((x) => x.past && x.logged).reduce((a, x) => a + (g - x.t.kcal), 0); // + under, − over
-  return { ws, days, g, budget, used: pastUsed + todayUsed, left, carry, adj: left ? (budget - pastUsed) / left : null, unlogged: days.filter((x) => x.past && !x.logged).length };
+  const eaten = days.reduce((a, x) => a + x.t.kcal, 0); // only what was actually logged
+  return { ws, days, g, budget, used: pastUsed + todayUsed, eaten, left, carry, adj: left ? (budget - pastUsed) / left : null, unlogged: days.filter((x) => x.past && !x.logged).length };
 }
 
 // Rounded-top bar anchored to the baseline.
@@ -75,11 +76,13 @@ export function weekCardHTML() {
   const d = foodDay(), wk = weekFood(d), p = P(), on = state.ui.fMac || [];
   if (!wk.days.some((x) => x.logged)) return '';
   const isThis = wk.days.some((x) => x.today);
-  const over = wk.g && wk.used > wk.budget;
-  const sum = `<span class="wk-sum"><b class="${over ? 'over' : wk.g ? 'in' : ''}">${kc(wk.used)}</b>${wk.g ? `<span>of ${kc(wk.budget)} kcal</span>` : '<span>kcal</span>'}</span>`;
+  const eaten = wk.g ? wk.eaten : wk.days.reduce((a, x) => a + x.t.kcal, 0);
+  const over = wk.g && eaten > wk.budget;
+  const sum = `<span class="wk-sum"><b class="${over ? 'over' : wk.g ? 'in' : ''}">${kc(eaten)}</b>${wk.g ? `<span>of ${kc(wk.budget)} kcal</span>` : '<span>kcal</span>'}</span>`;
   return `<section class="card wk">
     <div class="card-h"><h2>${isThis ? 'This week' : 'That week'}</h2>${sum}</div>
     <div id="wkChart" class="chart wk-chart"></div>
+    ${wk.g && wk.unlogged ? `<p class="muted sm">${wk.unlogged} day${wk.unlogged > 1 ? 's' : ''} without meals logged ${wk.unlogged > 1 ? 'are' : 'is'} counted at your ${kc(wk.g)} target when working out today’s target.</p>` : ''}
     <div class="mchips wc-macs" role="group" aria-label="Macros on the chart">${MAC.map(([k, l]) => p[k + 'Goal'] && wk.g ? `<button class="mchip ${on.includes(k) ? 'on' : ''}" data-act="fMac" data-k="${k}" aria-pressed="${on.includes(k)}" style="--c:${macColor(k)}"><i></i>${l}</button>` : '').join('')}</div>
   </section>`;
 }
