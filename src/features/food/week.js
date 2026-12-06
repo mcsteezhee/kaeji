@@ -59,16 +59,15 @@ export function dayGoal() {
   return P().kcalGoal || null;
 }
 
-// One line for the Today card: what the week's balance means, shown on today only.
+// One short line under the day's numbers: the week's balance so far, on every day of the current week.
 export function weekLine(d) {
-  if (d !== C.todayKey()) return '';
   const wk = weekFood(d);
-  if (!wk.g || Math.round(wk.carry) === 0) return '';
-  const n = kc(Math.abs(wk.carry));
-  const note = wk.unlogged ? ` Days without meals logged aren’t counted.` : '';
-  return wk.carry > 0
-    ? `<p class="muted sm adj-note">Week so far: <b>${n} kcal under</b>. That’s a bonus you can use any day this week if you want it.${note}</p>`
-    : `<p class="muted sm adj-note">Week so far: <b class="bad-t">${n} kcal over</b>. Eat a little under on another day to even it out.${note}</p>`;
+  if (!wk.g || !wk.days.some((x) => x.today)) return '';
+  const n = Math.round(wk.carry);
+  if (n === 0) return '';
+  return n > 0
+    ? `<p class="wk-bonus"><b>+${kc(n)} kcal</b> bonus this week</p>`
+    : `<p class="wk-bonus over"><b>${kc(-n)} kcal</b> over this week</p>`;
 }
 
 export function weekCardHTML() {
