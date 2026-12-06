@@ -70,24 +70,23 @@ export function settingsHTML() {
     </section>
     <section class="card set">
       <h2>${I.mail} Feedback</h2>
-      <p class="muted sm">Found something broken, or have an idea? It opens your email app with the details filled in.</p>
+      <p class="muted sm">Tell us how kaeji is working for you, or report something broken. Both open your email app with the details filled in.</p>
       <div class="row-btns stack">
-        <a class="btn" href="${feedbackHref('problem')}">${I.alert} Report a problem</a>
-        <a class="btn" href="${feedbackHref('idea')}">${I.bulb} Suggest an idea</a>
+        <button class="btn" data-act="feedback">${I.bulb} Share feedback</button>
+        <a class="btn" href="${feedbackHref()}">${I.alert} Report a problem</a>
       </div>
     </section>`;
 }
 
 // Opens the user's email app. Only the app version and device type are included, never any logged data.
 export const FEEDBACK_TO = 'mcsteezhee@outlook.com';
-export function feedbackHref(kind) {
+export function appMeta() {
   const ua = navigator.userAgent;
   const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Other';
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'home-screen app' : 'browser';
-  const subject = kind === 'problem' ? 'kaeji: problem report' : 'kaeji: suggestion';
-  const body = (kind === 'problem'
-    ? 'What happened?\n\n\nWhat did you expect instead?\n\n\nSteps to make it happen again (if you know them):\n\n'
-    : 'What would you like kaeji to do?\n\n\nWhy would it help you?\n\n')
-    + `\n---\nkaeji v${APP_VERSION} · ${device} · ${installed} · ${theme()} mode`;
-  return `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return `kaeji v${APP_VERSION} · ${device} · ${installed} · ${theme()} mode`;
+}
+export const mailHref = (subject, body) => `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+export function feedbackHref() {
+  return mailHref('kaeji: problem report', 'What happened?\n\n\nWhat did you expect instead?\n\n\nSteps to make it happen again (if you know them):\n\n' + `\n---\n${appMeta()}`);
 }
