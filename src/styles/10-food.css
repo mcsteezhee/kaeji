@@ -224,3 +224,18 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .food-tabs { display: flex; margin: 2px 0 16px; }
 .food-tabs .chip { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; padding: 8px 11px; }
 .food-tabs .ic { width: 16px; height: 16px; }
+
+/* saved meals + repeat */
+.fg-save { margin-top: 2px; padding: 4px 0; font-size: 12.5px; font-weight: 600; color: var(--tx2); text-decoration: underline; text-underline-offset: 3px; }
+.fg-rep { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; margin-top: 2px; border-radius: 10px; background: var(--hi); }
+.fg-rep span { display: flex; flex-direction: column; line-height: 1.25; font-size: 13px; }
+.fg-rep small { font-family: var(--mono); font-size: 10.5px; color: var(--mu); }
+.sv-list { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; }
+.sv { display: flex; align-items: center; gap: 6px; }
+.sv-use { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line2); text-align: left; }
+.sv-n { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sv-n b { font-size: 15px; }
+.sv-n small { font-size: 12px; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-k { font-family: var(--display); font-weight: 800; font-size: 17px; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.sv-k small { font-family: var(--mono); font-size: 9px; font-weight: 500; color: var(--mu); }
+.sheet.food-ai > .btn { width: 100%; justify-content: center; }

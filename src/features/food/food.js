@@ -22,7 +22,7 @@ export function fadeName(el) {
 }
 export const fadeNames = () => document.querySelectorAll('.fi-t').forEach(fadeName);
 // The sheet that logs food has two tabs: through your AI, or by hand. The last one used is remembered.
-export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'Your AI'], ['manual', I.edit, 'Manually']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
+export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'Your AI'], ['manual', I.edit, 'Manually'], ['saved', I.list, 'Saved']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
 export const foodSub = (d) => (d === C.todayKey() ? 'For today' : `For ${C.fmtDate(d, { wd: true })}`);
 // Sheet subtitle: when opened from a meal's + button, say which meal.
 export const logSub = (d) => (ui.mealLocked ? `${F.MEALS.find((m) => m[0] === ui.draftMeal)[1]} · ${foodSub(d)}` : foodSub(d));
@@ -60,6 +60,13 @@ export function foodTodayHTML() {
     <button class="btn ft-add" data-act="foodLog">${I.camera} Log food</button></section>`;
 }
 
+// An empty meal offers to copy the same meal from the day before.
+function repeatRow(d, m, lc) {
+  const prev = dayFood(C.addDays(d, -1)).filter((x) => x.meal === m);
+  if (!prev.length) return `<p class="fg-empty">Nothing yet</p>`;
+  return `<div class="fg-rep"><span><b>Same as ${d === C.todayKey() ? 'yesterday' : 'the day before'}?</b><small>${prev.length} item${prev.length > 1 ? 's' : ''} · ${kc(F.totals(prev).kcal)} kcal</small></span><button class="btn sm" data-act="mealRepeat" data-date="${d}" data-meal="${m}" aria-label="Repeat ${lc}">Repeat</button></div>`;
+}
+
 export function foodHTML() {
   const d = foodDay(), today = C.todayKey(), items = dayFood(d), t = F.totals(items), p = P();
   // Every day has all four meals, so adding to one needs no "which meal?" question.
@@ -69,7 +76,7 @@ export function foodHTML() {
       ${its.length ? `<button class="fg-del" data-act="mealDel" data-date="${d}" data-meal="${m}" aria-label="Delete all of ${lc}">${I.trash}</button>` : ''}
       <button class="fg-add" data-act="mealAdd" data-date="${d}" data-meal="${m}" aria-label="Add to ${lc}">${I.plus}</button></div>
       ${its.map((x) => `<div class="fi" role="button" tabindex="0" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.name)}</span>${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></div>`).join('')}
-      ${its.length ? '' : `<p class="fg-empty">Nothing yet</p>`}</div>`;
+      ${its.length ? `<button class="fg-save" data-act="mealSave" data-date="${d}" data-meal="${m}">Save as meal</button>` : repeatRow(d, m, lc)}</div>`;
   }).join('');
   return `
     <div class="fd-date">
