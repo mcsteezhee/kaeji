@@ -11,6 +11,7 @@ import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
 import { openFoodItem } from '../features/food/item.js';
 import { openCalendar } from '../features/food/calendar.js';
+import { initMealSwipe } from '../features/food/swipe.js';
 import { commitSavedEdit, deleteSaved, drawSavedEdit, openSaved, openSavedEdit, savedMeals, syncSavedEdit } from '../features/food/saved.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
 import { openGuide } from '../features/learn/navy-guide.js';
@@ -24,6 +25,14 @@ import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.j
 import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
+
+// Copies a meal from the day before (the hint under an empty meal, or swiping it right).
+function repeatMeal(date, meal) {
+  const prev = dayFood(C.addDays(date, -1)).filter((x) => x.meal === meal); if (!prev.length) return;
+  addFood(date, prev.map(({ id, ...x }) => ({ ...x })));
+  commit(`Repeated ${F.MEALS.find((m) => m[0] === meal)[1].toLowerCase()} · ${kc(F.totals(prev).kcal)} kcal`);
+}
+initMealSwipe(repeatMeal);
 
 // Opens the food-logging sheet on the tab used last (AI by default).
 // Opening from the top card or the + button leaves the meal to a guess by time of day (and a picker); a meal's own + locks it.
@@ -127,11 +136,7 @@ export const actions = {
     const d = ui.savedDraft; if (!d?.id || !confirm(`Delete “${d.name || 'this meal'}”?`)) return;
     deleteSaved(d.id); ui.savedDraft = null; openSaved(); toast('Deleted');
   },
-  mealRepeat: (b) => {
-    const { date, meal } = b.dataset, prev = dayFood(C.addDays(date, -1)).filter((x) => x.meal === meal); if (!prev.length) return;
-    addFood(date, prev.map(({ id, ...x }) => ({ ...x })));
-    commit(`Repeated ${F.MEALS.find((m) => m[0] === meal)[1].toLowerCase()} · ${kc(F.totals(prev).kcal)} kcal`);
-  },
+  mealRepeat: (b) => repeatMeal(b.dataset.date, b.dataset.meal),
   mealDel: (b) => {
     const { date, meal } = b.dataset, label = F.MEALS.find((m) => m[0] === meal)[1].toLowerCase();
     const its = dayFood(date).filter((x) => x.meal === meal);

@@ -61,11 +61,14 @@ export function foodTodayHTML() {
     <button class="btn ft-add" data-act="foodLog">${I.camera} Log food</button></section>`;
 }
 
-// An empty meal offers to copy the same meal from the day before.
+// An empty meal can copy the same meal from the day before by swiping it right (see swipe.js).
+const prevMeal = (d, m) => dayFood(C.addDays(d, -1)).filter((x) => x.meal === m);
 function repeatRow(d, m, lc) {
-  const prev = dayFood(C.addDays(d, -1)).filter((x) => x.meal === m);
+  const prev = prevMeal(d, m);
   if (!prev.length) return `<p class="fg-empty">Nothing yet</p>`;
-  return `<div class="fg-rep"><span><b>Same as ${d === C.todayKey() ? 'yesterday' : 'the day before'}?</b><small>${prev.length} item${prev.length > 1 ? 's' : ''} · ${kc(F.totals(prev).kcal)} kcal</small></span><button class="btn sm" data-act="mealRepeat" data-date="${d}" data-meal="${m}" aria-label="Repeat ${lc}">Repeat</button></div>`;
+  const when = d === C.todayKey() ? 'yesterday' : 'the day before';
+  // No visible hint: pressing the meal makes it peek right. Screen readers get a plain button.
+  return `<p class="fg-empty">Nothing yet<button class="sr-only" data-act="mealRepeat" data-date="${d}" data-meal="${m}">Repeat ${lc} from ${when}, ${kc(F.totals(prev).kcal)} kcal</button></p>`;
 }
 
 export function foodHTML() {
@@ -73,11 +76,12 @@ export function foodHTML() {
   // Every day has all four meals, so adding to one needs no "which meal?" question.
   const groups = F.MEALS.map(([m, label]) => {
     const its = items.filter((x) => x.meal === m), lc = label.toLowerCase();
-    return `<div class="fg"><div class="fg-h"><b>${label}</b><span>${its.length ? `${kc(F.totals(its).kcal)} kcal` : ''}</span>
+    const rep = !its.length && prevMeal(d, m).length;
+    return `<div class="fg ${rep ? 'fg-sw' : ''}" ${rep ? `data-date="${d}" data-meal="${m}"` : ''}>${rep ? `<div class="fg-rev" aria-hidden="true">${I.refresh}<span>Repeat ${d === today ? 'yesterday' : 'the day before'}<small>${kc(F.totals(prevMeal(d, m)).kcal)} kcal</small></span></div>` : ''}<div class="fg-in"><div class="fg-h"><b>${label}</b><span>${its.length ? `${kc(F.totals(its).kcal)} kcal` : ''}</span>
       ${its.length ? `<button class="fg-del" data-act="mealDel" data-date="${d}" data-meal="${m}" aria-label="Delete all of ${lc}">${I.trash}</button>` : ''}
       <button class="fg-add" data-act="mealAdd" data-date="${d}" data-meal="${m}" aria-label="Add to ${lc}">${I.plus}</button></div>
       ${its.map((x) => `<div class="fi" role="button" tabindex="0" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.name)}</span>${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></div>`).join('')}
-      ${its.length ? `<button class="fg-save" data-act="mealSave" data-date="${d}" data-meal="${m}">Save as meal</button>` : repeatRow(d, m, lc)}</div>`;
+      ${its.length ? `<button class="fg-save" data-act="mealSave" data-date="${d}" data-meal="${m}">Save as meal</button>` : repeatRow(d, m, lc)}</div></div>`;
   }).join('');
   return `
     <div class="fd-date">
