@@ -10,6 +10,13 @@ export const toT = (s) => toDate(s).getTime();
 export const addDays = (s, n) => toKey(new Date(toT(s) + n * DAY));
 export const dow = (s) => toDate(s).getUTCDay();
 export const daysBetween = (a, b) => Math.round((toT(b) - toT(a)) / DAY);
+// The week to compare against for a date range starting at `from` (null = from the very beginning): the first
+// of `weeks` that starts on or after the start of the week containing `from`, which is where the Trends chart
+// begins. Null when that is the current week itself, since there is nothing to compare.
+export function baselineWeek(weeks, cur, from, ws = 1) {
+  const b = from ? weeks.find((w) => w.start >= weekStartOf(from, ws)) : weeks[0];
+  return b && b !== cur ? b : null;
+}
 export const weekStartOf = (s, ws = 1) => addDays(s, -((dow(s) - ws + 7) % 7));
 export const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 

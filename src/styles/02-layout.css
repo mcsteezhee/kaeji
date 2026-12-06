@@ -65,10 +65,10 @@ button.pill { cursor: pointer; }
 .dl.good { color: var(--good); background: var(--good-bg); }
 .dl.bad { color: var(--bad); background: var(--bad-bg); }
 .band .dl { background: var(--band-3); color: var(--band-tx); }
-.band .dl.good { color: #0f4d27; background: rgba(15, 77, 39, .14); }
-.band .dl.bad { color: #8c1230; background: rgba(140, 18, 48, .12); }
-[data-theme="dark"] .band .dl.good { color: var(--good); background: var(--good-bg); }
-[data-theme="dark"] .band .dl.bad { color: var(--bad); background: var(--bad-bg); }
+.band .dl.good { color: var(--volt); background: #0a0a0a; }   /* solid pills so good and bad read at a glance on the lime band */
+.band .dl.bad { color: #fff; background: #c4122f; }
+[data-theme="dark"] .band .dl.good { color: #0a0a0a; background: var(--volt); }
+[data-theme="dark"] .band .dl.bad { color: #0a0a0a; background: var(--bad); }
 
 .gauge { position: relative; display: flex; gap: 4px; margin: 20px 0 4px; }
 button.gauge { width: 100%; text-align: left; padding: 0; }

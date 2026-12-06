@@ -9,6 +9,7 @@ import { conv, delta, fmtK, mU, n1, nd, nk, rawW, toMass, unitOf } from '../../a
 import { foodTodayHTML } from '../food/food.js';
 import { methodCard } from '../learn/navy-guide.js';
 import { feedbackHref } from '../settings/settings.js';
+import { rangeBaseline } from '../trends/trends.js';
 
 /* ---------- home ---------- */
 export function homeHTML() {
@@ -27,7 +28,7 @@ export function homeHTML() {
   h += weekStripHTML(today);
   h += foodTodayHTML();
   h += tilesHTML(cur, prev);
-  if (cur) h += progressHTML(cur, first);
+  if (cur) h += progressHTML(cur, rangeBaseline(MW, cur) || first);
   if (cur) h += goalHTML(cur, MW);
   return h + methodCard() + brandFoot();
 }
@@ -48,7 +49,7 @@ export function homeWeightHTML(today) {
 }
 
 export function weightHeroHTML() {
-  const lw = weightWeeks(), cur = lw.at(-1), prev = lw.at(-2), first = lw[0];
+  const lw = weightWeeks(), cur = lw.at(-1), prev = lw.at(-2), first = rangeBaseline(lw, cur);
   if (!cur) return '';
   return `<section class="hero">
     <div class="hero-top">
@@ -62,13 +63,14 @@ export function weightHeroHTML() {
 }
 
 export function weightProgressHTML(lw) {
-  const cur = lw.at(-1), first = lw[0];
+  const cur = lw.at(-1), first = rangeBaseline(lw, cur) || lw[0];
   const weeks = Math.max(1, Math.round(C.daysBetween(first.end, cur.end) / 7));
   const slope = C.slopePerDay(lw.slice(-5).map((w) => ({ t: w.t, v: w.w })));
   const perWk = slope != null ? slope * 7 : null;
   const pctBW = perWk != null && cur.w ? (perWk / cur.w) * 100 : null;
   const dW = cur.w - first.w;
-  const lo = Math.min(...lw.map((w) => w.w)), hi = Math.max(...lw.map((w) => w.w));
+  const inR = lw.filter((w) => w.start >= first.start);
+  const lo = Math.min(...inR.map((w) => w.w)), hi = Math.max(...inR.map((w) => w.w));
   return `<section class="card">
     <div class="card-h"><h2>Progress</h2><span class="muted sm">${weeks} week${weeks > 1 ? 's' : ''} since week of ${C.fmtDate(first.start)}</span></div>
     <div class="plist"><div class="prow"><span><i style="background:${M.w.color}"></i>${M.w.label}</span><span class="pv">${nd(toMass(first.w))} → <b>${nd(toMass(cur.w))}</b> ${mU()}</span>${delta('w', dW)}</div></div>
@@ -113,7 +115,7 @@ export function bandHero() {
   if (!D.days.length) return '';
   if (wo()) return weightHeroHTML();
   const MW = measured();
-  return heroHTML(MW.at(-1), MW.at(-2), MW[0]);
+  return heroHTML(MW.at(-1), MW.at(-2), rangeBaseline(MW, MW.at(-1)));
 }
 
 export function measureCTA(today) {
