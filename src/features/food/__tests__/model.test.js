@@ -47,3 +47,12 @@ test('target = BMR × activity − deficit, rounded to 50', () => {
 test('totals add up every item', () => {
   assert.deepEqual(F.totals([{ kcal: 100, p: 1, c: 2, f: 3 }, { kcal: 50, p: 1, c: 0, f: 0 }]), { kcal: 150, p: 2, c: 2, f: 3 });
 });
+
+test('calorie week follows the measurement day unless chosen', () => {
+  const p = { kcalWeekStart: null, trackMode: 'full', measureFreq: 'weekly', measureDay: 0, weekStart: 1 };
+  assert.equal(F.calWeekStart(p), 0); // measure on Sunday → week starts Sunday
+  assert.equal(F.calWeekStart({ ...p, kcalWeekStart: 3 }), 3); // explicit choice wins
+  assert.equal(F.calWeekStart({ ...p, kcalWeekStart: 0 }), 0); // Sunday is a real choice, not "unset"
+  assert.equal(F.calWeekStart({ ...p, measureFreq: 'daily' }), 1); // no weekly measurement day → weight week
+  assert.equal(F.calWeekStart({ ...p, trackMode: 'weight' }), 1); // weight-only → weight week
+});

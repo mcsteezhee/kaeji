@@ -9,6 +9,11 @@ export const AIS = [
   { id: 'other', name: 'your AI', chip: 'Other', url: null }, // any other chat AI: kaeji just copies the prompt
 ];
 
+// Which weekday the calorie week starts on (0 Sun … 6 Sat). Chosen in Settings; by default it follows the
+// weekly measurement day, so measuring on a Sunday starts a fresh week. Without a weekly measurement
+// day (daily tape, or weight-only) it falls back to the weight-average week.
+export const calWeekStart = (p) => p.kcalWeekStart ?? (p.trackMode !== 'weight' && p.measureFreq === 'weekly' ? p.measureDay : p.weekStart);
+
 export const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks']];
 
 export function mealFor(date = new Date()) {
