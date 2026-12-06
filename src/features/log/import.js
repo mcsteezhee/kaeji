@@ -1,7 +1,9 @@
 // Import from a spreadsheet (CSV / pasted table).
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
+import { describeBackup } from '../../lib/backup.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
+import { partRows } from '../settings/export.js';
 import { $, esc, ui } from '../../app/state.js';
 import { CM_IN, KG_LB, LIMITS, parseNum } from '../../app/units.js';
 
@@ -54,10 +56,14 @@ export function importPreview(text) {
   text = text.trim();
   if (text.startsWith('{')) {
     try {
-      const j = JSON.parse(text);
-      if (!j.entries) throw new Error();
+      const j = JSON.parse(text), parts = describeBackup(j);
+      if (!parts) throw new Error();
       ui.importPreview = { json: j };
-      out.innerHTML = `<div class="ok-box">Kaeji backup with <b>${Object.keys(j.entries).length}</b> days. Restoring replaces everything on this device.</div><button class="btn primary big" data-act="importGo">Restore backup</button>`;
+      out.innerHTML = `<div class="ok-box">Kaeji backup${j.exported ? ` from ${C.fmtDate(j.exported.slice(0, 10), { year: true })}` : ''}. Choose what to restore.</div>
+        ${partRows(parts, 'rpart')}
+        <div class="field"><span class="lab">If you already have data</span><div class="meal-pick" style="grid-template-columns:1fr 1fr"><label class="mp"><input type="radio" name="rmode" value="merge" checked><span>Merge</span></label><label class="mp"><input type="radio" name="rmode" value="replace"><span>Replace</span></label></div>
+        <p class="muted sm">Merge keeps what you have and adds what’s missing. Replace swaps each ticked part for the backup’s. Profile &amp; settings are always overwritten.</p></div>
+        <button class="btn primary big" data-act="importGo">Restore selected</button>`;
     } catch { out.innerHTML = `<p class="warn sm">That isn’t a valid Kaeji backup.</p>`; }
     return;
   }

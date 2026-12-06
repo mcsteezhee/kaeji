@@ -50,3 +50,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--acc); box-shadow
 .inp.xl .suf { font-size: 18px; right: 18px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .warn { color: var(--bad); margin: 0; }
+
+/* tick-box list (backup parts) */
+.chk-list { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; }
+.chk { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line2); cursor: pointer; }
+.chk input { width: 20px; height: 20px; flex: none; accent-color: var(--ink); margin: 0; }
+.chk span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.chk b { font-size: 15px; }
+.chk small { font-size: 12px; color: var(--mu); }

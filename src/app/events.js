@@ -1,5 +1,5 @@
 // Every tap, change and form submit, routed through one actions table.
-import { state, save, setEntry, deleteEntry, replaceAll, eraseAll, addFood, updateFood, deleteFood } from '../lib/store.js';
+import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, deleteFood } from '../lib/store.js';
 import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
 import { M, ORDER, PRESETS, applyTheme, metricKeys, theme, wo } from './metrics.js';
@@ -17,7 +17,8 @@ import { openGuide } from '../features/learn/navy-guide.js';
 import { importPreview, openImport } from '../features/log/import.js';
 import { openLog, readLogForm, updatePreview } from '../features/log/log.js';
 import { openWeek } from '../features/log/week-entry.js';
-import { csvText, download } from '../features/settings/export.js';
+import { applyBackup, buildBackup, foodCsv } from '../lib/backup.js';
+import { csvText, download, openBackup } from '../features/settings/export.js';
 import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.js';
 import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
@@ -179,14 +180,25 @@ export const actions = {
   importGo: () => {
     const pv = ui.importPreview; if (!pv) return;
     if (pv.json) {
-      if (!confirm('Replace all data on this device with this backup?')) return;
-      replaceAll(pv.json); closeSheet(); recompute(); render(); toast('Backup restored'); return;
+      const parts = [...document.querySelectorAll('input[name="rpart"]:checked')].map((el) => el.value);
+      const mode = document.querySelector('input[name="rmode"]:checked')?.value || 'merge';
+      if (!parts.length) { toast('Tick at least one thing to restore'); return; }
+      if (mode === 'replace' && !confirm('Replace the ticked parts on this device with the backup’s?')) return;
+      const done = applyBackup(state, pv.json, parts, mode);
+      closeSheet(); commit(`Restored ${done.join(', ')}`); return;
     }
     for (const r of pv.rows) { const { date, ...rest } = r; setEntry(date, rest); }
     closeSheet(); commit(`Imported ${pv.rows.length} days`);
   },
   exportCSV: () => download(`kaeji-${C.todayKey()}.csv`, csvText(), 'text/csv'),
-  exportJSON: () => download(`kaeji-backup-${C.todayKey()}.json`, JSON.stringify({ app: 'kaeji', v: 1, exported: new Date().toISOString(), profile: state.profile, entries: state.entries, food: state.food, meals: state.meals, ui: state.ui }, null, 1), 'application/json'),
+  backup: () => openBackup(),
+  backupGo: () => {
+    const parts = [...document.querySelectorAll('input[name="bpart"]:checked')].map((el) => el.value);
+    if (!parts.length) { toast('Tick at least one thing to back up'); return; }
+    download(`kaeji-backup-${C.todayKey()}.json`, JSON.stringify(buildBackup(state, parts), null, 1), 'application/json');
+    closeSheet(); toast('Backup downloaded');
+  },
+  exportFoodCSV: () => download(`kaeji-food-${C.todayKey()}.csv`, foodCsv(state.food), 'text/csv'),
   erase: () => { if (confirm('Erase all Kaeji data on this device? This can’t be undone.') && confirm('Really erase everything?')) { eraseAll(); recompute(); ui.tab = 'home'; render(); toast('All data erased'); } },
 };
 
