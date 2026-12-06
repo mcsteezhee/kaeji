@@ -1,12 +1,11 @@
 // Logging food through the user's own AI: copy prompt, open app, paste reply, review.
 import { state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
-import * as C from '../../lib/calc.js';
 import * as F from './model.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, P, esc, ui } from '../../app/state.js';
 import { parseNum } from '../../app/units.js';
-import { MAC, foodDay, kc, macColor } from './food.js';
+import { MAC, foodDay, foodSub, foodTabs, kc, macColor } from './food.js';
 
 /* ---------- the AI flow: pick → copy & open → paste → check → save ---------- */
 export function openFoodAI() {
@@ -14,7 +13,7 @@ export function openFoodAI() {
   const p = P(), ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
   const back = !!state.ui.aiPendingAt;
   if (!ui.draftMeal) ui.draftMeal = F.mealFor();
-  openSheet(`${sheetHead('Log with your own AI', `For ${foodDay() === C.todayKey() ? 'today' : C.fmtDate(foodDay(), { wd: true })}`)}
+  openSheet(`${sheetHead('Log food', foodSub(foodDay()))}${foodTabs('ai')}
     <ol class="ai-steps">
       <li class="${back ? 'done' : ''}">
         <div class="as-h"><b>Pick your AI</b></div>

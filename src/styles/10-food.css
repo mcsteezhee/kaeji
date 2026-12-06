@@ -215,3 +215,8 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .wk-sum b.over { color: var(--bad); }
 .wk-sum span { font-family: var(--mono); font-size: 10.5px; color: var(--tx2); }
 .wk .wc-macs { margin-top: 6px; }
+
+/* Log-food sheet: AI / Manually tabs under the title, same place on both */
+.food-tabs { display: flex; margin: 2px 0 16px; }
+.food-tabs .chip { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; padding: 8px 11px; }
+.food-tabs .ic { width: 16px; height: 16px; }

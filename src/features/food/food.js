@@ -21,6 +21,9 @@ export function fadeName(el) {
   el.classList.toggle('fade-l', room > 1 && el.scrollLeft > 1);
 }
 export const fadeNames = () => document.querySelectorAll('.fi-t').forEach(fadeName);
+// The sheet that logs food has two tabs: through your AI, or by hand. The last one used is remembered.
+export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'With AI'], ['manual', I.edit, 'Manually']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
+export const foodSub = (d) => (d === C.todayKey() ? 'For today' : `For ${C.fmtDate(d, { wd: true })}`);
 export const kc = (v) => Math.round(v).toLocaleString('en');
 
 export function kcalRing(eaten, goal, size = 92) {
@@ -52,7 +55,7 @@ export function foodTodayHTML() {
   return `<section class="card food-today" data-act="tab" data-tab="food">
     <div class="card-h"><h2>Food today</h2><span class="muted sm">${g ? `${kc(t.kcal)} / ${kc(g)} kcal` : `${items.length} item${items.length > 1 ? 's' : ''}`}</span></div>
     <div class="ft-row">${kcalRing(t.kcal, g, 76)}${macroBars(t, true)}</div>
-    <button class="btn ft-add" data-act="foodAI">${I.camera} Log food</button></section>`;
+    <button class="btn ft-add" data-act="foodLog">${I.camera} Log food</button></section>`;
 }
 
 export function foodHTML() {

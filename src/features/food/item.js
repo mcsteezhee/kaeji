@@ -4,7 +4,7 @@ import * as C from '../../lib/calc.js';
 import * as F from './model.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { esc, ui } from '../../app/state.js';
-import { dayFood } from './food.js';
+import { dayFood, foodSub, foodTabs } from './food.js';
 
 /* ---------- add or edit one item by hand ---------- */
 export function openFoodItem(date, id, meal) {
@@ -13,7 +13,7 @@ export function openFoodItem(date, id, meal) {
   const m = x?.meal || meal || F.mealFor();
   const f = (name, label, val, suf, mode = 'decimal') => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" inputmode="${mode}" value="${val ?? ''}"><span class="suf">${suf}</span></div></label>`;
   openSheet(`<form data-form="food" data-date="${date}" ${x ? `data-id="${x.id}"` : ''} autocomplete="off">
-    ${sheetHead(x ? 'Edit food' : 'Add food', C.fmtDate(date, { wd: true, year: true }))}
+    ${x ? sheetHead('Edit food', C.fmtDate(date, { wd: true, year: true })) : sheetHead('Log food', foodSub(date)) + foodTabs('manual')}
     <label class="field"><span class="lab">Food</span><input name="name" value="${esc(x?.name || '')}" placeholder="e.g. Greek yoghurt" ${x ? '' : 'autofocus'}></label>
     <div class="grid2">${f('g', 'Portion', x?.g, 'g')}${f('kcal', 'Calories', x?.kcal, 'kcal')}</div>
     <div class="grid3">${f('p', 'Protein', x?.p, 'g')}${f('c', 'Carbs', x?.c, 'g')}${f('f', 'Fat', x?.f, 'g')}</div>
