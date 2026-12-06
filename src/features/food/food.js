@@ -1,0 +1,118 @@
+// The Calorie calculator screen: countdown ring, macros, logged meals.
+import { state } from '../../lib/store.js';
+import { I } from '../../components/icons.js';
+import * as C from '../../lib/calc.js';
+import * as F from './model.js';
+import { M } from '../../app/metrics.js';
+import { openSheet } from '../../app/sheets.js';
+import { P, esc, ui } from '../../app/state.js';
+import { dayGoal, weekCardHTML, weekLine } from './week.js';
+
+/* ============================== food ============================== */
+
+export const foodDay = () => ui.foodDate || C.todayKey();
+export const dayFood = (d) => state.food?.[d] || [];
+export const MAC = [['p', 'Protein', 'lbm'], ['c', 'Carbs', 'waist'], ['f', 'Fat', 'fm']]; // macro colours reuse validated series hues
+export const macColor = (k) => M[MAC.find((m) => m[0] === k)[2]].color;
+export const kc = (v) => Math.round(v).toLocaleString('en');
+
+export function kcalRing(eaten, goal, size = 92) {
+  const r = 38, L = 2 * Math.PI * r, frac = goal ? Math.min(1, eaten / goal) : 0, over = goal && eaten > goal;
+  const big = goal ? kc(Math.abs(goal - eaten)) : kc(eaten), small = !goal ? 'eaten' : over ? 'over' : 'left';
+  return `<svg class="ring" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">
+    <circle cx="50" cy="50" r="${r}" class="ring-t"/>
+    ${goal ? `<circle cx="50" cy="50" r="${r}" class="ring-v ${over ? 'over' : ''}" stroke-dasharray="${(frac * L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}
+    <text x="50" y="52" class="ring-n ${over ? 'over' : ''}" text-anchor="middle">${big}</text><text x="50" y="67" class="ring-u" text-anchor="middle">${small}</text></svg>`;
+}
+
+// Eaten − goal = left, spelled out under the ring.
+export const budgetLine = (eaten, goal) => goal ? `<div class="budget"><span><small>Goal</small><b>${kc(goal)}</b></span><i>−</i><span><small>Eaten</small><b>${kc(eaten)}</b></span><i>=</i><span class="${eaten > goal ? 'over' : 'left'}"><small>${eaten > goal ? 'Over' : 'Left'}</small><b>${kc(Math.abs(goal - eaten))}</b></span></div>` : '';
+
+export function macroBars(t, compact = false) {
+  const p = P();
+  return `<div class="macros ${compact ? 'compact' : ''}">${MAC.map(([k, label]) => {
+    const g = p[k + 'Goal'], v = t[k];
+    return `<div class="mac"><div class="mac-h"><b>${label}</b><span>${Math.round(v)}${g ? ` / ${g}` : ''} g</span></div>
+      <div class="mac-bar"><i style="width:${g ? Math.min(100, (v / g) * 100) : Math.min(100, v / 2)}%;background:${macColor(k)}"></i></div></div>`;
+  }).join('')}</div>`;
+}
+
+export function foodTodayHTML() {
+  const d = C.todayKey(), items = dayFood(d), t = F.totals(items), g = dayGoal(d);
+  if (!items.length) return `<button class="ln-card food-cta" data-act="foodAI">
+    <span class="fc-ic">${I.camera}</span>
+    <span class="ln-card-t"><span class="eyebrow">Food${g ? ` · ${kc(g)} kcal today` : ''}</span><b>Log with your own AI</b><small>Snap a photo, your AI reads it, kaeji counts it</small></span>${I.chev}</button>`;
+  return `<section class="card food-today" data-act="tab" data-tab="food">
+    <div class="card-h"><h2>Food today</h2><span class="muted sm">${g ? `${kc(t.kcal)} / ${kc(g)} kcal` : `${items.length} item${items.length > 1 ? 's' : ''}`}</span></div>
+    <div class="ft-row">${kcalRing(t.kcal, g, 76)}${macroBars(t, true)}</div>
+    <button class="btn ft-add" data-act="foodAI">${I.camera} Log food</button></section>`;
+}
+
+export function foodHTML() {
+  const d = foodDay(), today = C.todayKey(), items = dayFood(d), t = F.totals(items), p = P();
+  const groups = F.MEALS.map(([m, label]) => {
+    const its = items.filter((x) => x.meal === m);
+    if (!its.length) return '';
+    return `<div class="fg"><div class="fg-h"><b>${label}</b><span>${kc(F.totals(its).kcal)} kcal</span><button class="fg-del" data-act="mealDel" data-date="${d}" data-meal="${m}" aria-label="Delete all of ${label.toLowerCase()}">${I.trash}</button></div>
+      ${its.map((x) => `<button class="fi" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n">${esc(x.name)}${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></button>`).join('')}</div>`;
+  }).join('');
+  return `
+    <div class="fd-date">
+      <button class="icon-btn sm" data-act="foodShift" data-n="-1" aria-label="Previous day">${I.chevL}</button>
+      <button class="fd-d" data-act="foodToday"><b>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</b><small>${C.fmtDate(d, { year: true })}</small></button>
+      <button class="icon-btn sm" data-act="foodShift" data-n="1" aria-label="Next day" ${d >= today ? 'disabled' : ''}>${I.chev}</button>
+    </div>
+    ${!p.kcalGoal ? `<button class="set-target" data-act="target">
+      <span class="st-ic">${I.target}</span>
+      <span class="ln-card-t"><b>Set your daily calorie target</b><small>Work it out here, ask your own AI, or type in your number. Kaeji then counts down as you eat.</small></span>${I.chev}</button>` : ''}
+    <section class="ai-card">
+      <span class="eyebrow">Photo → your AI → kaeji</span>
+      <h2>Snap it with your AI</h2>
+      <p>The AI app you already use (ChatGPT, Claude, Gemini) reads the photo. Kaeji logs it. No extra subscription.</p>
+      <button class="btn primary big ai-go" data-act="foodAI">${I.camera} Log with your own AI</button>
+      <button class="ai-man" data-act="foodAdd" data-date="${d}">or add it manually</button>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change target</button>` : ''}</div>
+      <div class="ft-row">${kcalRing(t.kcal, dayGoal(d))}${macroBars(t)}</div>
+      ${budgetLine(t.kcal, dayGoal(d))}
+      ${weekLine(d)}
+    </section>
+    <section class="card logged">
+      <div class="card-h"><h2>Logged</h2><span class="muted sm">${items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span></div>
+      ${groups || `<p class="muted sm">Nothing logged ${d === today ? 'yet today' : 'on this day'}. Tap <b>+</b> to snap a meal.</p>`}
+      <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap any item to adjust it.</p>
+    </section>
+    ${weekCardHTML()}
+    ${foodInfoCard()}`;
+}
+
+export const foodInfoCard = () => `<button class="ln-card" data-act="foodInfo">
+  <span class="fc-ic">${I.target}</span>
+  <span class="ln-card-t"><span class="eyebrow">How the numbers work</span><b>Where your calorie target comes from</b><small>Resting burn, activity, deficit and the weekly budget</small></span>${I.chev}</button>`;
+
+export function openFoodInfo() {
+  const p = P();
+  const sec = (n, eye, h, body) => `<section class="ln-sec"><span class="eyebrow">${n} · ${eye}</span><h3>${h}</h3>${body}</section>`;
+  openSheet(`<div class="learn">
+    <div class="ln-hero">
+      <button class="icon-btn ln-x" data-act="closeSheet" aria-label="Close">${I.x}</button>
+      <span class="eyebrow">How the numbers work</span>
+      <h2>Where your calorie target comes from</h2>
+      <p>Three steps from your body to a daily number, then a weekly budget to keep you on track.</p>
+      <code class="fi-eq">target = BMR × activity − deficit</code>
+    </div>
+    ${sec('01', 'Resting burn', 'What you burn doing nothing', `<p>Your BMR is what your body uses at complete rest. Kaeji uses <b>Mifflin-St Jeor</b> (weight, height, age, sex), generally the most accurate of the standard formulas.</p>
+      <code>men: 10·kg + 6.25·cm − 5·age + 5\nwomen: 10·kg + 6.25·cm − 5·age − 161</code>
+      <p>If you track body fat, you can switch to <b>Katch-McArdle</b>, which uses your measured lean mass: <b>370 + 21.6 × lean kg</b>. It’s often better for lean or muscular people.</p>`)}
+    ${sec('02', 'Activity', 'The biggest guess in the sum', `<p>Maintenance = BMR × an activity factor, from <b>1.2</b> (desk job) to <b>1.9</b> (physical job plus hard training).</p>
+      <p>It counts your <b>whole day</b>, not just workouts. Most people overestimate it, so if you sit most of the day, start at Sedentary even if you train. Or use <b>Ask my AI</b>, which adds your actual workouts on top of a sedentary baseline.</p>`)}
+    ${sec('03', 'Deficit', 'Turning a weekly goal into a daily number', `<p>About <b>7,700 kcal</b> of deficit ≈ 1 kg of body weight. Losing 0.5 kg a week ≈ 0.5 × 7,700 ÷ 7 ≈ <b>550 kcal a day</b> below maintenance.</p>
+      <p class="muted sm">Real loss is often a little slower than this rule predicts, because the body adapts as you lose.</p>`)}
+    ${sec('04', 'Weekly budget', 'It’s not a daily game', `<p>Your week’s budget is your daily target × 7. Every day you log is saved. Eat over one day and kaeji lowers what’s left for the rest of the week; eat under and you get it back.</p>
+      <p>Days you didn’t log are counted at your target, so a gap doesn’t hand you free calories.</p>`)}
+    ${sec('05', 'Reality check', 'Trust the scale over the formula', `<p>After about 3 weeks of logging food and weighing in, kaeji compares what you ate with what your weight trend actually did, and shows your real maintenance in the target panel. If it differs from the formula, trust the real number.</p>
+      <p class="muted sm">Logged calories are estimates too, especially from photos. Look at weekly trends, not single days.</p>`)}
+    <div class="ln-cta"><button class="btn primary big" data-act="target">${I.target} ${p.kcalGoal ? 'Change my target' : 'Set my target'}</button></div>
+  </div>`, 'full');
+}

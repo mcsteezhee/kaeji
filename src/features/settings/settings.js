@@ -1,0 +1,91 @@
+// Settings and the feedback links.
+import { I } from '../../components/icons.js';
+import * as C from '../../lib/calc.js';
+import * as F from '../food/model.js';
+import { theme, wo } from '../../app/metrics.js';
+import { APP_VERSION, D, P, measured } from '../../app/state.js';
+import { dp, heightText, imp, lU, mU, n1, rawW, toLen } from '../../app/units.js';
+
+/* ---------- settings ---------- */
+export function settingsHTML() {
+  const p = P();
+  const sel = (name, opts, cur) => `<select data-set="${name}">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const dows = C.DOW.map((d, i) => [i, d]);
+  return `
+    <section class="card set">
+      <h2>${I.scale} Tracking</h2>
+      <label class="srow col"><span>What to track</span>${sel('trackMode', [['full', 'Weight + body fat (tape measurements)'], ['weight', 'Weight only']], p.trackMode)}</label>
+      <p class="muted sm">${wo() ? 'Tape measurements and body fat are hidden. Switch back any time: nothing you logged is deleted.' : 'Switch to weight only to hide tape measurements and body fat. Your logged data is kept.'}</p>
+    </section>
+    <section class="card set">
+      <h2>${I.user} Profile</h2>
+      ${wo() ? '' : `<label class="srow"><span>Sex</span>${sel('sex', [['male', 'Male'], ['female', 'Female']], p.sex)}</label>
+      <label class="srow"><span>Height <small class="muted">${heightText(p.height)}</small></span><span class="inp sm"><input data-set="height" inputmode="decimal" value="${p.height ? n1(toLen(p.height)) : ''}"><span class="suf">${lU()}</span></span></label>`}
+      <label class="srow"><span>Decimal places <small class="muted">e.g. 72.4 or 72.42</small></span>${sel('decimals', [[1, '1'], [2, '2']], dp())}</label>
+      <div class="srow"><span>Appearance</span><div class="seg sm">${['light', 'dark'].map((t) => `<button class="chip ${theme() === t ? 'on' : ''}" data-act="theme" data-v="${t}">${t === 'light' ? 'Light' : 'Dark'}</button>`).join('')}</div></div>
+      <label class="srow"><span>Units</span>${sel('units', [['metric', 'Metric (kg, cm)'], ['imperial', 'Imperial (lb, in)']], p.units)}</label>
+    </section>
+    <section class="card set">
+      <h2>${I.calendar} Routine</h2>
+      <label class="srow"><span>Weigh-ins</span>${sel('weighFreq', [['daily', 'Every day'], ['weekly', 'Once a week']], p.weighFreq)}</label>
+      ${wo() ? '' : `<label class="srow"><span>Tape measurements</span>${sel('measureFreq', [['weekly', 'Once a week'], ['daily', 'Every day']], p.measureFreq)}</label>`}
+      ${!wo() && p.measureFreq === 'weekly' ? `<label class="srow"><span>Measurement day</span>${sel('measureDay', dows, p.measureDay)}</label>` : ''}
+      <label class="srow"><span>Week starts on</span>${sel('weekStart', dows, p.weekStart)}</label>
+    </section>
+    <section class="card set">
+      <h2>${I.flame} ${wo() ? 'Goal' : 'Calculation'}</h2>
+      ${wo() ? `<label class="srow"><span>Goal weight</span><span class="inp sm"><input data-set="goalW" inputmode="decimal" value="${p.goalW ? rawW(p.goalW) : ''}" placeholder="${imp() ? 'e.g. 170' : 'e.g. 75'}"><span class="suf">${mU()}</span></span></label>` : `
+      <label class="srow col"><span>Weight used for fat and lean mass</span>${sel('weightBasis', [['week', 'Average of that week (recommended)'], ['trail7', '7-day rolling average'], ['day', 'Weight on the measurement day']], p.weightBasis)}</label>
+      <label class="srow col"><span>US Navy formula</span>${sel('formula', [['metric', 'Metric form (Hodgdon & Beckett)'], ['imperial', 'Imperial form (DoD tape test)']], p.formula)}</label>
+      <label class="srow"><span>Body-fat goal</span><span class="inp sm"><input data-set="goalBF" inputmode="decimal" value="${p.goalBF ?? ''}" placeholder="e.g. 15"><span class="suf">%</span></span></label>
+      <button class="link" data-act="guide">${I.info} The US Navy method: how to measure, and the maths</button>`}
+    </section>
+    <section class="card set">
+      <h2>${I.flame} Food</h2>
+      <label class="srow"><span>Daily calories</span><span class="inp sm"><input data-set="kcalGoal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="e.g. 1900"><span class="suf">kcal</span></span></label>
+      <button class="link" data-act="target">${I.target} Work out my calorie target</button>
+      <label class="srow"><span>Protein</span><span class="inp sm"><input data-set="pGoal" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
+      <label class="srow"><span>Carbs</span><span class="inp sm"><input data-set="cGoal" inputmode="numeric" value="${p.cGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
+      <label class="srow"><span>Fat</span><span class="inp sm"><input data-set="fGoal" inputmode="numeric" value="${p.fGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
+      <label class="srow"><span>Your AI app</span>${sel('ai', F.AIS.map((a) => [a.id, a.name]), p.ai)}</label>
+      <p class="muted sm">All optional. A common protein target is about 1.6 g per kg of body weight${D.days.length ? ` (${Math.round(1.6 * (D.weeks.filter((w) => w.w != null).at(-1)?.w || 0))} g for you)` : ''}.</p>
+    </section>
+    <section class="card set">
+      <h2>${I.download} Your data</h2>
+      <p class="muted sm">Stored only in this browser on this device. Export a backup now and then.</p>
+      <div class="row-btns wrap">
+        <button class="btn" data-act="exportCSV">${I.download} Export CSV</button>
+        <button class="btn" data-act="exportJSON">${I.download} Full backup</button>
+        <button class="btn" data-act="import">${I.upload} Import / restore</button>
+      </div>
+      <p class="muted sm">${D.days.length} days logged${wo() ? '' : ` · ${measured().length} measured weeks`}</p>
+      <button class="btn danger ghost" data-act="erase">${I.trash} Erase all data</button>
+    </section>
+    <section class="card set">
+      <h2>${I.refresh} App</h2>
+      <button class="srow btnrow" data-act="refresh"><span>Check for updates</span><span class="muted">v${APP_VERSION}</span></button>
+      <p class="muted sm">The refresh button at the top does the same. Updates install without re-adding the app to your home screen.</p>
+    </section>
+    <section class="card set">
+      <h2>${I.mail} Feedback</h2>
+      <p class="muted sm">Found something broken, or have an idea? It opens your email app with the details filled in.</p>
+      <div class="row-btns stack">
+        <a class="btn" href="${feedbackHref('problem')}">${I.alert} Report a problem</a>
+        <a class="btn" href="${feedbackHref('idea')}">${I.bulb} Suggest an idea</a>
+      </div>
+    </section>`;
+}
+
+// Opens the user's email app. Only the app version and device type are included, never any logged data.
+export const FEEDBACK_TO = 'mcsteezhee@outlook.com';
+export function feedbackHref(kind) {
+  const ua = navigator.userAgent;
+  const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Other';
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'home-screen app' : 'browser';
+  const subject = kind === 'problem' ? 'kaeji: problem report' : 'kaeji: suggestion';
+  const body = (kind === 'problem'
+    ? 'What happened?\n\n\nWhat did you expect instead?\n\n\nSteps to make it happen again (if you know them):\n\n'
+    : 'What would you like kaeji to do?\n\n\nWhy would it help you?\n\n')
+    + `\n---\nkaeji v${APP_VERSION} · ${device} · ${installed} · ${theme()} mode`;
+  return `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}

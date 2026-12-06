@@ -32,3 +32,17 @@ export const I = {
   camera: ic('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>'),
   edit: ic('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
 };
+
+// Nav icons: ink line art in the tape-measure language (square ends, ruler ticks), with one
+// part (.hl) that fills volt when the tab is active. Drawn on a 28-unit grid.
+const nv = (d) => `<svg class="ic nv" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const NAV = {
+  // Today: a tape-measure case with its tape pulled out
+  today: nv('<circle cx="10.5" cy="11.5" r="8"/><circle cx="10.5" cy="11.5" r="2.5"/><rect class="hl" x="10.5" y="19.5" width="15" height="4.5" rx=".6"/><path d="M15 19.5v2M18.5 19.5v2M22 19.5v2" stroke-width="1.5" stroke-linecap="butt"/>'),
+  // Trends: a line over a ruler; the area under it fills
+  trends: nv('<path class="hl" d="M4 17.5 9 12l4 3 8-9v14H4z" stroke="none"/><path d="M4 17.5 9 12l4 3 8-9"/><path d="M3 23.5h22"/><path d="M7 23.5v-2.5M12 23.5v-2.5M17 23.5v-2.5M22 23.5v-2.5" stroke-width="1.5" stroke-linecap="butt"/>'),
+  // Calorie calculator: a calculator whose display fills
+  food: nv('<rect x="5.5" y="2.5" width="17" height="23" rx="3.5"/><rect class="hl" x="9" y="6" width="10" height="4.5" rx="1"/><rect x="9.2" y="14.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="12.7" y="14.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="16.2" y="14.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="9.2" y="18.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="12.7" y="18.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="16.2" y="18.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><path d="M9.2 22.5h9.6" stroke-width="2.4"/>'),
+  // Settings: two sliders on a ruler, knobs fill
+  settings: nv('<path d="M3 9h22M3 19h22"/><rect class="hl" x="6.5" y="5.5" width="5" height="7" rx="1.5"/><rect class="hl" x="16.5" y="15.5" width="5" height="7" rx="1.5"/>'),
+};

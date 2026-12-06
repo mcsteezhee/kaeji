@@ -9,15 +9,26 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="kaeji">
-  <meta name="description" content="Kaeji: track body fat, fat mass and lean mass with the US Navy tape method.">
+  <meta name="description" content="Kaeji: body fat from a tape measure, and a calorie calculator that uses your own AI. No account, no subscription; your data stays on your device.">
   <meta name="robots" content="noindex, nofollow">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/martian-mono.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icons/icon-180.png">
+  <link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/martian-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/src/styles/01-base.css">
+  <link rel="stylesheet" href="/src/styles/02-layout.css">
+  <link rel="stylesheet" href="/src/styles/03-today.css">
+  <link rel="stylesheet" href="/src/styles/04-controls.css">
+  <link rel="stylesheet" href="/src/styles/05-chart.css">
+  <link rel="stylesheet" href="/src/styles/06-forms.css">
+  <link rel="stylesheet" href="/src/styles/07-sheets.css">
+  <link rel="stylesheet" href="/src/styles/08-splash.css">
+  <link rel="stylesheet" href="/src/styles/09-learn.css">
+  <link rel="stylesheet" href="/src/styles/10-food.css">
+  <link rel="stylesheet" href="/src/styles/11-trends-range.css">
+  <link rel="stylesheet" href="/src/styles/12-food-pickers.css">
   <title>kaeji</title>
 </head>
 <body>
@@ -32,6 +43,6 @@
   <div id="sheets"></div>
   <div id="toast" role="status" aria-live="polite"></div>
   <noscript><p style="padding:24px;color:#0a0a0a">Kaeji needs JavaScript.</p></noscript>
-  <script type="module" src="/js/app.js"></script>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

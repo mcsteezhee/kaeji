@@ -1,0 +1,52 @@
+/* Week strip, tiles, progress and goal. Files load in number order; later files may override earlier ones. */
+/* ---------- week strip ---------- */
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 7px; border-radius: 11px; background: transparent; border: 1px dashed var(--line2); }
+.day .dw { font-size: 9px; color: var(--mu); }
+.day .dn { font-size: 21px; line-height: 1.05; }
+.day .dv { font-size: 11px; color: var(--mu); font-weight: 600; min-height: 15px; }
+.day.has { background: var(--card2); border: 1px solid var(--line); }
+.day.has .dv { color: var(--tx2); }
+.day.today { background: var(--hi); border: 1px solid var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+[data-theme="dark"] .day.today { border-color: var(--volt); box-shadow: 0 0 0 1px var(--volt); }
+.day:disabled { opacity: .35; }
+.day .dm { position: absolute; top: -6px; right: -4px; width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: var(--card); border: 1px solid var(--line2); color: var(--mu); }
+.day .dm .ic { width: 11px; height: 11px; }
+.day .dm.done { background: var(--acc-fill); color: var(--acc-on); border-color: var(--acc-fill); }
+.week-sum, .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.stats3 > div, .week-sum > div { display: flex; flex-direction: column; min-width: 0; }
+.stats3 .muted { margin-top: 3px; }
+
+/* ---------- tiles ---------- */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { position: relative; overflow: hidden; display: flex; flex-direction: column; text-align: left; padding: 14px 14px 0; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); min-height: 146px; box-shadow: var(--shadow); }
+.tile:active { transform: scale(.985); }
+.tl { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 650; color: var(--tx2); }
+.tl i { width: 9px; height: 9px; border-radius: 50%; }
+.tv { font-size: 38px; line-height: 1; margin-top: 10px; }
+.tv small { font-family: var(--sans); font-stretch: 100%; font-size: 13px; color: var(--mu); margin-left: 4px; letter-spacing: 0; font-weight: 600; }
+.td { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.spark { display: block; width: calc(100% + 12px); height: 38px; margin: auto -6px 6px; }
+
+/* ---------- progress / goal ---------- */
+.insight { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; padding: 12px; border-radius: 12px; background: var(--hi); border: 1px solid var(--hi-line); font-size: 14px; color: var(--tx2); }
+.insight .ic { color: var(--acc); width: 18px; margin-top: 1px; }
+.insight b { color: var(--tx); }
+.plist { display: flex; flex-direction: column; }
+.prow { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.prow:last-child { border-bottom: 0; }
+.prow > span:first-child { display: flex; align-items: center; gap: 8px; color: var(--tx2); font-weight: 550; }
+.prow i { width: 8px; height: 8px; border-radius: 50%; }
+.pv { color: var(--mu); font-size: 13px; }
+.pv b { color: var(--tx); }
+.gbar { height: 10px; border-radius: 3px; background: var(--card2); border: 1px solid var(--line); overflow: hidden; }
+.gbar i { display: block; height: 100%; background: var(--acc-fill); }
+.gbar-l { display: flex; justify-content: space-between; margin-top: 7px; font-size: 9.5px; color: var(--mu); }
+.eta { margin: 12px 0 0; }
+.eta b { color: var(--tx); }
+
+/* ---------- empty ---------- */
+.empty { text-align: center; padding: 30px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.empty-ic { width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; background: var(--volt); color: var(--ink); border: 2px solid var(--ink); }
+.empty-ic .ic { width: 28px; height: 28px; }
+.empty p { margin: 0 0 6px; max-width: 420px; }

@@ -1,0 +1,37 @@
+// Entry point: first render, resume after the AI app, splash, service worker.
+import './app/events.js'; // registers every tap, change and submit handler
+import { state } from './lib/store.js';
+import { render } from './app/render.js';
+import { $, rt, ui } from './app/state.js';
+import { openFoodAI } from './features/food/ai-flow.js';
+import { openTarget } from './features/food/target.js';
+
+render();
+// Came back from the AI app (or iOS restarted kaeji meanwhile)? Pick up at the paste step.
+export const resumeAI = () => {
+  const at = state.ui.aiPendingAt;
+  if (at && Date.now() - at < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openFoodAI(); return; }
+  const tt = state.ui.tPendingAt;
+  if (tt && Date.now() - tt < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openTarget('ai'); }
+};
+resumeAI();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(resumeAI, 50); });
+
+// Launch splash: CSS runs the animation; this only lets a tap skip it and removes it afterwards.
+export const splash = $('#splash');
+if (splash) {
+  const done = () => splash.classList.add('gone');
+  splash.addEventListener('animationend', (e) => { if (e.target === splash) done(); });
+  splash.addEventListener('pointerdown', done);
+  setTimeout(done, 2600);
+}
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('/sw.js');
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    if (rt.manualUpdate || !$('#sheets').classList.contains('on')) location.reload();
+    else { rt.updateReady = true; render(); }
+  });
+}
