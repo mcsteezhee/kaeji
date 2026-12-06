@@ -933,16 +933,17 @@ function openFoodAI() {
     <ol class="ai-steps">
       <li class="${back ? 'done' : ''}">
         <div class="as-h"><b>Pick your AI</b></div>
-        <div class="seg sm ai-pick">${F.AIS.map((a) => `<button class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPick" data-v="${a.id}">${a.name}</button>`).join('')}</div>
+        <div class="seg sm ai-pick">${F.AIS.map((a) => `<button class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPick" data-v="${a.id}">${a.chip || a.name}</button>`).join('')}</div>
       </li>
       <li class="${back ? 'done' : ''}">
-        <div class="as-h"><b>Copy the instructions and open ${ai.name}</b></div>
-        <a class="btn primary big" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy &amp; open ${ai.name}</a>
-        <p class="muted sm">In ${ai.name}, paste, attach your photo and send. Tip: save the instructions in ${ai.id === 'gemini' ? 'a Gem' : 'a Project'} and next time just send the photo.</p>
-        <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><pre>${esc(F.PROMPT)}</pre></details>
+        <div class="as-h"><b>${ai.url ? `Copy the instructions and open ${ai.name}` : 'Copy the instructions into your AI'}</b></div>
+        ${ai.url ? `<a class="btn primary big" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy &amp; open ${ai.name}</a>` : `<button class="btn primary big" data-act="aiGo">${I.copy} Copy instructions</button>`}
+        <p class="muted sm">In ${ai.name}, paste, attach your photo and send. Tip: save the instructions ${ai.id === 'gemini' ? 'in a Gem' : ai.url ? 'in a Project' : 'as a custom instruction or project'} and next time just send the photo.</p>
+        <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><button class="btn sm ap-copy" data-act="aiGo">${I.copy} Copy</button><pre>${esc(F.PROMPT)}</pre></details>
       </li>
       <li class="${back ? 'now' : ''}">
-        <div class="as-h"><b>Copy ${ai.name}’s whole reply, then paste it here</b></div>
+        <div class="as-h"><b>Tap copy on the code block at the end of the reply, then paste it here</b></div>
+        <p class="muted sm as-sub">Or copy the whole reply. Either works.</p>
         <button class="btn ${back ? 'primary' : ''} big" data-act="aiPaste">${I.download} Paste reply</button>
         <textarea id="aiReply" rows="3" placeholder="…or long-press here and paste"></textarea>
         <div id="aiOut"></div>
@@ -1024,10 +1025,10 @@ function openTarget(mode) {
     <label class="field"><span class="lab">Steps a day outside workouts</span><select name="steps">${['under 5,000', '5,000–7,500', '7,500–10,000', 'over 10,000'].map((v) => `<option ${v === (p.tSteps || '5,000–7,500') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <label class="field"><span class="lab">Your weekly exercise</span><textarea name="ex" rows="3" placeholder="e.g. 3 runs, about 25 km in total (mostly easy, one speed session). 2 gym sessions of full-body strength, ~60 min each.">${esc(p.tEx || '')}</textarea></label>
     ${rateSel}
-    <div class="seg sm ai-pick">${F.AIS.map((a) => `<button type="button" class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPickT" data-v="${a.id}">${a.name}</button>`).join('')}</div>
-    <a class="btn primary big" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy prompt &amp; open ${ai.name}</a>
-    <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><pre id="tPromptText"></pre></details>
-    <div class="field"><span class="lab">Then paste ${ai.name}’s reply</span>
+    <div class="seg sm ai-pick">${F.AIS.map((a) => `<button type="button" class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPickT" data-v="${a.id}">${a.chip || a.name}</button>`).join('')}</div>
+    ${ai.url ? `<a class="btn primary big" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy prompt &amp; open ${ai.name}</a>` : `<button type="button" class="btn primary big" data-act="targetAsk">${I.copy} Copy prompt</button>`}
+    <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><button type="button" class="btn sm ap-copy" data-act="targetAsk">${I.copy} Copy</button><pre id="tPromptText"></pre></details>
+    <div class="field"><span class="lab">Then copy the code block at the end of the reply and paste it here</span>
       <button type="button" class="btn" data-act="targetPaste">${I.download} Paste reply</button>
       <textarea id="tReply" rows="2" placeholder="…or long-press here and paste"></textarea></div>
     <div id="tAIOut"></div>`;
@@ -1087,8 +1088,10 @@ Please give me:
 3. Total average daily burn (TDEE).
 4. One fixed daily calorie target and a daily protein minimum in grams.
 
-End your reply with exactly one line, all on a single line:
-KAEJI {"kcal":1900,"protein":150}`;
+Finish with a code block (so I can tap its copy button) containing exactly this one line, with your numbers:
+\`\`\`
+KAEJI {"kcal":1900,"protein":150}
+\`\`\``;
 }
 
 function drawTargetPrompt() {

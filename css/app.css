@@ -869,3 +869,6 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .mp:not(.on):not(:has(input:checked)) { border-color: rgba(10, 10, 10, .18); }
 [data-theme="dark"] .mp:not(.on):not(:has(input:checked)) { border-color: var(--line2); }
 .meal-f .lab { color: var(--tx); font-weight: 700; }
+
+.ai-prompt .ap-copy { margin: 8px 0 6px; display: inline-flex; }
+.as-sub { margin: -4px 0 8px; }

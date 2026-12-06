@@ -6,6 +6,7 @@ export const AIS = [
   { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/' },
   { id: 'claude', name: 'Claude', url: 'https://claude.ai/new' },
   { id: 'gemini', name: 'Gemini', url: 'https://gemini.google.com/app' },
+  { id: 'other', name: 'your AI', chip: 'Other', url: null }, // any other chat AI: kaeji just copies the prompt
 ];
 
 export const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks']];
@@ -19,9 +20,11 @@ export const PROMPT = `I'm logging food in my calorie tracker, kaeji. I'll attac
 
 1. Name each food and estimate the portion in grams. If something is hard to judge (cooking oil, sauces, hidden portions), make your best guess and say what you assumed.
 2. Give me a short, readable breakdown with calories, protein, carbs and fat.
-3. End your reply with exactly one line in this format, all on a single line:
+3. Finish with a code block (so I can tap its copy button) containing exactly one line in this format:
 
+\`\`\`
 KAEJI {"items":[{"name":"Chicken breast","g":120,"kcal":198,"p":37,"c":0,"f":4}]}
+\`\`\`
 
 g is the portion in grams; kcal is the calories for that portion; p, c and f are grams of protein, carbs and fat. Use plain numbers. Put every food in "items".`;
 
@@ -44,7 +47,7 @@ export function parseReply(text) {
       if (items.length) return { items };
     } catch { /* try the next candidate */ }
   }
-  return { items: [], error: 'Couldn’t find the kaeji line. Make sure you copied the whole reply, including the line that starts with KAEJI.' };
+  return { items: [], error: 'Couldn’t find the kaeji line. Tap copy on the code block at the end of the reply (it starts with KAEJI), or copy the whole reply.' };
 }
 
 function balanced(t, s) {
