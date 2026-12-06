@@ -1,5 +1,5 @@
 /* Kaeji · "training log" theme.
-   Light by default (warm paper, white cards, solid volt band); dark is pure black with volt.
+   Light by default (white, with beige only on insets, solid volt band); dark is pure black with volt.
    Type: Archivo (variable width + weight; condensed for numbers) and Martian Mono for small labels. */
 
 @font-face { font-family: "Archivo"; src: url("/fonts/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
@@ -17,12 +17,12 @@
   --safe-t: env(safe-area-inset-top, 0px);
 
   /* light (default) */
-  --bg: #ebece4;
-  --card: #fbfbf6;
-  --card2: #f1f2ea;
-  --sheet: #f7f7f1;
-  --line: rgba(11, 15, 5, .09);
-  --line2: rgba(11, 15, 5, .17);
+  --bg: #ffffff;
+  --card: #ffffff;
+  --card2: #f6f3ec;         /* the beige: only on insets (fields, day cells, segmented tracks) */
+  --sheet: #ffffff;
+  --line: rgba(11, 15, 5, .10);
+  --line2: rgba(11, 15, 5, .18);
   --tx: #0b0f05;
   --tx2: #3d4236;
   --mu: #6b7064;
@@ -44,7 +44,7 @@
   --fat: #b23a0c;
   --lean: #1d4ed8;
   --strip: #0b0f05;         /* behind the iOS status bar, whose text is always white */
-  --shadow: 0 1px 0 rgba(11, 15, 5, .04), 0 8px 24px -16px rgba(11, 15, 5, .25);
+  --shadow: none;
   color-scheme: light;
 }
 [data-theme="dark"] {
