@@ -89,17 +89,12 @@ export function mountChart(root, cfg) {
 
       const single = P.series.length === 1;
       const labels = [];
-      P.series.forEach((s, si) => {
+      P.series.forEach((s) => {
         const pts = s.pts.map((q) => [X(q.t), Y(q.v)]);
         if (s.dots?.length) for (const q of s.dots) g += `<circle cx="${X(q.t).toFixed(1)}" cy="${Y(q.v).toFixed(1)}" r="2.4" fill="${s.color}" opacity=".42"/>`;
         if (!pts.length) return;
         const d = monotone(pts);
-        if (single && pts.length > 1) {
-          const gid = `${id}g${pi}${si}`;
-          g += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".30"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient></defs>`;
-          g += `<path d="${d}L${pts.at(-1)[0].toFixed(1)},${mt + ph}L${pts[0][0].toFixed(1)},${mt + ph}Z" fill="url(#${gid})"/>`;
-        }
-        g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="7" stroke-opacity=".16" stroke-linecap="round" stroke-linejoin="round"/>`;
+        if (single && pts.length > 1) g += `<path d="${d}L${pts.at(-1)[0].toFixed(1)},${mt + ph}L${pts[0][0].toFixed(1)},${mt + ph}Z" fill="${s.color}" fill-opacity=".07"/>`;
         g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
         if (pts.length <= 26) for (const [x, y] of pts.slice(0, -1)) g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${s.color}" class="ring"/>`;
         const [lx, ly] = pts.at(-1);
@@ -207,10 +202,7 @@ export function sparkline(vals, color, w = 120, h = 34) {
   const lo = Math.min(...v), hi = Math.max(...v), pad = 3;
   const P = v.map((y, i) => [pad + (i / (v.length - 1)) * (w - pad * 2), pad + (1 - (y - lo) / (hi - lo || 1)) * (h - pad * 2)]);
   const d = monotone(P);
-  const gid = `sp${++uidN}`;
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
-    <path d="${d}L${w - pad},${h}L${pad},${h}Z" fill="url(#${gid})"/>
-    <path d="${d}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round"/>
+    <path d="${d}" fill="none" stroke="${color}" stroke-width="2.25" vector-effect="non-scaling-stroke" stroke-linecap="round"/>
   </svg>`;
 }

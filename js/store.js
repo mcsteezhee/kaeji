@@ -19,7 +19,7 @@ export const DEFAULT_PROFILE = {
   decimals: 1,            // 1 or 2, for weight, fat/lean mass and body fat %
 };
 
-const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false, from: null, to: null };
+const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false, from: null, to: null, theme: 'light' };
 
 function fresh() {
   return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, ui: { ...DEFAULT_UI } };
