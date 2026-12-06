@@ -33,3 +33,14 @@ test('dates from spreadsheets parse day-first', () => {
   assert.equal(C.parseDate('6/12/2026'), '2026-12-06');
   assert.equal(C.parseDate('2026-12-06'), '2026-12-06');
 });
+
+test('baselineWeek follows the range start, not the first week', () => {
+  const wk = (start) => ({ start });
+  const weeks = ['2026-07-27', '2026-08-03', '2026-08-10', '2026-08-17'].map(wk);
+  const cur = weeks[3];
+  assert.equal(C.baselineWeek(weeks, cur, '2026-08-03', 1), weeks[1]); // custom from 3 Aug (a Monday)
+  assert.equal(C.baselineWeek(weeks, cur, '2026-08-05', 1), weeks[1]); // mid-week start → that week's Monday
+  assert.equal(C.baselineWeek(weeks, cur, null, 1), weeks[0]);         // "All" → the very first week
+  assert.equal(C.baselineWeek(weeks, cur, '2026-08-19', 1), null);     // range starts in the current week → nothing to compare
+  assert.equal(C.baselineWeek(weeks, cur, '2026-09-30', 1), null);     // range starts after all data
+});

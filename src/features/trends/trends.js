@@ -17,6 +17,12 @@ export function rangeStart(r, today = C.todayKey()) {
   const d = RANGES.find((x) => x[0] === r)?.[2];
   return d ? C.addDays(today, -(d - 1)) : null;
 }
+// The week the Today screen compares against, following the date range chosen on Trends.
+export function rangeBaseline(weeks, cur) {
+  const u = state.ui;
+  const from = u.range === 'custom' ? u.from : rangeStart(u.range);
+  return C.baselineWeek(weeks, cur, from, P().weekStart);
+}
 export const dataSpan = () => (D.days.length ? [D.days[0].date, D.days.at(-1).date] : [C.todayKey(), C.todayKey()]);
 
 export const viewSwitch = () => `<div class="seg sm vsw">${[['trends', 'Charts'], ['history', 'History']].map(([t, l]) => `<button class="chip ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${l}</button>`).join('')}</div>`;
