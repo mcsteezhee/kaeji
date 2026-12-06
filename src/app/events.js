@@ -10,6 +10,7 @@ import { LIMITS, fromLen, fromMass, lU, parseNum } from './units.js';
 import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
 import { openFoodItem } from '../features/food/item.js';
+import { openCalendar } from '../features/food/calendar.js';
 import { commitSavedEdit, deleteSaved, drawSavedEdit, openSaved, openSavedEdit, savedMeals, syncSavedEdit } from '../features/food/saved.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
 import { openGuide } from '../features/learn/navy-guide.js';
@@ -36,7 +37,9 @@ export const actions = {
   foodMode: (b) => { state.ui.foodMode = b.dataset.v; save(); openFoodLog(); },
   target: () => openTarget(),
   foodInfo: () => openFoodInfo(),
-  foodGo: (b) => { ui.foodDate = b.dataset.date > C.todayKey() ? C.todayKey() : b.dataset.date; render(); },
+  foodGo: (b) => { ui.foodDate = b.dataset.date >= C.todayKey() ? null : b.dataset.date; closeSheet(); render(); },
+  calOpen: () => { ui.calMonth = null; openCalendar(); },
+  calShift: (b) => openCalendar(+b.dataset.n),
   fMac: (b) => { const on = new Set(state.ui.fMac || []), k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k); state.ui.fMac = [...on]; save(); render(); },
   targetMode: (b) => { keepTargetForm(); openTarget(b.dataset.v); },
   aiPickT: (b) => { P().ai = b.dataset.v; save(); keepTargetForm(); openTarget('ai'); },
@@ -75,7 +78,7 @@ export const actions = {
   foodAdd: (b) => { freeMeal(); openFoodItem(b.dataset.date || foodDay(), null, ui.draftMeal); },
   foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
   foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
-  foodToday: () => { ui.foodDate = null; render(); },
+  foodToday: () => { ui.foodDate = null; ui.calMonth = null; closeSheet(); render(); },
   aiPick: (b) => { ui.aiWeights = $('#aiWeights')?.value || ''; P().ai = b.dataset.v; save(); openFoodAI(); },
   // A real link (so iOS hands it to the AI app) that also copies the instructions on the way out.
   aiGo: () => {
