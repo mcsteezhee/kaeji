@@ -23,6 +23,8 @@
 .wm-xl { font-size: 52px; }
 .brand-foot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0 6px; text-align: center; }
 .brand-foot .wm { font-size: 26px; color: var(--tx2); }
+.kg-line { font-size: 13px; font-weight: 650; color: #a8801a; }
+[data-theme="dark"] .kg-line { color: #e6c35c; }
 .fb-links { display: flex; gap: 8px; align-items: center; font-size: 13px; }
 .fb-links .link { font-size: 13px; }
 a.btn { text-decoration: none; }
