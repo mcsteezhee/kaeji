@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.11.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -161,7 +161,8 @@ function onboardingHTML() {
     <div class="onb-hero">${logo()}<h1>${wordmark("wm-xl")}</h1><p>Track your weight, or go further with body fat, fat mass and lean mass from the US Navy tape method. Your data stays on this device.</p></div>
     <form class="card form ${p.trackMode === 'weight' ? 'wo' : ''}" data-form="onboard">
       <div class="field"><span class="lab">What do you want to track?</span>${seg('trackMode', [['weight', 'Weight only'], ['full', 'Weight + body fat']], p.trackMode)}
-        <span class="hint">Body fat needs a tape measure (neck, waist) once a week. You can switch any time in Settings.</span></div>
+        <span class="hint">Body fat needs a tape measure (neck, waist) once a week. You can switch any time in Settings.</span>
+        <button type="button" class="link" data-act="guide">${I.info} What’s the US Navy method?</button></div>
       <div class="field fo"><span class="lab">Sex</span>${seg('sex', [['male', 'Male'], ['female', 'Female']], p.sex || 'male')}
         <span class="hint">Women also measure the hip. The Navy formula differs by sex.</span></div>
       <div class="field"><span class="lab">Units</span>${seg('units', [['metric', 'kg · cm'], ['imperial', 'lb · in']], p.units)}</div>
@@ -192,13 +193,13 @@ function homeHTML() {
       <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
       <p class="muted">Weigh in each morning after the bathroom, before food. On ${C.DOW[p.measureDay]}s add neck and waist${p.sex === 'female' ? ' and hip' : ''} to calculate body fat.</p>
       <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
-      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>`;
+      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + methodCard();
   }
   h += weekStripHTML(today);
   h += tilesHTML(cur, prev);
   if (cur) h += progressHTML(cur, first);
   if (cur) h += goalHTML(cur, MW);
-  return h + brandFoot();
+  return h + methodCard() + brandFoot();
 }
 
 /* ---------- weight-only mode ---------- */
@@ -213,7 +214,7 @@ function homeWeightHTML(today) {
       <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>`;
   }
   const lw = weightWeeks();
-  return weekStripHTML(today) + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + brandFoot();
+  return weekStripHTML(today) + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
 }
 
 function weightHeroHTML() {
@@ -276,7 +277,7 @@ function weightGoalHTML(lw) {
     <p class="muted sm eta">${eta}</p></section>`;
 }
 
-const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="muted sm">Say it “kay-gee”. Your data stays on this device.</span></footer>`;
+const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="muted sm">Say it “kay-gee”. Your data stays on this device.</span><span class="fb-links"><a class="link" href="${feedbackHref('problem')}">Report a problem</a><span class="muted">·</span><a class="link" href="${feedbackHref('idea')}">Suggest an idea</a></span></footer>`;
 
 function bandHero() {
   if (!D.days.length) return '';
@@ -642,7 +643,7 @@ function settingsHTML() {
       <label class="srow col"><span>Weight used for fat and lean mass</span>${sel('weightBasis', [['week', 'Average of that week (recommended)'], ['trail7', '7-day rolling average'], ['day', 'Weight on the measurement day']], p.weightBasis)}</label>
       <label class="srow col"><span>US Navy formula</span>${sel('formula', [['metric', 'Metric form (Hodgdon & Beckett)'], ['imperial', 'Imperial form (DoD tape test)']], p.formula)}</label>
       <label class="srow"><span>Body-fat goal</span><span class="inp sm"><input data-set="goalBF" inputmode="decimal" value="${p.goalBF ?? ''}" placeholder="e.g. 15"><span class="suf">%</span></span></label>
-      <button class="link" data-act="guide">${I.info} How to measure, and how the maths works</button>`}
+      <button class="link" data-act="guide">${I.info} The US Navy method: how to measure, and the maths</button>`}
     </section>
     <section class="card set">
       <h2>${I.download} Your data</h2>
@@ -659,7 +660,29 @@ function settingsHTML() {
       <h2>${I.refresh} App</h2>
       <button class="srow btnrow" data-act="refresh"><span>Check for updates</span><span class="muted">v${APP_VERSION}</span></button>
       <p class="muted sm">The refresh button at the top does the same. Updates install without re-adding the app to your home screen.</p>
+    </section>
+    <section class="card set">
+      <h2>${I.mail} Feedback</h2>
+      <p class="muted sm">Found something broken, or have an idea? It opens your email app with the details filled in.</p>
+      <div class="row-btns stack">
+        <a class="btn" href="${feedbackHref('problem')}">${I.alert} Report a problem</a>
+        <a class="btn" href="${feedbackHref('idea')}">${I.bulb} Suggest an idea</a>
+      </div>
     </section>`;
+}
+
+// Opens the user's email app. Only the app version and device type are included, never any logged data.
+const FEEDBACK_TO = 'mcsteezhee@outlook.com';
+function feedbackHref(kind) {
+  const ua = navigator.userAgent;
+  const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Other';
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'home-screen app' : 'browser';
+  const subject = kind === 'problem' ? 'kaeji: problem report' : 'kaeji: suggestion';
+  const body = (kind === 'problem'
+    ? 'What happened?\n\n\nWhat did you expect instead?\n\n\nSteps to make it happen again (if you know them):\n\n'
+    : 'What would you like kaeji to do?\n\n\nWhy would it help you?\n\n')
+    + `\n---\nkaeji v${APP_VERSION} · ${device} · ${installed} · ${theme()} mode`;
+  return `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 /* ============================== sheets ============================== */
@@ -860,28 +883,107 @@ function importPreview(text) {
 }
 
 /* ---------- guide ---------- */
-function openGuide() {
+// Body figure for the method page: neck, waist and (dashed) hip bands cut out of a solid silhouette.
+function navyFigure(withLabels = true) {
   const fem = P().sex === 'female';
-  openSheet(`${sheetHead('How it works')}
-    <div class="guide">
-      <h3>${I.scale} Weigh-ins</h3>
-      <p>Weigh yourself first thing in the morning, after the bathroom and before eating or drinking. Daily weight swings by 1–2 kg with water and food, so Kaeji uses your <b>weekly average</b>, not a single reading.</p>
-      <h3>${I.tape} Tape measurements</h3>
-      <ul>
-        <li><b>Neck:</b> just below the larynx (Adam’s apple), tape sloping slightly down to the front.</li>
-        <li><b>Waist:</b> ${fem ? 'at the narrowest point, usually just above the navel' : 'horizontally at the navel'}, relaxed, at the end of a normal breath out. Don’t suck in.</li>
-        ${fem ? '<li><b>Hip:</b> at the widest point of the buttocks.</li>' : ''}
-        <li>Tape snug on the skin without pressing in. Measure 2–3 times and use the average.</li>
-        <li>Same time of day each time, ideally the same morning as your weigh-in.</li>
-      </ul>
-      <h3>${I.flame} The maths</h3>
-      <p>US Navy method (Hodgdon & Beckett), metric:</p>
-      <code>${fem ? 'BF% = 495 / (1.29579 − 0.35004·log₁₀(waist + hip − neck) + 0.22100·log₁₀(height)) − 450' : 'BF% = 495 / (1.0324 − 0.19077·log₁₀(waist − neck) + 0.15456·log₁₀(height)) − 450'}</code>
-      <p>Fat mass = weight × BF% &nbsp;·&nbsp; Lean mass = weight − fat mass. The weight used is set in Settings; by default it’s the average of that week’s weigh-ins.</p>
-      <p>FFMI = lean mass ÷ height² (m). The “normalised” figure adjusts to a 1.8 m height so people of different heights can compare.</p>
-      <p class="muted sm">Tape methods are typically within about ±3–4% of lab methods for an individual. The trend over weeks matters more than any one reading.</p>
-    </div>`);
+  return `<svg class="nf" viewBox="0 0 ${withLabels ? 210 : 140} 300" aria-hidden="true">
+    <circle cx="70" cy="38" r="26" class="nf-b"/>
+    <rect x="57" y="60" width="26" height="24" class="nf-b"/>
+    <path d="M34 84h72l9 86H25z" class="nf-b"/>
+    <path d="M25 176h90l7 28-10 30H28l-10-30z" class="nf-b"/>
+    <rect x="31" y="234" width="34" height="62" class="nf-b"/><rect x="75" y="234" width="34" height="62" class="nf-b"/>
+    <line x1="52" x2="88" y1="72" y2="72" class="nf-cut"/>
+    <line x1="20" x2="120" y1="173" y2="173" class="nf-cut"/>
+    <line x1="22" x2="118" y1="216" y2="216" class="nf-cut nf-dash ${fem ? 'on' : ''}"/>
+    ${withLabels ? `<text x="134" y="77" class="nf-t">Neck</text><text x="134" y="178" class="nf-t">Waist</text><text x="134" y="221" class="nf-t ${fem ? '' : 'nf-dim'}">Hip</text><text x="134" y="237" class="nf-s ${fem ? '' : 'nf-dim'}">women</text>` : ''}
+  </svg>`;
 }
+
+function openGuide() {
+  const p = P(), fem = p.sex === 'female';
+  const cost = [
+    ['DEXA scan', 'Clinic visit, paid for each scan', '$$$'],
+    ['Bod Pod or underwater weighing', 'Lab visit, paid for each test', '$$$'],
+    ['Smart scale', 'Buy a device; readings move with how hydrated you are', '$$'],
+    ['Skinfold calipers', 'Cheap tool, but needs a practised hand', '$'],
+  ];
+  const steps = [
+    ['Height', 'Once, standing straight without shoes. Kaeji remembers it.'],
+    ['Neck', 'Just below the Adam’s apple, tape sloping slightly down towards the front.'],
+    ['Waist', fem ? 'At the narrowest point, usually just above the navel. Relaxed, at the end of a normal breath out.' : 'Level with the navel. Relaxed, at the end of a normal breath out. Don’t suck in.'],
+    ...(fem ? [['Hip', 'Around the widest part of the buttocks, feet together.']] : []),
+  ];
+  const cta = !p.sex || !p.height ? `<button class="btn primary big" data-act="closeSheet">Got it</button>` : wo()
+    ? `<button class="btn primary big" data-act="enableBF">${I.tape} Turn on body-fat tracking</button>`
+    : `<button class="btn primary big" data-act="log" data-meas="1">${I.tape} Log measurements</button>`;
+  openSheet(`<div class="learn">
+    <div class="ln-hero">
+      <button class="icon-btn ln-x" data-act="closeSheet" aria-label="Close">${I.x}</button>
+      <div class="ln-hero-g">
+        <div>
+          <span class="eyebrow">Free body-fat estimate</span>
+          <h2>The US Navy method</h2>
+          <p>Measure neck and waist${fem ? ' and hip' : ' (plus hip for women)'} with a tape.</p>
+          <p>Kaeji works out body fat %, fat mass and lean mass.</p>
+          <p>Free and done at home, with no special device.</p>
+        </div>
+        ${navyFigure()}
+      </div>
+      <p class="ln-note">It’s an estimate, so track the trend rather than one reading.</p>
+    </div>
+
+    <section class="ln-sec">
+      <span class="eyebrow">01 · Why a tape</span>
+      <h3>The cheapest way to estimate body fat</h3>
+      <p>Most methods need a clinic, a lab or a gadget. This one needs a tape measure, which costs a few dollars if you don’t already own one. Kaeji does the maths.</p>
+      <div class="ln-cmp">
+        ${cost.map(([n, d, c]) => `<div class="ln-row"><span><b>${n}</b><small>${d}</small></span><em>${c}</em></div>`).join('')}
+        <div class="ln-row ln-win"><span><b>US Navy tape method</b><small>A tape measure and kaeji</small></span><em>Free</em></div>
+      </div>
+      <p class="muted sm">Lab scans are more precise for a single reading. The tape wins on cost and convenience, and measured the same way each week it shows clearly whether you’re losing fat.</p>
+    </section>
+
+    <section class="ln-sec">
+      <span class="eyebrow">02 · What to measure</span>
+      <h3>${fem ? 'Four' : 'Three'} numbers, two minutes</h3>
+      <ol class="ln-steps">${steps.map(([n, d]) => `<li><b>${n}</b><span>${d}</span></li>`).join('')}</ol>
+      <p class="muted sm">${fem ? 'Women measure the hip as well because the formula for women uses waist + hip − neck.' : 'Women also measure the hip, because their formula uses waist + hip − neck.'}</p>
+    </section>
+
+    <section class="ln-sec">
+      <span class="eyebrow">03 · Get consistent readings</span>
+      <h3>Same tape, same time, same spot</h3>
+      <ul class="ln-tips">
+        <li>Measure in the morning, after the bathroom and before eating, on the same day each week${p.measureFreq === 'weekly' ? ` (yours is ${C.DOW[p.measureDay]})` : ''}.</li>
+        <li>Tape snug on bare skin, level, without pressing in.</li>
+        <li>Measure 2–3 times and use the average.</li>
+        <li>Weigh in every morning too: Kaeji uses your weekly average weight for fat and lean mass.</li>
+      </ul>
+    </section>
+
+    <section class="ln-sec">
+      <span class="eyebrow">04 · How accurate it is</span>
+      <h3>Good for trends, rough for a single number</h3>
+      <p>For one person, tape methods are typically within about <b>±3–4 percentage points</b> of lab methods. The error tends to stay the same week to week, so the <b>direction</b> of your line is more reliable than any one reading.</p>
+      <p class="muted sm">It can read less accurately for very muscular or very lean people, and for people who carry fat in an unusual pattern.</p>
+    </section>
+
+    <section class="ln-sec">
+      <span class="eyebrow">05 · The maths</span>
+      <h3>Where it comes from</h3>
+      <p>Developed by Hodgdon and Beckett at the US Naval Health Research Center in the 1980s, and used by the US military for body-composition standards. Kaeji uses the metric form${p.formula === 'imperial' ? ' by default (you’ve chosen the imperial form in Settings)' : ''}:</p>
+      <code>${fem ? 'BF% = 495 / (1.29579 − 0.35004·log₁₀(waist + hip − neck) + 0.22100·log₁₀(height)) − 450' : 'BF% = 495 / (1.0324 − 0.19077·log₁₀(waist − neck) + 0.15456·log₁₀(height)) − 450'}</code>
+      <p>Fat mass = weight × BF% · Lean mass = weight − fat mass.</p>
+      <p class="muted sm">FFMI = lean mass ÷ height² (m). The “normalised” figure adjusts it to a 1.8 m height so people of different heights can compare.</p>
+    </section>
+    <div class="ln-cta">${cta}</div>
+  </div>`, 'full');
+}
+
+// Small teaser card that opens the method page.
+const methodCard = () => `<button class="ln-card" data-act="guide">
+  <span class="ln-card-f">${navyFigure(false)}</span>
+  <span class="ln-card-t"><span class="eyebrow">${wo() ? 'Body fat, for free' : 'How kaeji measures body fat'}</span><b>The US Navy method</b><small>${wo() ? 'Add a tape measure to see fat and lean mass' : 'Why a tape is the cheapest way, and how to measure'}</small></span>${I.chev}</button>`;
 
 function openScale() {
   const p = P(), cur = measured().at(-1);
@@ -978,6 +1080,10 @@ const actions = {
   clearGoalW: () => { P().goalW = null; closeSheet(); commit('Goal removed'); },
   clearGoal: () => { P().goalBF = null; closeSheet(); commit('Goal removed'); },
   guide: () => openGuide(),
+  enableBF: () => {
+    const p = P(); p.trackMode = 'full'; state.ui.metrics = ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
+    closeSheet(); commit(p.sex && p.height ? 'Body fat tracking on' : 'Add your sex and height to calculate body fat');
+  },
   import: () => openImport(),
   importPreview: () => importPreview($('#impText').value),
   importGo: () => {
