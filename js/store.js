@@ -22,6 +22,10 @@ export const DEFAULT_PROFILE = {
   cGoal: null,
   fGoal: null,
   ai: 'chatgpt',          // which AI app the food flow opens
+  age: null,              // for the calorie-target calculator
+  act: 1.2,               // activity factor
+  rate: -0.5,             // target weight change, kg per week
+  bmrMethod: 'mifflin',   // 'mifflin' | 'katch' (uses measured lean mass)
 };
 
 const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false, from: null, to: null, theme: 'light' };

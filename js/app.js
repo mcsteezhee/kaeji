@@ -654,7 +654,8 @@ function settingsHTML() {
     </section>
     <section class="card set">
       <h2>${I.flame} Food</h2>
-      <label class="srow"><span>Daily calories</span><span class="inp sm"><input data-set="kcalGoal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="e.g. 2100"><span class="suf">kcal</span></span></label>
+      <label class="srow"><span>Daily calories</span><span class="inp sm"><input data-set="kcalGoal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="e.g. 1900"><span class="suf">kcal</span></span></label>
+      <button class="link" data-act="target">${I.target} Work out my calorie target</button>
       <label class="srow"><span>Protein</span><span class="inp sm"><input data-set="pGoal" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
       <label class="srow"><span>Carbs</span><span class="inp sm"><input data-set="cGoal" inputmode="numeric" value="${p.cGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
       <label class="srow"><span>Fat</span><span class="inp sm"><input data-set="fGoal" inputmode="numeric" value="${p.fGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
@@ -711,11 +712,15 @@ const kc = (v) => Math.round(v).toLocaleString('en');
 
 function kcalRing(eaten, goal, size = 92) {
   const r = 38, L = 2 * Math.PI * r, frac = goal ? Math.min(1, eaten / goal) : 0, over = goal && eaten > goal;
+  const big = goal ? kc(Math.abs(goal - eaten)) : kc(eaten), small = !goal ? 'eaten' : over ? 'over' : 'left';
   return `<svg class="ring" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">
     <circle cx="50" cy="50" r="${r}" class="ring-t"/>
     ${goal ? `<circle cx="50" cy="50" r="${r}" class="ring-v ${over ? 'over' : ''}" stroke-dasharray="${(frac * L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}
-    <text x="50" y="52" class="ring-n" text-anchor="middle">${kc(eaten)}</text><text x="50" y="67" class="ring-u" text-anchor="middle">kcal</text></svg>`;
+    <text x="50" y="52" class="ring-n ${over ? 'over' : ''}" text-anchor="middle">${big}</text><text x="50" y="67" class="ring-u" text-anchor="middle">${small}</text></svg>`;
 }
+
+// Eaten − goal = left, spelled out under the ring.
+const budgetLine = (eaten, goal) => goal ? `<div class="budget"><span><small>Goal</small><b>${kc(goal)}</b></span><i>−</i><span><small>Eaten</small><b>${kc(eaten)}</b></span><i>=</i><span class="${eaten > goal ? 'over' : 'left'}"><small>${eaten > goal ? 'Over' : 'Left'}</small><b>${kc(Math.abs(goal - eaten))}</b></span></div>` : '';
 
 function macroBars(t, compact = false) {
   const p = P();
@@ -730,16 +735,15 @@ function foodTodayHTML() {
   const d = C.todayKey(), items = dayFood(d), t = F.totals(items), g = P().kcalGoal;
   if (!items.length) return `<button class="ln-card food-cta" data-act="foodAI">
     <span class="fc-ic">${I.camera}</span>
-    <span class="ln-card-t"><span class="eyebrow">Food</span><b>Snap a meal with your AI</b><small>Photo → ${esc((F.AIS.find((a) => a.id === P().ai) || F.AIS[0]).name)} → logged here</small></span>${I.chev}</button>`;
+    <span class="ln-card-t"><span class="eyebrow">Food${g ? ` · ${kc(g)} kcal today` : ''}</span><b>Log with your own AI</b><small>Snap a photo, your AI reads it, kaeji counts it</small></span>${I.chev}</button>`;
   return `<section class="card food-today" data-act="tab" data-tab="food">
-    <div class="card-h"><h2>Food today</h2><span class="muted sm">${g ? `${kc(Math.max(0, g - t.kcal))} kcal left` : `${items.length} item${items.length > 1 ? 's' : ''}`}</span></div>
+    <div class="card-h"><h2>Food today</h2><span class="muted sm">${g ? `${kc(t.kcal)} / ${kc(g)} kcal` : `${items.length} item${items.length > 1 ? 's' : ''}`}</span></div>
     <div class="ft-row">${kcalRing(t.kcal, g, 76)}${macroBars(t, true)}</div>
     <button class="btn ft-add" data-act="foodAI">${I.camera} Log food</button></section>`;
 }
 
 function foodHTML() {
   const d = foodDay(), today = C.todayKey(), items = dayFood(d), t = F.totals(items), p = P();
-  const ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
   const groups = F.MEALS.map(([m, label]) => {
     const its = items.filter((x) => x.meal === m);
     if (!its.length) return '';
@@ -753,14 +757,16 @@ function foodHTML() {
       <button class="icon-btn sm" data-act="foodShift" data-n="1" aria-label="Next day" ${d >= today ? 'disabled' : ''}>${I.chev}</button>
     </div>
     <section class="ai-card">
-      <span class="eyebrow">Photo → ${esc(ai.name)} → kaeji</span>
+      <span class="eyebrow">Photo → your AI → kaeji</span>
       <h2>Snap it with your AI</h2>
-      <p>Your own ${esc(ai.name)} reads the photo. Kaeji logs the result. No extra subscription.</p>
-      <div class="row-btns"><button class="btn primary" data-act="foodAI">${I.camera} Log with ${esc(ai.name)}</button><button class="btn" data-act="foodAdd" data-date="${d}">${I.plus} Manually</button></div>
+      <p>The AI app you already use (ChatGPT, Claude, Gemini) reads the photo. Kaeji logs it. No extra subscription.</p>
+      <button class="btn primary big ai-go" data-act="foodAI">${I.camera} Log with your own AI</button>
+      <button class="ai-man" data-act="foodAdd" data-date="${d}">or add it manually</button>
     </section>
     <section class="card">
-      <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2><span class="muted sm">${p.kcalGoal ? `Goal ${kc(p.kcalGoal)} kcal` : '<button class="link" data-act="tab" data-tab="settings">Set a goal</button>'}</span></div>
+      <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2><button class="link" data-act="target">${p.kcalGoal ? 'Change target' : 'Set a calorie target'}</button></div>
       <div class="ft-row">${kcalRing(t.kcal, p.kcalGoal)}${macroBars(t)}</div>
+      ${budgetLine(t.kcal, p.kcalGoal)}
     </section>
     <section class="card logged">
       <div class="card-h"><h2>Logged</h2><span class="muted sm">${items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span></div>
@@ -775,7 +781,7 @@ function openFoodAI() {
   const p = P(), ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
   const back = !!state.ui.aiPendingAt;
   if (!ui.draftMeal) ui.draftMeal = F.mealFor();
-  openSheet(`${sheetHead('Log food with your AI', `For ${foodDay() === C.todayKey() ? 'today' : C.fmtDate(foodDay(), { wd: true })}`)}
+  openSheet(`${sheetHead('Log with your own AI', `For ${foodDay() === C.todayKey() ? 'today' : C.fmtDate(foodDay(), { wd: true })}`)}
     <ol class="ai-steps">
       <li class="${back ? 'done' : ''}">
         <div class="as-h"><b>Pick your AI</b></div>
@@ -834,6 +840,74 @@ function syncDraft() {
   });
   const t = F.totals(ui.draft), b = $('.d-tot b');
   if (b) b.innerHTML = `${kc(t.kcal)} <small>kcal</small>`;
+}
+
+/* ---------- daily calorie target ---------- */
+const latestW = () => D.weeks.filter((w) => w.w != null).at(-1)?.w ?? null;
+const latestLBM = () => (wo() ? null : measured().at(-1)?.lbm ?? null);
+
+function openTarget() {
+  ui.sheet = 'target';
+  const p = P(), w = latestW(), lbm = latestLBM();
+  const radio = (name, v, cur, label, sub = '') => `<label class="opt"><input type="radio" name="${name}" value="${v}" ${String(v) === String(cur) ? 'checked' : ''}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`;
+  openSheet(`<form data-form="target" autocomplete="off">
+    ${sheetHead('Daily calorie target', 'An estimate to start from. Kaeji checks it against your scale later.')}
+    <div class="grid2">
+      ${!p.sex ? `<label class="field"><span class="lab">Sex</span><select name="sex"><option value="male">Male</option><option value="female">Female</option></select></label>` : ''}
+      <label class="field"><span class="lab">Age</span><div class="inp"><input name="age" inputmode="numeric" value="${p.age ?? ''}" placeholder="30"><span class="suf">yrs</span></div></label>
+      <label class="field"><span class="lab">Weight</span><div class="inp"><input name="w" inputmode="decimal" value="${w != null ? n1(toMass(w)) : ''}" placeholder="${imp() ? '180' : '80'}"><span class="suf">${mU()}</span></div></label>
+      ${!p.height ? `<label class="field"><span class="lab">Height</span><div class="inp"><input name="h" inputmode="decimal" placeholder="${imp() ? '70' : '178'}"><span class="suf">${lU()}</span></div></label>` : ''}
+    </div>
+    ${w != null ? `<p class="hint t-hint">Weight is your latest weekly average.</p>` : ''}
+    <div class="field"><span class="lab">How active is your day?</span>
+      <div class="opts">${F.ACTIVITY.map(([v, l, d]) => radio('act', v, p.act, l, d)).join('')}</div>
+      <span class="hint">Counted for the whole day, not just workouts. Most people overestimate this, so if you sit most of the day, start at Sedentary.</span></div>
+    <label class="field"><span class="lab">Goal</span><select name="rate">${F.RATES.map(([v, l]) => `<option value="${v}" ${v === p.rate ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('')}</select></label>
+    ${lbm != null ? `<div class="field"><span class="lab">Formula</span>
+      <div class="opts">${radio('method', 'mifflin', p.bmrMethod, 'Mifflin-St Jeor', 'Age, height and weight. The standard choice.')}${radio('method', 'katch', p.bmrMethod, 'Katch-McArdle', `Uses your measured lean mass (${nd(toMass(lbm))} ${mU()}). Often better if you’re lean or muscular.`)}</div></div>` : ''}
+    <div id="tOut"></div>
+  </form>`);
+  drawTarget();
+}
+
+function readTarget() {
+  const f = $('form[data-form="target"]'); if (!f) return null;
+  const fd = new FormData(f), p = P();
+  const age = parseNum(fd.get('age')), wv = parseNum(fd.get('w'));
+  const cm = p.height || fromLen(parseNum(fd.get('h')));
+  const sex = p.sex || fd.get('sex') || 'male';
+  const kg = fromMass(wv), lbm = latestLBM();
+  const method = fd.get('method') === 'katch' && lbm != null ? 'katch' : 'mifflin';
+  if (!(age >= 14 && age <= 100) || !(kg >= LIMITS.w[0] && kg <= LIMITS.w[1]) || !(cm >= LIMITS.height[0] && cm <= LIMITS.height[1])) return null;
+  const bmr = method === 'katch' ? F.bmrKatch(lbm) : F.bmrMifflin(sex, kg, cm, age);
+  const act = +fd.get('act') || 1.2, rate = +fd.get('rate');
+  return { age: Math.round(age), sex, cm, kg, method, bmr, act, rate, ...F.target({ bmr, act, rate }) };
+}
+
+function drawTarget() {
+  const out = $('#tOut'); if (!out) return;
+  const r = readTarget();
+  if (!r) { out.innerHTML = `<p class="muted sm">Enter your age${latestW() == null ? ' and weight' : ''} to see your target.</p>`; return; }
+  const low = r.kcal < r.bmr;
+  // Reality check from what you actually ate and what the scale did.
+  const trend = D.days.filter((d) => d.trend != null).map((d) => ({ t: d.t, v: d.trend }));
+  const obs = F.observed(state.food || {}, trend, 21, C.todayKey());
+  out.innerHTML = `<div class="tcalc">
+    <div class="t-row"><span>Resting burn (BMR)<small>${r.method === 'katch' ? 'Katch-McArdle' : 'Mifflin-St Jeor'}</small></span><b>${kc(r.bmr)}</b></div>
+    <div class="t-row"><span>× ${r.act} activity<small>${F.ACTIVITY.find((a) => a[0] === r.act)?.[1] || ''}</small></span><b>${kc(r.tdee)}</b></div>
+    <div class="t-row"><span>Maintenance<small>Eat this to stay the same weight</small></span><b>${kc(r.tdee)}</b></div>
+    ${r.rate ? `<div class="t-row"><span>${r.rate < 0 ? 'Deficit' : 'Surplus'}<small>${Math.abs(r.rate)} kg/week × 7,700 kcal ÷ 7</small></span><b>${r.delta > 0 ? '+' : '−'}${kc(Math.abs(r.delta))}</b></div>` : ''}
+    <div class="t-res"><span class="eyebrow">Your daily target</span><b>${kc(r.kcal)} <small>kcal</small></b></div>
+    ${low ? `<p class="muted sm t-low">This is below your resting burn, which is common with a desk job. If it feels hard to stick to, try a slower rate.</p>` : ''}
+    <button type="button" class="btn primary big" data-act="targetUse">Use ${kc(r.kcal)} kcal a day</button>
+  </div>
+  <div class="reality">
+    <span class="eyebrow">Reality check</span>
+    ${obs.ok
+      ? `<p>Over the last 3 weeks you ate about <b>${kc(obs.intake)} kcal</b> a day and your weight trend moved <b>${obs.perWeek > 0 ? '+' : ''}${nd(toMass(obs.perWeek), 2)} ${mU()}/week</b>. That puts your real maintenance near <b>${kc(obs.tdee)} kcal</b>${Math.abs(obs.tdee - r.tdee) > 150 ? `, ${obs.tdee > r.tdee ? 'higher' : 'lower'} than the formula. Trust your real number, or adjust your activity level.` : ', close to the formula.'}</p>`
+      : `<p>Formulas are a starting point: activity level is the biggest guess. Log food on 10 of the next 21 days with your daily weigh-ins, and kaeji will show your <b>real</b> maintenance from what the scale does. <span class="muted">(${obs.logged}/10 days so far)</span></p>`}
+    <p class="muted sm">Uses about 7,700 kcal per kg of body weight. Real loss is often a bit slower than this rule predicts as your body adapts, which is why the reality check matters.</p>
+  </div>`;
 }
 
 /* ---------- add or edit one item by hand ---------- */
@@ -1217,6 +1291,15 @@ const actions = {
   tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
   foodAI: () => openFoodAI(),
+  target: () => openTarget(),
+  targetUse: () => {
+    const r = readTarget(); if (!r) return;
+    const p = P();
+    Object.assign(p, { age: r.age, act: r.act, rate: r.rate, bmrMethod: r.method, kcalGoal: r.kcal });
+    if (!p.sex) p.sex = r.sex;
+    if (!p.height) p.height = r.cm;
+    closeSheet(); commit(`Daily target set to ${kc(r.kcal)} kcal`);
+  },
   foodAdd: (b) => openFoodItem(b.dataset.date || foodDay(), null, b.dataset.meal),
   foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
   foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
@@ -1307,6 +1390,7 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.closest('form[data-form="target"]')) { drawTarget(); return; }
   const a = t.dataset.actChange;
   if (a === 'logDate' && t.value) openLog(t.value > C.todayKey() ? C.todayKey() : t.value);
   if (a === 'weekDate' && t.value) openWeek(t.value);
@@ -1342,6 +1426,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.closest('form[data-form="log"]')) updatePreview();
   if (e.target.id === 'aiReply') readReply(e.target.value);
+  if (e.target.closest('form[data-form="target"]')) drawTarget();
   if (e.target.closest('.fd-rows')) syncDraft();
 });
 

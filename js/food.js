@@ -71,3 +71,40 @@ function clean(x) {
 }
 
 export const totals = (items) => items.reduce((a, x) => ({ kcal: a.kcal + (x.kcal || 0), p: a.p + (x.p || 0), c: a.c + (x.c || 0), f: a.f + (x.f || 0) }), { kcal: 0, p: 0, c: 0, f: 0 });
+
+/* ---------- daily calorie target ----------
+   BMR: Mifflin-St Jeor (weight, height, age, sex), or Katch-McArdle when lean mass is known (370 + 21.6 × LBM).
+   Maintenance (TDEE) = BMR × activity factor. Target = maintenance − deficit, with ~7,700 kcal per kg of body weight.
+   The activity factor is the least certain input, so kaeji later checks it against what the scale actually does. */
+export const ACTIVITY = [
+  [1.2, 'Sedentary', 'Desk job, little walking. Pick this if you sit most of the day, even if you train.'],
+  [1.375, 'Lightly active', 'On your feet a fair bit, or exercise 1–3 days a week on top of a desk job'],
+  [1.55, 'Moderately active', 'Exercise 3–5 days a week, or an active job'],
+  [1.725, 'Very active', 'Hard training 6–7 days a week, or a physical job'],
+  [1.9, 'Extra active', 'Physical job plus hard training'],
+];
+export const RATES = [[-1, 'Lose 1 kg/week'], [-0.75, 'Lose 0.75 kg/week'], [-0.5, 'Lose 0.5 kg/week'], [-0.25, 'Lose 0.25 kg/week'], [0, 'Maintain'], [0.25, 'Gain 0.25 kg/week']];
+export const KCAL_PER_KG = 7700;
+
+export const bmrMifflin = (sex, kg, cm, age) => 10 * kg + 6.25 * cm - 5 * age + (sex === 'female' ? -161 : 5);
+export const bmrKatch = (lbm) => 370 + 21.6 * lbm;
+
+export function target({ bmr, act, rate }) {
+  const tdee = bmr * act;
+  const delta = (rate * KCAL_PER_KG) / 7;
+  return { tdee, delta, kcal: Math.round((tdee + delta) / 50) * 50 };
+}
+
+/* Reality check: from logged intake and the weight trend, what does maintenance actually look like?
+   maintenance ≈ average intake − (weight change per day × 7,700). Needs enough logged days to mean anything. */
+export function observed(foodByDay, trendPoints, days = 21, today) {
+  const t1 = Date.parse(today + 'T00:00:00Z'), t0 = t1 - days * 864e5;
+  const logged = Object.entries(foodByDay).filter(([d, its]) => { const t = Date.parse(d + 'T00:00:00Z'); return t > t0 && t <= t1 && its.length; });
+  const pts = trendPoints.filter((p) => p.t > t0 && p.t <= t1);
+  if (logged.length < 10 || pts.length < 8) return { ok: false, logged: logged.length, need: 10 };
+  const intake = logged.reduce((a, [, its]) => a + totals(its).kcal, 0) / logged.length;
+  const n = pts.length, mx = pts.reduce((a, p) => a + p.t, 0) / n, my = pts.reduce((a, p) => a + p.v, 0) / n;
+  const slope = pts.reduce((a, p) => a + (p.t - mx) * (p.v - my), 0) / pts.reduce((a, p) => a + (p.t - mx) ** 2, 0); // kg per ms
+  const perDay = slope * 864e5;
+  return { ok: true, logged: logged.length, intake, perWeek: perDay * 7, tdee: intake - perDay * KCAL_PER_KG };
+}
