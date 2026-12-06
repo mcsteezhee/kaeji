@@ -3,7 +3,7 @@ import { I, NAV } from '../components/icons.js';
 import * as C from '../lib/calc.js';
 import { theme, wo } from './metrics.js';
 import { $, P, rt, ui } from './state.js';
-import { foodHTML } from '../features/food/food.js';
+import { fadeNames, foodHTML } from '../features/food/food.js';
 import { mountWeek } from '../features/food/week.js';
 import { onboardingHTML } from '../features/onboarding/onboarding.js';
 import { settingsHTML } from '../features/settings/settings.js';
@@ -35,6 +35,7 @@ export function render() {
     ${navHTML()}`;
   if (ui.tab === 'trends') mountTrends();
   if (ui.tab === 'food') mountWeek();
+  fadeNames(); document.fonts?.ready.then(fadeNames); // widths settle once the fonts load
 }
 
 // The app-icon mark, used on the onboarding screen.

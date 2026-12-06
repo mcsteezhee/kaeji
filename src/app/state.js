@@ -3,7 +3,7 @@ import { state, save } from '../lib/store.js';
 import * as C from '../lib/calc.js';
 import { render } from './render.js';
 
-export const APP_VERSION = '1.16.1';
+export const APP_VERSION = '1.17.1';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const P = () => state.profile;

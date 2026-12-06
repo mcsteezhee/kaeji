@@ -8,7 +8,7 @@ import { closeSheet } from './sheets.js';
 import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
 import { LIMITS, fromLen, fromMass, lU, parseNum } from './units.js';
 import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
-import { dayFood, foodDay, kc, openFoodInfo } from '../features/food/food.js';
+import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
 import { openFoodItem } from '../features/food/item.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
 import { openGuide } from '../features/learn/navy-guide.js';
@@ -282,6 +282,12 @@ document.addEventListener('submit', (e) => {
   }
 });
 
+// Scroll events don't bubble, so listen in the capture phase for the sideways-scrolling food names.
+document.addEventListener('scroll', (e) => { if (e.target.classList?.contains('fi-t')) fadeName(e.target); }, true);
+window.addEventListener('resize', fadeNames);
+document.addEventListener('keydown', (e) => { // a row that is a div acts like a button
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.fi[role="button"]')) { e.preventDefault(); e.target.click(); }
+});
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet !== undefined && $('#sheets').classList.contains('on')) closeSheet(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { recompute(); if (!$('#sheets').classList.contains('on')) render(); checkUpdate(false); } });
 
