@@ -19,6 +19,7 @@ import { openLog, readLogForm, updatePreview } from '../features/log/log.js';
 import { openWeek } from '../features/log/week-entry.js';
 import { applyBackup, buildBackup, foodCsv } from '../lib/backup.js';
 import { csvText, download, openBackup } from '../features/settings/export.js';
+import { keepFeedback, openFeedback, pickFeedback, sendFeedback } from '../features/settings/feedback.js';
 import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.js';
 import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
@@ -138,7 +139,10 @@ export const actions = {
     its.forEach((x) => deleteFood(date, x.id)); commit(`${label[0].toUpperCase() + label.slice(1)} deleted`);
   },
   week: (b) => openWeek(b.dataset.date),
-  closeSheet: () => closeSheet(),
+  closeSheet: () => { keepFeedback(); closeSheet(); },
+  feedback: () => openFeedback(),
+  fbPick: (b) => pickFeedback(b),
+  fbSend: () => sendFeedback(),
   refresh: () => checkUpdate(true),
   theme: (b) => { state.ui.theme = b.dataset.v || (theme() === 'dark' ? 'light' : 'dark'); save(); applyTheme(); render(); },
   applyUpdate: () => location.reload(),
