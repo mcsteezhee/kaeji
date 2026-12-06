@@ -5,7 +5,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.13.0-preview';
+const APP_VERSION = '1.13.1-preview';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -770,14 +770,14 @@ function foodHTML() {
       <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change target</button>` : ''}</div>
       <div class="ft-row">${kcalRing(t.kcal, dayGoal(d))}${macroBars(t)}</div>
       ${budgetLine(t.kcal, dayGoal(d))}
-      ${p.kcalGoal && dayGoal(d) !== p.kcalGoal ? `<p class="muted sm adj-note">Adjusted from ${kc(p.kcalGoal)} to balance your week. See <b>This week</b> below.</p>` : ''}
+      ${weekLine(d)}
     </section>
-    ${weekCardHTML()}
     <section class="card logged">
       <div class="card-h"><h2>Logged</h2><span class="muted sm">${items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span></div>
       ${groups || `<p class="muted sm">Nothing logged ${d === today ? 'yet today' : 'on this day'}. Tap <b>+</b> to snap a meal.</p>`}
       <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap any item to adjust it.</p>
     </section>
+    ${weekCardHTML()}
     ${foodInfoCard()}`;
 }
 
@@ -831,25 +831,35 @@ function weekFood(d) {
 // Rounded-top bar anchored to the baseline.
 const barPath = (x, y0, w, h) => { const r = Math.min(4, w / 2, h); return h <= 0 ? '' : `M${x} ${y0}V${y0 - h + r}Q${x} ${y0 - h} ${x + r} ${y0 - h}H${x + w - r}Q${x + w} ${y0 - h} ${x + w} ${y0 - h + r}V${y0}Z`; };
 
-function weekChart(wk, key, goal, color, h) {
-  const W = 320, pad = 4, top = 16, base = h - 18, bw = 26, step = (W - pad * 2) / 7, sel = foodDay();
-  const val = (x) => (key === 'kcal' ? x.t.kcal : x.t[key]);
-  const max = Math.max(goal ? goal * 1.25 : 0, ...wk.days.map(val), 1);
-  const y = (v) => ((base - top) * v) / max;
-  const unit = key === 'kcal' ? '' : ' g';
-  const bars = wk.days.map((x, i) => {
-    const cx = pad + step * i + step / 2, v = val(x), over = goal && v > goal;
-    const fill = key === 'kcal' ? (over ? 'var(--bad)' : 'var(--tx)') : color;
-    const lbl = x.day === sel && x.logged ? `<text x="${cx}" y="${base - y(v) - 5}" class="wc-v" text-anchor="middle">${kc(v)}${unit}</text>` : '';
-    const mark = x.logged ? `<path d="${barPath(cx - bw / 2, base, bw, y(v))}" fill="${fill}" opacity="${x.day === sel ? 1 : 0.8}"/>`
-      : x.past ? `<rect x="${cx - bw / 2 + 1}" y="${base - 10}" width="${bw - 2}" height="9" rx="3" class="wc-miss"/>` : '';
-    return `<g class="wc-b" data-act="foodGo" data-date="${x.day}"><title>${C.fmtDate(x.day, { wd: true })}: ${x.logged ? `${kc(v)}${unit || ' kcal'}` : x.fut ? 'to come' : 'not logged'}</title>
-      <rect x="${cx - step / 2}" y="0" width="${step}" height="${h}" fill="transparent"/>${mark}${lbl}
-      ${key === 'kcal' ? `<text x="${cx}" y="${h - 3}" class="wc-d ${x.day === sel ? 'on' : ''}" text-anchor="middle">${C.DOW[C.dow(x.day)][0]}</text>` : ''}</g>`;
-  }).join('');
-  const gl = goal ? `<line x1="0" x2="${W}" y1="${base - y(goal)}" y2="${base - y(goal)}" class="wc-goal"/><text x="${W}" y="${base - y(goal) - 4}" class="wc-gl" text-anchor="end">${kc(goal)}${unit}</text>` : '';
-  return `<svg class="wc" viewBox="0 0 ${W} ${h}" role="img" aria-label="${key === 'kcal' ? 'Calories' : MAC.find((m) => m[0] === key)[1]} each day this week">
-    <line x1="0" x2="${W}" y1="${base}" y2="${base}" class="wc-base"/>${gl}${bars}</svg>`;
+// One slim line chart. With a target, every series is drawn as % of its own daily target,
+// so calories and macros share one scale (100% = on target). Without one, calories in kcal.
+function weekChart(wk, on) {
+  const p = P(), W = 320, H = 96, top = 14, base = H - 16, step = W / 7, sel = foodDay();
+  const idx = !!wk.g;
+  const series = [['kcal', 'var(--tx)', wk.g], ...MAC.filter(([k]) => on.includes(k) && p[k + 'Goal']).map(([k]) => [k, macColor(k), p[k + 'Goal']])];
+  const v = (x, k, g) => { const raw = k === 'kcal' ? x.t.kcal : x.t[k]; return idx ? (raw / g) * 100 : raw; };
+  const vals = wk.days.filter((x) => x.logged).flatMap((x) => series.map(([k, , g]) => v(x, k, g)));
+  const max = Math.max(idx ? 125 : 0, ...vals, 1), lo = idx ? Math.min(50, Math.floor(Math.min(...vals, 100) / 10) * 10) : 0;
+  const y = (n) => base - ((base - top) * (Math.max(lo, Math.min(n, max)) - lo)) / (max - lo);
+  const cx = (i) => step * i + step / 2;
+  const line = ([k, col, g], j) => {
+    let d = '', pen = false;
+    const pts = wk.days.map((x, i) => {
+      if (!x.logged) { pen = false; return ''; }
+      const X = cx(i), Y = y(v(x, k, g)); d += `${pen ? 'L' : 'M'}${X.toFixed(1)} ${Y.toFixed(1)}`; pen = true;
+      const over = k === 'kcal' && idx && v(x, k, g) > 100;
+      return `<circle cx="${X}" cy="${Y}" r="${x.day === sel ? 4.5 : 3}" fill="${over ? 'var(--bad)' : col}" class="wc-pt"/>`;
+    }).join('');
+    return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" ${j ? 'opacity=".9"' : ''}/>${pts}`;
+  };
+  const si = wk.days.findIndex((x) => x.day === sel), sx = wk.days[si];
+  const lbl = sx?.logged ? `<text x="${Math.min(W - 14, Math.max(14, cx(si)))}" y="${y(v(sx, 'kcal', wk.g)) - 8}" class="wc-v" text-anchor="middle">${kc(sx.t.kcal)}</text>` : '';
+  const hits = wk.days.map((x, i) => `<rect x="${step * i}" y="0" width="${step}" height="${H}" fill="transparent" class="wc-b" data-act="foodGo" data-date="${x.day}"><title>${C.fmtDate(x.day, { wd: true })}: ${x.logged ? `${kc(x.t.kcal)} kcal${series.slice(1).map(([k]) => ` · ${MAC.find((m) => m[0] === k)[1]} ${Math.round(x.t[k])} g`).join('')}` : x.fut ? 'to come' : 'not logged'}</title></rect>`).join('');
+  const days = wk.days.map((x, i) => `<text x="${cx(i)}" y="${H - 2}" class="wc-d ${x.day === sel ? 'on' : ''}" text-anchor="middle">${C.DOW[C.dow(x.day)][0]}</text>`).join('');
+  return `<svg class="wc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Calories${series.length > 1 ? ' and macros' : ''} each day this week${idx ? ', as % of target' : ''}">
+    <line x1="0" x2="${W}" y1="${base}" y2="${base}" class="wc-base"/>
+    ${idx ? `<line x1="0" x2="${W}" y1="${y(100)}" y2="${y(100)}" class="wc-goal"/>` : ''}
+    ${series.map(line).reverse().join('')}${lbl}${days}${hits}</svg>`;
 }
 
 // Today's target with the week's balance carried in (or the plain daily target on other days).
@@ -860,23 +870,22 @@ function dayGoal(d) {
   return wk.adj != null ? Math.max(0, Math.round(wk.adj)) : g;
 }
 
+// One line for the Today card: where the week stands.
+function weekLine(d) {
+  const wk = weekFood(d);
+  if (!wk.g || !wk.days.some((x) => x.today) || wk.carry === 0) return '';
+  return `<p class="muted sm adj-note">Week so far: <b class="${wk.carry < 0 ? 'bad-t' : ''}">${kc(Math.abs(wk.carry))} kcal ${wk.carry < 0 ? 'over' : 'under'}</b>, so today’s target is ${kc(Math.max(0, wk.adj))} instead of ${kc(wk.g)}${wk.left > 1 ? ` (and for the next ${wk.left - 1} day${wk.left > 2 ? 's' : ''})` : ''}.${wk.unlogged ? ` ${wk.unlogged} unlogged day${wk.unlogged > 1 ? 's' : ''} counted at target.` : ''}</p>`;
+}
+
 function weekCardHTML() {
   const d = foodDay(), wk = weekFood(d), p = P(), on = state.ui.fMac || [];
+  if (!wk.days.some((x) => x.logged)) return '';
   const isThis = wk.days.some((x) => x.today);
-  const status = !wk.g ? '' : isThis
-    ? `<div class="wk-bal">
-        <span><small>Week so far</small><b class="${wk.carry < 0 ? 'over' : ''}">${wk.carry === 0 ? 'On target' : `${kc(Math.abs(wk.carry))} ${wk.carry < 0 ? 'over' : 'under'}`}</b></span>
-        <span><small>${wk.left > 1 ? `Aim for, next ${wk.left} days` : 'Today’s target'}</small><b class="hl">${kc(Math.max(0, wk.adj))}<em>/day</em></b></span>
-      </div>
-      <p class="muted sm wk-note">${wk.carry < 0 ? `You went over earlier this week, so each remaining day is ${kc(wk.g - wk.adj)} kcal lower than ${kc(wk.g)} to finish the week on budget.` : wk.carry > 0 ? `You’re under so far, so you have ${kc(wk.adj - wk.g)} kcal a day extra for the rest of the week.` : `Right on track. Stick to ${kc(wk.g)} a day.`}${wk.unlogged ? ` ${wk.unlogged} unlogged day${wk.unlogged > 1 ? 's are' : ' is'} counted at target.` : ''}</p>`
-    : `<div class="wk-bal"><span><small>Week total</small><b>${kc(wk.used)}</b></span><span><small>Budget</small><b>${kc(wk.budget)}</b></span><span><small>${wk.used > wk.budget ? 'Over' : 'Under'}</small><b class="${wk.used > wk.budget ? 'over' : ''}">${kc(Math.abs(wk.budget - wk.used))}</b></span></div>`;
+  const sum = wk.g ? (isThis ? `${kc(wk.used)} of ${kc(wk.budget)}` : `${kc(wk.used)} / ${kc(wk.budget)} kcal`) : `${kc(wk.used)} kcal`;
   return `<section class="card wk">
-    <div class="card-h"><h2>${isThis ? 'This week' : 'That week'}</h2><span class="muted sm">${C.fmtRange(wk.ws, C.addDays(wk.ws, 6))}</span></div>
-    ${status}
-    ${weekChart(wk, 'kcal', wk.g, null, 132)}
-    <div class="wc-leg"><span><i class="sw-bar"></i>Calories</span>${wk.g ? `<span><i class="sw-goal"></i>Daily target</span><span><i class="sw-over"></i>Over</span>` : ''}</div>
-    <div class="wc-macs">${MAC.map(([k, l]) => `<button class="chip sm ${on.includes(k) ? 'on' : ''}" data-act="fMac" data-k="${k}" aria-pressed="${on.includes(k)}"><i style="background:${macColor(k)}"></i>${l}</button>`).join('')}</div>
-    ${MAC.filter(([k]) => on.includes(k)).map(([k, l]) => `<div class="wc-mac"><div class="wc-mh"><b>${l}</b><span class="muted sm">${Math.round(wk.days.filter((x) => x.logged).reduce((a, x) => a + x.t[k], 0) / Math.max(1, wk.days.filter((x) => x.logged).length))} g/day avg${p[k + 'Goal'] ? ` · target ${p[k + 'Goal']} g` : ''}</span></div>${weekChart(wk, k, p[k + 'Goal'], macColor(k), 78)}</div>`).join('')}
+    <div class="card-h"><h2>${isThis ? 'This week' : 'That week'}</h2><span class="muted sm">${sum}</span></div>
+    ${weekChart(wk, on)}
+    <div class="wc-macs">${MAC.map(([k, l]) => p[k + 'Goal'] && wk.g ? `<button class="chip sm ${on.includes(k) ? 'on' : ''}" data-act="fMac" data-k="${k}" aria-pressed="${on.includes(k)}"><i style="background:${macColor(k)}"></i>${l}</button>` : '').join('')}${wk.g ? `<span class="wc-hint"><i class="sw-goal"></i>target</span>` : ''}</div>
   </section>`;
 }
 
@@ -1326,18 +1335,18 @@ function navyFigure(withLabels = true) {
     <path d="M${X(32)} 70 L${X(3)} 78 L${X(7)} 40" class="nf-l"/>
     <ellipse cx="${X(16)}" cy="68" rx="12.5" ry="9.5" transform="rotate(${m ? 18 : -18} ${X(16)} 68)" class="nf-b"/>
     <circle cx="${X(8)}" cy="36" r="8" class="nf-b"/>`; };
-  return `<svg class="nf" viewBox="-12 0 ${withLabels ? 252 : 164} 300" aria-hidden="true">
+  return `<svg class="nf" viewBox="-12 0 ${withLabels ? 252 : 164} 262" aria-hidden="true">
     <circle cx="70" cy="27" r="16" class="nf-b"/>
     <path d="M62 40h16l3 16H59z" class="nf-b"/>
     <path d="M30 63C40 56 55 54 70 54S100 56 110 63C116 68 116 76 113 83L106 102C103 112 100 122 99 132L98 140H42L41 132C40 122 37 112 34 102L27 83C24 76 24 68 30 63Z" class="nf-b"/>
     <circle cx="32" cy="70" r="11" class="nf-b"/><circle cx="108" cy="70" r="11" class="nf-b"/>
     ${arm(false)}${arm(true)}
-    <path d="M42 138H98L103 160L99 184H41L37 160Z" class="nf-b"/>
-    <path d="M41 182H68L66 226L63 292H51L46 226ZM72 182H99L94 226L89 292H77L74 226Z" class="nf-b"/>
+    <path d="M42 138H98L103 158L99 178H41L37 158Z" class="nf-b"/>
+    <path d="M41 176H68L67 212L64 256H50L45 212ZM72 176H99L95 212L90 256H76L73 212Z" class="nf-b"/>
     <line x1="57" x2="83" y1="49" y2="49" class="nf-cut"/>
     <line x1="38" x2="102" y1="128" y2="128" class="nf-cut"/>
-    <line x1="34" x2="106" y1="160" y2="160" class="nf-cut nf-dash ${fem ? 'on' : ''}"/>
-    ${withLabels ? `<text x="166" y="55" class="nf-t">Neck</text><text x="166" y="134" class="nf-t">Waist</text><text x="166" y="166" class="nf-t ${fem ? '' : 'nf-dim'}">Hip</text><text x="166" y="182" class="nf-s ${fem ? '' : 'nf-dim'}">women</text>` : ''}
+    <line x1="34" x2="106" y1="158" y2="158" class="nf-cut nf-dash ${fem ? 'on' : ''}"/>
+    ${withLabels ? `<text x="166" y="55" class="nf-t">Neck</text><text x="166" y="134" class="nf-t">Waist</text><text x="166" y="164" class="nf-t ${fem ? '' : 'nf-dim'}">Hip</text><text x="166" y="180" class="nf-s ${fem ? '' : 'nf-dim'}">women</text>` : ''}
   </svg>`;
 }
 

@@ -827,3 +827,13 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .wc-macs .chip { border: 1px solid var(--line2); border-radius: 99px; background: var(--card); color: var(--tx2); }
 .wc-macs .chip.on { border-color: var(--tx); color: var(--tx); }
 .adj-note { margin: 10px 0 0; }
+
+.wk .card-h { margin-bottom: 4px; }
+.wc-pt { stroke: var(--card); stroke-width: 2; }
+.wc-hint { margin-left: auto; font-family: var(--mono); font-size: 9.5px; color: var(--mu); text-transform: uppercase; letter-spacing: .03em; }
+.wc-macs { align-items: center; margin-top: 8px; }
+.bad-t { color: var(--bad); }
+.adj-note b { color: var(--tx); }
+
+.wc-macs .chip { padding: 4px 10px; font-size: 12.5px; }
+.wc-hint { display: inline-flex; align-items: center; gap: 5px; text-transform: none; font-size: 11px; }
