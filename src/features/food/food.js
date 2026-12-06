@@ -76,11 +76,12 @@ export function foodHTML() {
       <span class="st-ic">${I.target}</span>
       <span class="ln-card-t"><b>Set your daily calorie target</b><small>Work it out here, ask your own AI, or type in your number. Kaeji then counts down as you eat.</small></span>${I.chev}</button>` : ''}
     <section class="ai-card">
-      <span class="eyebrow">Photo → your AI → kaeji</span>
-      <h2>Snap it with your AI</h2>
-      <p>The AI app you already use (ChatGPT, Claude, Gemini) reads the photo. Kaeji logs it. No extra subscription.</p>
-      <button class="btn primary big ai-go" data-act="foodAI">${I.camera} Log with your own AI</button>
-      <button class="ai-man" data-act="foodAdd" data-date="${d}">or add it manually</button>
+      <h2>Log food</h2>
+      <p>Snap a photo, or type it in.</p>
+      <div class="ai-pair">
+        <button class="btn" data-act="foodAI">${I.camera} With AI</button>
+        <button class="btn" data-act="foodAdd" data-date="${d}">${I.edit} Manually</button>
+      </div>
     </section>
     <section class="card">
       <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change target</button>` : ''}</div>
