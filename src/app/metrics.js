@@ -1,0 +1,37 @@
+// The metrics kaeji charts, their colours (per theme) and the theme switch.
+import { state } from '../lib/store.js';
+import { P } from './state.js';
+
+/* ---------- metrics ---------- */
+export const M = {
+  bf: { label: 'Body fat %', short: 'Body fat', group: 'pct', good: 'down' },
+  fm: { label: 'Fat mass', short: 'Fat', group: 'mass', good: 'down' },
+  lbm: { label: 'Lean mass', short: 'Lean', group: 'mass', good: 'up' },
+  w: { label: 'Weight', short: 'Weight', group: 'mass', good: 'none' },
+  waist: { label: 'Waist', short: 'Waist', group: 'len', good: 'down' },
+  neck: { label: 'Neck', short: 'Neck', group: 'len', good: 'none' },
+  hip: { label: 'Hip', short: 'Hip', group: 'len', good: 'down', dash: '7 5', female: true },
+};
+// One categorical set per theme, each validated (lightness band, CVD separation, 3:1 contrast) against its own card surface.
+export const PAL = {
+  light: { bf: '#7a68e0', fm: '#e05a1a', lbm: '#2a7de1', w: '#00967a', waist: '#b57800', neck: '#d63f80', hip: '#0a9a20' },
+  dark: { bf: '#9887ef', fm: '#e76624', lbm: '#338ced', w: '#00a888', waist: '#d28e05', neck: '#e24d8b', hip: '#0aac23' },
+};
+export const theme = () => (state.ui.theme === 'dark' ? 'dark' : 'light');
+for (const k of Object.keys(M)) Object.defineProperty(M[k], 'color', { get: () => PAL[theme()][k], enumerable: true });
+export function applyTheme() {
+  const t = theme();
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#000000' : '#d4ff3a');
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
+}
+applyTheme();
+export const ORDER = ['bf', 'fm', 'lbm', 'w', 'waist', 'neck', 'hip'];
+export const wo = () => P().trackMode === 'weight'; // weight-only mode hides tape and body-fat features; data is kept
+export const metricKeys = () => (wo() ? ['w'] : ORDER.filter((k) => !M[k].female || P().sex === 'female'));
+export const PRESETS = [
+  ['Composition', ['bf', 'fm', 'lbm']],
+  ['Scale', ['w', 'fm', 'lbm']],
+  ['Tape', ['waist', 'neck', 'hip']],
+  ['Fat vs waist', ['bf', 'waist']],
+];

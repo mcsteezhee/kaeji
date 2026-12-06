@@ -1,0 +1,38 @@
+// App-wide state: the profile shortcut, derived data, UI state, toast and update checks.
+import { state, save } from '../lib/store.js';
+import * as C from '../lib/calc.js';
+import { render } from './render.js';
+
+export const APP_VERSION = '1.15.0';
+export const $ = (s, r = document) => r.querySelector(s);
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const P = () => state.profile;
+
+/* ---------- derived data ---------- */
+export let D = C.derive(state);
+export const recompute = () => { D = C.derive(state); };
+export const measured = () => D.weeks.filter((w) => w.bf != null);
+export function commit(msg) { save(); recompute(); render(); if (msg) toast(msg); }
+
+/* ---------- ui state ---------- */
+export const rt = { disposeChart: null, updateReady: false, manualUpdate: false };
+export const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, histOpen: new Set(), importPreview: null, foodDate: null, draft: null, draftMeal: null };
+
+/* ---------- toast ---------- */
+export let toastT;
+export function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400);
+}
+
+/* ---------- updates ---------- */
+export async function checkUpdate(manual) {
+  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+  if (!reg) { if (manual) location.reload(); return; }
+  if (manual) { rt.manualUpdate = true; toast('Checking for updates…'); spin(true); }
+  try { await reg.update(); } catch { if (manual) { rt.manualUpdate = false; spin(false); toast('Couldn’t check. Are you online?'); } return; }
+  if (reg.installing || reg.waiting) { if (manual) toast('Downloading the new version…'); return; }
+  if (manual) { rt.manualUpdate = false; spin(false); toast(`You’re on the latest version (v${APP_VERSION})`); }
+}
+export const spin = (on) => document.querySelectorAll('[data-act="refresh"]').forEach((b) => b.classList.toggle('spin', on));

@@ -1,0 +1,10 @@
+# Only the app itself is served. Tooling, tests and docs stay out of the deployment.
+node_modules
+scripts
+tests
+**/__tests__
+.github
+package.json
+package-lock.json
+eslint.config.js
+CLAUDE.md

@@ -2,7 +2,6 @@
 // One y-scale per panel (never a dual axis). Lines are monotone curves so they never overshoot the data.
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let uidN = 0;
 
 function niceTicks(lo, hi, count = 4) {
   if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
@@ -42,7 +41,6 @@ function monotone(P) {
  */
 export function mountChart(root, cfg) {
   let W = 0;
-  const id = `c${++uidN}`;
   const allT = [...new Set(cfg.panels.flatMap((p) => p.series.flatMap((s) => [...s.pts, ...(s.dots || [])].map((q) => q.t))))].sort((a, b) => a - b);
   let geo = [];
 

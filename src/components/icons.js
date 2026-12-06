@@ -41,8 +41,8 @@ export const NAV = {
   today: nv('<circle cx="10.5" cy="11.5" r="8"/><circle cx="10.5" cy="11.5" r="2.5"/><rect class="hl" x="10.5" y="19.5" width="15" height="4.5" rx=".6"/><path d="M15 19.5v2M18.5 19.5v2M22 19.5v2" stroke-width="1.5" stroke-linecap="butt"/>'),
   // Trends: a line over a ruler; the area under it fills
   trends: nv('<path class="hl" d="M4 17.5 9 12l4 3 8-9v14H4z" stroke="none"/><path d="M4 17.5 9 12l4 3 8-9"/><path d="M3 23.5h22"/><path d="M7 23.5v-2.5M12 23.5v-2.5M17 23.5v-2.5M22 23.5v-2.5" stroke-width="1.5" stroke-linecap="butt"/>'),
-  // Food: a plate drawn as the calorie ring, with a gap where the budget runs out
-  food: nv('<circle cx="14" cy="14" r="10" stroke-dasharray="47 16" transform="rotate(-50 14 14)"/><circle class="hl" cx="14" cy="14" r="4.5"/><path d="M21.2 5.8l2.6-2.6" stroke-width="1.5"/>'),
+  // Calorie calculator: a calculator whose display fills
+  food: nv('<rect x="5.5" y="2.5" width="17" height="23" rx="3.5"/><rect class="hl" x="9" y="6" width="10" height="4.5" rx="1"/><rect x="9.2" y="14.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="12.7" y="14.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="16.2" y="14.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="9.2" y="18.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="12.7" y="18.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="16.2" y="18.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><path d="M9.2 22.5h9.6" stroke-width="2.4"/>'),
   // Settings: two sliders on a ruler, knobs fill
   settings: nv('<path d="M3 9h22M3 19h22"/><rect class="hl" x="6.5" y="5.5" width="5" height="7" rx="1.5"/><rect class="hl" x="16.5" y="15.5" width="5" height="7" rx="1.5"/>'),
 };

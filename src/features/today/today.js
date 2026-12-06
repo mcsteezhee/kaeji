@@ -1,0 +1,270 @@
+// The Today screen: body-fat hero, this week, tiles, progress and goals.
+import { sparkline } from '../../components/chart.js';
+import { I } from '../../components/icons.js';
+import * as C from '../../lib/calc.js';
+import { M, wo } from '../../app/metrics.js';
+import { wordmark } from '../../app/render.js';
+import { D, P, esc, measured } from '../../app/state.js';
+import { conv, delta, fmtK, mU, n1, nd, nk, rawW, toMass, unitOf } from '../../app/units.js';
+import { foodTodayHTML } from '../food/food.js';
+import { methodCard } from '../learn/navy-guide.js';
+import { feedbackHref } from '../settings/settings.js';
+
+/* ---------- home ---------- */
+export function homeHTML() {
+  const p = P(), today = C.todayKey();
+  const MW = measured(), cur = MW.at(-1), prev = MW.at(-2), first = MW[0];
+  const hasAny = D.days.length > 0;
+  if (wo()) return homeWeightHTML(today);
+  let h = measureCTA(today);
+  if (!hasAny) {
+    return h + `<section class="card empty">
+      <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
+      <p class="muted">Weigh in each morning after the bathroom, before food. On ${C.DOW[p.measureDay]}s add neck and waist${p.sex === 'female' ? ' and hip' : ''} to calculate body fat.</p>
+      <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
+      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + methodCard();
+  }
+  h += weekStripHTML(today);
+  h += foodTodayHTML();
+  h += tilesHTML(cur, prev);
+  if (cur) h += progressHTML(cur, first);
+  if (cur) h += goalHTML(cur, MW);
+  return h + methodCard() + brandFoot();
+}
+
+/* ---------- weight-only mode ---------- */
+export const weightWeeks = () => D.weeks.filter((w) => w.w != null);
+
+export function homeWeightHTML(today) {
+  if (!D.days.length) {
+    return `<section class="card empty">
+      <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
+      <p class="muted">Weigh in each morning after the bathroom, before food. Kaeji shows your weekly average, which smooths out daily ups and downs.</p>
+      <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
+      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>`;
+  }
+  const lw = weightWeeks();
+  return weekStripHTML(today) + foodTodayHTML() + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
+}
+
+export function weightHeroHTML() {
+  const lw = weightWeeks(), cur = lw.at(-1), prev = lw.at(-2), first = lw[0];
+  if (!cur) return '';
+  return `<section class="hero">
+    <div class="hero-top">
+      <div><span class="eyebrow">Weekly average weight</span>
+        <div class="big">${nd(toMass(cur.w))}<small>${mU()}</small></div>
+        <div class="chips">${prev ? `${delta('w', cur.w - prev.w)}<span class="muted sm">vs prev week</span>` : ''}</div>
+        ${first && first !== cur ? `<div class="chips">${delta('w', cur.w - first.w)}<span class="muted sm">since week of ${C.fmtDate(first.start)}</span></div>` : ''}
+      </div>
+      <div class="hero-r"><span class="muted sm">Week ending ${C.fmtDate(cur.end)}</span></div>
+    </div></section>`;
+}
+
+export function weightProgressHTML(lw) {
+  const cur = lw.at(-1), first = lw[0];
+  const weeks = Math.max(1, Math.round(C.daysBetween(first.end, cur.end) / 7));
+  const slope = C.slopePerDay(lw.slice(-5).map((w) => ({ t: w.t, v: w.w })));
+  const perWk = slope != null ? slope * 7 : null;
+  const pctBW = perWk != null && cur.w ? (perWk / cur.w) * 100 : null;
+  const dW = cur.w - first.w;
+  const lo = Math.min(...lw.map((w) => w.w)), hi = Math.max(...lw.map((w) => w.w));
+  return `<section class="card">
+    <div class="card-h"><h2>Progress</h2><span class="muted sm">${weeks} week${weeks > 1 ? 's' : ''} since week of ${C.fmtDate(first.start)}</span></div>
+    <div class="plist"><div class="prow"><span><i style="background:${M.w.color}"></i>${M.w.label}</span><span class="pv">${nd(toMass(first.w))} → <b>${nd(toMass(cur.w))}</b> ${mU()}</span>${delta('w', dW)}</div></div>
+    <div class="stats3">
+      <div><span class="eyebrow">Weekly pace</span><b class="mid">${perWk != null ? `${perWk > 0 ? '+' : ''}${nd(toMass(perWk), 2)} <small>${mU()}/wk</small>` : '—'}</b><span class="muted sm">${pctBW != null ? `${pctBW > 0 ? '+' : ''}${n1(pctBW, 2)}% of body weight` : 'needs 2+ weeks'}</span></div>
+      <div><span class="eyebrow">Lowest · highest</span><b class="mid">${nd(toMass(lo))}<small> · ${nd(toMass(hi))}</small></b><span class="muted sm">weekly averages</span></div>
+      <div><span class="eyebrow">Weigh-ins</span><b class="mid">${D.days.filter((d) => d.w != null).length}</b><span class="muted sm">${lw.length} week${lw.length === 1 ? '' : 's'}</span></div>
+    </div></section>`;
+}
+
+export function weightGoalHTML(lw) {
+  const g = P().goalW;
+  if (!g) return `<button class="cta subtle" data-act="goalW"><span class="cta-ic">${I.target}</span><span><b>Set a goal weight</b><span class="muted">See how far to go and an estimated date</span></span>${I.chev}</button>`;
+  const cur = lw.at(-1), first = lw[0];
+  const span = first.w - g; // positive when losing
+  const toGo = cur.w - g;
+  const reached = span > 0 ? cur.w <= g : span < 0 ? cur.w >= g : true;
+  const prog = reached ? 1 : span === 0 ? 0 : Math.max(0, Math.min(1, (first.w - cur.w) / span));
+  const recent = lw.slice(-8).map((w) => ({ t: w.t, v: w.w }));
+  const s = C.slopePerDay(recent);
+  let eta = '';
+  if (reached) eta = 'Goal reached. Set a new one in Settings.';
+  else if (s != null && recent.length >= 3 && ((toGo > 0 && s < -0.0005) || (toGo < 0 && s > 0.0005))) {
+    const days = Math.abs(toGo / s);
+    eta = `At your recent pace (${s * 7 > 0 ? '+' : ''}${nd(toMass(s * 7), 2)} ${mU()}/week) you’d reach it around <b>${C.fmtDate(C.addDays(cur.end, Math.round(days)), { year: true })}</b> · ~${Math.ceil(days / 7)} weeks.`;
+  } else eta = recent.length < 3 ? 'An estimated date appears after 3 weeks of weigh-ins.' : 'Your weight isn’t moving toward the goal lately, so there’s no date estimate yet.';
+  return `<section class="card goal">
+    <div class="card-h"><h2>${I.target} Goal: ${nd(toMass(g))} ${mU()}</h2><button class="link" data-act="goalW">Edit</button></div>
+    <div class="gbar"><i style="width:${prog * 100}%"></i></div>
+    <div class="gbar-l"><span>${nd(toMass(first.w))}</span><span>${Math.round(prog * 100)}% there</span><span>${nd(toMass(g))}</span></div>
+    <div class="stats3">
+      <div><span class="eyebrow">Now</span><b class="mid">${nd(toMass(cur.w))} <small>${mU()}</small></b><span class="muted sm">weekly average</span></div>
+      <div><span class="eyebrow">${toGo >= 0 ? 'To lose' : 'To gain'}</span><b class="mid">${reached ? '0' : nd(toMass(Math.abs(toGo)))} <small>${mU()}</small></b></div>
+      <div><span class="eyebrow">Goal</span><b class="mid">${nd(toMass(g))} <small>${mU()}</small></b></div>
+    </div>
+    <p class="muted sm eta">${eta}</p></section>`;
+}
+
+export const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="muted sm">Say it “kay-gee”. Your data stays on this device.</span><span class="fb-links"><a class="link" href="${feedbackHref('problem')}">Report a problem</a><span class="muted">·</span><a class="link" href="${feedbackHref('idea')}">Suggest an idea</a></span></footer>`;
+
+export function bandHero() {
+  if (!D.days.length) return '';
+  if (wo()) return weightHeroHTML();
+  const MW = measured();
+  return heroHTML(MW.at(-1), MW.at(-2), MW[0]);
+}
+
+export function measureCTA(today) {
+  const p = P();
+  const due = p.measureFreq === 'daily' || C.dow(today) === p.measureDay;
+  if (!due || D.byDate.get(today)?.meas) return '';
+  return `<button class="cta" data-act="log" data-date="${today}" data-meas="1">
+    <span class="cta-ic">${I.tape}</span><span><b>${p.measureFreq === 'daily' ? 'Take today’s measurements' : 'It’s measurement day'}</b>
+    <span class="muted">Log neck and waist${p.sex === 'female' ? ' and hip' : ''} to update your body fat</span></span>${I.chev}</button>`;
+}
+
+export function heroHTML(cur, prev, first) {
+  const p = P();
+  if (!cur) {
+    const lw = D.weeks.filter((w) => w.w != null).at(-1);
+    return `<section class="hero">
+      <div class="hero-l"><span class="eyebrow">Weekly average weight</span>
+      <div class="big">${nd(toMass(lw?.w))}<small>${mU()}</small></div>
+      <p class="muted">Body fat appears after your first tape measurement.</p></div>
+      <button class="btn primary" data-act="log" data-meas="1">${I.tape} Add measurements</button></section>`;
+  }
+  const sexKey = p.sex === 'female' ? 'female' : 'male';
+  const cats = C.CATEGORIES[sexKey], max = sexKey === 'female' ? 45 : 40, min = cats[0][1];
+  const pos = Math.max(0, Math.min(1, (cur.bf - min) / (max - min))) * 100;
+  const gauge = cats.map(([n, lo], i) => {
+    const hi = cats[i + 1]?.[1] ?? max;
+    return `<div class="gseg ${C.categoryOf(p.sex, cur.bf) === n ? 'on' : ''}" style="flex:${hi - lo}"><span>${n}</span></div>`;
+  }).join('');
+  const fatPct = cur.bf;
+  return `<section class="hero">
+    <div class="hero-top">
+      <div><span class="eyebrow">Body fat</span>
+        <div class="big">${nd(cur.bf)}<small>%</small></div>
+        <div class="chips">${prev ? `${delta('bf', cur.bf - prev.bf, { sign: true })}<span class="muted sm">vs prev week</span>` : ''}</div>
+        ${first && first !== cur ? `<div class="chips">${delta('bf', cur.bf - first.bf, { sign: true })}<span class="muted sm">since week of ${C.fmtDate(first.start)}</span></div>` : ''}
+      </div>
+      <div class="hero-r"><button class="pill" data-act="bfScale">${esc(C.categoryOf(p.sex, cur.bf))}</button><span class="muted sm">Week ending ${C.fmtDate(cur.end)}</span></div>
+    </div>
+    <button class="gauge" data-act="bfScale" aria-label="Body-fat categories: tap for details">${gauge}<i class="gmark" style="left:${pos}%"></i><span class="g-hint">${I.info}</span></button>
+    ${cur.fm != null ? `<div class="comp">
+      <div class="comp-bar"><i class="cf" style="flex:${fatPct}"></i><i class="cl" style="flex:${100 - fatPct}"></i></div>
+      <div class="comp-legend">
+        <span><i class="cf"></i>Fat mass <b>${fmtK('fm', cur.fm)}</b></span>
+        <span><i class="cl"></i>Lean mass <b>${fmtK('lbm', cur.lbm)}</b></span>
+      </div></div>` : ''}
+  </section>`;
+}
+
+export function weekStripHTML(today) {
+  const p = P();
+  const ws = C.weekStartOf(today, p.weekStart);
+  const wk = D.weeks.find((w) => w.start === ws);
+  const lastWk = D.weeks.filter((w) => w.start < ws && w.w != null).at(-1);
+  let cells = '';
+  for (let i = 0; i < 7; i++) {
+    const d = C.addDays(ws, i), e = D.byDate.get(d), fut = d > today;
+    const mday = p.measureFreq === 'weekly' && C.dow(d) === p.measureDay;
+    cells += `<button class="day ${e?.w != null ? 'has' : ''} ${d === today ? 'today' : ''} ${e?.meas ? 'meas' : ''}" ${fut ? 'disabled' : ''} data-act="log" data-date="${d}">
+      <span class="dw">${C.DOW[C.dow(d)][0]}</span><span class="dn">${C.toDate(d).getUTCDate()}</span>
+      <span class="dv">${e?.w != null ? rawW(e.w) : fut ? '' : '+'}</span>
+      ${mday || e?.meas ? `<span class="dm ${e?.meas ? 'done' : ''}" title="Measurement day">${I.tape}</span>` : ''}</button>`;
+  }
+  const avg = wk?.w;
+  return `<section class="card week">
+    <div class="card-h"><h2>This week</h2><span class="muted sm">${C.fmtRange(ws, C.addDays(ws, 6))}</span></div>
+    <div class="days">${cells}</div>
+    <div class="week-sum">
+      <div><span class="eyebrow">Avg so far</span><b class="mid">${avg != null ? `${nd(toMass(avg))} <small>${mU()}</small>` : '—'}</b></div>
+      <div><span class="eyebrow">Weigh-ins</span><b class="mid">${wk?.n || 0}<small>/7</small></b></div>
+      <div><span class="eyebrow">vs last week</span><b class="mid">${avg != null && lastWk ? delta('w', avg - lastWk.w) : '—'}</b></div>
+    </div></section>`;
+}
+
+export function tilesHTML(cur, prev) {
+  const MW = measured();
+  const recent = D.weeks.slice(-12);
+  const recentM = MW.slice(-12);
+  const lw = D.weeks.filter((w) => w.w != null);
+  const tile = (k, val, d, spark, sub) => `<button class="tile" data-act="trendOf" data-k="${k}">
+      <span class="tl"><i style="background:${M[k].color}"></i>${M[k].label}</span>
+      <span class="tv">${val}</span><span class="td">${d || '<span class="muted sm">—</span>'}${sub ? `<span class="muted sm">${sub}</span>` : ''}</span>${spark}</button>`;
+  const v = (k, x) => (x == null ? '—' : `${nk(k, conv(k, x))}<small>${unitOf(k)}</small>`);
+  const wNow = lw.at(-1), wPrev = lw.at(-2);
+  if (wo()) return `<section class="tiles one">${tile('w', v('w', wNow?.w), wNow && wPrev ? delta('w', wNow.w - wPrev.w) : '', sparkline(recent.map((w) => toMass(w.w)), M.w.color), 'week avg')}</section>`;
+  return `<section class="tiles">
+    ${tile('w', v('w', wNow?.w), wNow && wPrev ? delta('w', wNow.w - wPrev.w) : '', sparkline(recent.map((w) => toMass(w.w)), M.w.color), 'week avg')}
+    ${tile('fm', v('fm', cur?.fm), cur && prev ? delta('fm', cur.fm - prev.fm) : '', sparkline(recentM.map((w) => w.fm), M.fm.color))}
+    ${tile('lbm', v('lbm', cur?.lbm), cur && prev ? delta('lbm', cur.lbm - prev.lbm) : '', sparkline(recentM.map((w) => w.lbm), M.lbm.color))}
+    ${tile('waist', v('waist', cur?.waist), cur && prev ? delta('waist', cur.waist - prev.waist) : '', sparkline(recentM.map((w) => w.waist), M.waist.color))}
+  </section>`;
+}
+
+export function progressHTML(cur, first) {
+  const p = P();
+  const weeks = Math.max(1, Math.round(C.daysBetween(first.end, cur.end) / 7));
+  const dW = cur.w - first.w, dF = cur.fm - first.fm, dL = cur.lbm - first.lbm;
+  let insight = '';
+  if (first !== cur && Number.isFinite(dW) && Number.isFinite(dF)) {
+    if (dW < -0.2 && dF < 0) {
+      const share = Math.round((dF / dW) * 100);
+      insight = dL >= 0
+        ? `Recomposition: you lost <b>${fmtK('fm', -dF)}</b> of fat while lean mass went <b>up ${fmtK('lbm', dL)}</b>.`
+        : `<b>${Math.min(100, share)}%</b> of the weight you’ve lost was fat.`;
+    } else if (dF < 0 && dL > 0) insight = `Recomposition: fat <b>down ${fmtK('fm', -dF)}</b>, lean <b>up ${fmtK('lbm', dL)}</b>.`;
+    else if (dW > 0.2 && dL > 0) insight = `<b>${Math.round(Math.max(0, (dL / dW) * 100))}%</b> of the weight you’ve gained is lean mass.`;
+  }
+  // pace: slope of weekly average weight over the last 4 weeks with data
+  const lw = D.weeks.filter((w) => w.w != null).slice(-5);
+  const slope = C.slopePerDay(lw.map((w) => ({ t: w.t, v: w.w })));
+  const perWk = slope != null ? slope * 7 : null;
+  const pctBW = perWk != null && lw.at(-1)?.w ? (perWk / lw.at(-1).w) * 100 : null;
+  const hM = (cur.height || p.height) / 100;
+  const ffmi = cur.lbm != null ? cur.lbm / (hM * hM) : null;
+  const ffmiN = ffmi != null ? ffmi + 6.1 * (1.8 - hM) : null;
+  const row = (k, d, extra = '') => `<div class="prow"><span><i style="background:${M[k].color}"></i>${M[k].label}</span><span class="pv">${fmtK(k, first[k])} → <b>${fmtK(k, cur[k])}</b></span>${delta(k, d, { sign: true })}${extra}</div>`;
+  return `<section class="card">
+    <div class="card-h"><h2>Progress</h2><span class="muted sm">${weeks} week${weeks > 1 ? 's' : ''} since week of ${C.fmtDate(first.start)}</span></div>
+    ${insight ? `<p class="insight">${I.bolt}<span>${insight}</span></p>` : ''}
+    <div class="plist">${row('bf', cur.bf - first.bf)}${row('w', dW)}${row('fm', dF)}${row('lbm', dL)}${row('waist', cur.waist - first.waist)}</div>
+    <div class="stats3">
+      <div><span class="eyebrow">Weekly pace</span><b class="mid">${perWk != null ? `${perWk > 0 ? '+' : ''}${nd(toMass(perWk), 2)} <small>${mU()}/wk</small>` : '—'}</b><span class="muted sm">${pctBW != null ? `${pctBW > 0 ? '+' : ''}${n1(pctBW, 2)}% of body weight` : 'needs 2+ weeks'}</span></div>
+      <div><span class="eyebrow">FFMI</span><b class="mid">${n1(ffmi)}</b><span class="muted sm">${ffmiN != null ? `normalised ${n1(ffmiN)}` : ''}</span></div>
+      <div><span class="eyebrow">Measured</span><b class="mid">${measured().length}</b><span class="muted sm">${D.days.filter((d) => d.w != null).length} weigh-ins</span></div>
+    </div></section>`;
+}
+
+export function goalHTML(cur, MW) {
+  const g = P().goalBF;
+  if (!g) return `<button class="cta subtle" data-act="goal"><span class="cta-ic">${I.target}</span><span><b>Set a body-fat goal</b><span class="muted">See your goal weight and an estimated date</span></span>${I.chev}</button>`;
+  const first = MW[0];
+  const targetW = cur.lbm != null ? cur.lbm / (1 - g / 100) : null;
+  const toLose = targetW != null ? cur.w - targetW : null;
+  const span = first.bf - g;
+  const prog = span > 0 ? Math.max(0, Math.min(1, (first.bf - cur.bf) / span)) : cur.bf <= g ? 1 : 0;
+  const recent = MW.slice(-8).map((w) => ({ t: w.t, v: w.bf }));
+  const s = C.slopePerDay(recent);
+  let eta = '';
+  if (cur.bf <= g) eta = 'Goal reached. Set a new one in Settings.';
+  else if (s != null && s < -0.0005 && recent.length >= 3) {
+    const days = (cur.bf - g) / -s;
+    const when = C.addDays(cur.end, Math.round(days));
+    eta = `At your recent pace (${n1(s * 7, 2)} pts/week) you’d reach it around <b>${C.fmtDate(when, { year: true })}</b> · ~${Math.ceil(days / 7)} weeks.`;
+  } else eta = recent.length < 3 ? 'An estimated date appears after 3 measured weeks.' : 'Body fat is flat or rising lately, so there’s no date estimate yet.';
+  return `<section class="card goal">
+    <div class="card-h"><h2>${I.target} Goal: ${n1(g)}% body fat</h2><button class="link" data-act="goal">Edit</button></div>
+    <div class="gbar"><i style="width:${prog * 100}%"></i></div>
+    <div class="gbar-l"><span>${nd(first.bf)}%</span><span>${Math.round(prog * 100)}% there</span><span>${n1(g)}%</span></div>
+    <div class="stats3">
+      <div><span class="eyebrow">Goal weight</span><b class="mid">${targetW != null ? `${nd(toMass(targetW))} <small>${mU()}</small>` : '—'}</b><span class="muted sm">if lean mass holds</span></div>
+      <div><span class="eyebrow">Fat to lose</span><b class="mid">${toLose != null ? `${nd(toMass(Math.max(0, toLose)))} <small>${mU()}</small>` : '—'}</b></div>
+      <div><span class="eyebrow">To go</span><b class="mid">${nd(Math.max(0, cur.bf - g))} <small>pts</small></b></div>
+    </div>
+    <p class="muted sm eta">${eta}</p></section>`;
+}

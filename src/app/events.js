@@ -1,0 +1,296 @@
+// Every tap, change and form submit, routed through one actions table.
+import { state, save, setEntry, deleteEntry, replaceAll, eraseAll, addFood, updateFood, deleteFood } from '../lib/store.js';
+import * as C from '../lib/calc.js';
+import * as F from '../features/food/model.js';
+import { M, ORDER, PRESETS, applyTheme, metricKeys, theme, wo } from './metrics.js';
+import { render } from './render.js';
+import { closeSheet } from './sheets.js';
+import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
+import { LIMITS, fromLen, fromMass, lU, parseNum } from './units.js';
+import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
+import { dayFood, foodDay, kc, openFoodInfo } from '../features/food/food.js';
+import { openFoodItem } from '../features/food/item.js';
+import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
+import { openGuide } from '../features/learn/navy-guide.js';
+import { importPreview, openImport } from '../features/log/import.js';
+import { openLog, readLogForm, updatePreview } from '../features/log/log.js';
+import { openWeek } from '../features/log/week-entry.js';
+import { csvText, download } from '../features/settings/export.js';
+import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.js';
+import { dataSpan, rangeStart } from '../features/trends/trends.js';
+
+/* ============================== events ============================== */
+
+export const actions = {
+  tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
+  log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
+  foodAI: () => openFoodAI(),
+  target: () => openTarget(),
+  foodInfo: () => openFoodInfo(),
+  foodGo: (b) => { ui.foodDate = b.dataset.date > C.todayKey() ? C.todayKey() : b.dataset.date; render(); },
+  fMac: (b) => { const on = new Set(state.ui.fMac || []), k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k); state.ui.fMac = [...on]; save(); render(); },
+  targetMode: (b) => { keepTargetForm(); openTarget(b.dataset.v); },
+  aiPickT: (b) => { P().ai = b.dataset.v; save(); keepTargetForm(); openTarget('ai'); },
+  targetAsk: () => {
+    keepTargetForm(); state.ui.tPendingAt = Date.now(); save();
+    const ai = F.AIS.find((a) => a.id === P().ai) || F.AIS[0];
+    navigator.clipboard?.writeText(targetPromptText()).then(
+      () => toast(`Prompt copied. Paste it in ${ai.name} and send.`),
+      () => { const d = $('#tPrompt'); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the prompt below.'); });
+  },
+  targetPaste: async () => {
+    try { const t = await navigator.clipboard.readText(); $('#tReply').value = t; readTargetReply(t); }
+    catch { toast('Paste into the box with a long-press instead'); $('#tReply')?.focus(); }
+  },
+  targetUseAI: () => {
+    const r = ui.aiTarget; if (!r) return;
+    const p = P(); p.kcalGoal = Math.round(r.kcal); if (r.protein) p.pGoal = Math.round(r.protein); state.ui.tPendingAt = null;
+    closeSheet(); commit(`Daily target set to ${kc(p.kcalGoal)} kcal`);
+  },
+  targetManual: () => {
+    const fd = new FormData($('form[data-form="target"]'));
+    const k = parseNum(fd.get('kcal')), pr = parseNum(fd.get('prot'));
+    if (!(k >= 800 && k <= 6000)) { toast('Enter a daily target between 800 and 6,000 kcal'); return; }
+    const p = P(); p.kcalGoal = Math.round(k); if (pr > 0 && pr < 500) p.pGoal = Math.round(pr);
+    closeSheet(); commit(`Daily target set to ${kc(p.kcalGoal)} kcal`);
+  },
+  targetClear: () => { P().kcalGoal = null; closeSheet(); commit('Target removed'); },
+  targetUse: () => {
+    const r = readTarget(); if (!r) return;
+    const p = P();
+    Object.assign(p, { age: r.age, act: r.act, rate: r.rate, bmrMethod: r.method, kcalGoal: r.kcal });
+    if (!p.sex) p.sex = r.sex;
+    if (!p.height) p.height = r.cm;
+    closeSheet(); commit(`Daily target set to ${kc(r.kcal)} kcal`);
+  },
+  foodAdd: (b) => openFoodItem(b.dataset.date || foodDay(), null, b.dataset.meal),
+  foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
+  foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
+  foodToday: () => { ui.foodDate = null; render(); },
+  aiPick: (b) => { P().ai = b.dataset.v; save(); openFoodAI(); },
+  // A real link (so iOS hands it to the AI app) that also copies the instructions on the way out.
+  aiGo: () => {
+    const ai = F.AIS.find((a) => a.id === P().ai) || F.AIS[0];
+    state.ui.aiPendingAt = Date.now(); save();
+    navigator.clipboard?.writeText(F.PROMPT).then(
+      () => toast(`Copied. In ${ai.name}: paste, add your photo, send.`),
+      () => { const d = $('#aiPrompt'); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the instructions below.'); });
+  },
+  aiPaste: async () => {
+    try { const t = await navigator.clipboard.readText(); $('#aiReply').value = t; readReply(t); }
+    catch { toast('Paste into the box with a long-press instead'); $('#aiReply')?.focus(); }
+  },
+  draftDel: (b) => { syncDraft(); ui.draft.splice(+b.dataset.i, 1); drawDraft(); },
+  draftMeal: (b) => { ui.draftMeal = b.dataset.v; syncDraft(); drawDraft(); },
+  draftSave: () => {
+    syncDraft();
+    const items = ui.draft.filter((x) => x.name && x.kcal != null);
+    if (!items.length) { toast('Nothing to save'); return; }
+    addFood(foodDay(), items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'ai' })));
+    state.ui.aiPendingAt = null; ui.draft = null; closeSheet(); ui.tab = 'food';
+    commit(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${Math.round(F.totals(items).kcal)} kcal`);
+  },
+  foodDel: (b) => { deleteFood(b.dataset.date, b.dataset.id); closeSheet(); commit('Removed'); },
+  mealDel: (b) => {
+    const { date, meal } = b.dataset, label = F.MEALS.find((m) => m[0] === meal)[1].toLowerCase();
+    const its = dayFood(date).filter((x) => x.meal === meal);
+    if (!its.length || !confirm(`Delete all of ${label} (${its.length} item${its.length > 1 ? 's' : ''}, ${kc(F.totals(its).kcal)} kcal)?`)) return;
+    its.forEach((x) => deleteFood(date, x.id)); commit(`${label[0].toUpperCase() + label.slice(1)} deleted`);
+  },
+  week: (b) => openWeek(b.dataset.date),
+  closeSheet: () => closeSheet(),
+  refresh: () => checkUpdate(true),
+  theme: (b) => { state.ui.theme = b.dataset.v || (theme() === 'dark' ? 'light' : 'dark'); save(); applyTheme(); render(); },
+  applyUpdate: () => location.reload(),
+  logShift: (b) => { const n = C.addDays(ui.logDate, +b.dataset.n); if (n <= C.todayKey()) openLog(n); },
+  weekShift: (b) => openWeek(C.addDays(ui.weekDate, +b.dataset.n)),
+  delEntry: () => { if (confirm(`Delete everything logged on ${C.fmtDate(ui.logDate, { year: true })}?`)) { deleteEntry(ui.logDate); closeSheet(); commit('Entry deleted'); } },
+  view: (b) => { state.ui.view = b.dataset.v; save(); render(); },
+  rangeNow: () => { state.ui.to = 'now'; save(); render(); },
+  rangeStart: () => { state.ui.from = dataSpan()[0]; save(); render(); },
+  range: (b) => {
+    const u = state.ui, v = b.dataset.v;
+    if (v === 'custom' && !(u.from && u.to)) {
+      // start from whatever was on screen, so switching to Custom doesn't jump
+      const [lo] = dataSpan();
+      const rs = rangeStart(u.range);
+      u.from = rs ? [rs, lo].sort()[1] : lo;
+      u.to = 'now';
+    }
+    u.range = v; save(); render();
+  },
+  mode: (b) => { state.ui.mode = b.dataset.v; save(); render(); },
+  table: () => { state.ui.table = !state.ui.table; save(); render(); },
+  metric: (b) => { const k = b.dataset.k, m = state.ui.metrics; state.ui.metrics = m.includes(k) ? m.filter((x) => x !== k) : ORDER.filter((x) => x === k || m.includes(x)); save(); render(); },
+  preset: (b) => { state.ui.metrics = PRESETS[+b.dataset.i][1].filter((k) => metricKeys().includes(k)); save(); render(); },
+  trendOf: (b) => { const k = b.dataset.k; state.ui.metrics = wo() ? ['w'] : k === 'w' ? ['w', 'fm', 'lbm'] : k === 'waist' ? ['waist', 'neck', 'hip'].filter((x) => metricKeys().includes(x)) : ['bf', 'fm', 'lbm']; state.ui.mode = 'values'; save(); ui.tab = 'trends'; render(); window.scrollTo(0, 0); },
+  hist: (b) => { const s = b.dataset.s; const sec = b.closest('.hweek'); const open = sec.classList.toggle('open'); if (open) { ui.histOpen.add(s); ui.histOpen.delete('_closed' + s); } else { ui.histOpen.delete(s); ui.histOpen.add('_closed' + s); } },
+  goal: () => openGoal(),
+  goalW: () => openGoalW(),
+  bfScale: () => openScale(),
+  clearGoalW: () => { P().goalW = null; closeSheet(); commit('Goal removed'); },
+  clearGoal: () => { P().goalBF = null; closeSheet(); commit('Goal removed'); },
+  guide: () => openGuide(),
+  enableBF: () => {
+    const p = P(); p.trackMode = 'full'; state.ui.metrics = ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
+    closeSheet(); commit(p.sex && p.height ? 'Body fat tracking on' : 'Add your sex and height to calculate body fat');
+  },
+  import: () => openImport(),
+  importPreview: () => importPreview($('#impText').value),
+  importGo: () => {
+    const pv = ui.importPreview; if (!pv) return;
+    if (pv.json) {
+      if (!confirm('Replace all data on this device with this backup?')) return;
+      replaceAll(pv.json); closeSheet(); recompute(); render(); toast('Backup restored'); return;
+    }
+    for (const r of pv.rows) { const { date, ...rest } = r; setEntry(date, rest); }
+    closeSheet(); commit(`Imported ${pv.rows.length} days`);
+  },
+  exportCSV: () => download(`kaeji-${C.todayKey()}.csv`, csvText(), 'text/csv'),
+  exportJSON: () => download(`kaeji-backup-${C.todayKey()}.json`, JSON.stringify({ app: 'kaeji', v: 1, exported: new Date().toISOString(), profile: state.profile, entries: state.entries, food: state.food, ui: state.ui }, null, 1), 'application/json'),
+  erase: () => { if (confirm('Erase all Kaeji data on this device? This can’t be undone.') && confirm('Really erase everything?')) { eraseAll(); recompute(); ui.tab = 'home'; render(); toast('All data erased'); } },
+};
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.tagName === 'INPUT') return;
+  const fn = actions[b.dataset.act];
+  if (fn) { if (b.tagName !== 'A') e.preventDefault(); fn(b); }
+});
+
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); return; }
+  const a = t.dataset.actChange;
+  if (a === 'logDate' && t.value) openLog(t.value > C.todayKey() ? C.todayKey() : t.value);
+  if (a === 'weekDate' && t.value) openWeek(t.value);
+  if ((a === 'rangeFrom' || a === 'rangeTo') && t.value) {
+    const u = state.ui;
+    const today = C.todayKey();
+    if (a === 'rangeFrom') u.from = t.value; else u.to = t.value >= today ? 'now' : t.value;
+    const to = u.to === 'now' ? today : u.to;
+    if (u.from > to) { if (u.to === 'now') u.from = to; else [u.from, u.to] = [u.to, u.from]; }
+    save(); render();
+  }
+  if (a === 'importFile' && t.files[0]) { t.files[0].text().then((txt) => { $('#impText').value = txt; importPreview(txt); }); }
+  if (t.dataset.set) {
+    const k = t.dataset.set, p = P();
+    let v = t.value;
+    if (k === 'height') { const n = parseNum(v); const cm = fromLen(n); if (!(cm >= LIMITS.height[0] && cm <= LIMITS.height[1])) { toast('That height looks off'); render(); return; } v = Math.round(cm * 10) / 10; }
+    else if (k === 'goalBF') { const n = parseNum(v); v = n && n > 2 && n < 60 ? n : null; }
+    else if (k === 'goalW') { const kg = fromMass(parseNum(v)); v = kg >= LIMITS.w[0] && kg <= LIMITS.w[1] ? Math.round(kg * 1000) / 1000 : null; }
+    else if (k === 'trackMode') {
+      state.ui.metrics = v === 'weight' ? ['w'] : ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
+      p[k] = v;
+      commit(v === 'weight' ? 'Weight only' : p.sex && p.height ? 'Body fat tracking on' : 'Add your sex and height to calculate body fat');
+      return;
+    }
+    else if (['weekStart', 'measureDay', 'decimals'].includes(k)) v = +v;
+    else if (['kcalGoal', 'pGoal', 'cGoal', 'fGoal'].includes(k)) { const n = parseNum(v); v = n > 0 && n < 20000 ? Math.round(n) : null; }
+    else if (k === 'name') v = v.trim().slice(0, 40);
+    p[k] = v;
+    commit('Saved');
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.closest('form[data-form="log"]')) updatePreview();
+  if (e.target.id === 'aiReply') readReply(e.target.value);
+  if (e.target.id === 'tReply') readTargetReply(e.target.value);
+  else if (e.target.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); }
+  if (e.target.closest('.fd-rows')) syncDraft();
+});
+
+document.addEventListener('submit', (e) => {
+  const f = e.target;
+  e.preventDefault();
+  const kind = f.dataset.form;
+  if (kind === 'onboard') {
+    const fd = new FormData(f);
+    const p = P();
+    const mode = fd.get('trackMode') === 'weight' ? 'weight' : 'full';
+    p.units = fd.get('units');
+    if (mode === 'full') {
+      const h = fromLen(parseNum(fd.get('height')));
+      if (!(h >= LIMITS.height[0] && h <= LIMITS.height[1])) { toast(`Enter your height in ${lU()}`); return; }
+      p.sex = fd.get('sex'); p.height = Math.round(h * 10) / 10;
+      p.measureFreq = fd.get('measureFreq'); p.measureDay = +fd.get('measureDay');
+    }
+    p.trackMode = mode;
+    p.weighFreq = fd.get('weighFreq'); p.weekStart = +fd.get('weekStart');
+    state.ui.metrics = mode === 'weight' ? ['w'] : ['bf', 'fm', 'lbm'];
+    commit('You’re all set');
+  }
+  if (kind === 'log') {
+    const { r, errs } = readLogForm(f);
+    if (errs.length) { toast(errs[0]); return; }
+    const d = ui.logDate;
+    const had = !!state.entries[d];
+    setEntry(d, r);
+    closeSheet();
+    commit(state.entries[d] ? (had ? 'Updated' : 'Logged') : 'Entry cleared');
+  }
+  if (kind === 'week') {
+    const fd = new FormData(f);
+    let n = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = C.addDays(ui.weekDate, i);
+      const v = parseNum(fd.get(`w_${d}`));
+      if (v == null) continue;
+      const kg = fromMass(v);
+      if (Number.isNaN(v) || kg < LIMITS.w[0] || kg > LIMITS.w[1]) { toast(`Weight on ${C.fmtDate(d, { wd: true })} looks off`); return; }
+      setEntry(d, { w: Math.round(kg * 1000) / 1000 }); n++;
+    }
+    const md = fd.get('md');
+    const meas = {};
+    for (const k of ['neck', 'waist', 'hip']) {
+      if (!f[k]) continue;
+      const v = parseNum(fd.get(k));
+      if (v == null) continue;
+      const cm = fromLen(v);
+      if (Number.isNaN(v) || cm < LIMITS[k][0] || cm > LIMITS[k][1]) { toast(`${M[k].label} looks off`); return; }
+      meas[k] = Math.round(cm * 1000) / 1000;
+    }
+    if (Object.keys(meas).length && md) {
+      // move measurements to the chosen day if they were on another day this week
+      for (let i = 0; i < 7; i++) { const d = C.addDays(ui.weekDate, i); if (d !== md && state.entries[d]?.neck != null) setEntry(d, { neck: null, waist: null, hip: null }); }
+      setEntry(md, meas);
+    }
+    closeSheet();
+    commit(`Week saved${n ? ` · ${n} weigh-ins` : ''}`);
+  }
+  if (kind === 'goalW') {
+    const kg = fromMass(parseNum(new FormData(f).get('g')));
+    if (!(kg >= LIMITS.w[0] && kg <= LIMITS.w[1])) { toast('Enter a realistic goal weight'); return; }
+    P().goalW = Math.round(kg * 1000) / 1000; closeSheet(); commit('Goal saved');
+  }
+  if (kind === 'food') {
+    const fd = new FormData(f);
+    const n = (k) => { const v = parseNum(fd.get(k)); return v == null || Number.isNaN(v) || v < 0 ? null : Math.round(v * 10) / 10; };
+    const it = { name: String(fd.get('name') || '').trim().slice(0, 60), g: n('g'), kcal: n('kcal'), p: n('p') ?? 0, c: n('c') ?? 0, f: n('f') ?? 0, meal: fd.get('meal') };
+    if (!it.name) { toast('Give it a name'); return; }
+    if (it.kcal == null) { toast('Add the calories'); return; }
+    if (f.dataset.id) updateFood(f.dataset.date, f.dataset.id, it); else addFood(f.dataset.date, [{ ...it, src: 'manual' }]);
+    closeSheet(); commit(f.dataset.id ? 'Updated' : 'Logged');
+    return;
+  }
+  if (kind === 'goal') {
+    const v = parseNum(new FormData(f).get('g'));
+    if (!(v > 2 && v < 60)) { toast('Enter a goal between 3 and 59%'); return; }
+    P().goalBF = v; closeSheet(); commit('Goal saved');
+  }
+});
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet !== undefined && $('#sheets').classList.contains('on')) closeSheet(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { recompute(); if (!$('#sheets').classList.contains('on')) render(); checkUpdate(false); } });
+
+// Units toggle in onboarding updates the height suffix live.
+document.addEventListener('change', (e) => {
+  if (e.target.name === 'trackMode' && e.target.closest('form[data-form="onboard"]')) {
+    e.target.closest('form').classList.toggle('wo', e.target.value === 'weight');
+  }
+  if (e.target.name === 'units' && e.target.closest('form[data-form="onboard"]')) {
+    P().units = e.target.value;
+    document.querySelectorAll('[data-unit="len"]').forEach((s) => { s.textContent = lU(); });
+  }
+});
