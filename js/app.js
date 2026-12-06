@@ -4,21 +4,35 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
 
-/* ---------- metrics: colours validated as a categorical set on the dark chart surface ---------- */
+/* ---------- metrics ---------- */
 const M = {
-  bf: { label: 'Body fat %', short: 'Body fat', color: '#9887ef', group: 'pct', good: 'down' },
-  fm: { label: 'Fat mass', short: 'Fat', color: '#e76624', group: 'mass', good: 'down' },
-  lbm: { label: 'Lean mass', short: 'Lean', color: '#338ced', group: 'mass', good: 'up' },
-  w: { label: 'Weight', short: 'Weight', color: '#00a888', group: 'mass', good: 'none' },
-  waist: { label: 'Waist', short: 'Waist', color: '#d28e05', group: 'len', good: 'down' },
-  neck: { label: 'Neck', short: 'Neck', color: '#e24d8b', group: 'len', good: 'none' },
-  hip: { label: 'Hip', short: 'Hip', color: '#0aac23', group: 'len', good: 'down', dash: '7 5', female: true },
+  bf: { label: 'Body fat %', short: 'Body fat', group: 'pct', good: 'down' },
+  fm: { label: 'Fat mass', short: 'Fat', group: 'mass', good: 'down' },
+  lbm: { label: 'Lean mass', short: 'Lean', group: 'mass', good: 'up' },
+  w: { label: 'Weight', short: 'Weight', group: 'mass', good: 'none' },
+  waist: { label: 'Waist', short: 'Waist', group: 'len', good: 'down' },
+  neck: { label: 'Neck', short: 'Neck', group: 'len', good: 'none' },
+  hip: { label: 'Hip', short: 'Hip', group: 'len', good: 'down', dash: '7 5', female: true },
 };
+// One categorical set per theme, each validated (lightness band, CVD separation, 3:1 contrast) against its own card surface.
+const PAL = {
+  light: { bf: '#7a68e0', fm: '#e05a1a', lbm: '#2a7de1', w: '#00967a', waist: '#b57800', neck: '#d63f80', hip: '#0a9a20' },
+  dark: { bf: '#9887ef', fm: '#e76624', lbm: '#338ced', w: '#00a888', waist: '#d28e05', neck: '#e24d8b', hip: '#0aac23' },
+};
+const theme = () => (state.ui.theme === 'dark' ? 'dark' : 'light');
+for (const k of Object.keys(M)) Object.defineProperty(M[k], 'color', { get: () => PAL[theme()][k], enumerable: true });
+function applyTheme() {
+  const t = theme();
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#000000' : '#d4ff3a');
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
+}
+applyTheme();
 const ORDER = ['bf', 'fm', 'lbm', 'w', 'waist', 'neck', 'hip'];
 const metricKeys = () => ORDER.filter((k) => !M[k].female || P().sex === 'female');
 const PRESETS = [
@@ -114,8 +128,11 @@ function render() {
     ${updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
     <div class="band ${ui.tab === 'home' ? 'band-home' : ''}">
       <header class="top">
-        <div class="brand">${logo(true)}<span class="wm">kaeji</span>${titles[ui.tab] ? `<span class="crumb">/ ${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}</div>
-        <button class="icon-btn" data-act="refresh" aria-label="Refresh and check for updates">${I.refresh}</button>
+        <div class="brand"><span class="wm">kaeji<span class="kg">kg</span></span>${titles[ui.tab] ? `<span class="crumb">${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}</div>
+        <div class="top-r">
+          <button class="icon-btn" data-act="theme" aria-label="${theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}">${theme() === 'dark' ? I.sun : I.moon}</button>
+          <button class="icon-btn" data-act="refresh" aria-label="Refresh and check for updates">${I.refresh}</button>
+        </div>
       </header>
       ${ui.tab === 'home' ? bandHero() : ''}
     </div>
@@ -124,7 +141,7 @@ function render() {
   if (ui.tab === 'trends') mountTrends();
 }
 
-// On the yellow band the mark flips to black with a yellow K.
+// The app-icon mark, used on the onboarding screen.
 const logo = (inv) => `<svg class="logo ${inv ? 'inv' : ''}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="${inv ? '#0b0f05' : '#d4ff3a'}"/><path d="M10.5 7.5v17M21.5 7.5 10.5 18M14.6 14.2 22 24.5" stroke="${inv ? '#d4ff3a' : '#0b0f05'}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
 
 function navHTML() {
@@ -250,7 +267,7 @@ function weekStripHTML(today) {
     <div class="card-h"><h2>This week</h2><span class="muted sm">${C.fmtRange(ws, C.addDays(ws, 6))}</span></div>
     <div class="days">${cells}</div>
     <div class="week-sum">
-      <div><span class="eyebrow">Average so far</span><b class="mid">${avg != null ? `${nd(toMass(avg))} <small>${mU()}</small>` : '—'}</b></div>
+      <div><span class="eyebrow">Avg so far</span><b class="mid">${avg != null ? `${nd(toMass(avg))} <small>${mU()}</small>` : '—'}</b></div>
       <div><span class="eyebrow">Weigh-ins</span><b class="mid">${wk?.n || 0}<small>/7</small></b></div>
       <div><span class="eyebrow">vs last week</span><b class="mid">${avg != null && lastWk ? delta('w', avg - lastWk.w) : '—'}</b></div>
     </div></section>`;
@@ -304,7 +321,7 @@ function progressHTML(cur, first) {
     <div class="stats3">
       <div><span class="eyebrow">Weekly pace</span><b class="mid">${perWk != null ? `${perWk > 0 ? '+' : ''}${nd(toMass(perWk), 2)} <small>${mU()}/wk</small>` : '—'}</b><span class="muted sm">${pctBW != null ? `${pctBW > 0 ? '+' : ''}${n1(pctBW, 2)}% of body weight` : 'needs 2+ weeks'}</span></div>
       <div><span class="eyebrow">FFMI</span><b class="mid">${n1(ffmi)}</b><span class="muted sm">${ffmiN != null ? `normalised ${n1(ffmiN)}` : ''}</span></div>
-      <div><span class="eyebrow">Measured weeks</span><b class="mid">${measured().length}</b><span class="muted sm">${D.days.filter((d) => d.w != null).length} weigh-ins</span></div>
+      <div><span class="eyebrow">Measured</span><b class="mid">${measured().length}</b><span class="muted sm">${D.days.filter((d) => d.w != null).length} weigh-ins</span></div>
     </div></section>`;
 }
 
@@ -350,7 +367,7 @@ function trendsHTML() {
   return `
     <div class="controls">
       <div class="seg sm">${chip('view', 'weekly', u.view, 'Weekly')}${chip('view', 'daily', u.view, 'Daily')}</div>
-      <div class="seg sm">${RANGES.map(([v, l]) => chip('range', v, u.range, l)).join('')}</div>
+      <div class="seg sm rng">${RANGES.map(([v, l]) => chip('range', v, u.range, l)).join('')}</div>
     </div>
     ${u.range === 'custom' ? (() => {
       const lo = dataSpan()[0], today = C.todayKey(), now = u.to === 'now';
@@ -517,6 +534,7 @@ function settingsHTML() {
             <label class="srow"><span>Sex</span>${sel('sex', [['male', 'Male'], ['female', 'Female']], p.sex)}</label>
       <label class="srow"><span>Height <small class="muted">${heightText(p.height)}</small></span><span class="inp sm"><input data-set="height" inputmode="decimal" value="${n1(toLen(p.height))}"><span class="suf">${lU()}</span></span></label>
       <label class="srow"><span>Decimal places <small class="muted">e.g. 72.4 or 72.42</small></span>${sel('decimals', [[1, '1'], [2, '2']], dp())}</label>
+      <div class="srow"><span>Appearance</span><div class="seg sm">${['light', 'dark'].map((t) => `<button class="chip ${theme() === t ? 'on' : ''}" data-act="theme" data-v="${t}">${t === 'light' ? 'Light' : 'Dark'}</button>`).join('')}</div></div>
       <label class="srow"><span>Units</span>${sel('units', [['metric', 'Metric (kg, cm)'], ['imperial', 'Imperial (lb, in)']], p.units)}</label>
     </section>
     <section class="card set">
@@ -828,6 +846,7 @@ const actions = {
   week: (b) => openWeek(b.dataset.date),
   closeSheet: () => closeSheet(),
   refresh: () => checkUpdate(true),
+  theme: (b) => { state.ui.theme = b.dataset.v || (theme() === 'dark' ? 'light' : 'dark'); save(); applyTheme(); render(); },
   applyUpdate: () => location.reload(),
   logShift: (b) => { const n = C.addDays(ui.logDate, +b.dataset.n); if (n <= C.todayKey()) openLog(n); },
   weekShift: (b) => openWeek(C.addDays(ui.weekDate, +b.dataset.n)),
