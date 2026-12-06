@@ -5,7 +5,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.13.1-preview';
+const APP_VERSION = '1.13.2-preview';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -141,6 +141,7 @@ function render() {
     <main class="view view-${ui.tab}">${body}</main>
     ${navHTML()}`;
   if (ui.tab === 'trends') mountTrends();
+  if (ui.tab === 'food') mountWeek();
 }
 
 // The app-icon mark, used on the onboarding screen.
@@ -831,35 +832,32 @@ function weekFood(d) {
 // Rounded-top bar anchored to the baseline.
 const barPath = (x, y0, w, h) => { const r = Math.min(4, w / 2, h); return h <= 0 ? '' : `M${x} ${y0}V${y0 - h + r}Q${x} ${y0 - h} ${x + r} ${y0 - h}H${x + w - r}Q${x + w} ${y0 - h} ${x + w} ${y0 - h + r}V${y0}Z`; };
 
-// One slim line chart. With a target, every series is drawn as % of its own daily target,
-// so calories and macros share one scale (100% = on target). Without one, calories in kcal.
-function weekChart(wk, on) {
-  const p = P(), W = 320, H = 96, top = 14, base = H - 16, step = W / 7, sel = foodDay();
-  const idx = !!wk.g;
-  const series = [['kcal', 'var(--tx)', wk.g], ...MAC.filter(([k]) => on.includes(k) && p[k + 'Goal']).map(([k]) => [k, macColor(k), p[k + 'Goal']])];
-  const v = (x, k, g) => { const raw = k === 'kcal' ? x.t.kcal : x.t[k]; return idx ? (raw / g) * 100 : raw; };
-  const vals = wk.days.filter((x) => x.logged).flatMap((x) => series.map(([k, , g]) => v(x, k, g)));
-  const max = Math.max(idx ? 125 : 0, ...vals, 1), lo = idx ? Math.min(50, Math.floor(Math.min(...vals, 100) / 10) * 10) : 0;
-  const y = (n) => base - ((base - top) * (Math.max(lo, Math.min(n, max)) - lo)) / (max - lo);
-  const cx = (i) => step * i + step / 2;
-  const line = ([k, col, g], j) => {
-    let d = '', pen = false;
-    const pts = wk.days.map((x, i) => {
-      if (!x.logged) { pen = false; return ''; }
-      const X = cx(i), Y = y(v(x, k, g)); d += `${pen ? 'L' : 'M'}${X.toFixed(1)} ${Y.toFixed(1)}`; pen = true;
-      const over = k === 'kcal' && idx && v(x, k, g) > 100;
-      return `<circle cx="${X}" cy="${Y}" r="${x.day === sel ? 4.5 : 3}" fill="${over ? 'var(--bad)' : col}" class="wc-pt"/>`;
-    }).join('');
-    return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" ${j ? 'opacity=".9"' : ''}/>${pts}`;
-  };
-  const si = wk.days.findIndex((x) => x.day === sel), sx = wk.days[si];
-  const lbl = sx?.logged ? `<text x="${Math.min(W - 14, Math.max(14, cx(si)))}" y="${y(v(sx, 'kcal', wk.g)) - 8}" class="wc-v" text-anchor="middle">${kc(sx.t.kcal)}</text>` : '';
-  const hits = wk.days.map((x, i) => `<rect x="${step * i}" y="0" width="${step}" height="${H}" fill="transparent" class="wc-b" data-act="foodGo" data-date="${x.day}"><title>${C.fmtDate(x.day, { wd: true })}: ${x.logged ? `${kc(x.t.kcal)} kcal${series.slice(1).map(([k]) => ` · ${MAC.find((m) => m[0] === k)[1]} ${Math.round(x.t[k])} g`).join('')}` : x.fut ? 'to come' : 'not logged'}</title></rect>`).join('');
-  const days = wk.days.map((x, i) => `<text x="${cx(i)}" y="${H - 2}" class="wc-d ${x.day === sel ? 'on' : ''}" text-anchor="middle">${C.DOW[C.dow(x.day)][0]}</text>`).join('');
-  return `<svg class="wc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Calories${series.length > 1 ? ' and macros' : ''} each day this week${idx ? ', as % of target' : ''}">
-    <line x1="0" x2="${W}" y1="${base}" y2="${base}" class="wc-base"/>
-    ${idx ? `<line x1="0" x2="${W}" y1="${y(100)}" y2="${y(100)}" class="wc-goal"/>` : ''}
-    ${series.map(line).reverse().join('')}${lbl}${days}${hits}</svg>`;
+// Week chart on the same engine as Trends. Calories alone: kcal with the target as a dashed line.
+// With macros on: every line as % of its own daily target (one shared scale; 100% = on target).
+function mountWeek() {
+  const el = $('#wkChart'); if (!el) return;
+  const p = P(), wk = weekFood(foodDay()), on = state.ui.fMac || [];
+  const macs = wk.g ? MAC.filter(([k]) => on.includes(k) && p[k + 'Goal']) : [];
+  const pct = macs.length > 0;
+  const T = (d) => C.toT(d), logged = wk.days.filter((x) => x.logged);
+  const t0 = T(wk.days[0].day), t1 = T(wk.days[6].day);
+  const mk = (key, label, short, color, goal, unit) => ({
+    key, label, short, color,
+    pts: logged.map((x) => { const raw = key === 'kcal' ? x.t.kcal : x.t[key]; return { t: T(x.day), v: pct ? (raw / goal) * 100 : raw, raw }; }),
+    tip: (t, q) => `${kc(q.raw)} ${unit}${pct ? ` · ${Math.round(q.v)}%` : ''}`,
+    endLabel: (q) => [short, pct ? `${Math.round(q.v)}%` : kc(q.v)],
+  });
+  const series = [mk('kcal', 'Calories', 'Calories', theme() === 'dark' ? '#f2f2f2' : '#0a0a0a', wk.g, 'kcal'),
+    ...macs.map(([k, l]) => mk(k, l, l, macColor(k), p[k + 'Goal'], 'g'))];
+  if (wk.g) series.push({ key: 'goal', label: 'Target', short: 'Target', color: theme() === 'dark' ? '#8a8a8a' : '#8f8f8f', dash: '4 4',
+    pts: [{ t: t0, v: pct ? 100 : wk.g }, { t: t1, v: pct ? 100 : wk.g }], tip: () => (pct ? '100%' : `${kc(wk.g)} kcal`),
+    endLabel: () => ['Target', pct ? '100%' : kc(wk.g)] });
+  disposeChart = mountChart(el, {
+    t0, t1, xTicks: wk.days.map((x) => T(x.day)),
+    fmtX: (t) => C.DOW[C.dow(C.toKey(new Date(t)))].slice(0, 3),
+    fmtTip: (t) => C.fmtDate(C.toKey(new Date(t)), { wd: true }),
+    panels: [{ height: 170, floor: 0, fmt: (v) => (pct ? `${Math.round(v)}%` : kc(v)), series }],
+  });
 }
 
 // Today's target with the week's balance carried in (or the plain daily target on other days).
@@ -884,8 +882,8 @@ function weekCardHTML() {
   const sum = wk.g ? (isThis ? `${kc(wk.used)} of ${kc(wk.budget)}` : `${kc(wk.used)} / ${kc(wk.budget)} kcal`) : `${kc(wk.used)} kcal`;
   return `<section class="card wk">
     <div class="card-h"><h2>${isThis ? 'This week' : 'That week'}</h2><span class="muted sm">${sum}</span></div>
-    ${weekChart(wk, on)}
-    <div class="wc-macs">${MAC.map(([k, l]) => p[k + 'Goal'] && wk.g ? `<button class="chip sm ${on.includes(k) ? 'on' : ''}" data-act="fMac" data-k="${k}" aria-pressed="${on.includes(k)}"><i style="background:${macColor(k)}"></i>${l}</button>` : '').join('')}${wk.g ? `<span class="wc-hint"><i class="sw-goal"></i>target</span>` : ''}</div>
+    <div id="wkChart" class="chart wk-chart"></div>
+    <div class="wc-macs">${MAC.map(([k, l]) => p[k + 'Goal'] && wk.g ? `<button class="chip sm ${on.includes(k) ? 'on' : ''}" data-act="fMac" data-k="${k}" aria-pressed="${on.includes(k)}"><i style="background:${macColor(k)}"></i>${l}</button>` : '').join('')}</div>
   </section>`;
 }
 

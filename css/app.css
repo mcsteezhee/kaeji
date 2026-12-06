@@ -837,3 +837,8 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 
 .wc-macs .chip { padding: 4px 10px; font-size: 12.5px; }
 .wc-hint { display: inline-flex; align-items: center; gap: 5px; text-transform: none; font-size: 11px; }
+
+.wk { padding-left: 4px; padding-right: 4px; }
+.wk .card-h, .wk .wc-macs { padding: 0 14px; }
+.wk-chart { min-height: 170px; }
+.wk .wc-macs { margin-top: 4px; }

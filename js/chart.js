@@ -65,6 +65,7 @@ export function mountChart(root, cfg) {
         const pad = (b - a) * 0.12 || Math.max(Math.abs(b) * 0.02, 0.5);
         return niceTicks(a - pad, b + pad, H > 180 ? 4 : 3);
       })() : niceTicks(0, 1);
+      if (P.floor != null && lo < P.floor) { lo = P.floor; ticks = ticks.filter((v) => v >= lo); }
       const Y = (v) => mt + (1 - (v - lo) / (hi - lo)) * ph;
       geo.push({ Y, X, mt, H, mb, ml, pw });
 
@@ -78,10 +79,10 @@ export function mountChart(root, cfg) {
       }
       // x labels on the bottom panel only
       if (last) {
-        const n = Math.max(2, Math.min(6, Math.floor(pw / 78)));
+        const n = cfg.xTicks ? cfg.xTicks.length - 1 : Math.max(2, Math.min(6, Math.floor(pw / 78)));
         for (let i = 0; i <= n; i++) {
-          const t = cfg.t0 + (span * i) / n;
-          const anchor = i === 0 ? 'start' : i === n ? 'end' : 'middle';
+          const t = cfg.xTicks ? cfg.xTicks[i] : cfg.t0 + (span * i) / n;
+          const anchor = cfg.xTicks ? 'middle' : i === 0 ? 'start' : i === n ? 'end' : 'middle';
           g += `<text x="${X(t).toFixed(1)}" y="${H - 8}" class="xl" text-anchor="${anchor}">${esc(cfg.fmtX(t))}</text>`;
         }
       }
