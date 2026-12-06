@@ -4,7 +4,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.10.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -276,7 +276,7 @@ function weightGoalHTML(lw) {
     <p class="muted sm eta">${eta}</p></section>`;
 }
 
-const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="muted sm">Say it “kay-gee”. Your data stays on this device.</span></footer>`;
+const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="muted sm">Say it “kay-gee”. Your data stays on this device.</span><span class="fb-links"><a class="link" href="${feedbackHref('problem')}">Report a problem</a><span class="muted">·</span><a class="link" href="${feedbackHref('idea')}">Suggest an idea</a></span></footer>`;
 
 function bandHero() {
   if (!D.days.length) return '';
@@ -659,7 +659,29 @@ function settingsHTML() {
       <h2>${I.refresh} App</h2>
       <button class="srow btnrow" data-act="refresh"><span>Check for updates</span><span class="muted">v${APP_VERSION}</span></button>
       <p class="muted sm">The refresh button at the top does the same. Updates install without re-adding the app to your home screen.</p>
+    </section>
+    <section class="card set">
+      <h2>${I.mail} Feedback</h2>
+      <p class="muted sm">Found something broken, or have an idea? It opens your email app with the details filled in.</p>
+      <div class="row-btns stack">
+        <a class="btn" href="${feedbackHref('problem')}">${I.alert} Report a problem</a>
+        <a class="btn" href="${feedbackHref('idea')}">${I.bulb} Suggest an idea</a>
+      </div>
     </section>`;
+}
+
+// Opens the user's email app. Only the app version and device type are included, never any logged data.
+const FEEDBACK_TO = 'mcsteezhee@outlook.com';
+function feedbackHref(kind) {
+  const ua = navigator.userAgent;
+  const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Other';
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'home-screen app' : 'browser';
+  const subject = kind === 'problem' ? 'kaeji: problem report' : 'kaeji: suggestion';
+  const body = (kind === 'problem'
+    ? 'What happened?\n\n\nWhat did you expect instead?\n\n\nSteps to make it happen again (if you know them):\n\n'
+    : 'What would you like kaeji to do?\n\n\nWhy would it help you?\n\n')
+    + `\n---\nkaeji v${APP_VERSION} · ${device} · ${installed} · ${theme()} mode`;
+  return `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 /* ============================== sheets ============================== */

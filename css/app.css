@@ -133,6 +133,9 @@ h1, h2, h3 { margin: 0; font-family: var(--display); letter-spacing: -.03em; fon
 .wm-xl { font-size: 52px; }
 .brand-foot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0 6px; text-align: center; }
 .brand-foot .wm { font-size: 26px; color: var(--tx2); }
+.fb-links { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.fb-links .link { font-size: 13px; }
+a.btn { text-decoration: none; }
 .hdate, .crumb { color: var(--band-tx2); font-weight: 600; font-size: 14.5px; white-space: nowrap; }
 .crumb { color: var(--band-tx); font-weight: 650; }
 .top-r { display: flex; gap: 6px; }
@@ -321,6 +324,7 @@ button.gauge { width: 100%; text-align: left; padding: 0; }
 .row-btns { display: flex; gap: 10px; }
 .row-btns > .btn { flex: 1; }
 .row-btns.wrap { flex-wrap: wrap; }
+.row-btns.stack { flex-direction: column; }
 .row-btns .grow { flex: 3; }
 
 /* ---------- segmented + chips ---------- */
