@@ -19,3 +19,9 @@
 .ap-copy .ic { width: 16px; height: 16px; }
 .ap-box pre { padding-right: 48px; }
 .ai-prompt pre { overflow-wrap: anywhere; }
+
+/* iOS Safari zooms the page in when a field with text under 16px gets focus (e.g. pasting an AI reply).
+   Keep every field at 16px there so the view never jumps. Other platforms keep the compact sizes. */
+@supports (-webkit-touch-callout: none) {
+  input, select, textarea { font-size: 16px !important; }
+}
