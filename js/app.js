@@ -968,12 +968,12 @@ function drawDraft() {
   out.innerHTML = `<div class="draft">
     <div class="d-tot"><span class="eyebrow">Check it, then save</span><b>${kc(t.kcal)} <small>kcal</small></b>
       <span class="d-mac">${MAC.map(([k, l]) => `<span><i style="background:${macColor(k)}"></i>${l} ${Math.round(t[k])} g</span>`).join('')}</span></div>
+    <div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="draftMeal" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>
     <div class="fd-rows">
       ${ui.draft.map((x, i) => `<div class="fd-item">
         <div class="fd-top"><input data-i="${i}" data-k="name" value="${esc(x.name)}" aria-label="Food"><button class="fd-x" data-act="draftDel" data-i="${i}" aria-label="Remove">${I.x}</button></div>
         <div class="fd-nums">${num(i, 'g', x.g, 'g')}${num(i, 'kcal', x.kcal, 'kcal')}${num(i, 'p', x.p, 'Prot')}${num(i, 'c', x.c, 'Carb')}${num(i, 'f', x.f, 'Fat')}</div></div>`).join('')}
     </div>
-    <div class="seg sm meal-pick">${F.MEALS.map(([m, l]) => `<button class="chip ${ui.draftMeal === m ? 'on' : ''}" data-act="draftMeal" data-v="${m}">${l}</button>`).join('')}</div>
     <button class="btn primary big" data-act="draftSave">Add to ${F.MEALS.find((m) => m[0] === ui.draftMeal)[1].toLowerCase()}</button>
   </div>`;
 }
@@ -1156,7 +1156,7 @@ function openFoodItem(date, id, meal) {
     <label class="field"><span class="lab">Food</span><input name="name" value="${esc(x?.name || '')}" placeholder="e.g. Greek yoghurt" ${x ? '' : 'autofocus'}></label>
     <div class="grid2">${f('g', 'Portion', x?.g, 'g')}${f('kcal', 'Calories', x?.kcal, 'kcal')}</div>
     <div class="grid3">${f('p', 'Protein', x?.p, 'g')}${f('c', 'Carbs', x?.c, 'g')}${f('f', 'Fat', x?.f, 'g')}</div>
-    <label class="field"><span class="lab">Meal</span><select name="meal">${F.MEALS.map(([v, l]) => `<option value="${v}" ${v === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([v, l]) => `<label class="mp"><input type="radio" name="meal" value="${v}" ${v === m ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
     <div class="row-btns">
       ${x ? `<button type="button" class="btn danger ghost" data-act="foodDel" data-date="${date}" data-id="${x.id}">${I.trash}</button>` : ''}
       <button class="btn primary big grow" type="submit">${x ? 'Save' : 'Add'}</button>
