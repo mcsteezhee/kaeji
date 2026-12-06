@@ -32,7 +32,7 @@ export const DEFAULT_PROFILE = {
 const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false, from: null, to: null, theme: 'light' };
 
 function fresh() {
-  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, ui: { ...DEFAULT_UI } };
+  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, meals: [], ui: { ...DEFAULT_UI } };
 }
 
 function load() {
@@ -54,6 +54,7 @@ export function replaceAll(next) {
   state.profile = { ...f.profile, ...(next.profile || {}) };
   state.entries = next.entries || {};
   state.food = next.food || {};
+  state.meals = next.meals || [];
   state.ui = { ...f.ui, ...(next.ui || {}) };
   save();
 }
@@ -78,6 +79,7 @@ export function deleteEntry(date) { delete state.entries[date]; }
 // Ask the browser not to evict our data under storage pressure.
 navigator.storage?.persist?.().catch(() => {});
 
+/* Saved meals: [{ id, name, items: [{ name, g, kcal, p, c, f }] }] */
 /* Food: { 'YYYY-MM-DD': [{ id, meal, name, g, kcal, p, c, f, src }] } */
 export function addFood(date, items) {
   const day = state.food[date] || (state.food[date] = []);

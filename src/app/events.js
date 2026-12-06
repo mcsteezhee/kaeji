@@ -10,6 +10,7 @@ import { LIMITS, fromLen, fromMass, lU, parseNum } from './units.js';
 import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
 import { openFoodItem } from '../features/food/item.js';
+import { commitSavedEdit, deleteSaved, drawSavedEdit, openSaved, openSavedEdit, savedMeals, syncSavedEdit } from '../features/food/saved.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
 import { openGuide } from '../features/learn/navy-guide.js';
 import { importPreview, openImport } from '../features/log/import.js';
@@ -24,7 +25,7 @@ import { dataSpan, rangeStart } from '../features/trends/trends.js';
 // Opens the food-logging sheet on the tab used last (AI by default).
 // Opening from the top card or the + button leaves the meal to a guess by time of day (and a picker); a meal's own + locks it.
 const freeMeal = () => { ui.mealLocked = false; ui.draftMeal = F.mealFor(); };
-const openFoodLog = () => (state.ui.foodMode === 'manual' ? openFoodItem(foodDay(), null, ui.draftMeal) : openFoodAI());
+const openFoodLog = () => (state.ui.foodMode === 'manual' ? openFoodItem(foodDay(), null, ui.draftMeal) : state.ui.foodMode === 'saved' ? openSaved() : openFoodAI());
 
 export const actions = {
   tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
@@ -100,6 +101,32 @@ export const actions = {
     commit(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${Math.round(F.totals(items).kcal)} kcal`);
   },
   foodDel: (b) => { deleteFood(b.dataset.date, b.dataset.id); closeSheet(); commit('Removed'); },
+  savedMeal: (b) => { ui.draftMeal = b.dataset.v; openSaved(); },
+  savedUse: (b) => {
+    const s = savedMeals().find((m) => m.id === b.dataset.id); if (!s) return;
+    addFood(foodDay(), s.items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'saved' })));
+    closeSheet(); ui.tab = 'food';
+    commit(`Added ${s.name} · ${kc(F.totals(s.items).kcal)} kcal`);
+  },
+  savedNew: () => openSavedEdit({ back: true }),
+  savedEdit: (b) => openSavedEdit({ id: b.dataset.id, back: true }),
+  mealSave: (b) => openSavedEdit({ items: dayFood(b.dataset.date).filter((x) => x.meal === b.dataset.meal), name: F.MEALS.find((m) => m[0] === b.dataset.meal)[1], back: false }),
+  savedAddItem: () => { syncSavedEdit(); ui.savedDraft.items.push({ name: '', g: null, kcal: null, p: 0, c: 0, f: 0 }); drawSavedEdit(); },
+  savedDelItem: (b) => { syncSavedEdit(); ui.savedDraft.items.splice(+b.dataset.i, 1); if (!ui.savedDraft.items.length) ui.savedDraft.items.push({ name: '', g: null, kcal: null, p: 0, c: 0, f: 0 }); drawSavedEdit(); },
+  savedSave: () => {
+    const err = commitSavedEdit(); if (err) { toast(err); return; }
+    const back = ui.savedDraft.back; ui.savedDraft = null;
+    if (back) { openSaved(); toast('Saved'); } else { closeSheet(); toast('Saved. Find it under Saved when you log food'); }
+  },
+  savedDelete: () => {
+    const d = ui.savedDraft; if (!d?.id || !confirm(`Delete “${d.name || 'this meal'}”?`)) return;
+    deleteSaved(d.id); ui.savedDraft = null; openSaved(); toast('Deleted');
+  },
+  mealRepeat: (b) => {
+    const { date, meal } = b.dataset, prev = dayFood(C.addDays(date, -1)).filter((x) => x.meal === meal); if (!prev.length) return;
+    addFood(date, prev.map(({ id, ...x }) => ({ ...x })));
+    commit(`Repeated ${F.MEALS.find((m) => m[0] === meal)[1].toLowerCase()} · ${kc(F.totals(prev).kcal)} kcal`);
+  },
   mealDel: (b) => {
     const { date, meal } = b.dataset, label = F.MEALS.find((m) => m[0] === meal)[1].toLowerCase();
     const its = dayFood(date).filter((x) => x.meal === meal);
@@ -156,7 +183,7 @@ export const actions = {
     closeSheet(); commit(`Imported ${pv.rows.length} days`);
   },
   exportCSV: () => download(`kaeji-${C.todayKey()}.csv`, csvText(), 'text/csv'),
-  exportJSON: () => download(`kaeji-backup-${C.todayKey()}.json`, JSON.stringify({ app: 'kaeji', v: 1, exported: new Date().toISOString(), profile: state.profile, entries: state.entries, food: state.food, ui: state.ui }, null, 1), 'application/json'),
+  exportJSON: () => download(`kaeji-backup-${C.todayKey()}.json`, JSON.stringify({ app: 'kaeji', v: 1, exported: new Date().toISOString(), profile: state.profile, entries: state.entries, food: state.food, meals: state.meals, ui: state.ui }, null, 1), 'application/json'),
   erase: () => { if (confirm('Erase all Kaeji data on this device? This can’t be undone.') && confirm('Really erase everything?')) { eraseAll(); recompute(); ui.tab = 'home'; render(); toast('All data erased'); } },
 };
 
