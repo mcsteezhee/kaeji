@@ -185,6 +185,7 @@ document.addEventListener('change', (e) => {
       commit(v === 'weight' ? 'Weight only' : p.sex && p.height ? 'Body fat tracking on' : 'Add your sex and height to calculate body fat');
       return;
     }
+    else if (k === 'kcalWeekStart') v = v === 'auto' ? null : +v;
     else if (['weekStart', 'measureDay', 'decimals'].includes(k)) v = +v;
     else if (['kcalGoal', 'pGoal', 'cGoal', 'fGoal'].includes(k)) { const n = parseNum(v); v = n > 0 && n < 20000 ? Math.round(n) : null; }
     else if (k === 'name') v = v.trim().slice(0, 40);

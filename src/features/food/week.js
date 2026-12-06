@@ -10,7 +10,7 @@ import { MAC, dayFood, foodDay, kc, macColor } from './food.js';
 /* ---------- the week: budget carried across days, plus a quiet chart ---------- */
 export function weekFood(d) {
   const p = P(), g = p.kcalGoal, today = C.todayKey();
-  const ws = C.weekStartOf(d, p.weekStart);
+  const ws = C.weekStartOf(d, F.calWeekStart(p));
   const days = [...Array(7)].map((_, i) => {
     const day = C.addDays(ws, i), its = dayFood(day);
     return { day, t: F.totals(its), logged: its.length > 0, past: day < today, today: day === today, fut: day > today };
