@@ -24,6 +24,8 @@ export const fadeNames = () => document.querySelectorAll('.fi-t').forEach(fadeNa
 // The sheet that logs food has two tabs: through your AI, or by hand. The last one used is remembered.
 export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'Your AI'], ['manual', I.edit, 'Manually']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
 export const foodSub = (d) => (d === C.todayKey() ? 'For today' : `For ${C.fmtDate(d, { wd: true })}`);
+// Sheet subtitle: when opened from a meal's + button, say which meal.
+export const logSub = (d) => (ui.mealLocked ? `${F.MEALS.find((m) => m[0] === ui.draftMeal)[1]} · ${foodSub(d)}` : foodSub(d));
 export const kc = (v) => Math.round(v).toLocaleString('en');
 
 export function kcalRing(eaten, goal, size = 92) {
@@ -60,11 +62,14 @@ export function foodTodayHTML() {
 
 export function foodHTML() {
   const d = foodDay(), today = C.todayKey(), items = dayFood(d), t = F.totals(items), p = P();
+  // Every day has all four meals, so adding to one needs no "which meal?" question.
   const groups = F.MEALS.map(([m, label]) => {
-    const its = items.filter((x) => x.meal === m);
-    if (!its.length) return '';
-    return `<div class="fg"><div class="fg-h"><b>${label}</b><span>${kc(F.totals(its).kcal)} kcal</span><button class="fg-del" data-act="mealDel" data-date="${d}" data-meal="${m}" aria-label="Delete all of ${label.toLowerCase()}">${I.trash}</button></div>
-      ${its.map((x) => `<div class="fi" role="button" tabindex="0" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.name)}</span>${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></div>`).join('')}</div>`;
+    const its = items.filter((x) => x.meal === m), lc = label.toLowerCase();
+    return `<div class="fg"><div class="fg-h"><b>${label}</b><span>${its.length ? `${kc(F.totals(its).kcal)} kcal` : ''}</span>
+      ${its.length ? `<button class="fg-del" data-act="mealDel" data-date="${d}" data-meal="${m}" aria-label="Delete all of ${lc}">${I.trash}</button>` : ''}
+      <button class="fg-add" data-act="mealAdd" data-date="${d}" data-meal="${m}" aria-label="Add to ${lc}">${I.plus}</button></div>
+      ${its.map((x) => `<div class="fi" role="button" tabindex="0" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.name)}</span>${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></div>`).join('')}
+      ${its.length ? '' : `<p class="fg-empty">Nothing yet</p>`}</div>`;
   }).join('');
   return `
     <div class="fd-date">
@@ -89,7 +94,7 @@ export function foodHTML() {
     </section>
     <section class="card logged">
       <div class="card-h"><h2>Logged</h2><span class="muted sm">${items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span></div>
-      ${groups || `<p class="muted sm">Nothing logged ${d === today ? 'yet today' : 'on this day'}. Tap <b>+</b> to snap a meal.</p>`}
+      ${groups}
       <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap any item to adjust it.</p>
     </section>
     ${weekCardHTML()}
