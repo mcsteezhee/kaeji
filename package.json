@@ -1,6 +1,6 @@
 {
   "name": "kaeji",
-  "version": "1.18.1",
+  "version": "1.18.2",
   "private": true,
   "description": "Body-composition tracker and calorie calculator. Offline PWA; all data stays on the device.",
   "type": "module",
