@@ -5,7 +5,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.12.1-preview';
+const APP_VERSION = '1.12.2-preview';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -739,6 +739,7 @@ function foodTodayHTML() {
   return `<section class="card food-today" data-act="tab" data-tab="food">
     <div class="card-h"><h2>Food today</h2><span class="muted sm">${g ? `${kc(t.kcal)} / ${kc(g)} kcal` : `${items.length} item${items.length > 1 ? 's' : ''}`}</span></div>
     <div class="ft-row">${kcalRing(t.kcal, g, 76)}${macroBars(t, true)}</div>
+    ${g ? '' : `<button class="link ft-set" data-act="target">${I.target} Set a daily calorie target</button>`}
     <button class="btn ft-add" data-act="foodAI">${I.camera} Log food</button></section>`;
 }
 
@@ -756,6 +757,9 @@ function foodHTML() {
       <button class="fd-d" data-act="foodToday"><b>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</b><small>${C.fmtDate(d, { year: true })}</small></button>
       <button class="icon-btn sm" data-act="foodShift" data-n="1" aria-label="Next day" ${d >= today ? 'disabled' : ''}>${I.chev}</button>
     </div>
+    ${!p.kcalGoal ? `<button class="set-target" data-act="target">
+      <span class="st-ic">${I.target}</span>
+      <span class="ln-card-t"><span class="eyebrow">Step 1 · 30 seconds</span><b>Set your daily calorie target</b><small>Kaeji works it out from your weight, height, age and activity, then counts down as you eat.</small></span>${I.chev}</button>` : ''}
     <section class="ai-card">
       <span class="eyebrow">Photo → your AI → kaeji</span>
       <h2>Snap it with your AI</h2>
