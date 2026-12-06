@@ -85,9 +85,7 @@ textarea { font-family: var(--mono); font-size: 12px; resize: vertical; }
   .hw-s > span { font-size: 18px; }
 }
 
-/* welcome: tagline and what's inside */
-.onb-tag { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--tx); background: var(--volt); display: inline-block; padding: 4px 9px; border-radius: 6px; }
-[data-theme="dark"] .onb-tag { color: var(--ink); }
+/* welcome: what's inside */
 .onb-what { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .onb-what li { display: flex; gap: 12px; align-items: flex-start; }
 .ow-ic { flex: none; width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--card); border: 1px solid var(--line); color: var(--tx); }

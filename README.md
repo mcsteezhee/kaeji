@@ -1,10 +1,19 @@
-# Kaeji
+# kaeji
 
-Body-composition tracker as an offline web app (PWA). Log your weight daily or weekly, take tape measurements (neck and waist, plus hip for women) on your measurement day, and Kaeji works out **body fat %**, **fat mass** and **lean mass** with the US Navy method, then charts them over time.
+**Body fat from a tape measure, and a calorie calculator that uses your own AI.**
+
+No frills. No BS. No account, no subscription, no ads, no tracking. Your data never leaves your phone.
+
+**Live:** https://kaeji.vercel.app (add it to your home screen; it works offline)
+
+## Why kaeji is different
+
+- **Not an AI wrapper.** Most calorie apps resell an AI behind a subscription. Kaeji doesn't call any AI at all. You snap your meal in the AI app you already use (ChatGPT, Claude, Gemini or any other), paste its reply back, and kaeji reads one line from it. You keep your AI; kaeji just does the counting.
+- **Body fat for the price of a tape measure.** The US Navy method turns neck and waist (plus hip for women) into body fat %, fat mass and lean mass. No smart scale, no clinic.
+- **Calories in weeks, not days.** Go over on Monday and kaeji quietly lowers the rest of the week's target so the week still adds up.
+- **Nothing to sign up for.** No server, no database, no analytics. Everything lives in your browser's storage; export a backup whenever you like.
 
 ## What it does
-
-No frills, no account, no subscription. Everything stays on the device.
 
 - **Today:** body fat with its category, the fat/lean split, this week's weigh-ins, weekly average, progress, FFMI and goals.
 - **Trends:** weekly or daily charts over 1W, 2W, 3W, 1M, 3M, 6M, YTD, 1Y, all time or custom dates. *Values* shows each scale in its own panel; *Change %* overlays them. History of every week sits under Trends.

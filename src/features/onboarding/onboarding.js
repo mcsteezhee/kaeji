@@ -10,7 +10,7 @@ export function onboardingHTML() {
   const p = P();
   const seg = (name, opts, cur) => `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label class="seg-o"><input type="radio" name="${name}" value="${v}" ${String(cur) === String(v) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
   return `<div class="onb">
-    <div class="onb-hero">${logo()}<h1>${wordmark("wm-xl")}</h1><p class="onb-tag">No frills. No account. No subscription.</p></div>
+    <div class="onb-hero">${logo()}<h1>${wordmark("wm-xl")}</h1></div>
     <ul class="onb-what">
       <li><span class="ow-ic">${I.tape}</span><span><b>Body fat from a tape measure</b><small>Weight, body fat, fat mass and lean mass with the US Navy method. Free, at home, no gadgets.</small></span></li>
       <li><span class="ow-ic">${NAV.food}</span><span><b>A calorie calculator that thinks in weeks</b><small>Set a daily target, watch it count down as you eat, and balance a big day across the rest of the week.</small></span></li>
