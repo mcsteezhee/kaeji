@@ -1,10 +1,11 @@
 // Kaeji · body composition tracker. Offline PWA; all data stays in this browser.
-import { state, save, setEntry, deleteEntry, replaceAll, eraseAll } from './store.js';
+import { state, save, setEntry, deleteEntry, replaceAll, eraseAll, addFood, updateFood, deleteFood } from './store.js';
+import * as F from './food.js';
 import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.12.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -94,7 +95,7 @@ const measured = () => D.weeks.filter((w) => w.bf != null);
 function commit(msg) { save(); recompute(); render(); if (msg) toast(msg); }
 
 /* ---------- ui state ---------- */
-const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, histOpen: new Set(), importPreview: null };
+const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, histOpen: new Set(), importPreview: null, foodDate: null, draft: null, draftMeal: null };
 let disposeChart = null;
 
 /* ---------- toast ---------- */
@@ -123,8 +124,8 @@ function render() {
   if (disposeChart) { disposeChart(); disposeChart = null; }
   const app = $('#app');
   if (!wo() && (!P().sex || !P().height)) { app.innerHTML = onboardingHTML(); return; }
-  const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, settings: settingsHTML }[ui.tab]();
-  const titles = { home: '', trends: 'Trends', history: 'History', settings: 'Settings' };
+  const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, food: foodHTML, settings: settingsHTML }[ui.tab]();
+  const titles = { home: '', trends: 'Trends', history: 'History', food: 'Food', settings: 'Settings' };
   app.innerHTML = `
     ${updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
     <div class="band ${ui.tab === 'home' ? 'band-home' : ''}">
@@ -140,6 +141,7 @@ function render() {
     <main class="view view-${ui.tab}">${body}</main>
     ${navHTML()}`;
   if (ui.tab === 'trends') mountTrends();
+  if (ui.tab === 'food') mountWeek();
 }
 
 // The app-icon mark, used on the onboarding screen.
@@ -147,10 +149,13 @@ const logo = (inv) => `<svg class="logo ${inv ? 'inv' : ''}" viewBox="0 0 96 96"
 const wordmark = (cls = '') => `<span class="wm ${cls}">kaeji<sup class="tm">kg</sup></span>`;
 
 function navHTML() {
-  const b = (t, ic, label) => `<button class="nav-b ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}">${ic}<span>${label}</span></button>`;
+  // History lives under Trends now, so Trends stays lit on both.
+  const on = (t) => ui.tab === t || (t === 'trends' && ui.tab === 'history');
+  const b = (t, ic, label) => `<button class="nav-b ${on(t) ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}">${ic}<span>${label}</span></button>`;
+  const food = ui.tab === 'food';
   return `<nav class="nav">${b('home', I.home, 'Today')}${b('trends', I.chart, 'Trends')}
-    <button class="nav-fab" data-act="log" aria-label="Log weight or measurements">${I.plus}</button>
-    ${b('history', I.list, 'History')}${b('settings', I.settings, 'Settings')}</nav>`;
+    <button class="nav-fab" data-act="${food ? 'foodAI' : 'log'}" aria-label="${food ? 'Log food' : 'Log weight or measurements'}">${I.plus}</button>
+    ${b('food', I.list, 'Food')}${b('settings', I.settings, 'Settings')}</nav>`;
 }
 
 /* ---------- onboarding ---------- */
@@ -196,6 +201,7 @@ function homeHTML() {
       <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + methodCard();
   }
   h += weekStripHTML(today);
+  h += foodTodayHTML();
   h += tilesHTML(cur, prev);
   if (cur) h += progressHTML(cur, first);
   if (cur) h += goalHTML(cur, MW);
@@ -214,7 +220,7 @@ function homeWeightHTML(today) {
       <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>`;
   }
   const lw = weightWeeks();
-  return weekStripHTML(today) + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
+  return weekStripHTML(today) + foodTodayHTML() + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
 }
 
 function weightHeroHTML() {
@@ -443,6 +449,8 @@ function goalHTML(cur, MW) {
 const RANGES = [['1m', '1M', 31], ['3m', '3M', 92], ['6m', '6M', 183], ['1y', '1Y', 366], ['all', 'All', null], ['custom', 'Custom', null]];
 const dataSpan = () => (D.days.length ? [D.days[0].date, D.days.at(-1).date] : [C.todayKey(), C.todayKey()]);
 
+const viewSwitch = () => `<div class="seg sm vsw">${[['trends', 'Charts'], ['history', 'History']].map(([t, l]) => `<button class="chip ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${l}</button>`).join('')}</div>`;
+
 function trendsHTML() {
   const u = state.ui;
   const keys = metricKeys();
@@ -450,7 +458,7 @@ function trendsHTML() {
   if (wo() && !u.metrics.length) u.metrics = ['w'];
   const chip = (act, val, cur, label) => `<button class="chip ${cur === val ? 'on' : ''}" data-act="${act}" data-v="${val}">${label}</button>`;
   const presetOn = (ks) => { const a = ks.filter((k) => keys.includes(k)); return a.length === u.metrics.length && a.every((k) => u.metrics.includes(k)); };
-  return `
+  return viewSwitch() + `
     <div class="controls">
       <div class="seg sm">${chip('view', 'weekly', u.view, 'Weekly')}${chip('view', 'daily', u.view, 'Daily')}</div>
       <div class="seg sm rng">${RANGES.map(([v, l]) => chip('range', v, u.range, l)).join('')}</div>
@@ -589,7 +597,7 @@ function renderTable(series, t0, t1) {
 /* ---------- history ---------- */
 function historyHTML() {
   const weeks = D.weeks.slice().reverse();
-  const top = `<div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Add a day</button><button class="btn" data-act="week">${I.calendar} Add a full week</button></div>`;
+  const top = viewSwitch() + `<div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Add a day</button><button class="btn" data-act="week">${I.calendar} Add a full week</button></div>`;
   if (!weeks.length) return top + `<section class="card empty"><p class="muted">Nothing logged yet. Use <b>Add a full week</b> to back-fill past weeks quickly.</p></section>`;
   return top + weeks.map((w, i) => {
     const open = ui.histOpen.has(w.start) || (i === 0 && !ui.histOpen.has('_closed' + w.start));
@@ -646,6 +654,16 @@ function settingsHTML() {
       <button class="link" data-act="guide">${I.info} The US Navy method: how to measure, and the maths</button>`}
     </section>
     <section class="card set">
+      <h2>${I.flame} Food</h2>
+      <label class="srow"><span>Daily calories</span><span class="inp sm"><input data-set="kcalGoal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="e.g. 1900"><span class="suf">kcal</span></span></label>
+      <button class="link" data-act="target">${I.target} Work out my calorie target</button>
+      <label class="srow"><span>Protein</span><span class="inp sm"><input data-set="pGoal" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
+      <label class="srow"><span>Carbs</span><span class="inp sm"><input data-set="cGoal" inputmode="numeric" value="${p.cGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
+      <label class="srow"><span>Fat</span><span class="inp sm"><input data-set="fGoal" inputmode="numeric" value="${p.fGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
+      <label class="srow"><span>Your AI app</span>${sel('ai', F.AIS.map((a) => [a.id, a.name]), p.ai)}</label>
+      <p class="muted sm">All optional. A common protein target is about 1.6 g per kg of body weight${D.days.length ? ` (${Math.round(1.6 * (D.weeks.filter((w) => w.w != null).at(-1)?.w || 0))} g for you)` : ''}.</p>
+    </section>
+    <section class="card set">
       <h2>${I.download} Your data</h2>
       <p class="muted sm">Stored only in this browser on this device. Export a backup now and then.</p>
       <div class="row-btns wrap">
@@ -683,6 +701,432 @@ function feedbackHref(kind) {
     : 'What would you like kaeji to do?\n\n\nWhy would it help you?\n\n')
     + `\n---\nkaeji v${APP_VERSION} · ${device} · ${installed} · ${theme()} mode`;
   return `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/* ============================== food ============================== */
+
+const foodDay = () => ui.foodDate || C.todayKey();
+const dayFood = (d) => state.food?.[d] || [];
+const MAC = [['p', 'Protein', 'lbm'], ['c', 'Carbs', 'waist'], ['f', 'Fat', 'fm']]; // macro colours reuse validated series hues
+const macColor = (k) => M[MAC.find((m) => m[0] === k)[2]].color;
+const kc = (v) => Math.round(v).toLocaleString('en');
+
+function kcalRing(eaten, goal, size = 92) {
+  const r = 38, L = 2 * Math.PI * r, frac = goal ? Math.min(1, eaten / goal) : 0, over = goal && eaten > goal;
+  const big = goal ? kc(Math.abs(goal - eaten)) : kc(eaten), small = !goal ? 'eaten' : over ? 'over' : 'left';
+  return `<svg class="ring" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">
+    <circle cx="50" cy="50" r="${r}" class="ring-t"/>
+    ${goal ? `<circle cx="50" cy="50" r="${r}" class="ring-v ${over ? 'over' : ''}" stroke-dasharray="${(frac * L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}
+    <text x="50" y="52" class="ring-n ${over ? 'over' : ''}" text-anchor="middle">${big}</text><text x="50" y="67" class="ring-u" text-anchor="middle">${small}</text></svg>`;
+}
+
+// Eaten − goal = left, spelled out under the ring.
+const budgetLine = (eaten, goal) => goal ? `<div class="budget"><span><small>Goal</small><b>${kc(goal)}</b></span><i>−</i><span><small>Eaten</small><b>${kc(eaten)}</b></span><i>=</i><span class="${eaten > goal ? 'over' : 'left'}"><small>${eaten > goal ? 'Over' : 'Left'}</small><b>${kc(Math.abs(goal - eaten))}</b></span></div>` : '';
+
+function macroBars(t, compact = false) {
+  const p = P();
+  return `<div class="macros ${compact ? 'compact' : ''}">${MAC.map(([k, label]) => {
+    const g = p[k + 'Goal'], v = t[k];
+    return `<div class="mac"><div class="mac-h"><b>${label}</b><span>${Math.round(v)}${g ? ` / ${g}` : ''} g</span></div>
+      <div class="mac-bar"><i style="width:${g ? Math.min(100, (v / g) * 100) : Math.min(100, v / 2)}%;background:${macColor(k)}"></i></div></div>`;
+  }).join('')}</div>`;
+}
+
+function foodTodayHTML() {
+  const d = C.todayKey(), items = dayFood(d), t = F.totals(items), g = dayGoal(d);
+  if (!items.length) return `<button class="ln-card food-cta" data-act="foodAI">
+    <span class="fc-ic">${I.camera}</span>
+    <span class="ln-card-t"><span class="eyebrow">Food${g ? ` · ${kc(g)} kcal today` : ''}</span><b>Log with your own AI</b><small>Snap a photo, your AI reads it, kaeji counts it</small></span>${I.chev}</button>`;
+  return `<section class="card food-today" data-act="tab" data-tab="food">
+    <div class="card-h"><h2>Food today</h2><span class="muted sm">${g ? `${kc(t.kcal)} / ${kc(g)} kcal` : `${items.length} item${items.length > 1 ? 's' : ''}`}</span></div>
+    <div class="ft-row">${kcalRing(t.kcal, g, 76)}${macroBars(t, true)}</div>
+    <button class="btn ft-add" data-act="foodAI">${I.camera} Log food</button></section>`;
+}
+
+function foodHTML() {
+  const d = foodDay(), today = C.todayKey(), items = dayFood(d), t = F.totals(items), p = P();
+  const groups = F.MEALS.map(([m, label]) => {
+    const its = items.filter((x) => x.meal === m);
+    if (!its.length) return '';
+    return `<div class="fg"><div class="fg-h"><b>${label}</b><span>${kc(F.totals(its).kcal)} kcal</span></div>
+      ${its.map((x) => `<button class="fi" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n">${esc(x.name)}${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></button>`).join('')}</div>`;
+  }).join('');
+  return `
+    <div class="fd-date">
+      <button class="icon-btn sm" data-act="foodShift" data-n="-1" aria-label="Previous day">${I.chevL}</button>
+      <button class="fd-d" data-act="foodToday"><b>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</b><small>${C.fmtDate(d, { year: true })}</small></button>
+      <button class="icon-btn sm" data-act="foodShift" data-n="1" aria-label="Next day" ${d >= today ? 'disabled' : ''}>${I.chev}</button>
+    </div>
+    ${!p.kcalGoal ? `<button class="set-target" data-act="target">
+      <span class="st-ic">${I.target}</span>
+      <span class="ln-card-t"><b>Set your daily calorie target</b><small>Work it out here, ask your own AI, or type in your number. Kaeji then counts down as you eat.</small></span>${I.chev}</button>` : ''}
+    <section class="ai-card">
+      <span class="eyebrow">Photo → your AI → kaeji</span>
+      <h2>Snap it with your AI</h2>
+      <p>The AI app you already use (ChatGPT, Claude, Gemini) reads the photo. Kaeji logs it. No extra subscription.</p>
+      <button class="btn primary big ai-go" data-act="foodAI">${I.camera} Log with your own AI</button>
+      <button class="ai-man" data-act="foodAdd" data-date="${d}">or add it manually</button>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change target</button>` : ''}</div>
+      <div class="ft-row">${kcalRing(t.kcal, dayGoal(d))}${macroBars(t)}</div>
+      ${budgetLine(t.kcal, dayGoal(d))}
+      ${weekLine(d)}
+    </section>
+    <section class="card logged">
+      <div class="card-h"><h2>Logged</h2><span class="muted sm">${items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span></div>
+      ${groups || `<p class="muted sm">Nothing logged ${d === today ? 'yet today' : 'on this day'}. Tap <b>+</b> to snap a meal.</p>`}
+      <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap any item to adjust it.</p>
+    </section>
+    ${weekCardHTML()}
+    ${foodInfoCard()}`;
+}
+
+const foodInfoCard = () => `<button class="ln-card" data-act="foodInfo">
+  <span class="fc-ic">${I.target}</span>
+  <span class="ln-card-t"><span class="eyebrow">How the numbers work</span><b>Where your calorie target comes from</b><small>Resting burn, activity, deficit and the weekly budget</small></span>${I.chev}</button>`;
+
+function openFoodInfo() {
+  const p = P();
+  const sec = (n, eye, h, body) => `<section class="ln-sec"><span class="eyebrow">${n} · ${eye}</span><h3>${h}</h3>${body}</section>`;
+  openSheet(`<div class="learn">
+    <div class="ln-hero">
+      <button class="icon-btn ln-x" data-act="closeSheet" aria-label="Close">${I.x}</button>
+      <span class="eyebrow">How the numbers work</span>
+      <h2>Where your calorie target comes from</h2>
+      <p>Three steps from your body to a daily number, then a weekly budget to keep you on track.</p>
+      <code class="fi-eq">target = BMR × activity − deficit</code>
+    </div>
+    ${sec('01', 'Resting burn', 'What you burn doing nothing', `<p>Your BMR is what your body uses at complete rest. Kaeji uses <b>Mifflin-St Jeor</b> (weight, height, age, sex), generally the most accurate of the standard formulas.</p>
+      <code>men: 10·kg + 6.25·cm − 5·age + 5\nwomen: 10·kg + 6.25·cm − 5·age − 161</code>
+      <p>If you track body fat, you can switch to <b>Katch-McArdle</b>, which uses your measured lean mass: <b>370 + 21.6 × lean kg</b>. It’s often better for lean or muscular people.</p>`)}
+    ${sec('02', 'Activity', 'The biggest guess in the sum', `<p>Maintenance = BMR × an activity factor, from <b>1.2</b> (desk job) to <b>1.9</b> (physical job plus hard training).</p>
+      <p>It counts your <b>whole day</b>, not just workouts. Most people overestimate it, so if you sit most of the day, start at Sedentary even if you train. Or use <b>Ask my AI</b>, which adds your actual workouts on top of a sedentary baseline.</p>`)}
+    ${sec('03', 'Deficit', 'Turning a weekly goal into a daily number', `<p>About <b>7,700 kcal</b> of deficit ≈ 1 kg of body weight. Losing 0.5 kg a week ≈ 0.5 × 7,700 ÷ 7 ≈ <b>550 kcal a day</b> below maintenance.</p>
+      <p class="muted sm">Real loss is often a little slower than this rule predicts, because the body adapts as you lose.</p>`)}
+    ${sec('04', 'Weekly budget', 'It’s not a daily game', `<p>Your week’s budget is your daily target × 7. Every day you log is saved. Eat over one day and kaeji lowers what’s left for the rest of the week; eat under and you get it back.</p>
+      <p>Days you didn’t log are counted at your target, so a gap doesn’t hand you free calories.</p>`)}
+    ${sec('05', 'Reality check', 'Trust the scale over the formula', `<p>After about 3 weeks of logging food and weighing in, kaeji compares what you ate with what your weight trend actually did, and shows your real maintenance in the target panel. If it differs from the formula, trust the real number.</p>
+      <p class="muted sm">Logged calories are estimates too, especially from photos. Look at weekly trends, not single days.</p>`)}
+    <div class="ln-cta"><button class="btn primary big" data-act="target">${I.target} ${p.kcalGoal ? 'Change my target' : 'Set my target'}</button></div>
+  </div>`, 'full');
+}
+
+/* ---------- the week: budget carried across days, plus a quiet chart ---------- */
+function weekFood(d) {
+  const p = P(), g = p.kcalGoal, today = C.todayKey();
+  const ws = C.weekStartOf(d, p.weekStart);
+  const days = [...Array(7)].map((_, i) => {
+    const day = C.addDays(ws, i), its = dayFood(day);
+    return { day, t: F.totals(its), logged: its.length > 0, past: day < today, today: day === today, fut: day > today };
+  });
+  if (!g) return { ws, days };
+  const pastUsed = days.filter((x) => x.past).reduce((a, x) => a + (x.logged ? x.t.kcal : g), 0);
+  const left = days.filter((x) => x.today || x.fut).length;
+  const todayUsed = days.find((x) => x.today)?.t.kcal || 0;
+  const budget = g * 7;
+  const carry = days.filter((x) => x.past && x.logged).reduce((a, x) => a + (g - x.t.kcal), 0); // + under, − over
+  return { ws, days, g, budget, used: pastUsed + todayUsed, left, carry, adj: left ? (budget - pastUsed) / left : null, unlogged: days.filter((x) => x.past && !x.logged).length };
+}
+
+// Rounded-top bar anchored to the baseline.
+const barPath = (x, y0, w, h) => { const r = Math.min(4, w / 2, h); return h <= 0 ? '' : `M${x} ${y0}V${y0 - h + r}Q${x} ${y0 - h} ${x + r} ${y0 - h}H${x + w - r}Q${x + w} ${y0 - h} ${x + w} ${y0 - h + r}V${y0}Z`; };
+
+// Week chart on the same engine as Trends. Calories alone: kcal with the target as a dashed line.
+// With macros on: every line as % of its own daily target (one shared scale; 100% = on target).
+function mountWeek() {
+  const el = $('#wkChart'); if (!el) return;
+  const p = P(), wk = weekFood(foodDay()), on = state.ui.fMac || [];
+  const macs = wk.g ? MAC.filter(([k]) => on.includes(k) && p[k + 'Goal']) : [];
+  const pct = macs.length > 0;
+  const T = (d) => C.toT(d), logged = wk.days.filter((x) => x.logged);
+  const t0 = T(wk.days[0].day), t1 = T(wk.days[6].day);
+  const mk = (key, label, short, color, goal, unit) => ({
+    key, label, short, color,
+    pts: logged.map((x) => { const raw = key === 'kcal' ? x.t.kcal : x.t[key]; return { t: T(x.day), v: pct ? (raw / goal) * 100 : raw, raw }; }),
+    tip: (t, q) => `${kc(q.raw)} ${unit}${pct ? ` · ${Math.round(q.v)}%` : ''}`,
+    endLabel: (q) => [short, pct ? `${Math.round(q.v)}%` : kc(q.v)],
+  });
+  const series = [mk('kcal', 'Calories', 'Calories', theme() === 'dark' ? '#f2f2f2' : '#0a0a0a', wk.g, 'kcal'),
+    ...macs.map(([k, l]) => mk(k, l, l, macColor(k), p[k + 'Goal'], 'g'))];
+  // Target as a dashed volt line (value boxed in volt like ‘Left’), drawn first so the data lines sit on top of it.
+  if (wk.g) series.unshift({ key: 'goal', label: 'Target', short: 'Target', color: '#d4ff3a', dash: '4 4', box: '#d4ff3a',
+    pts: [{ t: t0, v: pct ? 100 : wk.g }, { t: t1, v: pct ? 100 : wk.g }], tip: () => (pct ? '100%' : `${kc(wk.g)} kcal`),
+    endLabel: () => ['Target', pct ? '100%' : kc(wk.g)] });
+  disposeChart = mountChart(el, {
+    t0, t1, xTicks: wk.days.map((x) => T(x.day)),
+    fmtX: (t) => C.DOW[C.dow(C.toKey(new Date(t)))].slice(0, 3),
+    fmtTip: (t) => C.fmtDate(C.toKey(new Date(t)), { wd: true }),
+    panels: [{ height: 170, floor: 0, fmt: (v) => (pct ? `${Math.round(v)}%` : kc(v)), series }],
+  });
+}
+
+// Today's target with the week's balance carried in (or the plain daily target on other days).
+function dayGoal(d) {
+  const g = P().kcalGoal; if (!g) return null;
+  if (d !== C.todayKey()) return g;
+  const wk = weekFood(d);
+  return wk.adj != null ? Math.max(0, Math.round(wk.adj)) : g;
+}
+
+// One line for the Today card: where the week stands.
+function weekLine(d) {
+  const wk = weekFood(d);
+  if (!wk.g || !wk.days.some((x) => x.today) || wk.carry === 0) return '';
+  return `<p class="muted sm adj-note">Week so far: <b class="${wk.carry < 0 ? 'bad-t' : ''}">${kc(Math.abs(wk.carry))} kcal ${wk.carry < 0 ? 'over' : 'under'}</b>, so today’s target is ${kc(Math.max(0, wk.adj))} instead of ${kc(wk.g)}${wk.left > 1 ? ` (and for the next ${wk.left - 1} day${wk.left > 2 ? 's' : ''})` : ''}.${wk.unlogged ? ` ${wk.unlogged} unlogged day${wk.unlogged > 1 ? 's' : ''} counted at target.` : ''}</p>`;
+}
+
+function weekCardHTML() {
+  const d = foodDay(), wk = weekFood(d), p = P(), on = state.ui.fMac || [];
+  if (!wk.days.some((x) => x.logged)) return '';
+  const isThis = wk.days.some((x) => x.today);
+  const over = wk.g && wk.used > wk.budget;
+  const sum = `<span class="wk-sum"><b class="${over ? 'over' : wk.g ? 'in' : ''}">${kc(wk.used)}</b>${wk.g ? `<span>of ${kc(wk.budget)} kcal</span>` : '<span>kcal</span>'}</span>`;
+  return `<section class="card wk">
+    <div class="card-h"><h2>${isThis ? 'This week' : 'That week'}</h2>${sum}</div>
+    <div id="wkChart" class="chart wk-chart"></div>
+    <div class="mchips wc-macs" role="group" aria-label="Macros on the chart">${MAC.map(([k, l]) => p[k + 'Goal'] && wk.g ? `<button class="mchip ${on.includes(k) ? 'on' : ''}" data-act="fMac" data-k="${k}" aria-pressed="${on.includes(k)}" style="--c:${macColor(k)}"><i></i>${l}</button>` : '').join('')}</div>
+  </section>`;
+}
+
+/* ---------- the AI flow: pick → copy & open → paste → check → save ---------- */
+function openFoodAI() {
+  ui.sheet = 'foodAI';
+  const p = P(), ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
+  const back = !!state.ui.aiPendingAt;
+  if (!ui.draftMeal) ui.draftMeal = F.mealFor();
+  openSheet(`${sheetHead('Log with your own AI', `For ${foodDay() === C.todayKey() ? 'today' : C.fmtDate(foodDay(), { wd: true })}`)}
+    <ol class="ai-steps">
+      <li class="${back ? 'done' : ''}">
+        <div class="as-h"><b>Pick your AI</b></div>
+        <div class="seg sm ai-pick">${F.AIS.map((a) => `<button class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPick" data-v="${a.id}">${a.name}</button>`).join('')}</div>
+      </li>
+      <li class="${back ? 'done' : ''}">
+        <div class="as-h"><b>Copy the instructions and open ${ai.name}</b></div>
+        <a class="btn primary big" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy &amp; open ${ai.name}</a>
+        <p class="muted sm">In ${ai.name}, paste, attach your photo and send. Tip: save the instructions in ${ai.id === 'gemini' ? 'a Gem' : 'a Project'} and next time just send the photo.</p>
+        <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><pre>${esc(F.PROMPT)}</pre></details>
+      </li>
+      <li class="${back ? 'now' : ''}">
+        <div class="as-h"><b>Copy ${ai.name}’s whole reply, then paste it here</b></div>
+        <button class="btn ${back ? 'primary' : ''} big" data-act="aiPaste">${I.download} Paste reply</button>
+        <textarea id="aiReply" rows="3" placeholder="…or long-press here and paste"></textarea>
+        <div id="aiOut"></div>
+      </li>
+    </ol>`, 'food-ai');
+  if (ui.draft) drawDraft();
+}
+
+function readReply(text) {
+  const r = F.parseReply(text);
+  const out = $('#aiOut');
+  if (!out) return;
+  if (!r.items.length) { ui.draft = null; out.innerHTML = text.trim() ? `<p class="warn sm">${r.error}</p>` : ''; return; }
+  ui.draft = r.items;
+  drawDraft();
+}
+
+function drawDraft() {
+  const out = $('#aiOut');
+  if (!out || !ui.draft) return;
+  const t = F.totals(ui.draft);
+  const num = (i, k, v, l) => `<label><small>${l}</small><input data-i="${i}" data-k="${k}" inputmode="decimal" value="${v ?? ''}"></label>`;
+  out.innerHTML = `<div class="draft">
+    <div class="d-tot"><span class="eyebrow">Check it, then save</span><b>${kc(t.kcal)} <small>kcal</small></b>
+      <span class="d-mac">${MAC.map(([k, l]) => `<span><i style="background:${macColor(k)}"></i>${l} ${Math.round(t[k])} g</span>`).join('')}</span></div>
+    <div class="fd-rows">
+      ${ui.draft.map((x, i) => `<div class="fd-item">
+        <div class="fd-top"><input data-i="${i}" data-k="name" value="${esc(x.name)}" aria-label="Food"><button class="fd-x" data-act="draftDel" data-i="${i}" aria-label="Remove">${I.x}</button></div>
+        <div class="fd-nums">${num(i, 'g', x.g, 'g')}${num(i, 'kcal', x.kcal, 'kcal')}${num(i, 'p', x.p, 'Prot')}${num(i, 'c', x.c, 'Carb')}${num(i, 'f', x.f, 'Fat')}</div></div>`).join('')}
+    </div>
+    <div class="seg sm meal-pick">${F.MEALS.map(([m, l]) => `<button class="chip ${ui.draftMeal === m ? 'on' : ''}" data-act="draftMeal" data-v="${m}">${l}</button>`).join('')}</div>
+    <button class="btn primary big" data-act="draftSave">Add to ${F.MEALS.find((m) => m[0] === ui.draftMeal)[1].toLowerCase()}</button>
+  </div>`;
+}
+
+function syncDraft() {
+  if (!ui.draft) return;
+  document.querySelectorAll('.fd-rows input').forEach((el) => {
+    const x = ui.draft[+el.dataset.i]; if (!x) return;
+    const k = el.dataset.k;
+    if (k === 'name') x.name = el.value.trim();
+    else { const n = parseNum(el.value); x[k] = n == null || Number.isNaN(n) ? (k === 'kcal' || k === 'g' ? null : 0) : n; }
+  });
+  const t = F.totals(ui.draft), b = $('.d-tot b');
+  if (b) b.innerHTML = `${kc(t.kcal)} <small>kcal</small>`;
+}
+
+/* ---------- daily calorie target ---------- */
+const latestW = () => D.weeks.filter((w) => w.w != null).at(-1)?.w ?? null;
+const latestLBM = () => (wo() ? null : measured().at(-1)?.lbm ?? null);
+
+function openTarget(mode) {
+  ui.sheet = 'target';
+  ui.targetMode = mode || ui.targetMode || 'calc';
+  const p = P(), w = latestW(), lbm = latestLBM(), m = ui.targetMode;
+  const radio = (name, v, cur, label, sub = '') => `<label class="opt"><input type="radio" name="${name}" value="${v}" ${String(v) === String(cur) ? 'checked' : ''}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`;
+  const tabs = `<div class="seg sm t-modes">${[['calc', 'Work it out'], ['ai', 'Ask my AI'], ['manual', 'Type it in']].map(([v, l]) => `<button type="button" class="chip ${m === v ? 'on' : ''}" data-act="targetMode" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const rateSel = `<label class="field"><span class="lab">Goal</span><select name="rate">${F.RATES.map(([v, l]) => `<option value="${v}" ${v === p.rate ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('')}</select></label>`;
+  const stats = `<div class="grid2">
+      ${!p.sex ? `<label class="field"><span class="lab">Sex</span><select name="sex"><option value="male">Male</option><option value="female">Female</option></select></label>` : ''}
+      <label class="field"><span class="lab">Age</span><div class="inp"><input name="age" inputmode="numeric" value="${p.age ?? ''}" placeholder="30"><span class="suf">yrs</span></div></label>
+      <label class="field"><span class="lab">Weight</span><div class="inp"><input name="w" inputmode="decimal" value="${w != null ? n1(toMass(w)) : ''}" placeholder="${imp() ? '180' : '80'}"><span class="suf">${mU()}</span></div></label>
+      ${!p.height ? `<label class="field"><span class="lab">Height</span><div class="inp"><input name="h" inputmode="decimal" placeholder="${imp() ? '70' : '178'}"><span class="suf">${lU()}</span></div></label>` : ''}
+    </div>`;
+  let body = '';
+  if (m === 'calc') body = `${stats}
+    ${w != null ? `<p class="hint t-hint">Weight is your latest weekly average.</p>` : ''}
+    <div class="field"><span class="lab">How active is your day?</span>
+      <div class="opts">${F.ACTIVITY.map(([v, l, d]) => radio('act', v, p.act, l, d)).join('')}</div>
+      <span class="hint">Counted for the whole day, not just workouts. Most people overestimate this, so if you sit most of the day, start at Sedentary.</span></div>
+    ${rateSel}
+    ${lbm != null ? `<div class="field"><span class="lab">Formula</span>
+      <div class="opts">${radio('method', 'mifflin', p.bmrMethod, 'Mifflin-St Jeor', 'Age, height and weight. The standard choice.')}${radio('method', 'katch', p.bmrMethod, 'Katch-McArdle', `Uses your measured lean mass (${nd(toMass(lbm))} ${mU()}). Often better if you’re lean or muscular.`)}</div></div>` : ''}
+    <div id="tOut"></div>`;
+  if (m === 'ai') {
+    const ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
+    body = `<p class="muted sm t-lead">Your AI can work out a sedentary baseline and add your actual workouts on top, so activity isn’t counted twice. Fill in what you do, and kaeji writes the prompt.</p>
+    ${stats}
+    <label class="field"><span class="lab">Steps a day outside workouts</span><select name="steps">${['under 5,000', '5,000–7,500', '7,500–10,000', 'over 10,000'].map((v) => `<option ${v === (p.tSteps || '5,000–7,500') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label class="field"><span class="lab">Your weekly exercise</span><textarea name="ex" rows="3" placeholder="e.g. 3 runs, about 25 km in total (mostly easy, one speed session). 2 gym sessions of full-body strength, ~60 min each.">${esc(p.tEx || '')}</textarea></label>
+    ${rateSel}
+    <div class="seg sm ai-pick">${F.AIS.map((a) => `<button type="button" class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPickT" data-v="${a.id}">${a.name}</button>`).join('')}</div>
+    <a class="btn primary big" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy prompt &amp; open ${ai.name}</a>
+    <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><pre id="tPromptText"></pre></details>
+    <div class="field"><span class="lab">Then paste ${ai.name}’s reply</span>
+      <button type="button" class="btn" data-act="targetPaste">${I.download} Paste reply</button>
+      <textarea id="tReply" rows="2" placeholder="…or long-press here and paste"></textarea></div>
+    <div id="tAIOut"></div>`;
+  }
+  if (m === 'manual') body = `<p class="muted sm t-lead">Already know your number, from a coach, a dietitian or your own maths? Put it in here.</p>
+    <div class="grid2">
+      <label class="field"><span class="lab">Calories a day</span><div class="inp"><input name="kcal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="1900" autofocus><span class="suf">kcal</span></div></label>
+      <label class="field"><span class="lab">Protein (optional)</span><div class="inp"><input name="prot" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="150"><span class="suf">g</span></div></label>
+    </div>
+    <button type="button" class="btn primary big" data-act="targetManual">Save target</button>
+    ${p.kcalGoal ? `<button type="button" class="btn ghost" data-act="targetClear">Remove target</button>` : ''}`;
+  openSheet(`<form data-form="target" autocomplete="off">
+    ${sheetHead('Daily calorie target', 'Pick how you want to set it')}
+    ${tabs}${body}</form>`);
+  if (m === 'calc') drawTarget();
+  if (m === 'ai') drawTargetPrompt();
+}
+
+// The prompt for the user's own AI: sedentary baseline + their real workouts, ending in a line kaeji can read.
+function keepTargetForm() {
+  const f = $('form[data-form="target"]'); if (!f) return;
+  const fd = new FormData(f), p = P();
+  const age = parseNum(fd.get('age')); if (age >= 14 && age <= 100) p.age = Math.round(age);
+  if (fd.get('steps')) p.tSteps = fd.get('steps');
+  if (fd.get('ex') != null) p.tEx = String(fd.get('ex')).slice(0, 400);
+  if (fd.get('rate') != null) p.rate = +fd.get('rate');
+  save();
+}
+
+function targetPromptText() {
+  const f = $('form[data-form="target"]'); if (!f) return '';
+  const fd = new FormData(f), p = P();
+  const sex = p.sex || fd.get('sex') || 'male';
+  const age = fd.get('age') || '[age]';
+  const wv = parseNum(fd.get('w')), cm = p.height || fromLen(parseNum(fd.get('h')));
+  const bf = wo() ? null : measured().at(-1)?.bf;
+  const rate = +fd.get('rate'), ex = String(fd.get('ex') || '').trim();
+  const goal = rate < 0 ? `lose about ${Math.abs(rate)} kg a week` : rate > 0 ? `gain about ${rate} kg a week` : 'maintain my weight';
+  return `Calculate my daily calorie and protein targets. Don't use a generic "moderately/very active" multiplier: work out my sedentary baseline first, then add the net calories from my actual weekly workouts, so activity isn't counted twice.
+
+Me:
+- Sex / age: ${sex === 'female' ? 'Female' : 'Male'}, ${age}
+- Height / current weight: ${cm ? `${Math.round(cm)} cm` : '[height]'}, ${Number.isFinite(wv) ? `${n1(fromMass(wv))} kg` : '[weight]'}
+- Body fat: ${bf != null ? `about ${n1(bf)}% (US Navy tape method)` : 'unknown'}
+
+Daily life (not exercise):
+- Mostly ${p.act > 1.3 ? 'on my feet' : 'sitting / desk-based'}, about ${fd.get('steps') || '[steps]'} steps a day outside workouts.
+
+Weekly exercise:
+- ${ex || '[e.g. 3 runs, 25 km in total; 2 gym sessions of strength training, 60 min each]'}
+
+Goal: ${goal}, keeping as much muscle as possible${/run|cycl|swim/i.test(ex) ? ' and recovering well for my training' : ''}.
+
+Please give me:
+1. Estimated BMR and non-exercise daily burn.
+2. Estimated net exercise burn per week, averaged per day.
+3. Total average daily burn (TDEE).
+4. One fixed daily calorie target and a daily protein minimum in grams.
+
+End your reply with exactly one line, all on a single line:
+KAEJI {"kcal":1900,"protein":150}`;
+}
+
+function drawTargetPrompt() {
+  const pre = $('#tPromptText'); if (pre) pre.textContent = targetPromptText();
+}
+
+function readTargetReply(text) {
+  const out = $('#tAIOut'); if (!out) return;
+  const r = F.parseTarget(text);
+  if (!r) { out.innerHTML = text.trim() ? `<p class="warn sm">Couldn’t find the kaeji line. Copy the whole reply, including the line that starts with KAEJI.</p>` : ''; ui.aiTarget = null; return; }
+  ui.aiTarget = r;
+  out.innerHTML = `<div class="tcalc"><div class="t-res"><span class="eyebrow">Your AI suggests</span><b>${kc(r.kcal)} <small>kcal</small></b></div>
+    ${r.protein ? `<div class="t-row"><span>Protein minimum</span><b>${Math.round(r.protein)} g</b></div>` : ''}
+    <button type="button" class="btn primary big" data-act="targetUseAI">Use ${kc(r.kcal)} kcal a day</button></div>`;
+}
+
+function readTarget() {
+  const f = $('form[data-form="target"]'); if (!f) return null;
+  const fd = new FormData(f), p = P();
+  const age = parseNum(fd.get('age')), wv = parseNum(fd.get('w'));
+  const cm = p.height || fromLen(parseNum(fd.get('h')));
+  const sex = p.sex || fd.get('sex') || 'male';
+  const kg = fromMass(wv), lbm = latestLBM();
+  const method = fd.get('method') === 'katch' && lbm != null ? 'katch' : 'mifflin';
+  if (!(age >= 14 && age <= 100) || !(kg >= LIMITS.w[0] && kg <= LIMITS.w[1]) || !(cm >= LIMITS.height[0] && cm <= LIMITS.height[1])) return null;
+  const bmr = method === 'katch' ? F.bmrKatch(lbm) : F.bmrMifflin(sex, kg, cm, age);
+  const act = +fd.get('act') || 1.2, rate = +fd.get('rate');
+  return { age: Math.round(age), sex, cm, kg, method, bmr, act, rate, ...F.target({ bmr, act, rate }) };
+}
+
+function drawTarget() {
+  const out = $('#tOut'); if (!out) return;
+  const r = readTarget();
+  if (!r) { out.innerHTML = `<p class="muted sm">Enter your age${latestW() == null ? ' and weight' : ''} to see your target.</p>`; return; }
+  const low = r.kcal < r.bmr;
+  // Reality check from what you actually ate and what the scale did.
+  const trend = D.days.filter((d) => d.trend != null).map((d) => ({ t: d.t, v: d.trend }));
+  const obs = F.observed(state.food || {}, trend, 21, C.todayKey());
+  out.innerHTML = `<div class="tcalc">
+    <div class="t-row"><span>Resting burn (BMR)<small>${r.method === 'katch' ? 'Katch-McArdle' : 'Mifflin-St Jeor'}</small></span><b>${kc(r.bmr)}</b></div>
+    <div class="t-row"><span>× ${r.act} activity<small>${F.ACTIVITY.find((a) => a[0] === r.act)?.[1] || ''}</small></span><b>${kc(r.tdee)}</b></div>
+    <div class="t-row"><span>Maintenance<small>Eat this to stay the same weight</small></span><b>${kc(r.tdee)}</b></div>
+    ${r.rate ? `<div class="t-row"><span>${r.rate < 0 ? 'Deficit' : 'Surplus'}<small>${Math.abs(r.rate)} kg/week × 7,700 kcal ÷ 7</small></span><b>${r.delta > 0 ? '+' : '−'}${kc(Math.abs(r.delta))}</b></div>` : ''}
+    <div class="t-res"><span class="eyebrow">Your daily target</span><b>${kc(r.kcal)} <small>kcal</small></b></div>
+    ${low ? `<p class="muted sm t-low">This is below your resting burn, which is common with a desk job. If it feels hard to stick to, try a slower rate.</p>` : ''}
+    <button type="button" class="btn primary big" data-act="targetUse">Use ${kc(r.kcal)} kcal a day</button>
+  </div>
+  <div class="reality">
+    <span class="eyebrow">Reality check</span>
+    ${obs.ok
+      ? `<p>Over the last 3 weeks you ate about <b>${kc(obs.intake)} kcal</b> a day and your weight trend moved <b>${obs.perWeek > 0 ? '+' : ''}${nd(toMass(obs.perWeek), 2)} ${mU()}/week</b>. That puts your real maintenance near <b>${kc(obs.tdee)} kcal</b>${Math.abs(obs.tdee - r.tdee) > 150 ? `, ${obs.tdee > r.tdee ? 'higher' : 'lower'} than the formula. Trust your real number, or adjust your activity level.` : ', close to the formula.'}</p>`
+      : `<p>Formulas are a starting point: activity level is the biggest guess. Log food on 10 of the next 21 days with your daily weigh-ins, and kaeji will show your <b>real</b> maintenance from what the scale does. <span class="muted">(${obs.logged}/10 days so far)</span></p>`}
+    <p class="muted sm">Uses about 7,700 kcal per kg of body weight. Real loss is often a bit slower than this rule predicts as your body adapts, which is why the reality check matters.</p>
+  </div>`;
+}
+
+/* ---------- add or edit one item by hand ---------- */
+function openFoodItem(date, id, meal) {
+  ui.sheet = 'foodItem';
+  const x = id ? dayFood(date).find((i) => i.id === id) : null;
+  const m = x?.meal || meal || F.mealFor();
+  const f = (name, label, val, suf, mode = 'decimal') => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" inputmode="${mode}" value="${val ?? ''}"><span class="suf">${suf}</span></div></label>`;
+  openSheet(`<form data-form="food" data-date="${date}" ${x ? `data-id="${x.id}"` : ''} autocomplete="off">
+    ${sheetHead(x ? 'Edit food' : 'Add food', C.fmtDate(date, { wd: true, year: true }))}
+    <label class="field"><span class="lab">Food</span><input name="name" value="${esc(x?.name || '')}" placeholder="e.g. Greek yoghurt" ${x ? '' : 'autofocus'}></label>
+    <div class="grid2">${f('g', 'Portion', x?.g, 'g')}${f('kcal', 'Calories', x?.kcal, 'kcal')}</div>
+    <div class="grid3">${f('p', 'Protein', x?.p, 'g')}${f('c', 'Carbs', x?.c, 'g')}${f('f', 'Fat', x?.f, 'g')}</div>
+    <label class="field"><span class="lab">Meal</span><select name="meal">${F.MEALS.map(([v, l]) => `<option value="${v}" ${v === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="row-btns">
+      ${x ? `<button type="button" class="btn danger ghost" data-act="foodDel" data-date="${date}" data-id="${x.id}">${I.trash}</button>` : ''}
+      <button class="btn primary big grow" type="submit">${x ? 'Save' : 'Add'}</button>
+    </div></form>`);
 }
 
 /* ============================== sheets ============================== */
@@ -886,16 +1330,23 @@ function importPreview(text) {
 // Body figure for the method page: neck, waist and (dashed) hip bands cut out of a solid silhouette.
 function navyFigure(withLabels = true) {
   const fem = P().sex === 'female';
-  return `<svg class="nf" viewBox="0 0 ${withLabels ? 210 : 140} 300" aria-hidden="true">
-    <circle cx="70" cy="38" r="26" class="nf-b"/>
-    <rect x="57" y="60" width="26" height="24" class="nf-b"/>
-    <path d="M34 84h72l9 86H25z" class="nf-b"/>
-    <path d="M25 176h90l7 28-10 30H28l-10-30z" class="nf-b"/>
-    <rect x="31" y="234" width="34" height="62" class="nf-b"/><rect x="75" y="234" width="34" height="62" class="nf-b"/>
-    <line x1="52" x2="88" y1="72" y2="72" class="nf-cut"/>
-    <line x1="20" x2="120" y1="173" y2="173" class="nf-cut"/>
-    <line x1="22" x2="118" y1="216" y2="216" class="nf-cut nf-dash ${fem ? 'on' : ''}"/>
-    ${withLabels ? `<text x="134" y="77" class="nf-t">Neck</text><text x="134" y="178" class="nf-t">Waist</text><text x="134" y="221" class="nf-t ${fem ? '' : 'nf-dim'}">Hip</text><text x="134" y="237" class="nf-s ${fem ? '' : 'nf-dim'}">women</text>` : ''}
+  // Athletic figure, double-biceps flex, about 8 heads tall: V-taper torso, arms up.
+  const arm = (m) => { const X = (x) => (m ? 140 - x : x); return `
+    <path d="M${X(32)} 70 L${X(3)} 78 L${X(7)} 40" class="nf-l"/>
+    <ellipse cx="${X(16)}" cy="68" rx="12.5" ry="9.5" transform="rotate(${m ? 18 : -18} ${X(16)} 68)" class="nf-b"/>
+    <circle cx="${X(8)}" cy="36" r="8" class="nf-b"/>`; };
+  return `<svg class="nf" viewBox="-12 0 ${withLabels ? 252 : 164} 262" aria-hidden="true">
+    <circle cx="70" cy="27" r="16" class="nf-b"/>
+    <path d="M62 40h16l3 16H59z" class="nf-b"/>
+    <path d="M30 63C40 56 55 54 70 54S100 56 110 63C116 68 116 76 113 83L106 102C103 112 100 122 99 132L98 140H42L41 132C40 122 37 112 34 102L27 83C24 76 24 68 30 63Z" class="nf-b"/>
+    <circle cx="32" cy="70" r="11" class="nf-b"/><circle cx="108" cy="70" r="11" class="nf-b"/>
+    ${arm(false)}${arm(true)}
+    <path d="M42 138H98L103 158L99 178H41L37 158Z" class="nf-b"/>
+    <path d="M41 176H68L67 212L64 256H50L45 212ZM72 176H99L95 212L90 256H76L73 212Z" class="nf-b"/>
+    <line x1="57" x2="83" y1="49" y2="49" class="nf-cut"/>
+    <line x1="38" x2="102" y1="128" y2="128" class="nf-cut"/>
+    <line x1="34" x2="106" y1="158" y2="158" class="nf-cut nf-dash ${fem ? 'on' : ''}"/>
+    ${withLabels ? `<text x="166" y="55" class="nf-t">Neck</text><text x="166" y="134" class="nf-t">Waist</text><text x="166" y="164" class="nf-t ${fem ? '' : 'nf-dim'}">Hip</text><text x="166" y="180" class="nf-s ${fem ? '' : 'nf-dim'}">women</text>` : ''}
   </svg>`;
 }
 
@@ -1047,6 +1498,73 @@ function csvText() {
 const actions = {
   tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
+  foodAI: () => openFoodAI(),
+  target: () => openTarget(),
+  foodInfo: () => openFoodInfo(),
+  foodGo: (b) => { ui.foodDate = b.dataset.date > C.todayKey() ? C.todayKey() : b.dataset.date; render(); },
+  fMac: (b) => { const on = new Set(state.ui.fMac || []), k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k); state.ui.fMac = [...on]; save(); render(); },
+  targetMode: (b) => { keepTargetForm(); openTarget(b.dataset.v); },
+  aiPickT: (b) => { P().ai = b.dataset.v; save(); keepTargetForm(); openTarget('ai'); },
+  targetAsk: () => {
+    keepTargetForm(); state.ui.tPendingAt = Date.now(); save();
+    const ai = F.AIS.find((a) => a.id === P().ai) || F.AIS[0];
+    navigator.clipboard?.writeText(targetPromptText()).then(
+      () => toast(`Prompt copied. Paste it in ${ai.name} and send.`),
+      () => { const d = $('#tPrompt'); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the prompt below.'); });
+  },
+  targetPaste: async () => {
+    try { const t = await navigator.clipboard.readText(); $('#tReply').value = t; readTargetReply(t); }
+    catch { toast('Paste into the box with a long-press instead'); $('#tReply')?.focus(); }
+  },
+  targetUseAI: () => {
+    const r = ui.aiTarget; if (!r) return;
+    const p = P(); p.kcalGoal = Math.round(r.kcal); if (r.protein) p.pGoal = Math.round(r.protein); state.ui.tPendingAt = null;
+    closeSheet(); commit(`Daily target set to ${kc(p.kcalGoal)} kcal`);
+  },
+  targetManual: () => {
+    const fd = new FormData($('form[data-form="target"]'));
+    const k = parseNum(fd.get('kcal')), pr = parseNum(fd.get('prot'));
+    if (!(k >= 800 && k <= 6000)) { toast('Enter a daily target between 800 and 6,000 kcal'); return; }
+    const p = P(); p.kcalGoal = Math.round(k); if (pr > 0 && pr < 500) p.pGoal = Math.round(pr);
+    closeSheet(); commit(`Daily target set to ${kc(p.kcalGoal)} kcal`);
+  },
+  targetClear: () => { P().kcalGoal = null; closeSheet(); commit('Target removed'); },
+  targetUse: () => {
+    const r = readTarget(); if (!r) return;
+    const p = P();
+    Object.assign(p, { age: r.age, act: r.act, rate: r.rate, bmrMethod: r.method, kcalGoal: r.kcal });
+    if (!p.sex) p.sex = r.sex;
+    if (!p.height) p.height = r.cm;
+    closeSheet(); commit(`Daily target set to ${kc(r.kcal)} kcal`);
+  },
+  foodAdd: (b) => openFoodItem(b.dataset.date || foodDay(), null, b.dataset.meal),
+  foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
+  foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
+  foodToday: () => { ui.foodDate = null; render(); },
+  aiPick: (b) => { P().ai = b.dataset.v; save(); openFoodAI(); },
+  // A real link (so iOS hands it to the AI app) that also copies the instructions on the way out.
+  aiGo: () => {
+    const ai = F.AIS.find((a) => a.id === P().ai) || F.AIS[0];
+    state.ui.aiPendingAt = Date.now(); save();
+    navigator.clipboard?.writeText(F.PROMPT).then(
+      () => toast(`Copied. In ${ai.name}: paste, add your photo, send.`),
+      () => { const d = $('#aiPrompt'); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the instructions below.'); });
+  },
+  aiPaste: async () => {
+    try { const t = await navigator.clipboard.readText(); $('#aiReply').value = t; readReply(t); }
+    catch { toast('Paste into the box with a long-press instead'); $('#aiReply')?.focus(); }
+  },
+  draftDel: (b) => { syncDraft(); ui.draft.splice(+b.dataset.i, 1); drawDraft(); },
+  draftMeal: (b) => { ui.draftMeal = b.dataset.v; syncDraft(); drawDraft(); },
+  draftSave: () => {
+    syncDraft();
+    const items = ui.draft.filter((x) => x.name && x.kcal != null);
+    if (!items.length) { toast('Nothing to save'); return; }
+    addFood(foodDay(), items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'ai' })));
+    state.ui.aiPendingAt = null; ui.draft = null; closeSheet(); ui.tab = 'food';
+    commit(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${Math.round(F.totals(items).kcal)} kcal`);
+  },
+  foodDel: (b) => { deleteFood(b.dataset.date, b.dataset.id); closeSheet(); commit('Removed'); },
   week: (b) => openWeek(b.dataset.date),
   closeSheet: () => closeSheet(),
   refresh: () => checkUpdate(true),
@@ -1096,7 +1614,7 @@ const actions = {
     closeSheet(); commit(`Imported ${pv.rows.length} days`);
   },
   exportCSV: () => download(`kaeji-${C.todayKey()}.csv`, csvText(), 'text/csv'),
-  exportJSON: () => download(`kaeji-backup-${C.todayKey()}.json`, JSON.stringify({ app: 'kaeji', v: 1, exported: new Date().toISOString(), profile: state.profile, entries: state.entries, ui: state.ui }, null, 1), 'application/json'),
+  exportJSON: () => download(`kaeji-backup-${C.todayKey()}.json`, JSON.stringify({ app: 'kaeji', v: 1, exported: new Date().toISOString(), profile: state.profile, entries: state.entries, food: state.food, ui: state.ui }, null, 1), 'application/json'),
   erase: () => { if (confirm('Erase all Kaeji data on this device? This can’t be undone.') && confirm('Really erase everything?')) { eraseAll(); recompute(); ui.tab = 'home'; render(); toast('All data erased'); } },
 };
 
@@ -1104,11 +1622,12 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b || b.tagName === 'INPUT') return;
   const fn = actions[b.dataset.act];
-  if (fn) { e.preventDefault(); fn(b); }
+  if (fn) { if (b.tagName !== 'A') e.preventDefault(); fn(b); }
 });
 
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); return; }
   const a = t.dataset.actChange;
   if (a === 'logDate' && t.value) openLog(t.value > C.todayKey() ? C.todayKey() : t.value);
   if (a === 'weekDate' && t.value) openWeek(t.value);
@@ -1134,13 +1653,20 @@ document.addEventListener('change', (e) => {
       return;
     }
     else if (['weekStart', 'measureDay', 'decimals'].includes(k)) v = +v;
+    else if (['kcalGoal', 'pGoal', 'cGoal', 'fGoal'].includes(k)) { const n = parseNum(v); v = n > 0 && n < 20000 ? Math.round(n) : null; }
     else if (k === 'name') v = v.trim().slice(0, 40);
     p[k] = v;
     commit('Saved');
   }
 });
 
-document.addEventListener('input', (e) => { if (e.target.closest('form[data-form="log"]')) updatePreview(); });
+document.addEventListener('input', (e) => {
+  if (e.target.closest('form[data-form="log"]')) updatePreview();
+  if (e.target.id === 'aiReply') readReply(e.target.value);
+  if (e.target.id === 'tReply') readTargetReply(e.target.value);
+  else if (e.target.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); }
+  if (e.target.closest('.fd-rows')) syncDraft();
+});
 
 document.addEventListener('submit', (e) => {
   const f = e.target;
@@ -1205,6 +1731,16 @@ document.addEventListener('submit', (e) => {
     if (!(kg >= LIMITS.w[0] && kg <= LIMITS.w[1])) { toast('Enter a realistic goal weight'); return; }
     P().goalW = Math.round(kg * 1000) / 1000; closeSheet(); commit('Goal saved');
   }
+  if (kind === 'food') {
+    const fd = new FormData(f);
+    const n = (k) => { const v = parseNum(fd.get(k)); return v == null || Number.isNaN(v) || v < 0 ? null : Math.round(v * 10) / 10; };
+    const it = { name: String(fd.get('name') || '').trim().slice(0, 60), g: n('g'), kcal: n('kcal'), p: n('p') ?? 0, c: n('c') ?? 0, f: n('f') ?? 0, meal: fd.get('meal') };
+    if (!it.name) { toast('Give it a name'); return; }
+    if (it.kcal == null) { toast('Add the calories'); return; }
+    if (f.dataset.id) updateFood(f.dataset.date, f.dataset.id, it); else addFood(f.dataset.date, [{ ...it, src: 'manual' }]);
+    closeSheet(); commit(f.dataset.id ? 'Updated' : 'Logged');
+    return;
+  }
   if (kind === 'goal') {
     const v = parseNum(new FormData(f).get('g'));
     if (!(v > 2 && v < 60)) { toast('Enter a goal between 3 and 59%'); return; }
@@ -1227,6 +1763,15 @@ document.addEventListener('change', (e) => {
 });
 
 render();
+// Came back from the AI app (or iOS restarted kaeji meanwhile)? Pick up at the paste step.
+const resumeAI = () => {
+  const at = state.ui.aiPendingAt;
+  if (at && Date.now() - at < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openFoodAI(); return; }
+  const tt = state.ui.tPendingAt;
+  if (tt && Date.now() - tt < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openTarget('ai'); }
+};
+resumeAI();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(resumeAI, 50); });
 
 // Launch splash: CSS runs the animation; this only lets a tap skip it and removes it afterwards.
 const splash = $('#splash');

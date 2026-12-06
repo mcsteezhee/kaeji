@@ -17,12 +17,21 @@ export const DEFAULT_PROFILE = {
   goalW: null,            // goal weight in kg (weight-only mode)
   trackMode: 'full',      // 'full' (weight + tape → body fat) | 'weight' (weight only)
   decimals: 1,            // 1 or 2, for weight, fat/lean mass and body fat %
+  kcalGoal: null,         // daily food targets (all optional)
+  pGoal: null,
+  cGoal: null,
+  fGoal: null,
+  ai: 'chatgpt',          // which AI app the food flow opens
+  age: null,              // for the calorie-target calculator
+  act: 1.2,               // activity factor
+  rate: -0.5,             // target weight change, kg per week
+  bmrMethod: 'mifflin',   // 'mifflin' | 'katch' (uses measured lean mass)
 };
 
 const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false, from: null, to: null, theme: 'light' };
 
 function fresh() {
-  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, ui: { ...DEFAULT_UI } };
+  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, ui: { ...DEFAULT_UI } };
 }
 
 function load() {
@@ -43,6 +52,7 @@ export function replaceAll(next) {
   const f = fresh();
   state.profile = { ...f.profile, ...(next.profile || {}) };
   state.entries = next.entries || {};
+  state.food = next.food || {};
   state.ui = { ...f.ui, ...(next.ui || {}) };
   save();
 }
@@ -66,3 +76,17 @@ export function deleteEntry(date) { delete state.entries[date]; }
 
 // Ask the browser not to evict our data under storage pressure.
 navigator.storage?.persist?.().catch(() => {});
+
+/* Food: { 'YYYY-MM-DD': [{ id, meal, name, g, kcal, p, c, f, src }] } */
+export function addFood(date, items) {
+  const day = state.food[date] || (state.food[date] = []);
+  for (const it of items) day.push({ id: Math.random().toString(36).slice(2, 9), ...it });
+}
+export function updateFood(date, id, patch) {
+  const it = (state.food[date] || []).find((x) => x.id === id);
+  if (it) Object.assign(it, patch);
+}
+export function deleteFood(date, id) {
+  state.food[date] = (state.food[date] || []).filter((x) => x.id !== id);
+  if (!state.food[date].length) delete state.food[date];
+}

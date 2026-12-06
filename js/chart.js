@@ -65,6 +65,7 @@ export function mountChart(root, cfg) {
         const pad = (b - a) * 0.12 || Math.max(Math.abs(b) * 0.02, 0.5);
         return niceTicks(a - pad, b + pad, H > 180 ? 4 : 3);
       })() : niceTicks(0, 1);
+      if (P.floor != null && lo < P.floor) { lo = P.floor; ticks = ticks.filter((v) => v >= lo); }
       const Y = (v) => mt + (1 - (v - lo) / (hi - lo)) * ph;
       geo.push({ Y, X, mt, H, mb, ml, pw });
 
@@ -78,10 +79,10 @@ export function mountChart(root, cfg) {
       }
       // x labels on the bottom panel only
       if (last) {
-        const n = Math.max(2, Math.min(6, Math.floor(pw / 78)));
+        const n = cfg.xTicks ? cfg.xTicks.length - 1 : Math.max(2, Math.min(6, Math.floor(pw / 78)));
         for (let i = 0; i <= n; i++) {
-          const t = cfg.t0 + (span * i) / n;
-          const anchor = i === 0 ? 'start' : i === n ? 'end' : 'middle';
+          const t = cfg.xTicks ? cfg.xTicks[i] : cfg.t0 + (span * i) / n;
+          const anchor = cfg.xTicks ? 'middle' : i === 0 ? 'start' : i === n ? 'end' : 'middle';
           g += `<text x="${X(t).toFixed(1)}" y="${H - 8}" class="xl" text-anchor="${anchor}">${esc(cfg.fmtX(t))}</text>`;
         }
       }
@@ -95,7 +96,7 @@ export function mountChart(root, cfg) {
         if (!pts.length) return;
         const d = monotone(pts);
         if (single && pts.length > 1) g += `<path d="${d}L${pts.at(-1)[0].toFixed(1)},${mt + ph}L${pts[0][0].toFixed(1)},${mt + ph}Z" fill="${s.color}" fill-opacity=".07"/>`;
-        g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
+        g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.25}" stroke-linecap="round" stroke-linejoin="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
         if (pts.length <= 26) for (const [x, y] of pts.slice(0, -1)) g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${s.color}" class="ring"/>`;
         const [lx, ly] = pts.at(-1);
         g += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5" fill="${s.color}" class="ring"/>`;
@@ -114,7 +115,8 @@ export function mountChart(root, cfg) {
         g += `<rect x="${lx0}" y="${(L.ly - 11).toFixed(1)}" width="3" height="22" rx="1.5" fill="${L.s.color}"/>`;
         const [nm, val] = L.s.endLabel ? L.s.endLabel(L.s.pts.at(-1)) : [L.s.short || L.s.label, P.fmt(L.v)];
         g += `<text x="${lx0 + 9}" y="${(L.ly - 3).toFixed(1)}" class="el-n">${esc(nm)}</text>`;
-        g += `<text x="${lx0 + 9}" y="${(L.ly + 10).toFixed(1)}" class="el-v">${esc(val)}</text>`;
+        if (L.s.box) g += `<rect x="${lx0 + 6}" y="${(L.ly - 1).toFixed(1)}" width="${[...String(val)].reduce((w, ch) => w + (/[,.]/.test(ch) ? 3.4 : ch === '%' ? 10 : 7.6), 8).toFixed(0)}" height="17" rx="4" fill="${L.s.box}"/>`;
+        g += `<text x="${lx0 + 9}" y="${(L.ly + 11).toFixed(1)}" class="el-v"${L.s.box ? ' style="fill:#0a0a0a"' : ''}>${esc(val)}</text>`;
       }
 
       // crosshair layer

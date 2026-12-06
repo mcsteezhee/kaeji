@@ -1,0 +1,123 @@
+// Kaeji · food logging through the user's own AI app (ChatGPT, Claude, Gemini…).
+// Kaeji never talks to an AI itself: it hands the user an instruction to paste into their AI,
+// and reads back the one machine-readable line the AI adds at the end of its reply.
+
+export const AIS = [
+  { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/' },
+  { id: 'claude', name: 'Claude', url: 'https://claude.ai/new' },
+  { id: 'gemini', name: 'Gemini', url: 'https://gemini.google.com/app' },
+];
+
+export const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks']];
+
+export function mealFor(date = new Date()) {
+  const h = date.getHours();
+  return h < 10.5 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack';
+}
+
+export const PROMPT = `I'm logging food in my calorie tracker, kaeji. I'll attach a photo of what I ate (or describe it).
+
+1. Name each food and estimate the portion in grams. If something is hard to judge (cooking oil, sauces, hidden portions), make your best guess and say what you assumed.
+2. Give me a short, readable breakdown with calories, protein, carbs and fat.
+3. End your reply with exactly one line in this format, all on a single line:
+
+KAEJI {"items":[{"name":"Chicken breast","g":120,"kcal":198,"p":37,"c":0,"f":4}]}
+
+g is the portion in grams; kcal is the calories for that portion; p, c and f are grams of protein, carbs and fat. Use plain numbers. Put every food in "items".`;
+
+// Find the KAEJI line (or any {"items":[…]} object) anywhere in a pasted reply.
+export function parseReply(text) {
+  if (!text) return { items: [], error: 'Nothing pasted yet.' };
+  const t = String(text)
+    .replace(/[“”″]/g, '"').replace(/[‘’]/g, "'")
+    .replace(/ /g, ' ');
+  const starts = [];
+  const k = t.search(/KAEJI\s*[:=]?\s*\{/i);
+  if (k >= 0) starts.push(t.indexOf('{', k));
+  for (let i = t.indexOf('{"items"'); i >= 0; i = t.indexOf('{"items"', i + 1)) starts.push(i);
+  for (const s of starts) {
+    const obj = balanced(t, s);
+    if (!obj) continue;
+    try {
+      const j = JSON.parse(obj);
+      const items = (Array.isArray(j) ? j : j.items || []).map(clean).filter(Boolean);
+      if (items.length) return { items };
+    } catch { /* try the next candidate */ }
+  }
+  return { items: [], error: 'Couldn’t find the kaeji line. Make sure you copied the whole reply, including the line that starts with KAEJI.' };
+}
+
+function balanced(t, s) {
+  let depth = 0, str = false, esc = false;
+  for (let i = s; i < t.length; i++) {
+    const ch = t[i];
+    if (str) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') str = false; continue; }
+    if (ch === '"') str = true;
+    else if (ch === '{' || ch === '[') depth++;
+    else if (ch === '}' || ch === ']') { depth--; if (depth === 0) return t.slice(s, i + 1); }
+  }
+  return null;
+}
+
+const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null; };
+
+function clean(x) {
+  if (!x || typeof x !== 'object') return null;
+  const name = String(x.name || x.food || '').trim().slice(0, 60);
+  const it = { name, g: num(x.g ?? x.grams), kcal: num(x.kcal ?? x.calories), p: num(x.p ?? x.protein), c: num(x.c ?? x.carbs), f: num(x.f ?? x.fat) };
+  if (!name || it.kcal == null) return null;
+  for (const m of ['p', 'c', 'f']) if (it[m] == null) it[m] = 0;
+  return it;
+}
+
+export const totals = (items) => items.reduce((a, x) => ({ kcal: a.kcal + (x.kcal || 0), p: a.p + (x.p || 0), c: a.c + (x.c || 0), f: a.f + (x.f || 0) }), { kcal: 0, p: 0, c: 0, f: 0 });
+
+/* ---------- daily calorie target ----------
+   BMR: Mifflin-St Jeor (weight, height, age, sex), or Katch-McArdle when lean mass is known (370 + 21.6 × LBM).
+   Maintenance (TDEE) = BMR × activity factor. Target = maintenance − deficit, with ~7,700 kcal per kg of body weight.
+   The activity factor is the least certain input, so kaeji later checks it against what the scale actually does. */
+export const ACTIVITY = [
+  [1.2, 'Sedentary', 'Desk job, little walking. Pick this if you sit most of the day, even if you train.'],
+  [1.375, 'Lightly active', 'On your feet a fair bit, or exercise 1–3 days a week on top of a desk job'],
+  [1.55, 'Moderately active', 'Exercise 3–5 days a week, or an active job'],
+  [1.725, 'Very active', 'Hard training 6–7 days a week, or a physical job'],
+  [1.9, 'Extra active', 'Physical job plus hard training'],
+];
+export const RATES = [[-1, 'Lose 1 kg/week'], [-0.75, 'Lose 0.75 kg/week'], [-0.5, 'Lose 0.5 kg/week'], [-0.25, 'Lose 0.25 kg/week'], [0, 'Maintain'], [0.25, 'Gain 0.25 kg/week']];
+export const KCAL_PER_KG = 7700;
+
+export const bmrMifflin = (sex, kg, cm, age) => 10 * kg + 6.25 * cm - 5 * age + (sex === 'female' ? -161 : 5);
+export const bmrKatch = (lbm) => 370 + 21.6 * lbm;
+
+export function target({ bmr, act, rate }) {
+  const tdee = bmr * act;
+  const delta = (rate * KCAL_PER_KG) / 7;
+  return { tdee, delta, kcal: Math.round((tdee + delta) / 50) * 50 };
+}
+
+/* Reality check: from logged intake and the weight trend, what does maintenance actually look like?
+   maintenance ≈ average intake − (weight change per day × 7,700). Needs enough logged days to mean anything. */
+export function observed(foodByDay, trendPoints, days = 21, today) {
+  const t1 = Date.parse(today + 'T00:00:00Z'), t0 = t1 - days * 864e5;
+  const logged = Object.entries(foodByDay).filter(([d, its]) => { const t = Date.parse(d + 'T00:00:00Z'); return t > t0 && t <= t1 && its.length; });
+  const pts = trendPoints.filter((p) => p.t > t0 && p.t <= t1);
+  if (logged.length < 10 || pts.length < 8) return { ok: false, logged: logged.length, need: 10 };
+  const intake = logged.reduce((a, [, its]) => a + totals(its).kcal, 0) / logged.length;
+  const n = pts.length, mx = pts.reduce((a, p) => a + p.t, 0) / n, my = pts.reduce((a, p) => a + p.v, 0) / n;
+  const slope = pts.reduce((a, p) => a + (p.t - mx) * (p.v - my), 0) / pts.reduce((a, p) => a + (p.t - mx) ** 2, 0); // kg per ms
+  const perDay = slope * 864e5;
+  return { ok: true, logged: logged.length, intake, perWeek: perDay * 7, tdee: intake - perDay * KCAL_PER_KG };
+}
+
+// Reads the KAEJI {"kcal":…, "protein":…} line from the AI's target reply.
+export function parseTarget(text) {
+  const t = String(text || '').replace(/[\u201C\u201D]/g, '"');
+  const k = t.search(/KAEJI\s*[:=]?\s*\{/i);
+  const starts = k >= 0 ? [t.indexOf('{', k)] : [];
+  for (let i = t.indexOf('{"kcal"'); i >= 0; i = t.indexOf('{"kcal"', i + 1)) starts.push(i);
+  for (const s of starts) {
+    const o = balanced(t, s); if (!o) continue;
+    try { const j = JSON.parse(o); const kcal = num(j.kcal ?? j.calories); if (kcal >= 800 && kcal <= 6000) return { kcal, protein: num(j.protein ?? j.p) }; } catch { /* next */ }
+  }
+  return null;
+}
