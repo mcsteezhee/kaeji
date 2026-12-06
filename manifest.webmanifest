@@ -1,6 +1,6 @@
 {
-  "name": "Kaeji · Body composition",
-  "short_name": "Kaeji",
+  "name": "kaeji",
+  "short_name": "kaeji",
   "description": "Track body fat, fat mass and lean mass. Your data stays on your device.",
   "start_url": "/",
   "scope": "/",

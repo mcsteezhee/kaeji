@@ -14,6 +14,8 @@ export const DEFAULT_PROFILE = {
   weightBasis: 'week',    // weight used for fat/lean mass: 'week' average | 'trail7' | 'day'
   formula: 'metric',      // US Navy, metric (Hodgdon-Beckett) or imperial (DoD) form
   goalBF: null,
+  goalW: null,            // goal weight in kg (weight-only mode)
+  trackMode: 'full',      // 'full' (weight + tape → body fat) | 'weight' (weight only)
   decimals: 1,            // 1 or 2, for weight, fat/lean mass and body fat %
 };
 

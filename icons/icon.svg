@@ -3,5 +3,5 @@
     <radialGradient id="g" cx="28%" cy="18%" r="100%"><stop offset="0" stop-color="#ecff9a"/><stop offset=".45" stop-color="#d4ff3a"/><stop offset="1" stop-color="#b9ea12"/></radialGradient>
   </defs>
   <rect width="512" height="512" fill="url(#g)"/>
-  <path d="M176 120v272M336 120 176 288M234 226l110 166" stroke="#0b0f05" stroke-width="54" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <g transform="scale(5.3333)"><path d="M21 17V71M21 52 41 36M30 48 43 71M76 35V65a14 14 0 0 1-14 14H57" stroke="#0b0f05" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="64" cy="47" r="12" stroke="#0b0f05" stroke-width="7" fill="none"/></g>
 </svg>
