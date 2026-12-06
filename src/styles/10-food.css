@@ -256,3 +256,8 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .cal-key i { position: static; margin: 0; background: var(--tx2); }
 .cal-days > i { height: 44px; }
 .sheet .btn[data-act="foodToday"] { width: 100%; justify-content: center; }
+
+/* meal names: a small volt tag with an ink border */
+.fg { border-top: 0; padding: 8px 0 4px; }
+.fg-h b { padding: 3px 8px; border: 1.5px solid var(--ink); border-radius: 7px; background: var(--volt); color: var(--ink); }
+[data-theme="dark"] .fg-h b { border-color: var(--volt); }
