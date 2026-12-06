@@ -109,7 +109,7 @@ export function weightGoalHTML(lw) {
     <p class="muted sm eta">${eta}</p></section>`;
 }
 
-export const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="muted sm">Say it “kay-gee”. Your data stays on this device.</span><span class="fb-links"><a class="link" href="${feedbackHref('problem')}">Report a problem</a><span class="muted">·</span><a class="link" href="${feedbackHref('idea')}">Suggest an idea</a></span></footer>`;
+export const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="kg-line"><b>kg</b> as in kilogram. Measure what matters.</span><span class="muted sm">Your data stays on this device.</span><span class="fb-links"><a class="link" href="${feedbackHref('problem')}">Report a problem</a><span class="muted">·</span><a class="link" href="${feedbackHref('idea')}">Suggest an idea</a></span></footer>`;
 
 export function bandHero() {
   if (!D.days.length) return '';

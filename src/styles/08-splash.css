@@ -3,11 +3,6 @@
 #splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   background: var(--volt); color: var(--ink);
   animation: sp-out .55s cubic-bezier(.7, 0, .2, 1) 1.9s forwards; }
-#splash::after { /* the same tape edge as the band */
-  content: ""; position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 28px); height: 12px; opacity: .45; pointer-events: none;
-  background:
-    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 40px) 0 0 / 100% 12px no-repeat,
-    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 8px) 0 0 / 100% 5px no-repeat; }
 .sp-word { display: flex; align-items: baseline; font-family: var(--display); font-size: 92px; font-weight: 800; letter-spacing: -.045em; line-height: 1; position: relative; z-index: 1;
   animation: sp-lift .55s cubic-bezier(.7, 0, .2, 1) 1.9s forwards; }
 .sp-word span { display: inline-block; }
@@ -17,15 +12,15 @@
 .sp-word .sp-tm { font-family: var(--mono); font-size: .26em; font-weight: 700; letter-spacing: 0; align-self: flex-start; margin: .3em 0 0 .14em; padding: .28em .36em .24em; border-radius: .26em;
   background: var(--ink); color: var(--volt); opacity: 0; transform: translateY(.2em) scale(.4); transform-origin: left bottom;
   animation: sp-letter .4s cubic-bezier(.2, 1.7, .4, 1) 1.15s forwards; }
-.sp-line { width: 161px; height: 18px; position: relative; z-index: 1; } /* a tape-measure scale that draws in left to right */
+.sp-line { width: 193px; height: 18px; position: relative; z-index: 1; transform: translateX(-27px); } /* a tape-measure scale under "kaeji" (the kg chip pushes the word right, so it shifts left to match) */
 .sp-line i { display: block; height: 100%; clip-path: inset(0 100% 0 0);
   background:
     linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 2px no-repeat,
-    repeating-linear-gradient(90deg, var(--ink) 0 1.5px, transparent 1.5px 40px) 0 100% / 100% 18px no-repeat,
-    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 20px) 0 100% / 100% 11px no-repeat,
-    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 4px) 0 100% / 100% 6px no-repeat;
+    repeating-linear-gradient(90deg, var(--ink) 0 1.5px, transparent 1.5px 48px) 0 100% / 100% 18px no-repeat,
+    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 24px) 0 100% / 100% 11px no-repeat,
+    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 6px) 0 100% / 100% 6px no-repeat;
   animation: sp-bar .75s cubic-bezier(.6, 0, .2, 1) .8s forwards; }
-.sp-tag { font-size: 10px; letter-spacing: .3em; margin-right: -.3em; opacity: 0; position: relative; z-index: 1;
+.sp-tag { font-size: 10px; letter-spacing: .3em; margin-right: -.3em; opacity: 0; position: relative; z-index: 1; transform: translateX(-27px);
   animation: sp-fade .4s ease 1.05s forwards; }
 @keyframes sp-draw { 0% { clip-path: inset(0 100% 100% 0); } 45% { clip-path: inset(0 55% 0 0); } 100% { clip-path: inset(0 -10% -10% 0); } }
 @keyframes sp-letter { to { opacity: 1; transform: none; filter: none; } }
