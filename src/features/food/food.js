@@ -89,8 +89,8 @@ export function foodHTML() {
       <span class="ln-card-t"><b>Set your daily calorie target</b><small>Work it out here, ask your own AI, or type in your number. Kaeji then counts down as you eat.</small></span>${I.chev}</button>` : ''}
     <section class="ai-card">
       <div class="ai-pair">
-        <button class="ai-b ai-b-ai" data-act="foodAI"><span class="ab-ic">${I.camera}</span><span class="ab-t"><b>Your AI</b><small>Any AI app</small></span></button>
-        <button class="ai-b ai-b-man" data-act="foodAdd" data-date="${d}"><span class="ab-ic">${I.edit}</span><span class="ab-t"><b>Manually</b><small>Type it in</small></span></button>
+        <button class="ai-b ai-b-ai" data-act="foodAI"><b>Snap a photo</b><small>Your AI counts it</small></button>
+        <button class="ai-b ai-b-man" data-act="foodAdd" data-date="${d}"><b>Type it in</b><small>Grams + kcal</small></button>
       </div>
     </section>
     <section class="card">

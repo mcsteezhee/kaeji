@@ -7,8 +7,8 @@
 .fd-d b { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.03em; }
 .fd-d small { font-family: var(--mono); font-size: 9.5px; color: var(--mu); text-transform: uppercase; letter-spacing: .03em; }
 
-.ai-card { position: relative; padding: 10px; border-radius: var(--r); background: var(--volt); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
-[data-theme="dark"] .ai-card { border-color: var(--volt); box-shadow: none; }
+.ai-card { position: relative; padding: 6px; border-radius: 21px; background: var(--ink); color: var(--ink); }
+[data-theme="dark"] .ai-card { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
 
 .ft-row { display: flex; align-items: center; gap: 18px; }
 .ring { flex: none; overflow: visible; }
@@ -139,15 +139,13 @@ a.btn { text-decoration: none; }
 .reality p { margin: 6px 0 0; font-size: 14px; color: var(--tx2); }
 .reality p b { color: var(--tx); }
 
-.ai-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.ai-b { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 12px; border-radius: 14px; text-align: left; min-width: 0; }
-.ab-ic .ic { width: 22px; height: 22px; display: block; }
-.ab-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-.ab-t b { font-size: 15px; font-weight: 750; }
-.ab-t small { font-size: 11.5px; font-weight: 600; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* two equal ways to log, told apart by colour: your AI is black, manual is white */
-.ai-b-ai { background: var(--ink); color: var(--volt); }
-.ai-b-man { background: #fff; color: var(--ink); }
+/* Two ways to log, framed like the scale's screen: photo on volt, typing on dark. */
+.ai-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ai-b { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; min-height: 84px; padding: 14px 14px 12px; border-radius: 15px; text-align: left; min-width: 0; }
+.ai-b b { font-family: var(--display); font-size: 18px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.ai-b small { margin-top: 3px; font-size: 12px; font-weight: 600; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ai-b-ai { background: var(--volt); color: var(--ink); }
+.ai-b-man { background: #1c1c1e; color: #fff; }
 .t-low { margin: 0 0 10px; }
 
 .set-target { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px; border-radius: var(--r); background: var(--card); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }

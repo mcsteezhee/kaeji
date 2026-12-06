@@ -25,6 +25,15 @@
 .srow.col { flex-direction: column; align-items: stretch; gap: 8px; }
 .srow > span:first-child { color: var(--tx2); }
 .srow.btnrow { border-bottom: 0; }
+/* Your data: settings-style rows with a small file-type tag */
+.dlist { margin-top: 4px; }
+.drow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 16px; font-weight: 600; color: var(--tx); text-align: left; }
+.drow:last-child { border-bottom: 0; }
+.drow > span:first-child { flex: 1; }
+.drow .ic { width: 16px; height: 16px; color: var(--mu); flex: none; }
+.dtag { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--mu); background: var(--card2); padding: 4px 7px; border-radius: 6px; }
+.dcount { margin: 8px 0 0; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--mu); }
+.erase-t { margin-top: 14px; padding: 4px 0; font-size: 15px; font-weight: 700; color: var(--bad); }
 .srow .seg.sm .chip { padding: 6px 12px; }
 .set .btn { margin-top: 10px; }
 .set > p { margin: 8px 0; }

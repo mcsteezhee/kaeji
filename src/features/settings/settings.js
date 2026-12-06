@@ -53,15 +53,15 @@ export function settingsHTML() {
     </section>
     <section class="card set">
       <h2>${I.download} Your data</h2>
-      <p class="muted sm">Stored only in this browser on this device. Export a backup now and then.</p>
-      <div class="row-btns wrap">
-        <button class="btn" data-act="backup">${I.download} Back up…</button>
-        <button class="btn" data-act="exportCSV">${I.download} Measurements CSV</button>
-        <button class="btn" data-act="exportFoodCSV">${I.download} Food CSV</button>
-        <button class="btn" data-act="import">${I.upload} Import / restore</button>
+      <p class="muted sm">Kept only in this browser on this device. Back up now and then.</p>
+      <div class="dlist">
+        <button class="drow" data-act="backup"><span>Back up</span><span class="dtag">JSON</span>${I.chev}</button>
+        <button class="drow" data-act="exportCSV"><span>Export measurements</span><span class="dtag">CSV</span>${I.chev}</button>
+        <button class="drow" data-act="exportFoodCSV"><span>Export food log</span><span class="dtag">CSV</span>${I.chev}</button>
+        <button class="drow" data-act="import"><span>Import or restore</span>${I.chev}</button>
       </div>
-      <p class="muted sm">${D.days.length} days logged${wo() ? '' : ` · ${measured().length} measured weeks`}</p>
-      <button class="btn danger ghost" data-act="erase">${I.trash} Erase all data</button>
+      <p class="dcount">${D.days.length} day${D.days.length === 1 ? '' : 's'} logged${wo() ? '' : ` · ${measured().length} measured week${measured().length === 1 ? '' : 's'}`}</p>
+      <button class="erase-t" data-act="erase">Erase all data</button>
     </section>
     <section class="card set">
       <h2>${I.refresh} App</h2>
