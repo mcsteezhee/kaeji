@@ -61,7 +61,6 @@
 .ai-steps li { counter-increment: a; position: relative; padding-left: 40px; display: flex; flex-direction: column; gap: 10px; }
 .ai-steps li::before { content: counter(a); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
   font-family: var(--mono); font-size: 12px; font-weight: 700; background: var(--card2); color: var(--tx2); border: 1px solid var(--line); }
-.ai-steps li.done::before { content: "✓"; background: var(--acc-fill); color: var(--acc-on); border-color: var(--acc-fill); }
 .ai-steps li.now::before { background: var(--volt); color: var(--ink); border: 1.5px solid var(--ink); }
 .as-h b { font-size: 15.5px; }
 .ai-steps .muted.sm { margin: 0; }
