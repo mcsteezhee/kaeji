@@ -7,7 +7,7 @@ import { theme } from '../../app/metrics.js';
 import { $, P, rt } from '../../app/state.js';
 import { MAC, dayFood, foodDay, kc, macColor } from './food.js';
 
-/* ---------- the week: budget carried across days, plus a quiet chart ---------- */
+/* ---------- the week: total against the weekly budget, plus a quiet chart ---------- */
 export function weekFood(d) {
   const p = P(), g = p.kcalGoal, today = C.todayKey();
   const ws = C.weekStartOf(d, F.calWeekStart(p));
@@ -16,13 +16,10 @@ export function weekFood(d) {
     return { day, t: F.totals(its), logged: its.length > 0, past: day < today, today: day === today, fut: day > today };
   });
   if (!g) return { ws, days };
-  const pastUsed = days.filter((x) => x.past).reduce((a, x) => a + (x.logged ? x.t.kcal : g), 0);
-  const left = days.filter((x) => x.today || x.fut).length;
-  const todayUsed = days.find((x) => x.today)?.t.kcal || 0;
   const budget = g * 7;
   const carry = days.filter((x) => x.past && x.logged).reduce((a, x) => a + (g - x.t.kcal), 0); // + under, − over
   const eaten = days.reduce((a, x) => a + x.t.kcal, 0); // only what was actually logged
-  return { ws, days, g, budget, used: pastUsed + todayUsed, eaten, left, carry, adj: left ? (budget - pastUsed) / left : null, unlogged: days.filter((x) => x.past && !x.logged).length };
+  return { ws, days, g, budget, eaten, carry, unlogged: days.filter((x) => x.past && !x.logged).length };
 }
 
 // Rounded-top bar anchored to the baseline.
@@ -57,19 +54,24 @@ export function mountWeek() {
   });
 }
 
-// Today's target with the week's balance carried in (or the plain daily target on other days).
-export function dayGoal(d) {
-  const g = P().kcalGoal; if (!g) return null;
-  if (d !== C.todayKey()) return g;
-  const wk = weekFood(d);
-  return wk.adj != null ? Math.max(0, Math.round(wk.adj)) : g;
+// The daily target is the same every day. The week's balance never changes it.
+export function dayGoal() {
+  return P().kcalGoal || null;
 }
 
-// One line for the Today card: where the week stands.
+// One short line under the day's numbers: the week's balance so far, on every day of the current week.
+// Tap it to see what it means.
 export function weekLine(d) {
   const wk = weekFood(d);
-  if (!wk.g || !wk.days.some((x) => x.today) || wk.carry === 0) return '';
-  return `<p class="muted sm adj-note">Week so far: <b class="${wk.carry < 0 ? 'bad-t' : ''}">${kc(Math.abs(wk.carry))} kcal ${wk.carry < 0 ? 'over' : 'under'}</b>, so today’s target is ${kc(Math.max(0, wk.adj))} instead of ${kc(wk.g)}${wk.left > 1 ? ` (and for the next ${wk.left - 1} day${wk.left > 2 ? 's' : ''})` : ''}.${wk.unlogged ? ` ${wk.unlogged} unlogged day${wk.unlogged > 1 ? 's' : ''} counted at target.` : ''}</p>`;
+  if (!wk.g || !wk.days.some((x) => x.today)) return '';
+  const n = Math.round(wk.carry);
+  if (n === 0) return '';
+  const under = n > 0, v = kc(Math.abs(n)), g = kc(wk.g);
+  const why = under
+    ? `So far this week you’ve eaten ${v} kcal less than your target. You can use it on any day this week if you want to. Your daily target stays ${g}.`
+    : `So far this week you’ve eaten ${v} kcal more than your target. Eating a little under on another day evens it out. Your daily target stays ${g}.`;
+  const gap = wk.unlogged ? ` Days with no meals logged aren’t counted.` : '';
+  return `<details class="wk-bonus ${under ? '' : 'over'}"><summary>${under ? 'Bonus' : 'Over'} <b>${under ? '+' : ''}${v} kcal</b><span class="wk-q" aria-hidden="true">?</span></summary><p>${why} Today’s meals count from tomorrow.${gap}</p></details>`;
 }
 
 export function weekCardHTML() {
@@ -82,7 +84,7 @@ export function weekCardHTML() {
   return `<section class="card wk">
     <div class="card-h"><h2>${isThis ? 'This week' : 'That week'}</h2>${sum}</div>
     <div id="wkChart" class="chart wk-chart"></div>
-    ${wk.g && wk.unlogged ? `<p class="muted sm">${wk.unlogged} day${wk.unlogged > 1 ? 's' : ''} without meals logged ${wk.unlogged > 1 ? 'are' : 'is'} counted at your ${kc(wk.g)} target when working out today’s target.</p>` : ''}
+    ${wk.g && wk.unlogged ? `<p class="muted sm">${wk.unlogged} day${wk.unlogged > 1 ? 's' : ''} without meals logged ${wk.unlogged > 1 ? 'are' : 'is'} left out of the week’s balance.</p>` : ''}
     <div class="mchips wc-macs" role="group" aria-label="Macros on the chart">${MAC.map(([k, l]) => p[k + 'Goal'] && wk.g ? `<button class="mchip ${on.includes(k) ? 'on' : ''}" data-act="fMac" data-k="${k}" aria-pressed="${on.includes(k)}" style="--c:${macColor(k)}"><i></i>${l}</button>` : '').join('')}</div>
   </section>`;
 }

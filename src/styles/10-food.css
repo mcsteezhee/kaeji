@@ -106,6 +106,14 @@ a.btn { text-decoration: none; }
 .budget i { font-style: normal; color: var(--mu); font-size: 18px; padding-bottom: 3px; }
 .budget .left b { background: var(--volt); color: var(--ink); padding: 0 6px; border-radius: 6px; justify-self: end; align-self: flex-end; }
 .budget .over b { color: var(--bad); }
+.wk-bonus { margin: 12px 0 0; font-size: 14px; color: var(--mu); }
+.wk-bonus summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.wk-bonus summary::-webkit-details-marker { display: none; }
+.wk-bonus b { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--ink); background: var(--volt); padding: 2px 8px; border-radius: 6px; }
+.wk-q { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--mu); }
+.wk-bonus[open] .wk-q { background: var(--tx); color: var(--card); border-color: var(--tx); }
+.wk-bonus p { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--tx); }
+.wk-bonus.over b { background: none; color: var(--bad); padding: 2px 0; }
 
 /* calorie target sheet */
 .t-hint { margin: -6px 0 0; }
@@ -197,14 +205,12 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .wc-mac { margin-top: 14px; }
 .wc-mh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px; }
 .wc-mh b { font-size: 14px; }
-.adj-note { margin: 10px 0 0; }
 
 .wk .card-h { margin-bottom: 4px; }
 .wc-pt { stroke: var(--card); stroke-width: 2; }
 .wc-hint { margin-left: auto; font-family: var(--mono); font-size: 9.5px; color: var(--mu); text-transform: uppercase; letter-spacing: .03em; }
 .wc-macs { align-items: center; margin-top: 8px; }
 .bad-t { color: var(--bad); }
-.adj-note b { color: var(--tx); }
 
 .wc-hint { display: inline-flex; align-items: center; gap: 5px; text-transform: none; font-size: 11px; }
 
