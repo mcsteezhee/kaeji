@@ -7,11 +7,8 @@
 .fd-d b { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.03em; }
 .fd-d small { font-family: var(--mono); font-size: 9.5px; color: var(--mu); text-transform: uppercase; letter-spacing: .03em; }
 
-.ai-card { position: relative; padding: 14px 16px 16px; border-radius: var(--r); background: var(--volt); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.ai-card { position: relative; padding: 10px; border-radius: var(--r); background: var(--volt); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
 [data-theme="dark"] .ai-card { border-color: var(--volt); box-shadow: none; }
-.ai-card h2 { font-size: 20px; letter-spacing: -.04em; margin: 0 0 2px; }
-.ai-card p { margin: 0 0 12px; font-size: 13.5px; color: rgba(10, 10, 10, .78); }
-.ai-card .btn { background: rgba(10, 10, 10, .1); border-color: transparent; color: var(--ink); }
 
 .ft-row { display: flex; align-items: center; gap: 18px; }
 .ring { flex: none; overflow: visible; }
@@ -133,7 +130,14 @@ a.btn { text-decoration: none; }
 .reality p b { color: var(--tx); }
 
 .ai-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.ai-card .ai-pair .btn { background: var(--ink); color: var(--volt); border-color: transparent; justify-content: center; }  /* two equal ways to log */
+.ai-b { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 12px; border-radius: 14px; text-align: left; min-width: 0; }
+.ab-ic .ic { width: 22px; height: 22px; display: block; }
+.ab-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.ab-t b { font-size: 15px; font-weight: 750; }
+.ab-t small { font-size: 11.5px; font-weight: 600; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* two equal ways to log, told apart by colour: your AI is black, manual is white */
+.ai-b-ai { background: var(--ink); color: var(--volt); }
+.ai-b-man { background: #fff; color: var(--ink); }
 .t-low { margin: 0 0 10px; }
 
 .set-target { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px; border-radius: var(--r); background: var(--card); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
