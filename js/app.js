@@ -3,9 +3,9 @@ import { state, save, setEntry, deleteEntry, replaceAll, eraseAll, addFood, upda
 import * as F from './food.js';
 import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
-import { I } from './icons.js';
+import { I, NAV } from './icons.js';
 
-const APP_VERSION = '1.13.1';
+const APP_VERSION = '1.14.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -125,7 +125,7 @@ function render() {
   const app = $('#app');
   if (!wo() && (!P().sex || !P().height)) { app.innerHTML = onboardingHTML(); return; }
   const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, food: foodHTML, settings: settingsHTML }[ui.tab]();
-  const titles = { home: '', trends: 'Trends', history: 'History', food: 'Food', settings: 'Settings' };
+  const titles = { home: '', trends: 'Trends', history: 'History', food: 'Calorie calculator', settings: 'Settings' };
   app.innerHTML = `
     ${updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
     <div class="band ${ui.tab === 'home' ? 'band-home' : ''}">
@@ -151,11 +151,11 @@ const wordmark = (cls = '') => `<span class="wm ${cls}">kaeji<sup class="tm">kg<
 function navHTML() {
   // History lives under Trends now, so Trends stays lit on both.
   const on = (t) => ui.tab === t || (t === 'trends' && ui.tab === 'history');
-  const b = (t, ic, label) => `<button class="nav-b ${on(t) ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}">${ic}<span>${label}</span></button>`;
+  const b = (t, ic, label) => `<button class="nav-b ${on(t) ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}" aria-current="${on(t) ? 'page' : 'false'}" title="${label}">${ic}</button>`;
   const food = ui.tab === 'food';
-  return `<nav class="nav">${b('home', I.home, 'Today')}${b('trends', I.chart, 'Trends')}
+  return `<nav class="nav">${b('home', NAV.today, 'Today')}${b('trends', NAV.trends, 'Trends')}
     <button class="nav-fab" data-act="${food ? 'foodAI' : 'log'}" aria-label="${food ? 'Log food' : 'Log weight or measurements'}">${I.plus}</button>
-    ${b('food', I.list, 'Food')}${b('settings', I.settings, 'Settings')}</nav>`;
+    ${b('food', NAV.food, 'Calorie calculator')}${b('settings', NAV.settings, 'Settings')}</nav>`;
 }
 
 /* ---------- onboarding ---------- */
