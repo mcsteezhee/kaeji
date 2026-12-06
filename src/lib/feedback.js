@@ -10,7 +10,7 @@ export const FB_CHOICE = [
 
 export const FB_TEXT = [
   { id: 'helped', q: 'How has it helped you?' },
-  { id: 'add', q: 'What’s one feature you’d add?' },
+  { id: 'add', q: 'Any features you wanna add?' },
   { id: 'annoy', q: 'Anything confusing or annoying?', optional: true },
   { id: 'else', q: 'Anything else weighing on you?', aside: '(LOL, get it?)', optional: true },
 ];
