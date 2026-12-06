@@ -22,7 +22,7 @@ export function fadeName(el) {
 }
 export const fadeNames = () => document.querySelectorAll('.fi-t').forEach(fadeName);
 // The sheet that logs food has two tabs: through your AI, or by hand. The last one used is remembered.
-export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'With AI'], ['manual', I.edit, 'Manually']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
+export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'Your AI'], ['manual', I.edit, 'Manually']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
 export const foodSub = (d) => (d === C.todayKey() ? 'For today' : `For ${C.fmtDate(d, { wd: true })}`);
 export const kc = (v) => Math.round(v).toLocaleString('en');
 
@@ -76,11 +76,10 @@ export function foodHTML() {
       <span class="st-ic">${I.target}</span>
       <span class="ln-card-t"><b>Set your daily calorie target</b><small>Work it out here, ask your own AI, or type in your number. Kaeji then counts down as you eat.</small></span>${I.chev}</button>` : ''}
     <section class="ai-card">
-      <span class="eyebrow">Photo → your AI → kaeji</span>
-      <h2>Snap it with your AI</h2>
-      <p>The AI app you already use (ChatGPT, Claude, Gemini) reads the photo. Kaeji logs it. No extra subscription.</p>
-      <button class="btn primary big ai-go" data-act="foodAI">${I.camera} Log with your own AI</button>
-      <button class="ai-man" data-act="foodAdd" data-date="${d}">or add it manually</button>
+      <div class="ai-pair">
+        <button class="ai-b ai-b-ai" data-act="foodAI"><span class="ab-ic">${I.camera}</span><span class="ab-t"><b>Your AI</b><small>${p.ai === 'other' ? 'Any AI app' : `via ${esc(F.AIS.find((a) => a.id === p.ai)?.name || 'your AI')}`}</small></span></button>
+        <button class="ai-b ai-b-man" data-act="foodAdd" data-date="${d}"><span class="ab-ic">${I.edit}</span><span class="ab-t"><b>Manually</b><small>Type it in</small></span></button>
+      </div>
     </section>
     <section class="card">
       <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change target</button>` : ''}</div>
