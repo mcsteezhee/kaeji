@@ -1,10 +1,11 @@
 // Kaeji · body composition tracker. Offline PWA; all data stays in this browser.
-import { state, save, setEntry, deleteEntry, replaceAll, eraseAll } from './store.js';
+import { state, save, setEntry, deleteEntry, replaceAll, eraseAll, addFood, updateFood, deleteFood } from './store.js';
+import * as F from './food.js';
 import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.12.0-preview';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -94,7 +95,7 @@ const measured = () => D.weeks.filter((w) => w.bf != null);
 function commit(msg) { save(); recompute(); render(); if (msg) toast(msg); }
 
 /* ---------- ui state ---------- */
-const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, histOpen: new Set(), importPreview: null };
+const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, histOpen: new Set(), importPreview: null, foodDate: null, draft: null, draftMeal: null };
 let disposeChart = null;
 
 /* ---------- toast ---------- */
@@ -123,8 +124,8 @@ function render() {
   if (disposeChart) { disposeChart(); disposeChart = null; }
   const app = $('#app');
   if (!wo() && (!P().sex || !P().height)) { app.innerHTML = onboardingHTML(); return; }
-  const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, settings: settingsHTML }[ui.tab]();
-  const titles = { home: '', trends: 'Trends', history: 'History', settings: 'Settings' };
+  const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, food: foodHTML, settings: settingsHTML }[ui.tab]();
+  const titles = { home: '', trends: 'Trends', history: 'History', food: 'Food', settings: 'Settings' };
   app.innerHTML = `
     ${updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
     <div class="band ${ui.tab === 'home' ? 'band-home' : ''}">
@@ -147,10 +148,13 @@ const logo = (inv) => `<svg class="logo ${inv ? 'inv' : ''}" viewBox="0 0 96 96"
 const wordmark = (cls = '') => `<span class="wm ${cls}">kaeji<sup class="tm">kg</sup></span>`;
 
 function navHTML() {
-  const b = (t, ic, label) => `<button class="nav-b ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}">${ic}<span>${label}</span></button>`;
+  // History lives under Trends now, so Trends stays lit on both.
+  const on = (t) => ui.tab === t || (t === 'trends' && ui.tab === 'history');
+  const b = (t, ic, label) => `<button class="nav-b ${on(t) ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}">${ic}<span>${label}</span></button>`;
+  const food = ui.tab === 'food';
   return `<nav class="nav">${b('home', I.home, 'Today')}${b('trends', I.chart, 'Trends')}
-    <button class="nav-fab" data-act="log" aria-label="Log weight or measurements">${I.plus}</button>
-    ${b('history', I.list, 'History')}${b('settings', I.settings, 'Settings')}</nav>`;
+    <button class="nav-fab" data-act="${food ? 'foodAI' : 'log'}" aria-label="${food ? 'Log food' : 'Log weight or measurements'}">${I.plus}</button>
+    ${b('food', I.list, 'Food')}${b('settings', I.settings, 'Settings')}</nav>`;
 }
 
 /* ---------- onboarding ---------- */
@@ -196,6 +200,7 @@ function homeHTML() {
       <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + methodCard();
   }
   h += weekStripHTML(today);
+  h += foodTodayHTML();
   h += tilesHTML(cur, prev);
   if (cur) h += progressHTML(cur, first);
   if (cur) h += goalHTML(cur, MW);
@@ -214,7 +219,7 @@ function homeWeightHTML(today) {
       <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>`;
   }
   const lw = weightWeeks();
-  return weekStripHTML(today) + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
+  return weekStripHTML(today) + foodTodayHTML() + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
 }
 
 function weightHeroHTML() {
@@ -443,6 +448,8 @@ function goalHTML(cur, MW) {
 const RANGES = [['1m', '1M', 31], ['3m', '3M', 92], ['6m', '6M', 183], ['1y', '1Y', 366], ['all', 'All', null], ['custom', 'Custom', null]];
 const dataSpan = () => (D.days.length ? [D.days[0].date, D.days.at(-1).date] : [C.todayKey(), C.todayKey()]);
 
+const viewSwitch = () => `<div class="seg sm vsw">${[['trends', 'Charts'], ['history', 'History']].map(([t, l]) => `<button class="chip ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${l}</button>`).join('')}</div>`;
+
 function trendsHTML() {
   const u = state.ui;
   const keys = metricKeys();
@@ -450,7 +457,7 @@ function trendsHTML() {
   if (wo() && !u.metrics.length) u.metrics = ['w'];
   const chip = (act, val, cur, label) => `<button class="chip ${cur === val ? 'on' : ''}" data-act="${act}" data-v="${val}">${label}</button>`;
   const presetOn = (ks) => { const a = ks.filter((k) => keys.includes(k)); return a.length === u.metrics.length && a.every((k) => u.metrics.includes(k)); };
-  return `
+  return viewSwitch() + `
     <div class="controls">
       <div class="seg sm">${chip('view', 'weekly', u.view, 'Weekly')}${chip('view', 'daily', u.view, 'Daily')}</div>
       <div class="seg sm rng">${RANGES.map(([v, l]) => chip('range', v, u.range, l)).join('')}</div>
@@ -589,7 +596,7 @@ function renderTable(series, t0, t1) {
 /* ---------- history ---------- */
 function historyHTML() {
   const weeks = D.weeks.slice().reverse();
-  const top = `<div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Add a day</button><button class="btn" data-act="week">${I.calendar} Add a full week</button></div>`;
+  const top = viewSwitch() + `<div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Add a day</button><button class="btn" data-act="week">${I.calendar} Add a full week</button></div>`;
   if (!weeks.length) return top + `<section class="card empty"><p class="muted">Nothing logged yet. Use <b>Add a full week</b> to back-fill past weeks quickly.</p></section>`;
   return top + weeks.map((w, i) => {
     const open = ui.histOpen.has(w.start) || (i === 0 && !ui.histOpen.has('_closed' + w.start));
@@ -646,6 +653,15 @@ function settingsHTML() {
       <button class="link" data-act="guide">${I.info} The US Navy method: how to measure, and the maths</button>`}
     </section>
     <section class="card set">
+      <h2>${I.flame} Food</h2>
+      <label class="srow"><span>Daily calories</span><span class="inp sm"><input data-set="kcalGoal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="e.g. 2100"><span class="suf">kcal</span></span></label>
+      <label class="srow"><span>Protein</span><span class="inp sm"><input data-set="pGoal" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
+      <label class="srow"><span>Carbs</span><span class="inp sm"><input data-set="cGoal" inputmode="numeric" value="${p.cGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
+      <label class="srow"><span>Fat</span><span class="inp sm"><input data-set="fGoal" inputmode="numeric" value="${p.fGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
+      <label class="srow"><span>Your AI app</span>${sel('ai', F.AIS.map((a) => [a.id, a.name]), p.ai)}</label>
+      <p class="muted sm">All optional. A common protein target is about 1.6 g per kg of body weight${D.days.length ? ` (${Math.round(1.6 * (D.weeks.filter((w) => w.w != null).at(-1)?.w || 0))} g for you)` : ''}.</p>
+    </section>
+    <section class="card set">
       <h2>${I.download} Your data</h2>
       <p class="muted sm">Stored only in this browser on this device. Export a backup now and then.</p>
       <div class="row-btns wrap">
@@ -683,6 +699,159 @@ function feedbackHref(kind) {
     : 'What would you like kaeji to do?\n\n\nWhy would it help you?\n\n')
     + `\n---\nkaeji v${APP_VERSION} · ${device} · ${installed} · ${theme()} mode`;
   return `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/* ============================== food ============================== */
+
+const foodDay = () => ui.foodDate || C.todayKey();
+const dayFood = (d) => state.food?.[d] || [];
+const MAC = [['p', 'Protein', 'lbm'], ['c', 'Carbs', 'waist'], ['f', 'Fat', 'fm']]; // macro colours reuse validated series hues
+const macColor = (k) => M[MAC.find((m) => m[0] === k)[2]].color;
+const kc = (v) => Math.round(v).toLocaleString('en');
+
+function kcalRing(eaten, goal, size = 92) {
+  const r = 38, L = 2 * Math.PI * r, frac = goal ? Math.min(1, eaten / goal) : 0, over = goal && eaten > goal;
+  return `<svg class="ring" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">
+    <circle cx="50" cy="50" r="${r}" class="ring-t"/>
+    ${goal ? `<circle cx="50" cy="50" r="${r}" class="ring-v ${over ? 'over' : ''}" stroke-dasharray="${(frac * L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}
+    <text x="50" y="52" class="ring-n" text-anchor="middle">${kc(eaten)}</text><text x="50" y="67" class="ring-u" text-anchor="middle">kcal</text></svg>`;
+}
+
+function macroBars(t, compact = false) {
+  const p = P();
+  return `<div class="macros ${compact ? 'compact' : ''}">${MAC.map(([k, label]) => {
+    const g = p[k + 'Goal'], v = t[k];
+    return `<div class="mac"><div class="mac-h"><b>${label}</b><span>${Math.round(v)}${g ? ` / ${g}` : ''} g</span></div>
+      <div class="mac-bar"><i style="width:${g ? Math.min(100, (v / g) * 100) : Math.min(100, v / 2)}%;background:${macColor(k)}"></i></div></div>`;
+  }).join('')}</div>`;
+}
+
+function foodTodayHTML() {
+  const d = C.todayKey(), items = dayFood(d), t = F.totals(items), g = P().kcalGoal;
+  if (!items.length) return `<button class="ln-card food-cta" data-act="foodAI">
+    <span class="fc-ic">${I.camera}</span>
+    <span class="ln-card-t"><span class="eyebrow">Food</span><b>Snap a meal with your AI</b><small>Photo → ${esc((F.AIS.find((a) => a.id === P().ai) || F.AIS[0]).name)} → logged here</small></span>${I.chev}</button>`;
+  return `<section class="card food-today" data-act="tab" data-tab="food">
+    <div class="card-h"><h2>Food today</h2><span class="muted sm">${g ? `${kc(Math.max(0, g - t.kcal))} kcal left` : `${items.length} item${items.length > 1 ? 's' : ''}`}</span></div>
+    <div class="ft-row">${kcalRing(t.kcal, g, 76)}${macroBars(t, true)}</div>
+    <button class="btn ft-add" data-act="foodAI">${I.camera} Log food</button></section>`;
+}
+
+function foodHTML() {
+  const d = foodDay(), today = C.todayKey(), items = dayFood(d), t = F.totals(items), p = P();
+  const ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
+  const groups = F.MEALS.map(([m, label]) => {
+    const its = items.filter((x) => x.meal === m);
+    if (!its.length) return '';
+    return `<div class="fg"><div class="fg-h"><b>${label}</b><span>${kc(F.totals(its).kcal)} kcal</span></div>
+      ${its.map((x) => `<button class="fi" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n">${esc(x.name)}${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></button>`).join('')}</div>`;
+  }).join('');
+  return `
+    <div class="fd-date">
+      <button class="icon-btn sm" data-act="foodShift" data-n="-1" aria-label="Previous day">${I.chevL}</button>
+      <button class="fd-d" data-act="foodToday"><b>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</b><small>${C.fmtDate(d, { year: true })}</small></button>
+      <button class="icon-btn sm" data-act="foodShift" data-n="1" aria-label="Next day" ${d >= today ? 'disabled' : ''}>${I.chev}</button>
+    </div>
+    <section class="ai-card">
+      <span class="eyebrow">Photo → ${esc(ai.name)} → kaeji</span>
+      <h2>Snap it with your AI</h2>
+      <p>Your own ${esc(ai.name)} reads the photo. Kaeji logs the result. No extra subscription.</p>
+      <div class="row-btns"><button class="btn primary" data-act="foodAI">${I.camera} Log with ${esc(ai.name)}</button><button class="btn" data-act="foodAdd" data-date="${d}">${I.plus} Manually</button></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2><span class="muted sm">${p.kcalGoal ? `Goal ${kc(p.kcalGoal)} kcal` : '<button class="link" data-act="tab" data-tab="settings">Set a goal</button>'}</span></div>
+      <div class="ft-row">${kcalRing(t.kcal, p.kcalGoal)}${macroBars(t)}</div>
+    </section>
+    <section class="card logged">
+      <div class="card-h"><h2>Logged</h2><span class="muted sm">${items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span></div>
+      ${groups || `<p class="muted sm">Nothing logged ${d === today ? 'yet today' : 'on this day'}. Tap <b>+</b> to snap a meal.</p>`}
+      <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap any item to adjust it.</p>
+    </section>`;
+}
+
+/* ---------- the AI flow: pick → copy & open → paste → check → save ---------- */
+function openFoodAI() {
+  ui.sheet = 'foodAI';
+  const p = P(), ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
+  const back = !!state.ui.aiPendingAt;
+  if (!ui.draftMeal) ui.draftMeal = F.mealFor();
+  openSheet(`${sheetHead('Log food with your AI', `For ${foodDay() === C.todayKey() ? 'today' : C.fmtDate(foodDay(), { wd: true })}`)}
+    <ol class="ai-steps">
+      <li class="${back ? 'done' : ''}">
+        <div class="as-h"><b>Pick your AI</b></div>
+        <div class="seg sm ai-pick">${F.AIS.map((a) => `<button class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPick" data-v="${a.id}">${a.name}</button>`).join('')}</div>
+      </li>
+      <li class="${back ? 'done' : ''}">
+        <div class="as-h"><b>Copy the instructions and open ${ai.name}</b></div>
+        <a class="btn primary big" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy &amp; open ${ai.name}</a>
+        <p class="muted sm">In ${ai.name}, paste, attach your photo and send. Tip: save the instructions in ${ai.id === 'gemini' ? 'a Gem' : 'a Project'} and next time just send the photo.</p>
+        <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><pre>${esc(F.PROMPT)}</pre></details>
+      </li>
+      <li class="${back ? 'now' : ''}">
+        <div class="as-h"><b>Copy ${ai.name}’s whole reply, then paste it here</b></div>
+        <button class="btn ${back ? 'primary' : ''} big" data-act="aiPaste">${I.download} Paste reply</button>
+        <textarea id="aiReply" rows="3" placeholder="…or long-press here and paste"></textarea>
+        <div id="aiOut"></div>
+      </li>
+    </ol>`, 'food-ai');
+  if (ui.draft) drawDraft();
+}
+
+function readReply(text) {
+  const r = F.parseReply(text);
+  const out = $('#aiOut');
+  if (!out) return;
+  if (!r.items.length) { ui.draft = null; out.innerHTML = text.trim() ? `<p class="warn sm">${r.error}</p>` : ''; return; }
+  ui.draft = r.items;
+  drawDraft();
+}
+
+function drawDraft() {
+  const out = $('#aiOut');
+  if (!out || !ui.draft) return;
+  const t = F.totals(ui.draft);
+  const num = (i, k, v, l) => `<label><small>${l}</small><input data-i="${i}" data-k="${k}" inputmode="decimal" value="${v ?? ''}"></label>`;
+  out.innerHTML = `<div class="draft">
+    <div class="d-tot"><span class="eyebrow">Check it, then save</span><b>${kc(t.kcal)} <small>kcal</small></b>
+      <span class="d-mac">${MAC.map(([k, l]) => `<span><i style="background:${macColor(k)}"></i>${l} ${Math.round(t[k])} g</span>`).join('')}</span></div>
+    <div class="fd-rows">
+      ${ui.draft.map((x, i) => `<div class="fd-item">
+        <div class="fd-top"><input data-i="${i}" data-k="name" value="${esc(x.name)}" aria-label="Food"><button class="fd-x" data-act="draftDel" data-i="${i}" aria-label="Remove">${I.x}</button></div>
+        <div class="fd-nums">${num(i, 'g', x.g, 'g')}${num(i, 'kcal', x.kcal, 'kcal')}${num(i, 'p', x.p, 'Prot')}${num(i, 'c', x.c, 'Carb')}${num(i, 'f', x.f, 'Fat')}</div></div>`).join('')}
+    </div>
+    <div class="seg sm meal-pick">${F.MEALS.map(([m, l]) => `<button class="chip ${ui.draftMeal === m ? 'on' : ''}" data-act="draftMeal" data-v="${m}">${l}</button>`).join('')}</div>
+    <button class="btn primary big" data-act="draftSave">Add to ${F.MEALS.find((m) => m[0] === ui.draftMeal)[1].toLowerCase()}</button>
+  </div>`;
+}
+
+function syncDraft() {
+  if (!ui.draft) return;
+  document.querySelectorAll('.fd-rows input').forEach((el) => {
+    const x = ui.draft[+el.dataset.i]; if (!x) return;
+    const k = el.dataset.k;
+    if (k === 'name') x.name = el.value.trim();
+    else { const n = parseNum(el.value); x[k] = n == null || Number.isNaN(n) ? (k === 'kcal' || k === 'g' ? null : 0) : n; }
+  });
+  const t = F.totals(ui.draft), b = $('.d-tot b');
+  if (b) b.innerHTML = `${kc(t.kcal)} <small>kcal</small>`;
+}
+
+/* ---------- add or edit one item by hand ---------- */
+function openFoodItem(date, id, meal) {
+  ui.sheet = 'foodItem';
+  const x = id ? dayFood(date).find((i) => i.id === id) : null;
+  const m = x?.meal || meal || F.mealFor();
+  const f = (name, label, val, suf, mode = 'decimal') => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" inputmode="${mode}" value="${val ?? ''}"><span class="suf">${suf}</span></div></label>`;
+  openSheet(`<form data-form="food" data-date="${date}" ${x ? `data-id="${x.id}"` : ''} autocomplete="off">
+    ${sheetHead(x ? 'Edit food' : 'Add food', C.fmtDate(date, { wd: true, year: true }))}
+    <label class="field"><span class="lab">Food</span><input name="name" value="${esc(x?.name || '')}" placeholder="e.g. Greek yoghurt" ${x ? '' : 'autofocus'}></label>
+    <div class="grid2">${f('g', 'Portion', x?.g, 'g')}${f('kcal', 'Calories', x?.kcal, 'kcal')}</div>
+    <div class="grid3">${f('p', 'Protein', x?.p, 'g')}${f('c', 'Carbs', x?.c, 'g')}${f('f', 'Fat', x?.f, 'g')}</div>
+    <label class="field"><span class="lab">Meal</span><select name="meal">${F.MEALS.map(([v, l]) => `<option value="${v}" ${v === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="row-btns">
+      ${x ? `<button type="button" class="btn danger ghost" data-act="foodDel" data-date="${date}" data-id="${x.id}">${I.trash}</button>` : ''}
+      <button class="btn primary big grow" type="submit">${x ? 'Save' : 'Add'}</button>
+    </div></form>`);
 }
 
 /* ============================== sheets ============================== */
@@ -1047,6 +1216,35 @@ function csvText() {
 const actions = {
   tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
+  foodAI: () => openFoodAI(),
+  foodAdd: (b) => openFoodItem(b.dataset.date || foodDay(), null, b.dataset.meal),
+  foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
+  foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
+  foodToday: () => { ui.foodDate = null; render(); },
+  aiPick: (b) => { P().ai = b.dataset.v; save(); openFoodAI(); },
+  // A real link (so iOS hands it to the AI app) that also copies the instructions on the way out.
+  aiGo: () => {
+    const ai = F.AIS.find((a) => a.id === P().ai) || F.AIS[0];
+    state.ui.aiPendingAt = Date.now(); save();
+    navigator.clipboard?.writeText(F.PROMPT).then(
+      () => toast(`Copied. In ${ai.name}: paste, add your photo, send.`),
+      () => { const d = $('#aiPrompt'); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the instructions below.'); });
+  },
+  aiPaste: async () => {
+    try { const t = await navigator.clipboard.readText(); $('#aiReply').value = t; readReply(t); }
+    catch { toast('Paste into the box with a long-press instead'); $('#aiReply')?.focus(); }
+  },
+  draftDel: (b) => { syncDraft(); ui.draft.splice(+b.dataset.i, 1); drawDraft(); },
+  draftMeal: (b) => { ui.draftMeal = b.dataset.v; syncDraft(); drawDraft(); },
+  draftSave: () => {
+    syncDraft();
+    const items = ui.draft.filter((x) => x.name && x.kcal != null);
+    if (!items.length) { toast('Nothing to save'); return; }
+    addFood(foodDay(), items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'ai' })));
+    state.ui.aiPendingAt = null; ui.draft = null; closeSheet(); ui.tab = 'food';
+    commit(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${Math.round(F.totals(items).kcal)} kcal`);
+  },
+  foodDel: (b) => { deleteFood(b.dataset.date, b.dataset.id); closeSheet(); commit('Removed'); },
   week: (b) => openWeek(b.dataset.date),
   closeSheet: () => closeSheet(),
   refresh: () => checkUpdate(true),
@@ -1096,7 +1294,7 @@ const actions = {
     closeSheet(); commit(`Imported ${pv.rows.length} days`);
   },
   exportCSV: () => download(`kaeji-${C.todayKey()}.csv`, csvText(), 'text/csv'),
-  exportJSON: () => download(`kaeji-backup-${C.todayKey()}.json`, JSON.stringify({ app: 'kaeji', v: 1, exported: new Date().toISOString(), profile: state.profile, entries: state.entries, ui: state.ui }, null, 1), 'application/json'),
+  exportJSON: () => download(`kaeji-backup-${C.todayKey()}.json`, JSON.stringify({ app: 'kaeji', v: 1, exported: new Date().toISOString(), profile: state.profile, entries: state.entries, food: state.food, ui: state.ui }, null, 1), 'application/json'),
   erase: () => { if (confirm('Erase all Kaeji data on this device? This can’t be undone.') && confirm('Really erase everything?')) { eraseAll(); recompute(); ui.tab = 'home'; render(); toast('All data erased'); } },
 };
 
@@ -1104,7 +1302,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b || b.tagName === 'INPUT') return;
   const fn = actions[b.dataset.act];
-  if (fn) { e.preventDefault(); fn(b); }
+  if (fn) { if (b.tagName !== 'A') e.preventDefault(); fn(b); }
 });
 
 document.addEventListener('change', (e) => {
@@ -1134,13 +1332,18 @@ document.addEventListener('change', (e) => {
       return;
     }
     else if (['weekStart', 'measureDay', 'decimals'].includes(k)) v = +v;
+    else if (['kcalGoal', 'pGoal', 'cGoal', 'fGoal'].includes(k)) { const n = parseNum(v); v = n > 0 && n < 20000 ? Math.round(n) : null; }
     else if (k === 'name') v = v.trim().slice(0, 40);
     p[k] = v;
     commit('Saved');
   }
 });
 
-document.addEventListener('input', (e) => { if (e.target.closest('form[data-form="log"]')) updatePreview(); });
+document.addEventListener('input', (e) => {
+  if (e.target.closest('form[data-form="log"]')) updatePreview();
+  if (e.target.id === 'aiReply') readReply(e.target.value);
+  if (e.target.closest('.fd-rows')) syncDraft();
+});
 
 document.addEventListener('submit', (e) => {
   const f = e.target;
@@ -1205,6 +1408,16 @@ document.addEventListener('submit', (e) => {
     if (!(kg >= LIMITS.w[0] && kg <= LIMITS.w[1])) { toast('Enter a realistic goal weight'); return; }
     P().goalW = Math.round(kg * 1000) / 1000; closeSheet(); commit('Goal saved');
   }
+  if (kind === 'food') {
+    const fd = new FormData(f);
+    const n = (k) => { const v = parseNum(fd.get(k)); return v == null || Number.isNaN(v) || v < 0 ? null : Math.round(v * 10) / 10; };
+    const it = { name: String(fd.get('name') || '').trim().slice(0, 60), g: n('g'), kcal: n('kcal'), p: n('p') ?? 0, c: n('c') ?? 0, f: n('f') ?? 0, meal: fd.get('meal') };
+    if (!it.name) { toast('Give it a name'); return; }
+    if (it.kcal == null) { toast('Add the calories'); return; }
+    if (f.dataset.id) updateFood(f.dataset.date, f.dataset.id, it); else addFood(f.dataset.date, [{ ...it, src: 'manual' }]);
+    closeSheet(); commit(f.dataset.id ? 'Updated' : 'Logged');
+    return;
+  }
   if (kind === 'goal') {
     const v = parseNum(new FormData(f).get('g'));
     if (!(v > 2 && v < 60)) { toast('Enter a goal between 3 and 59%'); return; }
@@ -1227,6 +1440,13 @@ document.addEventListener('change', (e) => {
 });
 
 render();
+// Came back from the AI app (or iOS restarted kaeji meanwhile)? Pick up at the paste step.
+const resumeAI = () => {
+  const at = state.ui.aiPendingAt;
+  if (at && Date.now() - at < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openFoodAI(); }
+};
+resumeAI();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(resumeAI, 50); });
 
 // Launch splash: CSS runs the animation; this only lets a tap skip it and removes it afterwards.
 const splash = $('#splash');
