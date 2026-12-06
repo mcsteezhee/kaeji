@@ -5,7 +5,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.13.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -446,7 +446,15 @@ function goalHTML(cur, MW) {
 }
 
 /* ---------- trends ---------- */
-const RANGES = [['1m', '1M', 31], ['3m', '3M', 92], ['6m', '6M', 183], ['1y', '1Y', 366], ['all', 'All', null], ['custom', 'Custom', null]];
+const RANGES = [['1w', '1W', 7], ['2w', '2W', 14], ['3w', '3W', 21], ['1m', '1M', 31], ['3m', '3M', 92], ['6m', '6M', 183], ['ytd', 'YTD', null], ['1y', '1Y', 366], ['all', 'All', null], ['custom', 'Custom', null]];
+const SHORT = ['1w', '2w', '3w']; // too few weeks for a weekly line, so these always draw daily
+const effView = () => (SHORT.includes(state.ui.range) ? 'daily' : state.ui.view);
+// Start of a preset range, counted back from today (YTD = 1 January this year).
+function rangeStart(r, today = C.todayKey()) {
+  if (r === 'ytd') return today.slice(0, 4) + '-01-01';
+  const d = RANGES.find((x) => x[0] === r)?.[2];
+  return d ? C.addDays(today, -(d - 1)) : null;
+}
 const dataSpan = () => (D.days.length ? [D.days[0].date, D.days.at(-1).date] : [C.todayKey(), C.todayKey()]);
 
 const viewSwitch = () => `<div class="seg sm vsw">${[['trends', 'Charts'], ['history', 'History']].map(([t, l]) => `<button class="chip ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${l}</button>`).join('')}</div>`;
@@ -460,16 +468,19 @@ function trendsHTML() {
   const presetOn = (ks) => { const a = ks.filter((k) => keys.includes(k)); return a.length === u.metrics.length && a.every((k) => u.metrics.includes(k)); };
   return viewSwitch() + `
     <div class="controls">
-      <div class="seg sm">${chip('view', 'weekly', u.view, 'Weekly')}${chip('view', 'daily', u.view, 'Daily')}</div>
-      <div class="seg sm rng">${RANGES.map(([v, l]) => chip('range', v, u.range, l)).join('')}</div>
+      <div class="seg sm">${SHORT.includes(u.range) ? `<button class="chip" disabled title="Short ranges show every day">Weekly</button><button class="chip on" disabled>Daily</button>` : chip('view', 'weekly', u.view, 'Weekly') + chip('view', 'daily', u.view, 'Daily')}</div>
     </div>
+    <div class="rbar" role="group" aria-label="Date range">${RANGES.filter(([v]) => v !== 'custom').map(([v, l]) => `<button class="rb ${u.range === v ? 'on' : ''}" data-act="range" data-v="${v}" aria-pressed="${u.range === v}">${l}</button>`).join('')}<button class="rb rb-cal ${u.range === 'custom' ? 'on' : ''}" data-act="range" data-v="custom" aria-label="Custom dates" aria-pressed="${u.range === 'custom'}">${I.calendar}</button></div>
     ${u.range === 'custom' ? (() => {
       const lo = dataSpan()[0], today = C.todayKey(), now = u.to === 'now';
       return `<div class="custom-range">
         <label class="cr-pill"><small>From</small><b>${C.fmtDate(u.from, { year: true })}</b><input type="date" value="${u.from}" min="${lo}" max="${today}" data-act-change="rangeFrom" aria-label="From date"></label>
         <span class="cr-arrow">→</span>
         <label class="cr-pill"><small>To</small><b>${now ? 'Now' : C.fmtDate(u.to, { year: true })}</b><input type="date" value="${now ? today : u.to}" min="${lo}" max="${today}" data-act-change="rangeTo" aria-label="To date"></label>
-        <button class="chip cr-now ${now ? 'on' : ''}" data-act="rangeNow" aria-pressed="${now}">Now</button></div>`;
+      </div>
+      <div class="cr-quick"><span>Jump to</span>
+        <button class="link ${u.from === lo ? 'on' : ''}" data-act="rangeStart">First entry</button>
+        <button class="link ${now ? 'on' : ''}" data-act="rangeNow">Today</button></div>`;
     })() : ''}
     ${wo() ? '' : `<div class="presets">${PRESETS.map(([n, ks], i) => `<button class="preset ${presetOn(ks) ? 'on' : ''}" data-act="preset" data-i="${i}">${n}</button>`).join('')}</div>
     <div class="mchips" role="group" aria-label="Metrics on the chart">${keys.map((k) => `<button class="mchip ${u.metrics.includes(k) ? 'on' : ''}" data-act="metric" data-k="${k}" aria-pressed="${u.metrics.includes(k)}" style="--c:${M[k].color}"><i></i>${M[k].label}</button>`).join('')}</div>`}
@@ -499,32 +510,36 @@ function seriesFor(k, view, t0, t1) {
 function mountTrends() {
   const u = state.ui;
   const el = $('#chart'), note = $('#chartNote');
-  const src = u.view === 'weekly' ? D.weeks : D.days;
+  const view = effView();
+  const src = view === 'weekly' ? D.weeks : D.days;
   const allT = src.map((r) => r.t);
   if (!u.metrics.length) { el.innerHTML = `<div class="chart-empty">Pick at least one metric above.</div>`; note.textContent = ''; renderTable([], 0, 0); return; }
   if (!allT.length) { el.innerHTML = `<div class="chart-empty">No data yet. Log a weigh-in to start your chart.</div>`; return; }
   const tMax = Math.max(...allT);
   // weekly points sit on the week's last day, so start the axis at the first week's first day
-  const tMin = u.view === 'weekly' ? Math.min(...D.weeks.map((w) => C.toT(w.start))) : Math.min(...allT);
-  const days = RANGES.find((r) => r[0] === u.range)[2];
-  let t0 = days ? Math.max(tMin, tMax - days * C.DAY) : tMin, t1 = tMax;
+  const tMin = view === 'weekly' ? Math.min(...D.weeks.map((w) => C.toT(w.start))) : Math.min(...allT);
+  const today = C.todayKey(), rs = rangeStart(u.range, today);
+  // Presets count back from today. Weekly points sit on a week's last day, so a weekly range runs to the end of this week.
+  let t0 = rs ? C.toT(view === 'weekly' ? C.weekStartOf(rs, P().weekStart) : rs) : tMin;
+  let t1 = rs ? Math.max(C.toT(today), view === 'weekly' ? Math.min(tMax, C.toT(C.addDays(C.weekStartOf(today, P().weekStart), 6))) : 0) : tMax;
+  if (u.range === 'all') t1 = Math.max(tMax, view === 'weekly' ? tMax : C.toT(today));
   if (u.range === 'custom' && u.from && u.to) {
     const to = u.to === 'now' ? C.todayKey() : u.to; // "Now" always means today, so it keeps moving forward
     t0 = C.toT(u.from);
     // weekly points sit on the week's last day, so stretch the end to cover the week that contains "To"
-    t1 = u.view === 'weekly' ? C.toT(C.addDays(C.weekStartOf(to, P().weekStart), 6)) : C.toT(to);
-    if (u.view === 'weekly') t0 = C.toT(C.weekStartOf(u.from, P().weekStart));
+    t1 = view === 'weekly' ? C.toT(C.addDays(C.weekStartOf(to, P().weekStart), 6)) : C.toT(to);
+    if (view === 'weekly') t0 = C.toT(C.weekStartOf(u.from, P().weekStart));
   }
   if (t1 - t0 < 6 * C.DAY) { t0 -= 3 * C.DAY; t1 += 3 * C.DAY; }
 
-  const series = u.metrics.map((k) => ({ k, ...seriesFor(k, u.view, t0, t1) }));
+  const series = u.metrics.map((k) => ({ k, ...seriesFor(k, view, t0, t1) }));
   const fmtDec = (k, v) => `${nk(k, v)}${unitOf(k) === '%' ? '%' : ' ' + unitOf(k)}`;
 const sgn = (v, d = 1) => `${v > 0 ? '+' : ''}${n1(v, d)}`;
   const tipFor = (k) => (t, q) => {
     const r = q.row;
-    let s = fmtDec(k, q.raw ? toMass(r.w) : conv(k, u.view === 'weekly' ? r[k] : k === 'w' ? r.w : r[k]));
-    if (k === 'w' && u.view === 'weekly') s += ` · ${r.n} weigh-in${r.n === 1 ? '' : 's'}`;
-    if (k === 'w' && u.view === 'daily') s += ` · 7-day ${nd(toMass(r.trend))}`;
+    let s = fmtDec(k, q.raw ? toMass(r.w) : conv(k, view === 'weekly' ? r[k] : k === 'w' ? r.w : r[k]));
+    if (k === 'w' && view === 'weekly') s += ` · ${r.n} weigh-in${r.n === 1 ? '' : 's'}`;
+    if (k === 'w' && view === 'daily') s += ` · 7-day ${nd(toMass(r.trend))}`;
     if (q.chg != null) s += k === 'bf' ? ` · ${sgn(q.pts, dp())} pts (${sgn(q.chg)}%)` : ` (${sgn(q.chg)}%)`;
     return s;
   };
@@ -538,7 +553,7 @@ const sgn = (v, d = 1) => `${v > 0 ? '+' : ''}${n1(v, d)}`;
       const endLabel = s.k === 'bf' ? (q) => [`Body fat ${sgn(q.chg, 0)}%`, `${sgn(q.pts, dp())} pts`] : null;
       return { key: s.k, label: M[s.k].label, short: M[s.k].short, color: M[s.k].color, dash: M[s.k].dash, pts: b ? s.pts.map(ch) : [], dots: b ? s.dots.map(ch) : [], tip: tipFor(s.k), endLabel };
     });
-    panels = [{ title: 'Relative change', sub: Number.isFinite(base) ? (u.view === 'weekly' ? `since week of ${C.fmtDate(C.toKey(new Date(base - 6 * C.DAY)))}` : `since ${C.fmtDate(C.toKey(new Date(base)))}`) : '', zero: true, height: 300, fmt: (v) => `${v > 0 ? '+' : ''}${n1(v)}%`, series: sr }];
+    panels = [{ title: 'Relative change', sub: Number.isFinite(base) ? (view === 'weekly' ? `since week of ${C.fmtDate(C.toKey(new Date(base - 6 * C.DAY)))}` : `since ${C.fmtDate(C.toKey(new Date(base)))}`) : '', zero: true, height: 300, fmt: (v) => `${v > 0 ? '+' : ''}${n1(v)}%`, series: sr }];
   } else {
     const groups = [['pct', 'Body fat', '%'], ['mass', 'Mass', mU()], ['len', 'Tape', lU()]];
     const used = groups.filter(([g]) => series.some((s) => M[s.k].group === g));
@@ -566,19 +581,38 @@ const sgn = (v, d = 1) => `${v > 0 ? '+' : ''}${n1(v, d)}`;
     const hEach = [0, 290, 220, 180, 160][panels.length] || 140;
     panels.forEach((p) => { p.height = hEach; });
   }
-  const fmtX = (t) => C.fmtDate(C.toKey(new Date(t)));
+  // Ticks on real calendar points: days for short ranges, week starts for a few months, month starts beyond that.
+  const spanD = (t1 - t0) / C.DAY, k0 = C.toKey(new Date(t0)), xt = [];
+  let fmtX;
+  if (spanD <= 24) {
+    const step = Math.ceil((spanD + 1) / 7);
+    for (let d = k0; C.toT(d) <= t1; d = C.addDays(d, step)) xt.push(C.toT(d));
+    fmtX = spanD <= 8 ? (t) => C.DOW[C.dow(C.toKey(new Date(t)))].slice(0, 3) : (t) => C.fmtDate(C.toKey(new Date(t)));
+  } else if (spanD <= 120) {
+    const step = 7 * Math.ceil(spanD / 7 / 5);
+    for (let d = C.weekStartOf(C.addDays(k0, 6), P().weekStart); C.toT(d) <= t1; d = C.addDays(d, step)) xt.push(C.toT(d));
+    fmtX = (t) => C.fmtDate(C.toKey(new Date(t)));
+  } else {
+    const months = Math.round(spanD / 30.4), step = [1, 2, 3, 4, 6, 12, 24].find((m) => months / m <= 5) || 24;
+    let y = +k0.slice(0, 4), m = +k0.slice(5, 7); // first month start after t0
+    if (k0.slice(8) !== '01') m += 1;
+    for (;;) { if (m > 12) { y += Math.floor((m - 1) / 12); m = ((m - 1) % 12) + 1; } const t = Date.UTC(y, m - 1, 1); if (t > t1) break; xt.push(t); m += step; }
+    const yrs = new Set(xt.map((t) => new Date(t).getUTCFullYear())).size > 1;
+    fmtX = (t) => { const d = new Date(t); return d.toLocaleString('en', { month: 'short', timeZone: 'UTC' }) + (yrs && d.getUTCMonth() === 0 ? ` ’${String(d.getUTCFullYear()).slice(2)}` : ''); };
+  }
   const fmtTip = (t) => {
     const k = C.toKey(new Date(t));
-    if (u.view === 'weekly') { const w = D.weeks.find((x) => x.t === t); return w ? `Week ${C.fmtRange(w.start, w.end)}` : C.fmtDate(k, { year: true }); }
+    if (view === 'weekly') { const w = D.weeks.find((x) => x.t === t); return w ? `Week ${C.fmtRange(w.start, w.end)}` : C.fmtDate(k, { year: true }); }
     return C.fmtDate(k, { wd: true, year: true });
   };
-  disposeChart = mountChart(el, { t0, t1, fmtX, fmtTip, panels, mr: u.mode === 'change' && u.metrics.includes('bf') ? 96 : 84 });
+  disposeChart = mountChart(el, { t0, t1, fmtX, fmtTip, panels, xTicks: xt.length >= 2 ? xt : null, mr: u.mode === 'change' && u.metrics.includes('bf') ? 96 : 84 });
   const basis = { week: 'that week’s average weight', trail7: 'the 7-day average weight', day: 'that day’s weight' }[P().weightBasis];
   const chgNote = u.mode === 'change'
     ? ` Lines show relative change, so kg, cm and % can be compared on one chart.${u.metrics.includes('bf') ? ' Body fat is labelled in percentage points (20% → 15% is −5 pts), with its relative change beside it.' : ''}` : '';
-  note.innerHTML = (u.view === 'weekly'
+  note.innerHTML = (view === 'weekly'
     ? `Each point is one ${C.DOW[P().weekStart]}–${C.DOW[(P().weekStart + 6) % 7]} week: average weight${wo() ? '' : ', plus tape measures averaged over the week'}. Drag across the chart to read values.`
-    : `Dots are single weigh-ins; the weight line is a 7-day average. Fat and lean mass use ${basis}. Drag across the chart to read values.`) + chgNote;
+    : `Dots are single weigh-ins; the weight line is a 7-day average. Fat and lean mass use ${basis}. Drag across the chart to read values.`) + chgNote
+    + (SHORT.includes(u.range) && !wo() && P().measureFreq === 'weekly' ? ' You measure the tape weekly, so short ranges show one body-fat reading per week.' : '');
   renderTable(series, t0, t1);
 }
 
@@ -588,9 +622,9 @@ function renderTable(series, t0, t1) {
   if (!state.ui.table) { box.innerHTML = ''; return; }
   const u = state.ui;
   const ks = metricKeys();
-  const rows = (u.view === 'weekly' ? D.weeks : D.days).filter((r) => r.t >= t0 && r.t <= t1).slice().reverse();
-  const head = `<tr><th>${u.view === 'weekly' ? 'Week' : 'Date'}</th>${ks.map((k) => `<th><i style="background:${M[k].color}"></i>${M[k].short}<small>${unitOf(k)}</small></th>`).join('')}</tr>`;
-  const body = rows.map((r) => `<tr><td>${u.view === 'weekly' ? C.fmtRange(r.start, r.end) : C.fmtDate(r.date, { wd: true })}</td>${ks.map((k) => `<td>${r[k] != null ? nk(k, conv(k, r[k])) : '<span class="muted">·</span>'}${k === 'w' && u.view === 'weekly' && r.n ? `<small> ×${r.n}</small>` : ''}</td>`).join('')}</tr>`).join('');
+  const rows = (effView() === 'weekly' ? D.weeks : D.days).filter((r) => r.t >= t0 && r.t <= t1).slice().reverse();
+  const head = `<tr><th>${effView() === 'weekly' ? 'Week' : 'Date'}</th>${ks.map((k) => `<th><i style="background:${M[k].color}"></i>${M[k].short}<small>${unitOf(k)}</small></th>`).join('')}</tr>`;
+  const body = rows.map((r) => `<tr><td>${effView() === 'weekly' ? C.fmtRange(r.start, r.end) : C.fmtDate(r.date, { wd: true })}</td>${ks.map((k) => `<td>${r[k] != null ? nk(k, conv(k, r[k])) : '<span class="muted">·</span>'}${k === 'w' && effView() === 'weekly' && r.n ? `<small> ×${r.n}</small>` : ''}</td>`).join('')}</tr>`).join('');
   box.innerHTML = `<section class="card tbl-card"><div class="tbl-wrap"><table class="tbl"><thead>${head}</thead><tbody>${body || `<tr><td colspan="9" class="muted">No rows in this range</td></tr>`}</tbody></table></div></section>`;
 }
 
@@ -899,16 +933,17 @@ function openFoodAI() {
     <ol class="ai-steps">
       <li class="${back ? 'done' : ''}">
         <div class="as-h"><b>Pick your AI</b></div>
-        <div class="seg sm ai-pick">${F.AIS.map((a) => `<button class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPick" data-v="${a.id}">${a.name}</button>`).join('')}</div>
+        <div class="seg sm ai-pick">${F.AIS.map((a) => `<button class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPick" data-v="${a.id}">${a.chip || a.name}</button>`).join('')}</div>
       </li>
       <li class="${back ? 'done' : ''}">
-        <div class="as-h"><b>Copy the instructions and open ${ai.name}</b></div>
-        <a class="btn primary big" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy &amp; open ${ai.name}</a>
-        <p class="muted sm">In ${ai.name}, paste, attach your photo and send. Tip: save the instructions in ${ai.id === 'gemini' ? 'a Gem' : 'a Project'} and next time just send the photo.</p>
-        <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><pre>${esc(F.PROMPT)}</pre></details>
+        <div class="as-h"><b>${ai.url ? `Copy the instructions and open ${ai.name}` : 'Copy the instructions into your AI'}</b></div>
+        ${ai.url ? `<a class="btn primary big" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy &amp; open ${ai.name}</a>` : `<button class="btn primary big" data-act="aiGo">${I.copy} Copy instructions</button>`}
+        <p class="muted sm">In ${ai.name}, paste, attach your photo and send. Tip: save the instructions ${ai.id === 'gemini' ? 'in a Gem' : ai.url ? 'in a Project' : 'as a custom instruction or project'} and next time just send the photo.</p>
+        <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><div class="ap-box"><button class="ap-copy" data-act="aiGo" aria-label="Copy instructions" title="Copy">${I.copy}</button><pre>${esc(F.PROMPT)}</pre></div></details>
       </li>
       <li class="${back ? 'now' : ''}">
-        <div class="as-h"><b>Copy ${ai.name}’s whole reply, then paste it here</b></div>
+        <div class="as-h"><b>Tap copy on the code block at the end of the reply, then paste it here</b></div>
+        <p class="muted sm as-sub">Or copy the whole reply. Either works.</p>
         <button class="btn ${back ? 'primary' : ''} big" data-act="aiPaste">${I.download} Paste reply</button>
         <textarea id="aiReply" rows="3" placeholder="…or long-press here and paste"></textarea>
         <div id="aiOut"></div>
@@ -934,12 +969,12 @@ function drawDraft() {
   out.innerHTML = `<div class="draft">
     <div class="d-tot"><span class="eyebrow">Check it, then save</span><b>${kc(t.kcal)} <small>kcal</small></b>
       <span class="d-mac">${MAC.map(([k, l]) => `<span><i style="background:${macColor(k)}"></i>${l} ${Math.round(t[k])} g</span>`).join('')}</span></div>
+    <div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="draftMeal" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>
     <div class="fd-rows">
       ${ui.draft.map((x, i) => `<div class="fd-item">
         <div class="fd-top"><input data-i="${i}" data-k="name" value="${esc(x.name)}" aria-label="Food"><button class="fd-x" data-act="draftDel" data-i="${i}" aria-label="Remove">${I.x}</button></div>
         <div class="fd-nums">${num(i, 'g', x.g, 'g')}${num(i, 'kcal', x.kcal, 'kcal')}${num(i, 'p', x.p, 'Prot')}${num(i, 'c', x.c, 'Carb')}${num(i, 'f', x.f, 'Fat')}</div></div>`).join('')}
     </div>
-    <div class="seg sm meal-pick">${F.MEALS.map(([m, l]) => `<button class="chip ${ui.draftMeal === m ? 'on' : ''}" data-act="draftMeal" data-v="${m}">${l}</button>`).join('')}</div>
     <button class="btn primary big" data-act="draftSave">Add to ${F.MEALS.find((m) => m[0] === ui.draftMeal)[1].toLowerCase()}</button>
   </div>`;
 }
@@ -990,10 +1025,10 @@ function openTarget(mode) {
     <label class="field"><span class="lab">Steps a day outside workouts</span><select name="steps">${['under 5,000', '5,000–7,500', '7,500–10,000', 'over 10,000'].map((v) => `<option ${v === (p.tSteps || '5,000–7,500') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <label class="field"><span class="lab">Your weekly exercise</span><textarea name="ex" rows="3" placeholder="e.g. 3 runs, about 25 km in total (mostly easy, one speed session). 2 gym sessions of full-body strength, ~60 min each.">${esc(p.tEx || '')}</textarea></label>
     ${rateSel}
-    <div class="seg sm ai-pick">${F.AIS.map((a) => `<button type="button" class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPickT" data-v="${a.id}">${a.name}</button>`).join('')}</div>
-    <a class="btn primary big" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy prompt &amp; open ${ai.name}</a>
-    <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><pre id="tPromptText"></pre></details>
-    <div class="field"><span class="lab">Then paste ${ai.name}’s reply</span>
+    <div class="seg sm ai-pick">${F.AIS.map((a) => `<button type="button" class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPickT" data-v="${a.id}">${a.chip || a.name}</button>`).join('')}</div>
+    ${ai.url ? `<a class="btn primary big" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy prompt &amp; open ${ai.name}</a>` : `<button type="button" class="btn primary big" data-act="targetAsk">${I.copy} Copy prompt</button>`}
+    <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><div class="ap-box"><button type="button" class="ap-copy" data-act="targetAsk" aria-label="Copy prompt" title="Copy">${I.copy}</button><pre id="tPromptText"></pre></div></details>
+    <div class="field"><span class="lab">Then copy the code block at the end of the reply and paste it here</span>
       <button type="button" class="btn" data-act="targetPaste">${I.download} Paste reply</button>
       <textarea id="tReply" rows="2" placeholder="…or long-press here and paste"></textarea></div>
     <div id="tAIOut"></div>`;
@@ -1053,8 +1088,10 @@ Please give me:
 3. Total average daily burn (TDEE).
 4. One fixed daily calorie target and a daily protein minimum in grams.
 
-End your reply with exactly one line, all on a single line:
-KAEJI {"kcal":1900,"protein":150}`;
+Finish with a code block (so I can tap its copy button) containing exactly this one line, with your numbers:
+\`\`\`
+KAEJI {"kcal":1900,"protein":150}
+\`\`\``;
 }
 
 function drawTargetPrompt() {
@@ -1122,7 +1159,7 @@ function openFoodItem(date, id, meal) {
     <label class="field"><span class="lab">Food</span><input name="name" value="${esc(x?.name || '')}" placeholder="e.g. Greek yoghurt" ${x ? '' : 'autofocus'}></label>
     <div class="grid2">${f('g', 'Portion', x?.g, 'g')}${f('kcal', 'Calories', x?.kcal, 'kcal')}</div>
     <div class="grid3">${f('p', 'Protein', x?.p, 'g')}${f('c', 'Carbs', x?.c, 'g')}${f('f', 'Fat', x?.f, 'g')}</div>
-    <label class="field"><span class="lab">Meal</span><select name="meal">${F.MEALS.map(([v, l]) => `<option value="${v}" ${v === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([v, l]) => `<label class="mp"><input type="radio" name="meal" value="${v}" ${v === m ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
     <div class="row-btns">
       ${x ? `<button type="button" class="btn danger ghost" data-act="foodDel" data-date="${date}" data-id="${x.id}">${I.trash}</button>` : ''}
       <button class="btn primary big grow" type="submit">${x ? 'Save' : 'Add'}</button>
@@ -1575,13 +1612,14 @@ const actions = {
   delEntry: () => { if (confirm(`Delete everything logged on ${C.fmtDate(ui.logDate, { year: true })}?`)) { deleteEntry(ui.logDate); closeSheet(); commit('Entry deleted'); } },
   view: (b) => { state.ui.view = b.dataset.v; save(); render(); },
   rangeNow: () => { state.ui.to = 'now'; save(); render(); },
+  rangeStart: () => { state.ui.from = dataSpan()[0]; save(); render(); },
   range: (b) => {
     const u = state.ui, v = b.dataset.v;
     if (v === 'custom' && !(u.from && u.to)) {
       // start from whatever was on screen, so switching to Custom doesn't jump
       const [lo, hi] = dataSpan();
-      const days = RANGES.find((r) => r[0] === u.range)?.[2];
-      u.from = days ? [C.addDays(hi, -days), lo].sort()[1] : lo;
+      const rs = rangeStart(u.range);
+      u.from = rs ? [rs, lo].sort()[1] : lo;
       u.to = 'now';
     }
     u.range = v; save(); render();
