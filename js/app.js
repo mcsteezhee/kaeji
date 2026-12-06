@@ -5,7 +5,7 @@ import * as C from './calc.js';
 import { mountChart, sparkline } from './chart.js';
 import { I } from './icons.js';
 
-const APP_VERSION = '1.12.4-preview';
+const APP_VERSION = '1.13.0-preview';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = () => state.profile;
@@ -732,7 +732,7 @@ function macroBars(t, compact = false) {
 }
 
 function foodTodayHTML() {
-  const d = C.todayKey(), items = dayFood(d), t = F.totals(items), g = P().kcalGoal;
+  const d = C.todayKey(), items = dayFood(d), t = F.totals(items), g = dayGoal(d);
   if (!items.length) return `<button class="ln-card food-cta" data-act="foodAI">
     <span class="fc-ic">${I.camera}</span>
     <span class="ln-card-t"><span class="eyebrow">Food${g ? ` · ${kc(g)} kcal today` : ''}</span><b>Log with your own AI</b><small>Snap a photo, your AI reads it, kaeji counts it</small></span>${I.chev}</button>`;
@@ -768,30 +768,115 @@ function foodHTML() {
     </section>
     <section class="card">
       <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change target</button>` : ''}</div>
-      <div class="ft-row">${kcalRing(t.kcal, p.kcalGoal)}${macroBars(t)}</div>
-      ${budgetLine(t.kcal, p.kcalGoal)}
+      <div class="ft-row">${kcalRing(t.kcal, dayGoal(d))}${macroBars(t)}</div>
+      ${budgetLine(t.kcal, dayGoal(d))}
+      ${p.kcalGoal && dayGoal(d) !== p.kcalGoal ? `<p class="muted sm adj-note">Adjusted from ${kc(p.kcalGoal)} to balance your week. See <b>This week</b> below.</p>` : ''}
     </section>
+    ${weekCardHTML()}
     <section class="card logged">
       <div class="card-h"><h2>Logged</h2><span class="muted sm">${items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span></div>
       ${groups || `<p class="muted sm">Nothing logged ${d === today ? 'yet today' : 'on this day'}. Tap <b>+</b> to snap a meal.</p>`}
       <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap any item to adjust it.</p>
     </section>
-    ${foodInfoHTML()}`;
+    ${foodInfoCard()}`;
 }
 
-function foodInfoHTML() {
-  return `<section class="card f-info">
-    <span class="eyebrow">How the numbers work</span>
-    <h2>Where your calorie target comes from</h2>
-    <div class="fi-steps">
-      <div><b>1 · Resting burn (BMR)</b><p>What your body burns at complete rest. Kaeji uses the <b>Mifflin-St Jeor</b> formula (weight, height, age, sex), generally the most accurate of the standard ones. If you track body fat, it can use <b>Katch-McArdle</b> instead, which works from your lean mass: 370 + 21.6 × lean kg.</p></div>
-      <div><b>2 · Daily burn (maintenance)</b><p>BMR × an activity factor, from 1.2 (desk job) to 1.9 (physical job plus hard training). This is the biggest guess in the whole sum, which is why it pays to be honest: count your whole day, not just workouts.</p></div>
-      <div><b>3 · Your target</b><p>Maintenance minus a deficit. About 7,700 kcal of deficit ≈ 1 kg of body weight, so losing 0.5 kg a week ≈ 550 kcal a day below maintenance.</p></div>
-      <div><b>4 · The countdown</b><p>Target − what you’ve logged today = what’s left. It resets at midnight.</p></div>
-      <div><b>5 · The reality check</b><p>Formulas are a starting point. After about 3 weeks of logging food and weighing in, kaeji compares what you ate with what your weight trend actually did, and shows your real maintenance. If it differs, trust the real number.</p></div>
+const foodInfoCard = () => `<button class="ln-card" data-act="foodInfo">
+  <span class="fc-ic">${I.target}</span>
+  <span class="ln-card-t"><span class="eyebrow">How the numbers work</span><b>Where your calorie target comes from</b><small>Resting burn, activity, deficit and the weekly budget</small></span>${I.chev}</button>`;
+
+function openFoodInfo() {
+  const p = P();
+  const sec = (n, eye, h, body) => `<section class="ln-sec"><span class="eyebrow">${n} · ${eye}</span><h3>${h}</h3>${body}</section>`;
+  openSheet(`<div class="learn">
+    <div class="ln-hero">
+      <button class="icon-btn ln-x" data-act="closeSheet" aria-label="Close">${I.x}</button>
+      <span class="eyebrow">How the numbers work</span>
+      <h2>Where your calorie target comes from</h2>
+      <p>Three steps from your body to a daily number, then a weekly budget to keep you on track.</p>
+      <code class="fi-eq">target = BMR × activity − deficit</code>
     </div>
-    <p class="muted sm">Real weight loss is often a little slower than the 7,700 kcal rule predicts, because the body adapts as you lose. Logged calories are estimates too, especially from photos. Look at the weekly trend, not single days.</p>
-    <button class="link" data-act="target">${I.target} ${P().kcalGoal ? 'Change your target' : 'Set your target'}</button>
+    ${sec('01', 'Resting burn', 'What you burn doing nothing', `<p>Your BMR is what your body uses at complete rest. Kaeji uses <b>Mifflin-St Jeor</b> (weight, height, age, sex), generally the most accurate of the standard formulas.</p>
+      <code>men: 10·kg + 6.25·cm − 5·age + 5\nwomen: 10·kg + 6.25·cm − 5·age − 161</code>
+      <p>If you track body fat, you can switch to <b>Katch-McArdle</b>, which uses your measured lean mass: <b>370 + 21.6 × lean kg</b>. It’s often better for lean or muscular people.</p>`)}
+    ${sec('02', 'Activity', 'The biggest guess in the sum', `<p>Maintenance = BMR × an activity factor, from <b>1.2</b> (desk job) to <b>1.9</b> (physical job plus hard training).</p>
+      <p>It counts your <b>whole day</b>, not just workouts. Most people overestimate it, so if you sit most of the day, start at Sedentary even if you train. Or use <b>Ask my AI</b>, which adds your actual workouts on top of a sedentary baseline.</p>`)}
+    ${sec('03', 'Deficit', 'Turning a weekly goal into a daily number', `<p>About <b>7,700 kcal</b> of deficit ≈ 1 kg of body weight. Losing 0.5 kg a week ≈ 0.5 × 7,700 ÷ 7 ≈ <b>550 kcal a day</b> below maintenance.</p>
+      <p class="muted sm">Real loss is often a little slower than this rule predicts, because the body adapts as you lose.</p>`)}
+    ${sec('04', 'Weekly budget', 'It’s not a daily game', `<p>Your week’s budget is your daily target × 7. Every day you log is saved. Eat over one day and kaeji lowers what’s left for the rest of the week; eat under and you get it back.</p>
+      <p>Days you didn’t log are counted at your target, so a gap doesn’t hand you free calories.</p>`)}
+    ${sec('05', 'Reality check', 'Trust the scale over the formula', `<p>After about 3 weeks of logging food and weighing in, kaeji compares what you ate with what your weight trend actually did, and shows your real maintenance in the target panel. If it differs from the formula, trust the real number.</p>
+      <p class="muted sm">Logged calories are estimates too, especially from photos. Look at weekly trends, not single days.</p>`)}
+    <div class="ln-cta"><button class="btn primary big" data-act="target">${I.target} ${p.kcalGoal ? 'Change my target' : 'Set my target'}</button></div>
+  </div>`, 'full');
+}
+
+/* ---------- the week: budget carried across days, plus a quiet chart ---------- */
+function weekFood(d) {
+  const p = P(), g = p.kcalGoal, today = C.todayKey();
+  const ws = C.weekStartOf(d, p.weekStart);
+  const days = [...Array(7)].map((_, i) => {
+    const day = C.addDays(ws, i), its = dayFood(day);
+    return { day, t: F.totals(its), logged: its.length > 0, past: day < today, today: day === today, fut: day > today };
+  });
+  if (!g) return { ws, days };
+  const pastUsed = days.filter((x) => x.past).reduce((a, x) => a + (x.logged ? x.t.kcal : g), 0);
+  const left = days.filter((x) => x.today || x.fut).length;
+  const todayUsed = days.find((x) => x.today)?.t.kcal || 0;
+  const budget = g * 7;
+  const carry = days.filter((x) => x.past && x.logged).reduce((a, x) => a + (g - x.t.kcal), 0); // + under, − over
+  return { ws, days, g, budget, used: pastUsed + todayUsed, left, carry, adj: left ? (budget - pastUsed) / left : null, unlogged: days.filter((x) => x.past && !x.logged).length };
+}
+
+// Rounded-top bar anchored to the baseline.
+const barPath = (x, y0, w, h) => { const r = Math.min(4, w / 2, h); return h <= 0 ? '' : `M${x} ${y0}V${y0 - h + r}Q${x} ${y0 - h} ${x + r} ${y0 - h}H${x + w - r}Q${x + w} ${y0 - h} ${x + w} ${y0 - h + r}V${y0}Z`; };
+
+function weekChart(wk, key, goal, color, h) {
+  const W = 320, pad = 4, top = 16, base = h - 18, bw = 26, step = (W - pad * 2) / 7, sel = foodDay();
+  const val = (x) => (key === 'kcal' ? x.t.kcal : x.t[key]);
+  const max = Math.max(goal ? goal * 1.25 : 0, ...wk.days.map(val), 1);
+  const y = (v) => ((base - top) * v) / max;
+  const unit = key === 'kcal' ? '' : ' g';
+  const bars = wk.days.map((x, i) => {
+    const cx = pad + step * i + step / 2, v = val(x), over = goal && v > goal;
+    const fill = key === 'kcal' ? (over ? 'var(--bad)' : 'var(--tx)') : color;
+    const lbl = x.day === sel && x.logged ? `<text x="${cx}" y="${base - y(v) - 5}" class="wc-v" text-anchor="middle">${kc(v)}${unit}</text>` : '';
+    const mark = x.logged ? `<path d="${barPath(cx - bw / 2, base, bw, y(v))}" fill="${fill}" opacity="${x.day === sel ? 1 : 0.8}"/>`
+      : x.past ? `<rect x="${cx - bw / 2 + 1}" y="${base - 10}" width="${bw - 2}" height="9" rx="3" class="wc-miss"/>` : '';
+    return `<g class="wc-b" data-act="foodGo" data-date="${x.day}"><title>${C.fmtDate(x.day, { wd: true })}: ${x.logged ? `${kc(v)}${unit || ' kcal'}` : x.fut ? 'to come' : 'not logged'}</title>
+      <rect x="${cx - step / 2}" y="0" width="${step}" height="${h}" fill="transparent"/>${mark}${lbl}
+      ${key === 'kcal' ? `<text x="${cx}" y="${h - 3}" class="wc-d ${x.day === sel ? 'on' : ''}" text-anchor="middle">${C.DOW[C.dow(x.day)][0]}</text>` : ''}</g>`;
+  }).join('');
+  const gl = goal ? `<line x1="0" x2="${W}" y1="${base - y(goal)}" y2="${base - y(goal)}" class="wc-goal"/><text x="${W}" y="${base - y(goal) - 4}" class="wc-gl" text-anchor="end">${kc(goal)}${unit}</text>` : '';
+  return `<svg class="wc" viewBox="0 0 ${W} ${h}" role="img" aria-label="${key === 'kcal' ? 'Calories' : MAC.find((m) => m[0] === key)[1]} each day this week">
+    <line x1="0" x2="${W}" y1="${base}" y2="${base}" class="wc-base"/>${gl}${bars}</svg>`;
+}
+
+// Today's target with the week's balance carried in (or the plain daily target on other days).
+function dayGoal(d) {
+  const g = P().kcalGoal; if (!g) return null;
+  if (d !== C.todayKey()) return g;
+  const wk = weekFood(d);
+  return wk.adj != null ? Math.max(0, Math.round(wk.adj)) : g;
+}
+
+function weekCardHTML() {
+  const d = foodDay(), wk = weekFood(d), p = P(), on = state.ui.fMac || [];
+  const isThis = wk.days.some((x) => x.today);
+  const status = !wk.g ? '' : isThis
+    ? `<div class="wk-bal">
+        <span><small>Week so far</small><b class="${wk.carry < 0 ? 'over' : ''}">${wk.carry === 0 ? 'On target' : `${kc(Math.abs(wk.carry))} ${wk.carry < 0 ? 'over' : 'under'}`}</b></span>
+        <span><small>${wk.left > 1 ? `Aim for, next ${wk.left} days` : 'Today’s target'}</small><b class="hl">${kc(Math.max(0, wk.adj))}<em>/day</em></b></span>
+      </div>
+      <p class="muted sm wk-note">${wk.carry < 0 ? `You went over earlier this week, so each remaining day is ${kc(wk.g - wk.adj)} kcal lower than ${kc(wk.g)} to finish the week on budget.` : wk.carry > 0 ? `You’re under so far, so you have ${kc(wk.adj - wk.g)} kcal a day extra for the rest of the week.` : `Right on track. Stick to ${kc(wk.g)} a day.`}${wk.unlogged ? ` ${wk.unlogged} unlogged day${wk.unlogged > 1 ? 's are' : ' is'} counted at target.` : ''}</p>`
+    : `<div class="wk-bal"><span><small>Week total</small><b>${kc(wk.used)}</b></span><span><small>Budget</small><b>${kc(wk.budget)}</b></span><span><small>${wk.used > wk.budget ? 'Over' : 'Under'}</small><b class="${wk.used > wk.budget ? 'over' : ''}">${kc(Math.abs(wk.budget - wk.used))}</b></span></div>`;
+  return `<section class="card wk">
+    <div class="card-h"><h2>${isThis ? 'This week' : 'That week'}</h2><span class="muted sm">${C.fmtRange(wk.ws, C.addDays(wk.ws, 6))}</span></div>
+    ${status}
+    ${weekChart(wk, 'kcal', wk.g, null, 132)}
+    <div class="wc-leg"><span><i class="sw-bar"></i>Calories</span>${wk.g ? `<span><i class="sw-goal"></i>Daily target</span><span><i class="sw-over"></i>Over</span>` : ''}</div>
+    <div class="wc-macs">${MAC.map(([k, l]) => `<button class="chip sm ${on.includes(k) ? 'on' : ''}" data-act="fMac" data-k="${k}" aria-pressed="${on.includes(k)}"><i style="background:${macColor(k)}"></i>${l}</button>`).join('')}</div>
+    ${MAC.filter(([k]) => on.includes(k)).map(([k, l]) => `<div class="wc-mac"><div class="wc-mh"><b>${l}</b><span class="muted sm">${Math.round(wk.days.filter((x) => x.logged).reduce((a, x) => a + x.t[k], 0) / Math.max(1, wk.days.filter((x) => x.logged).length))} g/day avg${p[k + 'Goal'] ? ` · target ${p[k + 'Goal']} g` : ''}</span></div>${weekChart(wk, k, p[k + 'Goal'], macColor(k), 78)}</div>`).join('')}
   </section>`;
 }
 
@@ -1236,23 +1321,23 @@ function importPreview(text) {
 // Body figure for the method page: neck, waist and (dashed) hip bands cut out of a solid silhouette.
 function navyFigure(withLabels = true) {
   const fem = P().sex === 'female';
-  // Athletic figure, double-biceps flex: V-taper torso, arms up.
+  // Athletic figure, double-biceps flex, about 8 heads tall: V-taper torso, arms up.
   const arm = (m) => { const X = (x) => (m ? 140 - x : x); return `
-    <path d="M${X(34)} 72 L${X(2)} 80 L${X(6)} 40" class="nf-l"/>
-    <ellipse cx="${X(16)}" cy="70" rx="13" ry="10" transform="rotate(${m ? 18 : -18} ${X(16)} 70)" class="nf-b"/>
-    <circle cx="${X(7)}" cy="36" r="8.5" class="nf-b"/>`; };
+    <path d="M${X(32)} 70 L${X(3)} 78 L${X(7)} 40" class="nf-l"/>
+    <ellipse cx="${X(16)}" cy="68" rx="12.5" ry="9.5" transform="rotate(${m ? 18 : -18} ${X(16)} 68)" class="nf-b"/>
+    <circle cx="${X(8)}" cy="36" r="8" class="nf-b"/>`; };
   return `<svg class="nf" viewBox="-12 0 ${withLabels ? 252 : 164} 300" aria-hidden="true">
-    <circle cx="70" cy="30" r="17" class="nf-b"/>
-    <path d="M62 42h16l3 20H59z" class="nf-b"/>
-    <path d="M30 66c10-8 25-10 40-10s30 2 40 10c6 5 6 14 3 22l-8 24c-4 12-7 30-9 46l-2 18H46l-2-18c-2-16-5-34-9-46l-8-24c-3-8-3-17 3-22z" class="nf-b"/>
-    <circle cx="33" cy="72" r="11" class="nf-b"/><circle cx="107" cy="72" r="11" class="nf-b"/>
+    <circle cx="70" cy="27" r="16" class="nf-b"/>
+    <path d="M62 40h16l3 16H59z" class="nf-b"/>
+    <path d="M30 63C40 56 55 54 70 54S100 56 110 63C116 68 116 76 113 83L106 102C103 112 100 122 99 132L98 140H42L41 132C40 122 37 112 34 102L27 83C24 76 24 68 30 63Z" class="nf-b"/>
+    <circle cx="32" cy="70" r="11" class="nf-b"/><circle cx="108" cy="70" r="11" class="nf-b"/>
     ${arm(false)}${arm(true)}
-    <path d="M45 176h50l5 28-5 20H45l-5-20z" class="nf-b"/>
-    <path d="M45 222h24l-2 36-4 38H51l-4-38zM71 222h24l-2 36-4 38H77l-4-38z" class="nf-b"/>
-    <line x1="58" x2="82" y1="54" y2="54" class="nf-cut"/>
-    <line x1="40" x2="100" y1="164" y2="164" class="nf-cut"/>
-    <line x1="38" x2="102" y1="204" y2="204" class="nf-cut nf-dash ${fem ? 'on' : ''}"/>
-    ${withLabels ? `<text x="166" y="60" class="nf-t">Neck</text><text x="166" y="170" class="nf-t">Waist</text><text x="166" y="210" class="nf-t ${fem ? '' : 'nf-dim'}">Hip</text><text x="166" y="226" class="nf-s ${fem ? '' : 'nf-dim'}">women</text>` : ''}
+    <path d="M42 138H98L103 160L99 184H41L37 160Z" class="nf-b"/>
+    <path d="M41 182H68L66 226L63 292H51L46 226ZM72 182H99L94 226L89 292H77L74 226Z" class="nf-b"/>
+    <line x1="57" x2="83" y1="49" y2="49" class="nf-cut"/>
+    <line x1="38" x2="102" y1="128" y2="128" class="nf-cut"/>
+    <line x1="34" x2="106" y1="160" y2="160" class="nf-cut nf-dash ${fem ? 'on' : ''}"/>
+    ${withLabels ? `<text x="166" y="55" class="nf-t">Neck</text><text x="166" y="134" class="nf-t">Waist</text><text x="166" y="166" class="nf-t ${fem ? '' : 'nf-dim'}">Hip</text><text x="166" y="182" class="nf-s ${fem ? '' : 'nf-dim'}">women</text>` : ''}
   </svg>`;
 }
 
@@ -1406,6 +1491,9 @@ const actions = {
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
   foodAI: () => openFoodAI(),
   target: () => openTarget(),
+  foodInfo: () => openFoodInfo(),
+  foodGo: (b) => { ui.foodDate = b.dataset.date > C.todayKey() ? C.todayKey() : b.dataset.date; render(); },
+  fMac: (b) => { const on = new Set(state.ui.fMac || []), k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k); state.ui.fMac = [...on]; save(); render(); },
   targetMode: (b) => { keepTargetForm(); openTarget(b.dataset.v); },
   aiPickT: (b) => { P().ai = b.dataset.v; save(); keepTargetForm(); openTarget('ai'); },
   targetAsk: () => {
