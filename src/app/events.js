@@ -1,5 +1,6 @@
 // Every tap, change and form submit, routed through one actions table.
-import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, deleteFood } from '../lib/store.js';
+import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, deleteFood, setFoodEdit } from '../lib/store.js';
+import { cleanEdit } from '../lib/foods.js';
 import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
 import { M, ORDER, PRESETS, applyTheme, metricKeys, theme, wo } from './metrics.js';
@@ -10,6 +11,7 @@ import { LIMITS, fromLen, fromMass, lU, parseNum } from './units.js';
 import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
 import { openFoodItem } from '../features/food/item.js';
+import { drawFoodPick, drawFoodResults, foodById, openFoodEdit, openFoodList, openFoodPick, pickedItem, syncFoodPick } from '../features/food/list.js';
 import { openCalendar } from '../features/food/calendar.js';
 import { initMealSwipe } from '../features/food/swipe.js';
 import { commitSavedEdit, deleteSaved, drawSavedEdit, openSaved, openSavedEdit, savedMeals, syncSavedEdit } from '../features/food/saved.js';
@@ -37,13 +39,20 @@ initMealSwipe(repeatMeal);
 // Opens the food-logging sheet on the tab used last (AI by default).
 // Opening from the top card or the + button leaves the meal to a guess by time of day (and a picker); a meal's own + locks it.
 const freeMeal = () => { ui.mealLocked = false; ui.draftMeal = F.mealFor(); };
-const openFoodLog = () => (state.ui.foodMode === 'manual' ? openFoodItem(foodDay(), null, ui.draftMeal) : state.ui.foodMode === 'saved' ? openSaved() : openFoodAI());
+const openFoodLog = () => {
+  const m = state.ui.foodMode;
+  if (m === 'manual') openFoodItem(foodDay(), null, ui.draftMeal);
+  else if (m === 'saved') openSaved();
+  else if (m === 'list') openFoodList();
+  else openFoodAI();
+};
 
 export const actions = {
   tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
   foodAI: () => { freeMeal(); openFoodAI(); },
   foodLog: () => { freeMeal(); openFoodLog(); },
+  foodFind: () => { freeMeal(); state.ui.foodMode = 'list'; save(); openFoodList(); },
   mealAdd: (b) => { ui.draftMeal = b.dataset.meal; ui.mealLocked = true; if (b.dataset.date) ui.foodDate = b.dataset.date === C.todayKey() ? null : b.dataset.date; openFoodLog(); }, // the + button: whichever tab was used last
   foodMode: (b) => { state.ui.foodMode = b.dataset.v; save(); openFoodLog(); },
   target: () => openTarget(),
@@ -86,7 +95,6 @@ export const actions = {
     if (!p.height) p.height = r.cm;
     closeSheet(); commit(`Daily target set to ${kc(r.kcal)} kcal`);
   },
-  foodAdd: (b) => { freeMeal(); openFoodItem(b.dataset.date || foodDay(), null, ui.draftMeal); },
   foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
   foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
   foodToday: () => { ui.foodDate = null; ui.calMonth = null; closeSheet(); render(); },
@@ -116,6 +124,21 @@ export const actions = {
   },
   foodDel: (b) => { deleteFood(b.dataset.date, b.dataset.id); closeSheet(); commit('Removed'); },
   savedMeal: (b) => { ui.draftMeal = b.dataset.v; openSaved(); },
+  flMeal: (b) => { ui.draftMeal = b.dataset.v; openFoodList(); },
+  flPick: (b) => { ui.flPick = null; openFoodPick(b.dataset.id); },
+  flPickMeal: (b) => { syncFoodPick(); ui.draftMeal = b.dataset.v; drawFoodPick(); },
+  flStep: (b) => { const s = ui.flPick; s.grams = null; s.n = Math.max(0.5, Math.min(20, s.n + +b.dataset.d)); drawFoodPick(); },
+  flBack: () => { ui.flPick = null; openFoodList(); },
+  flAdd: () => {
+    syncFoodPick();
+    const it = pickedItem(); if (!it) { toast('Choose how much'); return; }
+    addFood(foodDay(), [{ ...it, meal: ui.draftMeal, src: 'list' }]);
+    ui.flPick = null; ui.flQ = ''; closeSheet(); ui.tab = 'food';
+    commit(`Logged ${it.name} · ${kc(it.kcal)} kcal`);
+  },
+  flEdit: () => { syncFoodPick(); openFoodEdit(); },
+  flEditBack: () => drawFoodPick(),
+  flReset: () => { setFoodEdit(ui.flPick.id, null); save(); toast('Back to the list’s numbers'); drawFoodPick(); },
   savedUse: (b) => {
     const s = savedMeals().find((m) => m.id === b.dataset.id); if (!s) return;
     addFood(foodDay(), s.items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'saved' })));
@@ -260,6 +283,8 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'tReply') readTargetReply(e.target.value);
   else if (e.target.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); }
   if (e.target.closest('.fd-rows')) syncDraft();
+  if (e.target.id === 'flQ') { ui.flQ = e.target.value; drawFoodResults(); }
+  if (e.target.id === 'flGrams') syncFoodPick();
 });
 
 document.addEventListener('submit', (e) => {
@@ -333,6 +358,14 @@ document.addEventListener('submit', (e) => {
     if (it.kcal == null) { toast('Add the calories'); return; }
     if (f.dataset.id) updateFood(f.dataset.date, f.dataset.id, it); else addFood(f.dataset.date, [{ ...it, src: 'manual' }]);
     closeSheet(); commit(f.dataset.id ? 'Updated' : 'Logged');
+    return;
+  }
+  if (kind === 'foodEdit') {
+    const base = foodById(ui.flPick?.id); if (!base) return;
+    const fd = new FormData(f), raw = Object.fromEntries(['kcal', 'p', 'c', 'f'].map((k) => [k, parseNum(fd.get(k))]));
+    if (!(raw.kcal >= 0)) { toast('Add the calories'); return; }
+    setFoodEdit(base.id, cleanEdit(base, raw)); save();
+    toast('Saved. Used whenever you log this food'); drawFoodPick();
     return;
   }
   if (kind === 'goal') {

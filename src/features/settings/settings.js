@@ -67,6 +67,7 @@ export function settingsHTML() {
       <h2>${I.refresh} App</h2>
       <button class="srow btnrow" data-act="refresh"><span>Check for updates</span><span class="muted">v${APP_VERSION}</span></button>
       <p class="muted sm">The refresh button at the top does the same. Updates install without re-adding the app to your home screen.</p>
+      <p class="muted sm">The food list contains information from the Health Promotion Board’s <a href="https://pphtpc.hpb.gov.sg/web/sgfoodid" target="_blank" rel="noopener">Singapore Food Insights Database (SG FoodID)</a>, used under its data licence. Kaeji is not endorsed by HPB.</p>
     </section>
     <section class="card set">
       <h2>${I.mail} Feedback</h2>

@@ -4,6 +4,7 @@ export const PARTS = [
   ['entries', 'Body measurements'],
   ['food', 'Food logs'],
   ['meals', 'Saved meals'],
+  ['foodEdits', 'Food list edits'],
   ['profile', 'Profile & settings'],
 ];
 
@@ -20,6 +21,7 @@ export function describeBackup(j) {
     parts.push({ id: 'food', detail: `${plural(days.length, 'day')} · ${plural(days.reduce((n, d) => n + d.length, 0), 'item')}` });
   }
   if (Array.isArray(j.meals)) parts.push({ id: 'meals', detail: plural(j.meals.length, 'meal') });
+  if (isObj(j.foodEdits) && Object.keys(j.foodEdits).length) parts.push({ id: 'foodEdits', detail: plural(Object.keys(j.foodEdits).length, 'food') });
   if (isObj(j.profile)) parts.push({ id: 'profile', detail: 'your details, goals and display settings' });
   if (!parts.length) return null;
   return parts.map((p) => ({ ...p, label: PARTS.find((x) => x[0] === p.id)[1] }));
@@ -30,6 +32,7 @@ export function buildBackup(state, parts) {
   if (parts.includes('entries')) out.entries = state.entries;
   if (parts.includes('food')) out.food = state.food;
   if (parts.includes('meals')) out.meals = state.meals || [];
+  if (parts.includes('foodEdits')) out.foodEdits = state.foodEdits || {};
   if (parts.includes('profile')) { out.profile = state.profile; out.ui = state.ui; }
   return out;
 }
@@ -55,6 +58,11 @@ export function applyBackup(state, j, parts, mode) {
       state.meals = [...(state.meals || []), ...j.meals.filter((m) => !have.has(String(m.name).toLowerCase()))];
     }
     done.push('saved meals');
+  }
+  if (parts.includes('foodEdits') && isObj(j.foodEdits)) {
+    if (mode === 'replace') state.foodEdits = { ...j.foodEdits };
+    else state.foodEdits = { ...j.foodEdits, ...(state.foodEdits || {}) };
+    done.push('food list edits');
   }
   if (parts.includes('profile') && isObj(j.profile)) {
     state.profile = { ...state.profile, ...j.profile };

@@ -32,7 +32,7 @@ export const DEFAULT_PROFILE = {
 const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false, from: null, to: null, theme: 'light' };
 
 function fresh() {
-  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, meals: [], ui: { ...DEFAULT_UI } };
+  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, meals: [], foodEdits: {}, ui: { ...DEFAULT_UI } };
 }
 
 function load() {
@@ -55,6 +55,7 @@ export function replaceAll(next) {
   state.entries = next.entries || {};
   state.food = next.food || {};
   state.meals = next.meals || [];
+  state.foodEdits = next.foodEdits || {};
   state.ui = { ...f.ui, ...(next.ui || {}) };
   save();
 }
@@ -80,7 +81,8 @@ export function deleteEntry(date) { delete state.entries[date]; }
 navigator.storage?.persist?.().catch(() => {});
 
 /* Saved meals: [{ id, name, items: [{ name, g, kcal, p, c, f }] }] */
-/* Food: { 'YYYY-MM-DD': [{ id, meal, name, g, kcal, p, c, f, src }] } */
+/* Food: { 'YYYY-MM-DD': [{ id, meal, name, g, kcal, p, c, f, src, fid? }] }. fid: the food-list id it came from.
+   Food list edits: { [food id]: { kcal?, p?, c?, f? } }, per serving, only the numbers the user changed. */
 export function addFood(date, items) {
   const day = state.food[date] || (state.food[date] = []);
   for (const it of items) day.push({ id: Math.random().toString(36).slice(2, 9), ...it });
@@ -88,6 +90,10 @@ export function addFood(date, items) {
 export function updateFood(date, id, patch) {
   const it = (state.food[date] || []).find((x) => x.id === id);
   if (it) Object.assign(it, patch);
+}
+export function setFoodEdit(id, edit) {
+  if (!state.foodEdits) state.foodEdits = {};
+  if (edit) state.foodEdits[id] = edit; else delete state.foodEdits[id];
 }
 export function deleteFood(date, id) {
   state.food[date] = (state.food[date] || []).filter((x) => x.id !== id);
