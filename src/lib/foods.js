@@ -1,6 +1,6 @@
 // The starter food list: search, portions and the user's own calorie edits. Pure logic, no DOM.
 //
-// A food in the list: { id, name, aka: [other names], serving: '1 plate', g: grams in one serving,
+// A food in the list: { id, name, aka: [other names], serving: '1 plate', g: grams in one serving (ml if u is 'ml'),
 //   kcal, p, c, f (per serving), src: 'hpb' | 'usda' }.
 // Ids never change between releases, so a user's edits and logged items keep pointing at the same food.
 // Edits are stored apart from the list, as { [id]: { kcal, p, c, f } }, holding only what the user changed.

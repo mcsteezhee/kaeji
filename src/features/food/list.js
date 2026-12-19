@@ -30,7 +30,7 @@ function recent(n = 12) {
 }
 
 // "1 plate · 480 g", or just "100 g" when the serving already is a weight.
-const servingText = (f) => esc(/\d\s*g$/.test(f.serving) || !f.g ? f.serving : `${f.serving} · ${f.g} g`);
+const servingText = (f) => esc(/\d\s*g$/.test(f.serving) || !f.g ? f.serving : `${f.serving} · ${f.g} ${f.u || 'g'}`);
 const mealPick = (act) => (ui.mealLocked ? '' : `<div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="${act}" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>`);
 const credit = () => (CREDIT ? `<p class="fl-credit">${CREDIT.html}</p>` : '');
 
@@ -80,7 +80,7 @@ export function drawFoodPick() {
     <div class="field"><span class="lab">How much?</span>
       <div class="fl-amt"><div class="fl-step"><button class="icon-btn" data-act="flStep" data-d="-0.5" aria-label="Less">−</button><b id="flN">${s.grams != null ? '–' : fmtN(s.n)}</b><button class="icon-btn" data-act="flStep" data-d="0.5" aria-label="More">${I.plus}</button></div>
       <span class="muted sm">${esc(unitOf(f.serving))}</span>
-      ${f.g ? `<label class="inp sm fl-g"><input id="flGrams" inputmode="decimal" value="${s.grams ?? ''}" placeholder="${Math.round(f.g * s.n)}" aria-label="Or grams"><span class="suf">g</span></label>` : ''}</div></div>
+      ${f.g ? `<label class="inp sm fl-g"><input id="flGrams" inputmode="decimal" value="${s.grams ?? ''}" placeholder="${Math.round(f.g * s.n)}" aria-label="Or ${f.u === 'ml' ? 'millilitres' : 'grams'}"><span class="suf">${f.u || 'g'}</span></label>` : ''}</div></div>
     <div class="fl-tot" id="flTot">${totHTML(it)}</div>
     <div class="row-btns"><button class="btn ghost" data-act="flBack" aria-label="Back to search">${I.chevL}</button><button class="btn" data-act="flEdit">${I.edit} Edit calories</button><button class="btn primary big grow" data-act="flAdd">Add</button></div>`, 'food-ai');
 }

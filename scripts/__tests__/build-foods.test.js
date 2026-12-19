@@ -8,6 +8,9 @@ test('reads HPB serving sizes', () => {
   assert.deepEqual(parsePortion('1 plate(s) = 480g', 480), { serving: '1 plate', g: 480 });
   assert.deepEqual(parsePortion('2 piece(s) = 60g', 60), { serving: '2 pieces', g: 60 });
   assert.deepEqual(parsePortion('1 whole = 120g', 120), { serving: '1 whole', g: 120 });
+  assert.deepEqual(parsePortion('1 scoop(s) (serving spoon) = 70g', 70), { serving: '1 scoop (serving spoon)', g: 70 });
+  assert.deepEqual(parsePortion('1 glass (250ml) = 250ml', 250), { serving: '1 glass', g: 250, u: 'ml' });
+  assert.deepEqual(parsePortion('2 glass (250ml) = 500ml', 500), { serving: '2 glasses', g: 500, u: 'ml' });
   assert.deepEqual(parsePortion('-', 250), { serving: '250 g', g: 250 });
   assert.deepEqual(parsePortion(null, null), { serving: '100 g', g: 100 });
 });
