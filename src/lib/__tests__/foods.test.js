@@ -1,0 +1,61 @@
+// Searching the starter food list, portions and the user's calorie edits. Run with `npm test`.
+// The foods here are test fixtures with round numbers, not real nutrition data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../foods.js';
+
+const LIST = [
+  { id: 'hpb-1', name: 'Char kway teow', aka: ['CKT', 'fried flat noodles'], serving: '1 plate', g: 400, kcal: 700, p: 20, c: 80, f: 30, src: 'hpb' },
+  { id: 'hpb-2', name: 'Nasi lemak, with fried chicken', aka: [], serving: '1 plate', g: 350, kcal: 800, p: 30, c: 90, f: 35, src: 'hpb' },
+  { id: 'hpb-3', name: 'Kaya toast', aka: [], serving: '2 slices', g: 80, kcal: 300, p: 6, c: 40, f: 12, src: 'hpb' },
+  { id: 'usda-4', name: 'Rice, white, cooked', aka: [], serving: '100 g', g: 100, kcal: 130, p: 2.7, c: 28, f: 0.3, src: 'usda' },
+  { id: 'usda-5', name: 'Rice noodles, cooked', aka: [], serving: '100 g', g: 100, kcal: 110, p: 1.8, c: 24, f: 0.2, src: 'usda' },
+];
+
+test('normalises names for search', () => {
+  assert.equal(L.norm('  Nasi Lemak (with Egg)!'), 'nasi lemak with egg');
+  assert.equal(L.norm('Crème brûlée'), 'creme brulee');
+});
+
+test('finds foods by any word, in any order', () => {
+  assert.deepEqual(L.searchFoods(LIST, 'chicken nasi').map((f) => f.id), ['hpb-2']);
+  assert.deepEqual(L.searchFoods(LIST, 'kaya').map((f) => f.id), ['hpb-3']);
+});
+
+test('finds foods by another name', () => {
+  assert.deepEqual(L.searchFoods(LIST, 'ckt').map((f) => f.id), ['hpb-1']);
+  assert.deepEqual(L.searchFoods(LIST, 'flat noodles').map((f) => f.id), ['hpb-1']);
+});
+
+test('puts the name that starts with the search first', () => {
+  const ids = L.searchFoods(LIST, 'rice').map((f) => f.id);
+  assert.deepEqual(ids, ['usda-4', 'usda-5']);
+});
+
+test('returns nothing for an empty search or no match', () => {
+  assert.deepEqual(L.searchFoods(LIST, '   '), []);
+  assert.deepEqual(L.searchFoods(LIST, 'pizza'), []);
+});
+
+test('keeps only the numbers the user changed', () => {
+  assert.deepEqual(L.cleanEdit(LIST[0], { kcal: '650', p: 20, c: '', f: 'abc' }), { kcal: 650 });
+  assert.equal(L.cleanEdit(LIST[0], { kcal: 700 }), null);
+});
+
+test('shows the user their own numbers on top of the list', () => {
+  const edits = { 'hpb-1': { kcal: 650, f: 25 } };
+  const f = L.withEdit(LIST[0], edits);
+  assert.equal(f.kcal, 650); assert.equal(f.f, 25); assert.equal(f.p, 20); assert.equal(f.edited, true);
+  assert.equal(L.withEdit(LIST[1], edits), LIST[1]);
+  assert.equal(LIST[0].kcal, 700, 'the list itself is never changed');
+});
+
+test('scales a portion and remembers which food it came from', () => {
+  assert.deepEqual(L.portion(LIST[0], 1.5), { name: 'Char kway teow', g: 600, kcal: 1050, p: 30, c: 120, f: 45, fid: 'hpb-1' });
+  assert.deepEqual(L.portion(LIST[3], 2.5), { name: 'Rice, white, cooked', g: 250, kcal: 325, p: 6.8, c: 70, f: 0.8, fid: 'usda-4' });
+});
+
+test('works out servings from a weight', () => {
+  assert.equal(L.servingsFor(LIST[0], 200), 0.5);
+  assert.equal(L.servingsFor(LIST[0], ''), null);
+});

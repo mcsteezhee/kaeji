@@ -1,0 +1,75 @@
+// The starter food list: search, portions and the user's own calorie edits. Pure logic, no DOM.
+//
+// A food in the list: { id, name, aka: [other names], serving: '1 plate', g: grams in one serving,
+//   kcal, p, c, f (per serving), src: 'hpb' | 'usda' }.
+// Ids never change between releases, so a user's edits and logged items keep pointing at the same food.
+// Edits are stored apart from the list, as { [id]: { kcal, p, c, f } }, holding only what the user changed.
+// That keeps the list replaceable (a new release, or later a server database) without touching anyone's edits.
+
+const MAC = ['kcal', 'p', 'c', 'f'];
+
+// Lower-case, accents and punctuation removed, so "Nasi Lemak (with egg)" matches "nasi lemak egg".
+export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9]+/g, ' ').trim();
+
+// How well one food matches the search words. 0 means no match; higher is better.
+function score(food, words, phrase) {
+  const name = norm(food.name), names = [name, ...(food.aka || []).map(norm)];
+  let s = 0;
+  for (const w of words) {
+    let best = 0;
+    for (const n of names) {
+      if (n === w) best = Math.max(best, 6);
+      else if (n.startsWith(w)) best = Math.max(best, 5);
+      else if (n.includes(` ${w}`)) best = Math.max(best, 4);
+      else if (n.includes(w)) best = Math.max(best, 2);
+    }
+    if (!best) return 0; // every word has to appear somewhere
+    s += best;
+  }
+  if (names.includes(phrase)) s += 20;
+  else if (names.some((n) => n.startsWith(phrase))) s += 10;
+  else if (names.some((n) => n.includes(phrase))) s += 5;
+  return s - name.length / 100; // shorter names first on a tie: "Rice, white" before "Rice, white, with ..."
+}
+
+// The best matches for what the user typed, best first.
+export function searchFoods(list, query, limit = 40) {
+  const phrase = norm(query);
+  if (!phrase) return [];
+  const words = phrase.split(' ');
+  const out = [];
+  for (const f of list) { const s = score(f, words, phrase); if (s > 0) out.push([s, f]); }
+  return out.sort((a, b) => b[0] - a[0]).slice(0, limit).map((x) => x[1]);
+}
+
+const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 && n < 100000 ? Math.round(n * 10) / 10 : null; };
+
+// Keep only the numbers a user really changed. Returns null when nothing differs from the list.
+export function cleanEdit(food, edit) {
+  const out = {};
+  for (const k of MAC) {
+    const v = num(edit?.[k]);
+    if (v != null && v !== food[k]) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// The food as this user sees it: the list's numbers with their edits on top.
+export function withEdit(food, edits) {
+  const e = edits?.[food.id];
+  if (!e) return food;
+  const out = { ...food, edited: true };
+  for (const k of MAC) if (num(e[k]) != null) out[k] = num(e[k]);
+  return out;
+}
+
+// A log item for `servings` of a food (1 = one serving as listed).
+export function portion(food, servings) {
+  const n = num(servings) || 0, r = (v) => Math.round(v * n * 10) / 10;
+  return { name: food.name, g: food.g ? Math.round(food.g * n) : null, kcal: Math.round(food.kcal * n), p: r(food.p || 0), c: r(food.c || 0), f: r(food.f || 0), fid: food.id };
+}
+
+// Servings for a weight in grams (when the user weighs instead of counting plates).
+export const servingsFor = (food, grams) => (food.g && num(grams) ? num(grams) / food.g : null);
+

@@ -22,8 +22,8 @@ export function fadeName(el) {
   el.classList.toggle('fade-l', room > 1 && el.scrollLeft > 1);
 }
 export const fadeNames = () => document.querySelectorAll('.fi-t').forEach(fadeName);
-// The sheet that logs food has two tabs: through your AI, or by hand. The last one used is remembered.
-export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'Your AI'], ['manual', I.edit, 'Manually'], ['saved', I.list, 'Saved']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
+// The sheet that logs food has four tabs: through your AI, from the food list, by hand, or a saved meal. The last one used is remembered.
+export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'Your AI'], ['list', I.search, 'Foods'], ['manual', I.edit, 'Manually'], ['saved', I.list, 'Saved']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
 export const foodSub = (d) => (d === C.todayKey() ? 'For today' : `For ${C.fmtDate(d, { wd: true })}`);
 // Sheet subtitle: when opened from a meal's + button, say which meal.
 export const logSub = (d) => (ui.mealLocked ? `${F.MEALS.find((m) => m[0] === ui.draftMeal)[1]} · ${foodSub(d)}` : foodSub(d));
@@ -95,7 +95,7 @@ export function foodHTML() {
     <section class="ai-card">
       <div class="ai-pair">
         <button class="ai-b ai-b-ai" data-act="foodAI"><b>Snap a photo</b><small>Your AI counts it</small></button>
-        <button class="ai-b ai-b-man" data-act="foodAdd" data-date="${d}"><b>Type it in</b><small>Grams + kcal</small></button>
+        <button class="ai-b ai-b-man" data-act="foodFind"><b>Find a food</b><small>Hawker, kopi, snacks</small></button>
       </div>
     </section>
     <section class="card">

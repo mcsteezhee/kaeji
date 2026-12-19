@@ -50,3 +50,15 @@ test('food CSV has a header and one row per item', () => {
   const lines = foodCsv(mk().food).split('\n');
   assert.equal(lines.length, 2); assert.match(lines[1], /^2026-12-01,lunch,"Rice",/);
 });
+
+test('food list edits are saved and restored, and merge keeps your own', () => {
+  const s = { ...mk(), foodEdits: { 'hpb-F1': { kcal: 500 } } };
+  const b = buildBackup(s, ['foodEdits']);
+  assert.deepEqual(b.foodEdits, { 'hpb-F1': { kcal: 500 } });
+  assert.match(describeBackup(b)[0].detail, /1 food/);
+  const t = { ...mk(), foodEdits: { 'hpb-F1': { kcal: 450 } } };
+  applyBackup(t, { foodEdits: { 'hpb-F1': { kcal: 500 }, 'hpb-F2': { p: 9 } } }, ['foodEdits'], 'merge');
+  assert.deepEqual(t.foodEdits, { 'hpb-F1': { kcal: 450 }, 'hpb-F2': { p: 9 } });
+  applyBackup(t, { foodEdits: { 'hpb-F3': { kcal: 1 } } }, ['foodEdits'], 'replace');
+  assert.deepEqual(t.foodEdits, { 'hpb-F3': { kcal: 1 } });
+});

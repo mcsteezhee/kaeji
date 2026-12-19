@@ -5,3 +5,4 @@ node_modules
 kaeji-*.csv
 kaeji-backup-*.json
 .DS_Store
+data/raw/
