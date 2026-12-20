@@ -17,15 +17,14 @@ export function homeHTML() {
   const MW = measured(), cur = MW.at(-1), prev = MW.at(-2), first = MW[0];
   const hasAny = D.days.length > 0;
   if (wo()) return homeWeightHTML(today);
-  let h = measureCTA(today);
   if (!hasAny) {
-    return h + `<section class="card empty">
+    return `<section class="card empty">
       <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
       <p class="muted">Weigh in each morning after the bathroom, before food. On ${C.DOW[p.measureDay]}s add neck and waist${p.sex === 'female' ? ' and hip' : ''} to calculate body fat.</p>
       <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
-      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + methodCard();
+      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML() + methodCard();
   }
-  h += weekStripHTML(today);
+  let h = weekStripHTML(today);
   h += foodTodayHTML();
   h += tilesHTML(cur, prev);
   if (cur) h += progressHTML(cur, rangeBaseline(MW, cur) || first);
@@ -42,7 +41,7 @@ export function homeWeightHTML(today) {
       <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
       <p class="muted">Weigh in each morning after the bathroom, before food. Kaeji shows your weekly average, which smooths out daily ups and downs.</p>
       <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
-      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>`;
+      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML();
   }
   const lw = weightWeeks();
   return weekStripHTML(today) + foodTodayHTML() + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
@@ -118,13 +117,12 @@ export function bandHero() {
   return heroHTML(MW.at(-1), MW.at(-2), rangeBaseline(MW, MW.at(-1)));
 }
 
-export function measureCTA(today) {
-  const p = P();
-  const due = p.measureFreq === 'daily' || C.dow(today) === p.measureDay;
-  if (!due || D.byDate.get(today)?.meas) return '';
-  return `<button class="cta" data-act="log" data-date="${today}" data-meas="1">
-    <span class="cta-ic">${I.tape}</span><span><b>${p.measureFreq === 'daily' ? 'Take today’s measurements' : 'It’s measurement day'}</b>
-    <span class="muted">Log neck and waist${p.sex === 'female' ? ' and hip' : ''} to update your body fat</span></span>${I.chev}</button>`;
+// Logs today's weight, and on measurement day asks for the tape as well.
+function logTodayButton(today) {
+  const p = P(), e = D.byDate.get(today);
+  const due = !wo() && !e?.meas && (p.measureFreq === 'daily' || C.dow(today) === p.measureDay);
+  if (due) return `<button class="wk-log due" data-act="log" data-date="${today}" data-meas="1">${I.tape} Measure today</button>`;
+  return `<button class="wk-log" data-act="log" data-date="${today}">${e?.w != null ? `${I.edit} Edit today` : `${I.plus} Log weight`}</button>`;
 }
 
 export function heroHTML(cur, prev, first) {
@@ -180,7 +178,7 @@ export function weekStripHTML(today) {
   }
   const avg = wk?.w;
   return `<section class="card week">
-    <div class="card-h"><h2>This week</h2><span class="muted sm">${C.fmtRange(ws, C.addDays(ws, 6))}</span></div>
+    <div class="card-h"><h2>This week</h2>${logTodayButton(today)}</div>
     <div class="days">${cells}</div>
     <div class="week-sum">
       <div><span class="eyebrow">Avg so far</span><b class="mid">${avg != null ? `${nd(toMass(avg))} <small>${mU()}</small>` : '—'}</b></div>

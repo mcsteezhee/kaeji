@@ -37,7 +37,7 @@ function repeatMeal(date, meal) {
 initMealSwipe(repeatMeal);
 
 // Opens the food-logging sheet on the tab used last (AI by default).
-// Opening from the top card or the + button leaves the meal to a guess by time of day (and a picker); a meal's own + locks it.
+// The bottom + button leaves the meal to a guess by time of day (and a picker); a meal's own + locks it.
 const freeMeal = () => { ui.mealLocked = false; ui.draftMeal = F.mealFor(); };
 const openFoodLog = () => {
   const m = state.ui.foodMode;
@@ -47,12 +47,26 @@ const openFoodLog = () => {
   else openFoodAI();
 };
 
+const aiName = () => (F.AIS.find((a) => a.id === P().ai) || F.AIS[0]).name;
+function copyText(text, msg, detailsId) {
+  navigator.clipboard?.writeText(text).then(() => toast(msg),
+    () => { const d = $(detailsId); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the text below.'); });
+}
+function copyFoodPrompt(msg) {
+  ui.aiWeights = $('#aiWeights')?.value ?? ui.aiWeights ?? '';
+  state.ui.aiPendingAt = Date.now(); save();
+  copyText(F.buildPrompt(ui.aiWeights), msg, '#aiPrompt');
+}
+function copyTargetPrompt(msg) {
+  keepTargetForm(); state.ui.tPendingAt = Date.now(); save();
+  copyText(targetPromptText(), msg, '#tPrompt');
+}
+
 export const actions = {
   tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
-  foodAI: () => { freeMeal(); openFoodAI(); },
-  foodLog: () => { freeMeal(); openFoodLog(); },
-  foodFind: () => { freeMeal(); state.ui.foodMode = 'list'; save(); openFoodList(); },
+  // The + button. Away from the food screen it always means today, not the day last browsed there.
+  foodLog: () => { if (ui.tab !== 'food') ui.foodDate = null; freeMeal(); openFoodLog(); },
   mealAdd: (b) => { ui.draftMeal = b.dataset.meal; ui.mealLocked = true; if (b.dataset.date) ui.foodDate = b.dataset.date === C.todayKey() ? null : b.dataset.date; openFoodLog(); }, // the + button: whichever tab was used last
   foodMode: (b) => { state.ui.foodMode = b.dataset.v; save(); openFoodLog(); },
   target: () => openTarget(),
@@ -63,13 +77,9 @@ export const actions = {
   fMac: (b) => { const on = new Set(state.ui.fMac || []), k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k); state.ui.fMac = [...on]; save(); render(); },
   targetMode: (b) => { keepTargetForm(); openTarget(b.dataset.v); },
   aiPickT: (b) => { P().ai = b.dataset.v; save(); keepTargetForm(); openTarget('ai'); },
-  targetAsk: () => {
-    keepTargetForm(); state.ui.tPendingAt = Date.now(); save();
-    const ai = F.AIS.find((a) => a.id === P().ai) || F.AIS[0];
-    navigator.clipboard?.writeText(targetPromptText()).then(
-      () => toast(`Prompt copied. Paste it in ${ai.name} and send.`),
-      () => { const d = $('#tPrompt'); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the prompt below.'); });
-  },
+  // Both copy the prompt. targetAsk is a link, so it also opens the AI app; targetCopy stays here, for a chat the user already has.
+  targetAsk: () => copyTargetPrompt(`Prompt copied. Paste it in ${aiName()} and send.`),
+  targetCopy: () => copyTargetPrompt('Prompt copied. Paste it into any chat and send.'),
   targetPaste: async () => {
     try { const t = await navigator.clipboard.readText(); $('#tReply').value = t; readTargetReply(t); }
     catch { toast('Paste into the box with a long-press instead'); $('#tReply')?.focus(); }
@@ -77,37 +87,31 @@ export const actions = {
   targetUseAI: () => {
     const r = ui.aiTarget; if (!r) return;
     const p = P(); p.kcalGoal = Math.round(r.kcal); if (r.protein) p.pGoal = Math.round(r.protein); state.ui.tPendingAt = null;
-    closeSheet(); commit(`Daily target set to ${kc(p.kcalGoal)} kcal`);
+    closeSheet(); commit(`Calorie goal set to ${kc(p.kcalGoal)} kcal`);
   },
   targetManual: () => {
     const fd = new FormData($('form[data-form="target"]'));
     const k = parseNum(fd.get('kcal')), pr = parseNum(fd.get('prot'));
-    if (!(k >= 800 && k <= 6000)) { toast('Enter a daily target between 800 and 6,000 kcal'); return; }
+    if (!(k >= 800 && k <= 6000)) { toast('Enter a daily goal between 800 and 6,000 kcal'); return; }
     const p = P(); p.kcalGoal = Math.round(k); if (pr > 0 && pr < 500) p.pGoal = Math.round(pr);
-    closeSheet(); commit(`Daily target set to ${kc(p.kcalGoal)} kcal`);
+    closeSheet(); commit(`Calorie goal set to ${kc(p.kcalGoal)} kcal`);
   },
-  targetClear: () => { P().kcalGoal = null; closeSheet(); commit('Target removed'); },
+  targetClear: () => { P().kcalGoal = null; closeSheet(); commit('Goal removed'); },
   targetUse: () => {
     const r = readTarget(); if (!r) return;
     const p = P();
     Object.assign(p, { age: r.age, act: r.act, rate: r.rate, bmrMethod: r.method, kcalGoal: r.kcal });
     if (!p.sex) p.sex = r.sex;
     if (!p.height) p.height = r.cm;
-    closeSheet(); commit(`Daily target set to ${kc(r.kcal)} kcal`);
+    closeSheet(); commit(`Calorie goal set to ${kc(r.kcal)} kcal`);
   },
   foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
   foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
   foodToday: () => { ui.foodDate = null; ui.calMonth = null; closeSheet(); render(); },
   aiPick: (b) => { ui.aiWeights = $('#aiWeights')?.value || ''; P().ai = b.dataset.v; save(); openFoodAI(); },
-  // A real link (so iOS hands it to the AI app) that also copies the instructions on the way out.
-  aiGo: () => {
-    const ai = F.AIS.find((a) => a.id === P().ai) || F.AIS[0];
-    ui.aiWeights = $('#aiWeights')?.value ?? ui.aiWeights ?? '';
-    state.ui.aiPendingAt = Date.now(); save();
-    navigator.clipboard?.writeText(F.buildPrompt(ui.aiWeights)).then(
-      () => toast(`Copied. In ${ai.name}: paste, add your photo, send.`),
-      () => { const d = $('#aiPrompt'); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the instructions below.'); });
-  },
+  // aiGo is a real link (so iOS hands it to the AI app) that also copies on the way out; aiCopy stays here, for a chat the user already has.
+  aiGo: () => copyFoodPrompt(`Copied. In ${aiName()}: paste, add your photo, send.`),
+  aiCopy: () => copyFoodPrompt('Copied. Paste it into any chat, add your photo, send.'),
   aiPaste: async () => {
     try { const t = await navigator.clipboard.readText(); $('#aiReply').value = t; readReply(t); }
     catch { toast('Paste into the box with a long-press instead'); $('#aiReply')?.focus(); }

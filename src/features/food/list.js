@@ -1,4 +1,4 @@
-// The Foods tab of the Log food sheet: search the starter food list, pick a portion, and change a food's calories.
+// The Search tab of the Log food sheet: search the starter food list, pick a portion, and change a food's calories.
 // The list (src/data/foods.js) is loaded the first time the tab opens, so it never slows down app start.
 import { state } from '../../lib/store.js';
 import * as L from '../../lib/foods.js';
@@ -75,14 +75,14 @@ export function openFoodPick(id) {
 export function drawFoodPick() {
   const s = ui.flPick, f = s && myFood(s.id); if (!f) return;
   const it = L.portion(f, amount(f));
-  openSheet(`${sheetHead(esc(f.name), `${servingText(f)} · ${kc(f.kcal)} kcal${f.edited ? ' (your calories)' : ''}`)}
+  openSheet(`${sheetHead(esc(f.name), `${servingText(f)} · ${kc(f.kcal)} kcal${f.edited ? ' (your calories)' : ''} · <button class="link fl-edit" data-act="flEdit">Edit calories</button>`)}
     ${mealPick('flPickMeal')}
-    <div class="field"><span class="lab">How much?</span>
+    <div class="fl-how" role="group" aria-label="How much?">
       <div class="fl-amt"><div class="fl-step"><button class="icon-btn" data-act="flStep" data-d="-0.5" aria-label="Less">−</button><b id="flN">${s.grams != null ? '–' : fmtN(s.n)}</b><button class="icon-btn" data-act="flStep" data-d="0.5" aria-label="More">${I.plus}</button></div>
       <span class="muted sm">${esc(unitOf(f.serving))}</span>
       ${f.g ? `<label class="inp sm fl-g"><input id="flGrams" inputmode="decimal" value="${s.grams ?? ''}" placeholder="${Math.round(f.g * s.n)}" aria-label="Or ${f.u === 'ml' ? 'millilitres' : 'grams'}"><span class="suf">${f.u || 'g'}</span></label>` : ''}</div></div>
     <div class="fl-tot" id="flTot">${totHTML(it)}</div>
-    <div class="row-btns"><button class="btn ghost" data-act="flBack" aria-label="Back to search">${I.chevL}</button><button class="btn" data-act="flEdit">${I.edit} Edit calories</button><button class="btn primary big grow" data-act="flAdd">Add</button></div>`, 'food-ai');
+    <div class="row-btns fl-btns"><button class="btn ghost" data-act="flBack" aria-label="Back to search">${I.chevL}</button><button class="btn primary grow" data-act="flAdd">Add</button></div>`, 'food-ai');
 }
 const totHTML = (it) => [['Calories', kc(it.kcal)], ['Protein', `${Math.round(it.p)} g`], ['Carbs', `${Math.round(it.c)} g`], ['Fat', `${Math.round(it.f)} g`]].map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join('');
 // Servings on screen: from the grams box when it has a number, otherwise the stepper.
@@ -111,10 +111,10 @@ export function openFoodEdit() {
   const s = ui.flPick, base = s && foodById(s.id); if (!base) return;
   ui.sheet = 'foodEdit';
   const f = L.withEdit(base, state.foodEdits);
-  const fld = (k, label, suf) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${k}" inputmode="decimal" value="${f[k] ?? ''}"><span class="suf">${suf}</span></div><small class="muted fl-def">List: ${Math.round(base[k] * 10) / 10} ${suf}</small></label>`;
+  const fld = (k, label, suf) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${k}" inputmode="decimal" value="${f[k] ?? ''}"><span class="suf">${suf}</span></div>${f.edited ? `<small class="muted fl-def">List: ${Math.round(base[k] * 10) / 10} ${suf}</small>` : ''}</label>`;
   openSheet(`<form data-form="foodEdit" autocomplete="off">${sheetHead('Edit calories', `${esc(base.name)} · per ${esc(base.serving)}`)}
-    <p class="muted sm">Your numbers replace the list’s for this food from now on. Days you already logged stay as they are.</p>
+    <p class="muted sm">Used for this food from now on. Days already logged don’t change.</p>
     <div class="grid2">${fld('kcal', 'Calories', 'kcal')}${fld('p', 'Protein', 'g')}</div>
     <div class="grid2">${fld('c', 'Carbs', 'g')}${fld('f', 'Fat', 'g')}</div>
-    <div class="row-btns"><button type="button" class="btn ghost" data-act="flEditBack" aria-label="Back">${I.chevL}</button>${f.edited ? '<button type="button" class="btn" data-act="flReset">Reset to list</button>' : ''}<button class="btn primary big grow" type="submit">Save</button></div></form>`, 'food-ai');
+    <div class="row-btns fl-btns"><button type="button" class="btn ghost" data-act="flEditBack" aria-label="Back">${I.chevL}</button>${f.edited ? '<button type="button" class="btn" data-act="flReset">Reset</button>' : ''}<button class="btn primary grow" type="submit">Save</button></div></form>`, 'food-ai');
 }

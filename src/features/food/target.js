@@ -1,4 +1,4 @@
-// The daily calorie target: work it out, ask your AI, or type it in.
+// The daily calorie goal (called "target" in code): work it out, ask your AI, or type it in.
 import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
@@ -20,7 +20,7 @@ export function openTarget(mode) {
   const radio = (name, v, cur, label, sub = '') => `<label class="opt"><input type="radio" name="${name}" value="${v}" ${String(v) === String(cur) ? 'checked' : ''}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`;
   const tabs = `<div class="seg sm t-modes">${[['calc', 'Work it out'], ['ai', 'Ask my AI'], ['manual', 'Type it in']].map(([v, l]) => `<button type="button" class="chip ${m === v ? 'on' : ''}" data-act="targetMode" data-v="${v}">${l}</button>`).join('')}</div>`;
   const opts = F.rates(imp()), cur = F.nearestRate(opts, p.rate);
-  const rateSel = `<label class="field"><span class="lab">Goal</span><select name="rate">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('')}</select></label>`;
+  const rateSel = `<label class="field"><span class="lab">Weight change</span><select name="rate">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('')}</select></label>`;
   const stats = `<div class="grid2">
       ${!p.sex ? `<label class="field"><span class="lab">Sex</span><select name="sex"><option value="male">Male</option><option value="female">Female</option></select></label>` : ''}
       <label class="field"><span class="lab">Age</span><div class="inp"><input name="age" inputmode="numeric" value="${p.age ?? ''}" placeholder="30"><span class="suf">yrs</span></div></label>
@@ -45,11 +45,10 @@ export function openTarget(mode) {
     <label class="field"><span class="lab">Your weekly exercise</span><textarea name="ex" rows="3" placeholder="e.g. 3 runs a week, 2 gym sessions of about an hour, lots of walking.">${esc(p.tEx || '')}</textarea></label>
     ${rateSel}
     <div class="seg sm ai-pick">${F.AIS.map((a) => `<button type="button" class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPickT" data-v="${a.id}">${a.chip || a.name}</button>`).join('')}</div>
-    ${ai.url ? `<a class="btn primary big" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy prompt &amp; open ${ai.name}</a>` : `<button type="button" class="btn primary big" data-act="targetAsk">${I.copy} Copy prompt</button>`}
-    <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><div class="ap-box"><button type="button" class="ap-copy" data-act="targetAsk" aria-label="Copy prompt" title="Copy">${I.copy}</button><pre id="tPromptText"></pre></div></details>
-    <div class="field"><span class="lab">Then copy the code block at the end of the reply and paste it here</span>
-      <button type="button" class="btn" data-act="targetPaste">${I.download} Paste reply</button>
-      <textarea id="tReply" rows="2" placeholder="…or long-press here and paste"></textarea></div>
+    ${ai.url ? `<div class="copy-btns"><button type="button" class="btn" data-act="targetCopy">${I.copy} Copy</button><a class="btn primary" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">Copy &amp; open ${ai.name}</a></div>` : `<button type="button" class="btn primary" data-act="targetCopy">${I.copy} Copy prompt</button>`}
+    <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><div class="ap-box"><button type="button" class="ap-copy" data-act="targetCopy" aria-label="Copy prompt" title="Copy">${I.copy}</button><pre id="tPromptText"></pre></div></details>
+    <div class="field"><span class="lab">Then copy the reply’s last code block</span>
+      <div class="paste-row"><textarea id="tReply" rows="1" placeholder="Paste the reply" aria-label="The AI’s reply"></textarea><button type="button" class="btn" data-act="targetPaste">${I.download} Paste</button></div></div>
     <div id="tAIOut"></div>`;
   }
   if (m === 'manual') body = `<p class="muted sm t-lead">Already know your number, from a coach, a dietitian or your own maths? Put it in here.</p>
@@ -57,11 +56,12 @@ export function openTarget(mode) {
       <label class="field"><span class="lab">Calories a day</span><div class="inp"><input name="kcal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="2000" autofocus><span class="suf">kcal</span></div></label>
       <label class="field"><span class="lab">Protein (optional)</span><div class="inp"><input name="prot" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="150"><span class="suf">g</span></div></label>
     </div>
-    <button type="button" class="btn primary big" data-act="targetManual">Save target</button>
-    ${p.kcalGoal ? `<button type="button" class="btn ghost" data-act="targetClear">Remove target</button>` : ''}`;
+    <button type="button" class="btn primary big" data-act="targetManual">Save goal</button>
+    ${p.kcalGoal ? `<button type="button" class="btn ghost" data-act="targetClear">Remove goal</button>` : ''}`;
   openSheet(`<form data-form="target" autocomplete="off">
-    ${sheetHead('Daily calorie target', 'Pick how you want to set it')}
-    ${tabs}${body}</form>`);
+    ${sheetHead('Daily calorie goal', 'Pick how you want to set it')}
+    ${tabs}${body}
+    <button type="button" class="link t-how" data-act="foodInfo">${I.info} How the numbers work</button></form>`);
   if (m === 'calc') drawTarget();
   if (m === 'ai') drawTargetPrompt();
 }
@@ -144,7 +144,7 @@ export function readTarget() {
 export function drawTarget() {
   const out = $('#tOut'); if (!out) return;
   const r = readTarget();
-  if (!r) { out.innerHTML = `<p class="muted sm">Enter your age${latestW() == null ? ' and weight' : ''} to see your target.</p>`; return; }
+  if (!r) { out.innerHTML = `<p class="muted sm">Enter your age${latestW() == null ? ' and weight' : ''} to see your goal.</p>`; return; }
   const low = r.kcal < r.bmr;
   // Reality check from what you actually ate and what the scale did.
   const trend = D.days.filter((d) => d.trend != null).map((d) => ({ t: d.t, v: d.trend }));
@@ -154,7 +154,7 @@ export function drawTarget() {
     <div class="t-row"><span>× ${r.act} activity<small>${F.ACTIVITY.find((a) => a[0] === r.act)?.[1] || ''}</small></span><b>${kc(r.tdee)}</b></div>
     <div class="t-row"><span>Maintenance<small>Eat this to stay the same weight</small></span><b>${kc(r.tdee)}</b></div>
     ${r.rate ? `<div class="t-row"><span>${r.rate < 0 ? 'Deficit' : 'Surplus'}<small>${F.rateText(r.rate, imp())}/week × ${imp() ? '3,500' : '7,700'} kcal ÷ 7</small></span><b>${r.delta > 0 ? '+' : '−'}${kc(Math.abs(r.delta))}</b></div>` : ''}
-    <div class="t-res"><span class="eyebrow">Your daily target</span><b>${kc(r.kcal)} <small>kcal</small></b></div>
+    <div class="t-res"><span class="eyebrow">Your daily goal</span><b>${kc(r.kcal)} <small>kcal</small></b></div>
     ${low ? `<p class="muted sm t-low">This is below your resting burn, which is common with a desk job. If it feels hard to stick to, try a slower rate.</p>` : ''}
     <button type="button" class="btn primary big" data-act="targetUse">Use ${kc(r.kcal)} kcal a day</button>
   </div>

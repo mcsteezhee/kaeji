@@ -10,17 +10,18 @@ No frills. No BS. No account, no subscription, no ads, no tracking. Your data ne
 
 - **Not an AI wrapper.** Most calorie apps resell an AI behind a subscription. Kaeji doesn't call any AI at all. You snap your meal in the AI app you already use (ChatGPT, Claude, Gemini or any other), paste its reply back, and kaeji reads one line from it. You keep your AI; kaeji just does the counting.
 - **Body fat for the price of a tape measure.** The US Navy method turns neck and waist (plus hip for women) into body fat %, fat mass and lean mass. No smart scale, no clinic.
-- **Calories in weeks, not days.** Go over on Monday and kaeji quietly lowers the rest of the week's target so the week still adds up.
+- **Calories in weeks, not days.** Go over on Monday and kaeji quietly lowers the rest of the week's goal so the week still adds up.
 - **Nothing to sign up for.** No server, no database, no analytics. Everything lives in your browser's storage; export a backup whenever you like.
 
 ## What it does
 
-- **Today:** body fat with its category, the fat/lean split, this week's weigh-ins, weekly average, progress, FFMI and goals.
+- **Today:** body fat with its category, the fat/lean split, this week's weigh-ins (log weight and tape from here), today's calories, weekly average, progress, FFMI and goals.
 - **Trends:** weekly or daily charts over 1W, 2W, 3W, 1M, 3M, 6M, YTD, 1Y, all time or custom dates. *Values* shows each scale in its own panel; *Change %* overlays them. History of every week sits under Trends.
-- **Calorie calculator:** a daily target (worked out with Mifflin-St Jeor or Katch-McArdle, from your own AI, or typed in), a countdown as you eat, and a weekly budget that balances a big day across the rest of the week.
+- **Calorie calculator:** a daily goal (worked out with Mifflin-St Jeor or Katch-McArdle, from your own AI, or typed in), a countdown as you eat, and a weekly budget that balances a big day across the rest of the week.
+- **The + button:** logs food from any screen.
 - **Food list:** search about 2,700 Singapore foods and drinks (hawker dishes, kopi and teh, snacks, basics) from HPB's SG FoodID, pick a portion, and log it. Change any food's calories and kaeji uses your numbers from then on. The list ships with the app, so search works offline.
 - **Your AI, not ours:** food is logged through the AI app the user already has (ChatGPT, Claude, Gemini or any other). Kaeji copies a prompt, the user pastes the AI's reply back, and kaeji reads one line from it. Kaeji itself never calls an AI or any server.
-- **Settings:** profile, units, routine, formula, calorie and macro targets, CSV import/export, full backup and restore, light and dark mode.
+- **Settings:** profile, units, routine, formula, calorie and macro goals, CSV import/export, full backup and restore, light and dark mode.
 
 ## Maths
 

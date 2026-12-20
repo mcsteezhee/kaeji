@@ -25,8 +25,8 @@ export function weekFood(d) {
 // Rounded-top bar anchored to the baseline.
 export const barPath = (x, y0, w, h) => { const r = Math.min(4, w / 2, h); return h <= 0 ? '' : `M${x} ${y0}V${y0 - h + r}Q${x} ${y0 - h} ${x + r} ${y0 - h}H${x + w - r}Q${x + w} ${y0 - h} ${x + w} ${y0 - h + r}V${y0}Z`; };
 
-// Week chart on the same engine as Trends. Calories alone: kcal with the target as a dashed line.
-// With macros on: every line as % of its own daily target (one shared scale; 100% = on target).
+// Week chart on the same engine as Trends. Calories alone: kcal with the goal as a dashed line.
+// With macros on: every line as % of its own daily goal (one shared scale; 100% = on goal).
 export function mountWeek() {
   const el = $('#wkChart'); if (!el) return;
   const p = P(), wk = weekFood(foodDay()), on = state.ui.fMac || [];
@@ -42,10 +42,10 @@ export function mountWeek() {
   });
   const series = [mk('kcal', 'Calories', 'Calories', theme() === 'dark' ? '#f2f2f2' : '#0a0a0a', wk.g, 'kcal'),
     ...macs.map(([k, l]) => mk(k, l, l, macColor(k), p[k + 'Goal'], 'g'))];
-  // Target as a dashed volt line (value boxed in volt like ‘Left’), drawn first so the data lines sit on top of it.
-  if (wk.g) series.unshift({ key: 'goal', label: 'Target', short: 'Target', color: '#d4ff3a', dash: '4 4', box: '#d4ff3a',
+  // Goal as a dashed volt line (value boxed in volt like ‘Left’), drawn first so the data lines sit on top of it.
+  if (wk.g) series.unshift({ key: 'goal', label: 'Goal', short: 'Goal', color: '#d4ff3a', dash: '4 4', box: '#d4ff3a',
     pts: [{ t: t0, v: pct ? 100 : wk.g }, { t: t1, v: pct ? 100 : wk.g }], tip: () => (pct ? '100%' : `${kc(wk.g)} kcal`),
-    endLabel: () => ['Target', pct ? '100%' : kc(wk.g)] });
+    endLabel: () => ['Goal', pct ? '100%' : kc(wk.g)] });
   rt.disposeChart = mountChart(el, {
     t0, t1, xTicks: wk.days.map((x) => T(x.day)),
     fmtX: (t) => C.DOW[C.dow(C.toKey(new Date(t)))].slice(0, 3),
@@ -54,7 +54,7 @@ export function mountWeek() {
   });
 }
 
-// The daily target is the same every day. The week's balance never changes it.
+// The daily goal is the same every day. The week's balance never changes it.
 export function dayGoal() {
   return P().kcalGoal || null;
 }
@@ -68,8 +68,8 @@ export function weekLine(d) {
   if (n === 0) return '';
   const under = n > 0, v = kc(Math.abs(n)), g = kc(wk.g);
   const why = under
-    ? `So far this week you’ve eaten ${v} kcal less than your target. You can use it on any day this week if you want to. Your daily target stays ${g}.`
-    : `So far this week you’ve eaten ${v} kcal more than your target. Eating a little under on another day evens it out. Your daily target stays ${g}.`;
+    ? `So far this week you’ve eaten ${v} kcal less than your goal. You can use it on any day this week if you want to. Your daily goal stays ${g}.`
+    : `So far this week you’ve eaten ${v} kcal more than your goal. Eating a little under on another day evens it out. Your daily goal stays ${g}.`;
   const gap = wk.unlogged ? ` Days with no meals logged aren’t counted.` : '';
   return `<details class="wk-bonus ${under ? '' : 'over'}"><summary>${under ? 'Bonus' : 'Over'} <b>${under ? '+' : ''}${v} kcal</b><span class="wk-q" aria-hidden="true">?</span></summary><p>${why} Today’s meals count from tomorrow.${gap}</p></details>`;
 }
