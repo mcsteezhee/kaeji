@@ -6,3 +6,4 @@ kaeji-*.csv
 kaeji-backup-*.json
 .DS_Store
 data/raw/
+www
