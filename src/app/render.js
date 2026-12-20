@@ -46,8 +46,8 @@ export function navHTML() {
   // History lives under Trends now, so Trends stays lit on both.
   const on = (t) => ui.tab === t || (t === 'trends' && ui.tab === 'history');
   const b = (t, ic, label) => `<button class="nav-b ${on(t) ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}" aria-current="${on(t) ? 'page' : 'false'}" title="${label}">${ic}</button>`;
-  const food = ui.tab === 'food';
-  return `<nav class="nav">${b('home', NAV.today, 'Today')}${b('trends', NAV.trends, 'Trends')}
-    <button class="nav-fab" data-act="${food ? 'foodLog' : 'log'}" aria-label="${food ? 'Log food' : 'Log weight or measurements'}">${I.plus}</button>
-    ${b('food', NAV.food, 'Calorie calculator')}${b('settings', NAV.settings, 'Settings')}</nav>`;
+  // The + always logs food. Weight and tape are logged from the This week card on Today.
+  return `<nav class="nav">${b('home', NAV.today, 'Today')}${b('food', NAV.food, 'Calorie calculator')}
+    <button class="nav-fab" data-act="foodLog" aria-label="Log food">${I.plus}</button>
+    ${b('trends', NAV.trends, 'Trends')}${b('settings', NAV.settings, 'Settings')}</nav>`;
 }

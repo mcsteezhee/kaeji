@@ -20,18 +20,17 @@ export function openFoodAI() {
         <div class="seg sm ai-pick">${F.AIS.map((a) => `<button class="chip ${a.id === ai.id ? 'on' : ''}" data-act="aiPick" data-v="${a.id}">${a.chip || a.name}</button>`).join('')}</div>
       </li>
       <li class="${back ? 'done' : ''}">
-        <div class="as-h"><b>${ai.url ? `Copy the instructions and open ${ai.name}` : 'Copy the instructions into your AI'}</b></div>
+        <div class="as-h"><b>${ai.url ? `Copy the instructions into ${ai.name}` : 'Copy the instructions into your AI'}</b></div>
         <label class="field"><span class="lab">Weighed it yourself? <small class="muted">(optional)</small></span>
-          <textarea id="aiWeights" rows="2" placeholder="chicken 100g with bone, rice 150g cooked, veg 50g">${esc(ui.aiWeights || '')}</textarea></label>
-        ${ai.url ? `<a class="btn primary big" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">${I.copy} Copy &amp; open ${ai.name}</a>` : `<button class="btn primary big" data-act="aiGo">${I.copy} Copy instructions</button>`}
-        <p class="muted sm">In ${ai.name}, paste, attach your photo and send. Tip: save the instructions ${ai.id === 'gemini' ? 'in a Gem' : ai.url ? 'in a Project' : 'as a custom instruction or project'} and next time just send the photo.</p>
-        <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><div class="ap-box"><button class="ap-copy" data-act="aiGo" aria-label="Copy instructions" title="Copy">${I.copy}</button><pre>${esc(F.PROMPT)}</pre></div></details>
+          <textarea id="aiWeights" rows="1" placeholder="chicken 100g, rice 150g">${esc(ui.aiWeights || '')}</textarea></label>
+        ${ai.url ? `<div class="copy-btns"><button class="btn" data-act="aiCopy">${I.copy} Copy</button><a class="btn primary" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">Copy &amp; open ${ai.name}</a></div>` : `<button class="btn primary" data-act="aiCopy">${I.copy} Copy instructions</button>`}
+        <p class="muted sm">Paste, attach your photo and send. Save the instructions ${ai.id === 'gemini' ? 'in a Gem' : ai.url ? 'in a Project' : 'as a custom instruction or project'} and next time you only need the photo.</p>
+        <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><div class="ap-box"><button class="ap-copy" data-act="aiCopy" aria-label="Copy instructions" title="Copy">${I.copy}</button><pre>${esc(F.PROMPT)}</pre></div></details>
       </li>
       <li class="${back ? 'now' : ''}">
-        <div class="as-h"><b>Tap copy on the code block at the end of the reply, then paste it here</b></div>
-        <p class="muted sm as-sub">Or copy the whole reply. Either works.</p>
-        <button class="btn ${back ? 'primary' : ''} big" data-act="aiPaste">${I.download} Paste reply</button>
-        <textarea id="aiReply" rows="3" placeholder="…or long-press here and paste"></textarea>
+        <div class="as-h"><b>Paste the reply</b></div>
+        <p class="muted sm as-sub">Copy the code block at the end, or the whole reply.</p>
+        <div class="paste-row"><textarea id="aiReply" rows="1" placeholder="Paste the reply" aria-label="The AI’s reply"></textarea><button class="btn ${back ? 'primary' : ''}" data-act="aiPaste">${I.download} Paste</button></div>
         <div id="aiOut"></div>
       </li>
     </ol>`, 'food-ai');

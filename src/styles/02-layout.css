@@ -11,7 +11,7 @@
     repeating-linear-gradient(90deg, var(--volt) 0 1px, transparent 1px 40px) 0 100% / 100% 9px no-repeat,
     repeating-linear-gradient(90deg, var(--volt) 0 1px, transparent 1px 8px) 0 100% / 100% 4px no-repeat; opacity: .55; }
 [data-theme="dark"] .band { border-bottom: 1px solid var(--line); }
-.band-home { padding-bottom: 26px; }
+.band-home { padding-bottom: 22px; }
 .band .muted { color: var(--band-tx2); }
 
 .top { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 8px; }
@@ -90,7 +90,7 @@ button.gauge { width: 100%; text-align: left; padding: 0; }
 .g-hint .ic { width: 15px; height: 15px; }
 .band .g-hint { color: var(--band-tx2); }
 
-.comp { margin-top: 34px; }
+.comp { margin-top: 30px; }
 .comp-bar { display: flex; gap: 3px; height: 10px; }
 .comp-bar i { display: block; border-radius: 2px; }
 .comp-legend { display: flex; justify-content: space-between; gap: 10px; margin-top: 9px; font-size: 13.5px; color: var(--band-tx2); flex-wrap: wrap; }

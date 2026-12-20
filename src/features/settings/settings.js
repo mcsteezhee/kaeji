@@ -43,13 +43,13 @@ export function settingsHTML() {
     <section class="card set">
       <h2>${I.flame} Food</h2>
       <label class="srow"><span>Daily calories</span><span class="inp sm"><input data-set="kcalGoal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="e.g. 2000"><span class="suf">kcal</span></span></label>
-      <button class="link" data-act="target">${I.target} Work out my calorie target</button>
+      <button class="link" data-act="target">${I.target} Work out my calorie goal</button>
       <label class="srow"><span>Calorie week starts <small class="muted">budget resets</small></span>${sel('kcalWeekStart', [['auto', `Measure day (${C.DOW[F.calWeekStart({ ...p, kcalWeekStart: null })].slice(0, 3)})`], ...dows], p.kcalWeekStart ?? 'auto')}</label>
       <label class="srow"><span>Protein</span><span class="inp sm"><input data-set="pGoal" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
       <label class="srow"><span>Carbs</span><span class="inp sm"><input data-set="cGoal" inputmode="numeric" value="${p.cGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
       <label class="srow"><span>Fat</span><span class="inp sm"><input data-set="fGoal" inputmode="numeric" value="${p.fGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
       <label class="srow"><span>Your AI app</span>${sel('ai', F.AIS.map((a) => [a.id, a.name]), p.ai)}</label>
-      <p class="muted sm">All optional. A common protein target is about 1.6 g per kg of body weight${D.days.length ? ` (${Math.round(1.6 * (D.weeks.filter((w) => w.w != null).at(-1)?.w || 0))} g for you)` : ''}.</p>
+      <p class="muted sm">All optional. A common protein goal is about 1.6 g per kg of body weight${D.days.length ? ` (${Math.round(1.6 * (D.weeks.filter((w) => w.w != null).at(-1)?.w || 0))} g for you)` : ''}.</p>
     </section>
     <section class="card set">
       <h2>${I.download} Your data</h2>

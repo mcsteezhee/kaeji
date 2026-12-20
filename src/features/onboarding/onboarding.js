@@ -13,7 +13,7 @@ export function onboardingHTML() {
     <div class="onb-hero">${logo()}<h1>${wordmark("wm-xl")}</h1></div>
     <ul class="onb-what">
       <li><span class="ow-ic">${I.tape}</span><span><b>Body fat from a tape measure</b><small>Weight, body fat, fat mass and lean mass with the US Navy method. Free, at home, no gadgets.</small></span></li>
-      <li><span class="ow-ic">${NAV.food}</span><span><b>A calorie calculator that thinks in weeks</b><small>Set a daily target, watch it count down as you eat, and see how your week adds up.</small></span></li>
+      <li><span class="ow-ic">${NAV.food}</span><span><b>A calorie calculator that thinks in weeks</b><small>Set a daily goal, watch it count down as you eat, and see how your week adds up.</small></span></li>
       <li><span class="ow-ic">${I.camera}</span><span><b>Your AI, not ours</b><small>Snap a meal in the AI you already use (ChatGPT, Claude, Gemini or any other) and paste the result in. Kaeji is not an AI wrapper: no extra subscription, and nothing is sent anywhere by kaeji.</small></span></li>
       <li><span class="ow-ic">${I.user}</span><span><b>Your data stays on your phone</b><small>No sign-up, no servers, no tracking. Export a backup whenever you like.</small></span></li>
     </ul>

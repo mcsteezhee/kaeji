@@ -22,8 +22,8 @@ export function fadeName(el) {
   el.classList.toggle('fade-l', room > 1 && el.scrollLeft > 1);
 }
 export const fadeNames = () => document.querySelectorAll('.fi-t').forEach(fadeName);
-// The sheet that logs food has four tabs: through your AI, from the food list, by hand, or a saved meal. The last one used is remembered.
-export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'Your AI'], ['list', I.search, 'Foods'], ['manual', I.edit, 'Manually'], ['saved', I.list, 'Saved']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
+// The sheet that logs food has four tabs: through your AI, by searching the food list, by hand, or a saved meal. The last one used is remembered.
+export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'Your AI'], ['list', I.search, 'Search'], ['manual', I.edit, 'Manually'], ['saved', I.list, 'Saved']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
 export const foodSub = (d) => (d === C.todayKey() ? 'For today' : `For ${C.fmtDate(d, { wd: true })}`);
 // Sheet subtitle: when opened from a meal's + button, say which meal.
 export const logSub = (d) => (ui.mealLocked ? `${F.MEALS.find((m) => m[0] === ui.draftMeal)[1]} · ${foodSub(d)}` : foodSub(d));
@@ -41,24 +41,23 @@ export function kcalRing(eaten, goal, size = 92) {
 // Eaten − goal = left, spelled out under the ring.
 export const budgetLine = (eaten, goal) => goal ? `<div class="budget"><span><small>Goal</small><b>${kc(goal)}</b></span><i>−</i><span><small>Eaten</small><b>${kc(eaten)}</b></span><i>=</i><span class="${eaten > goal ? 'over' : 'left'}"><small>${eaten > goal ? 'Over' : 'Left'}</small><b>${kc(Math.abs(goal - eaten))}</b></span></div>` : '';
 
-export function macroBars(t, compact = false) {
+export function macroBars(t) {
   const p = P();
-  return `<div class="macros ${compact ? 'compact' : ''}">${MAC.map(([k, label]) => {
+  return `<div class="macros">${MAC.map(([k, label]) => {
     const g = p[k + 'Goal'], v = t[k];
     return `<div class="mac"><div class="mac-h"><b>${label}</b><span>${Math.round(v)}${g ? ` / ${g}` : ''} g</span></div>
       <div class="mac-bar"><i style="width:${g ? Math.min(100, (v / g) * 100) : Math.min(100, v / 2)}%;background:${macColor(k)}"></i></div></div>`;
   }).join('')}</div>`;
 }
 
+// Today's calories in one slim card on the Today screen. Tap it for the food screen, or to set a goal if there is none.
 export function foodTodayHTML() {
-  const d = C.todayKey(), items = dayFood(d), t = F.totals(items), g = dayGoal();
-  if (!items.length) return `<button class="ln-card food-cta" data-act="foodAI">
-    <span class="fc-ic">${I.camera}</span>
-    <span class="ln-card-t"><span class="eyebrow">Food${g ? ` · ${kc(g)} kcal today` : ''}</span><b>Log with your own AI</b><small>Snap a photo, your AI reads it, kaeji counts it</small></span>${I.chev}</button>`;
-  return `<section class="card food-today" data-act="tab" data-tab="food">
-    <div class="card-h"><h2>Food today</h2><span class="muted sm">${g ? `${kc(t.kcal)} / ${kc(g)} kcal` : `${items.length} item${items.length > 1 ? 's' : ''}`}</span></div>
-    <div class="ft-row">${kcalRing(t.kcal, g, 76)}${macroBars(t, true)}</div>
-    <button class="btn ft-add" data-act="foodLog">${I.camera} Log food</button></section>`;
+  const t = F.totals(dayFood(C.todayKey())), g = dayGoal(), over = g && t.kcal > g;
+  return `<button class="card kcal-today" data-act="${g ? 'tab' : 'target'}" data-tab="food">
+    <span class="kt-h"><span class="kt-t">Calories</span>${g
+    ? `<span class="kt-s">${kc(t.kcal)} of ${kc(g)}</span><span class="kt-n ${over ? 'over' : ''}">${kc(Math.abs(g - t.kcal))}<small>${over ? 'over' : 'left'}</small></span>`
+    : `<span class="kt-n">${kc(t.kcal)}<small>eaten</small></span>`}</span>
+    ${g ? `<span class="kt-bar"><i class="${over ? 'over' : ''}" style="width:${Math.min(100, (t.kcal / g) * 100)}%"></i></span>` : `<span class="kt-set">Set a calorie goal to see what’s left${I.chev}</span>`}</button>`;
 }
 
 // An empty meal can copy the same meal from the day before by swiping it right (see swipe.js).
@@ -90,16 +89,9 @@ export function foodHTML() {
       <button class="icon-btn sm" data-act="foodShift" data-n="1" aria-label="Next day" ${d >= today ? 'disabled' : ''}>${I.chev}</button>
     </div>
     ${!p.kcalGoal ? `<button class="set-target" data-act="target">
-      <span class="st-ic">${I.target}</span>
-      <span class="ln-card-t"><b>Set your daily calorie target</b><small>Work it out here, ask your own AI, or type in your number. Kaeji then counts down as you eat.</small></span>${I.chev}</button>` : ''}
-    <section class="ai-card">
-      <div class="ai-pair">
-        <button class="ai-b ai-b-ai" data-act="foodAI"><b>Snap a photo</b><small>Your AI counts it</small></button>
-        <button class="ai-b ai-b-man" data-act="foodFind"><b>Find a food</b><small>Hawker, kopi, snacks</small></button>
-      </div>
-    </section>
+      ${I.target}<b>Set a calorie goal</b>${I.chev}</button>` : ''}
     <section class="card">
-      <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change target</button>` : ''}</div>
+      <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change goal</button>` : ''}</div>
       <div class="ft-row">${kcalRing(t.kcal, dayGoal())}${macroBars(t)}</div>
       ${budgetLine(t.kcal, dayGoal())}
       ${weekLine(d)}
@@ -109,13 +101,8 @@ export function foodHTML() {
       ${groups}
       <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap any item to adjust it.</p>
     </section>
-    ${weekCardHTML()}
-    ${foodInfoCard()}`;
+    ${weekCardHTML()}`;
 }
-
-export const foodInfoCard = () => `<button class="ln-card" data-act="foodInfo">
-  <span class="fc-ic">${I.target}</span>
-  <span class="ln-card-t"><span class="eyebrow">How the numbers work</span><b>Where your calorie target comes from</b><small>Resting burn, activity, deficit and the weekly budget</small></span>${I.chev}</button>`;
 
 export function openFoodInfo() {
   const p = P();
@@ -124,9 +111,9 @@ export function openFoodInfo() {
     <div class="ln-hero">
       <button class="icon-btn ln-x" data-act="closeSheet" aria-label="Close">${I.x}</button>
       <span class="eyebrow">How the numbers work</span>
-      <h2>Where your calorie target comes from</h2>
+      <h2>Where your calorie goal comes from</h2>
       <p>Three steps from your body to a daily number, then a weekly budget to keep you on track.</p>
-      <code class="fi-eq">target = BMR × activity − deficit</code>
+      <code class="fi-eq">goal = BMR × activity − deficit</code>
     </div>
     ${sec('01', 'Resting burn', 'What you burn doing nothing', `<p>Your BMR is what your body uses at complete rest. Kaeji uses <b>Mifflin-St Jeor</b> (weight, height, age, sex), generally the most accurate of the standard formulas.</p>
       <code>men: 10·kg + 6.25·cm − 5·age + 5\nwomen: 10·kg + 6.25·cm − 5·age − 161</code>${imp() ? '<p class="muted sm">The formula works in kg and cm. Kaeji converts your pounds and inches for you.</p>' : ''}
@@ -135,10 +122,10 @@ export function openFoodInfo() {
       <p>It counts your <b>whole day</b>, not just workouts. Most people overestimate it, so if you sit most of the day, start at Sedentary even if you train. Or use <b>Ask my AI</b>, which adds your actual workouts on top of a sedentary baseline.</p>`)}
     ${sec('03', 'Deficit', 'Turning a weekly goal into a daily number', `<p>${imp() ? 'About <b>3,500 kcal</b> of deficit ≈ 1 lb of body weight. Losing 1 lb a week ≈ 3,500 ÷ 7 ≈ <b>500 kcal a day</b> below maintenance.' : 'About <b>7,700 kcal</b> of deficit ≈ 1 kg of body weight. Losing 0.5 kg a week ≈ 0.5 × 7,700 ÷ 7 ≈ <b>550 kcal a day</b> below maintenance.'}</p>
       <p class="muted sm">Real loss is often a little slower than this rule predicts, because the body adapts as you lose.</p>`)}
-    ${sec('04', 'Weekly budget', 'It’s not a daily game', `<p>Your daily target stays the same every day. Your week’s budget is that target × 7, and the This week card shows how you’re tracking against it.</p>
+    ${sec('04', 'Weekly budget', 'It’s not a daily game', `<p>Your daily goal stays the same every day. Your week’s budget is that goal × 7, and the This week card shows how you’re tracking against it.</p>
       <p>Eat under on one day and kaeji shows it as a bonus you can use later in the week if you want. Eat over and it tells you, so you can even it out. Days you didn’t log are left out.</p>`)}
-    ${sec('05', 'Reality check', 'Trust the scale over the formula', `<p>After about 3 weeks of logging food and weighing in, kaeji compares what you ate with what your weight trend actually did, and shows your real maintenance in the target panel. If it differs from the formula, trust the real number.</p>
+    ${sec('05', 'Reality check', 'Trust the scale over the formula', `<p>After about 3 weeks of logging food and weighing in, kaeji compares what you ate with what your weight trend actually did, and shows your real maintenance on the calorie goal screen. If it differs from the formula, trust the real number.</p>
       <p class="muted sm">Logged calories are estimates too, especially from photos. Look at weekly trends, not single days.</p>`)}
-    <div class="ln-cta"><button class="btn primary big" data-act="target">${I.target} ${p.kcalGoal ? 'Change my target' : 'Set my target'}</button></div>
+    <div class="ln-cta"><button class="btn primary big" data-act="target">${I.target} ${p.kcalGoal ? 'Change my goal' : 'Set my goal'}</button></div>
   </div>`, 'full');
 }
