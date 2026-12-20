@@ -8,11 +8,19 @@
     "dev": "node scripts/serve.mjs",
     "test": "node --test",
     "lint": "eslint .",
-    "check": "npm run lint && npm test"
+    "check": "npm run lint && npm test",
+    "ios": "node scripts/prepare-web.mjs && cap sync ios && cap open ios"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.1",
     "eslint": "^9.0.0",
     "globals": "^16.0.0"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1"
+  }
 }
