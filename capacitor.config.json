@@ -1,5 +1,8 @@
 {
   "appId": "app.kaeji",
   "appName": "Kaeji",
-  "webDir": "www"
+  "webDir": "www",
+  "ios": {
+    "backgroundColor": "#d4ff3a"
+  }
 }
