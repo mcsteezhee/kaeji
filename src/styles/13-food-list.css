@@ -4,8 +4,6 @@
 .fl-res { max-height: min(46vh, 420px); overflow-y: auto; margin-bottom: 8px; }
 .fl-h { margin: 2px 0 -2px; }
 .fl-ed { font-style: normal; color: var(--tx2); font-weight: 600; }
-.fl-credit { font-size: 11px; line-height: 1.45; color: var(--mu); margin: 4px 0 0; }
-.fl-credit a { color: inherit; text-decoration: underline; }
 
 /* portion sheet: the meal, how much and the totals, evenly spaced */
 .sheet-h:has(.fl-edit) + .meal-f { margin: 8px 0 6px; }

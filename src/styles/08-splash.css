@@ -38,3 +38,5 @@
 /* weight-only mode */
 .tiles.one { grid-template-columns: 1fr; }
 .form.wo .fo { display: none; }
+/* only the picked mode's hints and fields */
+.form:not(.wo) .om-weight, .form:not(.tp) .om-full, .form:not(.dv) .om-device { display: none; }

@@ -1,8 +1,8 @@
 // Renders the current screen, the header band and the bottom nav.
 import { I, NAV } from '../components/icons.js';
 import * as C from '../lib/calc.js';
-import { theme, wo } from './metrics.js';
-import { $, P, rt, ui } from './state.js';
+import { needsSetup, theme } from './metrics.js';
+import { $, rt, ui } from './state.js';
 import { fadeNames, foodHTML } from '../features/food/food.js';
 import { mountWeek } from '../features/food/week.js';
 import { onboardingHTML } from '../features/onboarding/onboarding.js';
@@ -16,7 +16,7 @@ import { mountTrends, trendsHTML } from '../features/trends/trends.js';
 export function render() {
   if (rt.disposeChart) { rt.disposeChart(); rt.disposeChart = null; }
   const app = $('#app');
-  if (!wo() && (!P().sex || !P().height)) { app.innerHTML = onboardingHTML(); return; }
+  if (needsSetup()) { app.innerHTML = onboardingHTML(); return; }
   const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, food: foodHTML, settings: settingsHTML }[ui.tab]();
   const titles = { home: '', trends: 'Trends', history: 'History', food: 'Calorie calculator', settings: 'Settings' };
   app.innerHTML = `

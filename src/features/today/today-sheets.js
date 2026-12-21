@@ -27,7 +27,7 @@ export function openScale() {
     ${near}
     ${pos != null ? `<div class="sc-gauge">${cats.map(([n, lo], i) => `<div class="gseg ${i === idx ? 'on' : ''}" style="flex:${(cats[i + 1]?.[1] ?? max) - lo}"></div>`).join('')}<i class="gmark" style="left:${pos}%"></i></div>` : ''}
     <div class="sc-table">${rows}</div>
-    <div class="guide"><p class="muted sm">These are general ranges, the same at every age. The tape method is typically within about ±3–4 points for one person, so near a boundary you could be in either band. Your trend over weeks matters more than the label.</p></div>`);
+    <div class="guide"><p class="muted sm">These are general ranges, the same at every age. ${cur?.src === 'device' ? 'Scales and scans differ by device, and home scales can be several points off' : 'The tape method is typically within about ±3–4 points for one person'}, so near a boundary you could be in either band. Your trend over weeks matters more than the label.</p></div>`);
 }
 
 export function openGoal() {

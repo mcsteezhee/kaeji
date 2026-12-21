@@ -30,7 +30,7 @@ export function openFoodAI() {
       <li class="${back ? 'now' : ''}">
         <div class="as-h"><b>Paste the reply</b></div>
         <p class="muted sm as-sub">Copy the code block at the end, or the whole reply.</p>
-        <div class="paste-row"><textarea id="aiReply" rows="1" placeholder="Paste the reply" aria-label="The AI’s reply"></textarea><button class="btn ${back ? 'primary' : ''}" data-act="aiPaste">${I.download} Paste</button></div>
+        <textarea id="aiReply" class="paste-box" rows="1" placeholder="Paste the reply" aria-label="The AI’s reply"></textarea>
         <div id="aiOut"></div>
       </li>
     </ol>`, 'food-ai');

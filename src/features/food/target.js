@@ -48,7 +48,7 @@ export function openTarget(mode) {
     ${ai.url ? `<div class="copy-btns"><button type="button" class="btn" data-act="targetCopy">${I.copy} Copy</button><a class="btn primary" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">Copy &amp; open ${ai.name}</a></div>` : `<button type="button" class="btn primary" data-act="targetCopy">${I.copy} Copy prompt</button>`}
     <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><div class="ap-box"><button type="button" class="ap-copy" data-act="targetCopy" aria-label="Copy prompt" title="Copy">${I.copy}</button><pre id="tPromptText"></pre></div></details>
     <div class="field"><span class="lab">Then copy the reply’s last code block</span>
-      <div class="paste-row"><textarea id="tReply" rows="1" placeholder="Paste the reply" aria-label="The AI’s reply"></textarea><button type="button" class="btn" data-act="targetPaste">${I.download} Paste</button></div></div>
+      <textarea id="tReply" class="paste-box" rows="1" placeholder="Paste the reply" aria-label="The AI’s reply"></textarea></div>
     <div id="tAIOut"></div>`;
   }
   if (m === 'manual') body = `<p class="muted sm t-lead">Already know your number, from a coach, a dietitian or your own maths? Put it in here.</p>
@@ -156,6 +156,7 @@ export function drawTarget() {
     ${r.rate ? `<div class="t-row"><span>${r.rate < 0 ? 'Deficit' : 'Surplus'}<small>${F.rateText(r.rate, imp())}/week × ${imp() ? '3,500' : '7,700'} kcal ÷ 7</small></span><b>${r.delta > 0 ? '+' : '−'}${kc(Math.abs(r.delta))}</b></div>` : ''}
     <div class="t-res"><span class="eyebrow">Your daily goal</span><b>${kc(r.kcal)} <small>kcal</small></b></div>
     ${low ? `<p class="muted sm t-low">This is below your resting burn, which is common with a desk job. If it feels hard to stick to, try a slower rate.</p>` : ''}
+    ${r.rate > 0.3 ? `<p class="muted sm t-low">Gaining faster than about ${imp() ? '0.5 lb' : '0.25 kg'} a week is mostly fat. For lean muscle, pick a slower rate.</p>` : ''}
     <button type="button" class="btn primary big" data-act="targetUse">Use ${kc(r.kcal)} kcal a day</button>
   </div>
   <div class="reality">

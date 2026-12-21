@@ -3,7 +3,7 @@ import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, dele
 import { cleanEdit } from '../lib/foods.js';
 import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
-import { M, ORDER, PRESETS, applyTheme, metricKeys, theme, wo } from './metrics.js';
+import { M, ORDER, PRESETS, applyTheme, metricKeys, needsSetup, theme, wo } from './metrics.js';
 import { render } from './render.js';
 import { closeSheet } from './sheets.js';
 import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
@@ -16,10 +16,12 @@ import { openCalendar } from '../features/food/calendar.js';
 import { initMealSwipe } from '../features/food/swipe.js';
 import { commitSavedEdit, deleteSaved, drawSavedEdit, openSaved, openSavedEdit, savedMeals, syncSavedEdit } from '../features/food/saved.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
+import { openBfTips } from '../features/learn/bf-tips.js';
 import { openGuide } from '../features/learn/navy-guide.js';
+import { formMode, modeClass } from '../features/onboarding/onboarding.js';
 import { importPreview, openImport } from '../features/log/import.js';
 import { openLog, readLogForm, updatePreview } from '../features/log/log.js';
-import { openWeek } from '../features/log/week-entry.js';
+import { openWeek, weekMeasKey } from '../features/log/week-entry.js';
 import { applyBackup, buildBackup, foodCsv } from '../lib/backup.js';
 import { csvText, download, openBackup } from '../features/settings/export.js';
 import { keepFeedback, openFeedback, pickFeedback, sendFeedback } from '../features/settings/feedback.js';
@@ -80,10 +82,6 @@ export const actions = {
   // Both copy the prompt. targetAsk is a link, so it also opens the AI app; targetCopy stays here, for a chat the user already has.
   targetAsk: () => copyTargetPrompt(`Prompt copied. Paste it in ${aiName()} and send.`),
   targetCopy: () => copyTargetPrompt('Prompt copied. Paste it into any chat and send.'),
-  targetPaste: async () => {
-    try { const t = await navigator.clipboard.readText(); $('#tReply').value = t; readTargetReply(t); }
-    catch { toast('Paste into the box with a long-press instead'); $('#tReply')?.focus(); }
-  },
   targetUseAI: () => {
     const r = ui.aiTarget; if (!r) return;
     const p = P(); p.kcalGoal = Math.round(r.kcal); if (r.protein) p.pGoal = Math.round(r.protein); state.ui.tPendingAt = null;
@@ -112,10 +110,6 @@ export const actions = {
   // aiGo is a real link (so iOS hands it to the AI app) that also copies on the way out; aiCopy stays here, for a chat the user already has.
   aiGo: () => copyFoodPrompt(`Copied. In ${aiName()}: paste, add your photo, send.`),
   aiCopy: () => copyFoodPrompt('Copied. Paste it into any chat, add your photo, send.'),
-  aiPaste: async () => {
-    try { const t = await navigator.clipboard.readText(); $('#aiReply').value = t; readReply(t); }
-    catch { toast('Paste into the box with a long-press instead'); $('#aiReply')?.focus(); }
-  },
   draftDel: (b) => { syncDraft(); ui.draft.splice(+b.dataset.i, 1); drawDraft(); },
   draftMeal: (b) => { ui.draftMeal = b.dataset.v; syncDraft(); drawDraft(); },
   draftSave: () => {
@@ -207,6 +201,7 @@ export const actions = {
   clearGoalW: () => { P().goalW = null; closeSheet(); commit('Goal removed'); },
   clearGoal: () => { P().goalBF = null; closeSheet(); commit('Goal removed'); },
   guide: () => openGuide(),
+  bfTips: () => openBfTips(),
   enableBF: () => {
     const p = P(); p.trackMode = 'full'; state.ui.metrics = ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
     closeSheet(); commit(p.sex && p.height ? 'Body fat tracking on' : 'Add your sex and height to calculate body fat');
@@ -269,7 +264,7 @@ document.addEventListener('change', (e) => {
     else if (k === 'trackMode') {
       state.ui.metrics = v === 'weight' ? ['w'] : ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
       p[k] = v;
-      commit(v === 'weight' ? 'Weight only' : p.sex && p.height ? 'Body fat tracking on' : 'Add your sex and height to calculate body fat');
+      commit(v === 'weight' ? 'Weight only' : needsSetup() ? 'A couple of details first' : v === 'device' ? 'Log body fat from your scale or scan' : 'Body fat from the tape');
       return;
     }
     else if (k === 'kcalWeekStart') v = v === 'auto' ? null : +v;
@@ -298,14 +293,14 @@ document.addEventListener('submit', (e) => {
   if (kind === 'onboard') {
     const fd = new FormData(f);
     const p = P();
-    const mode = fd.get('trackMode') === 'weight' ? 'weight' : 'full';
+    const mode = formMode(fd);
     p.units = fd.get('units');
     if (mode === 'full') {
       const h = fromLen(parseNum(fd.get('height')));
       if (!(h >= LIMITS.height[0] && h <= LIMITS.height[1])) { toast(`Enter your height in ${lU()}`); return; }
-      p.sex = fd.get('sex'); p.height = Math.round(h * 10) / 10;
-      p.measureFreq = fd.get('measureFreq'); p.measureDay = +fd.get('measureDay');
+      p.height = Math.round(h * 10) / 10;
     }
+    if (mode !== 'weight') { p.sex = fd.get('sex'); p.measureFreq = fd.get('measureFreq'); p.measureDay = +fd.get('measureDay'); }
     p.trackMode = mode;
     p.weighFreq = fd.get('weighFreq'); p.weekStart = +fd.get('weekStart');
     state.ui.metrics = mode === 'weight' ? ['w'] : ['bf', 'fm', 'lbm'];
@@ -332,18 +327,18 @@ document.addEventListener('submit', (e) => {
       setEntry(d, { w: Math.round(kg * 1000) / 1000 }); n++;
     }
     const md = fd.get('md');
-    const meas = {};
-    for (const k of ['neck', 'waist', 'hip']) {
-      if (!f[k]) continue;
+    const meas = {}, ks = ['bf', 'neck', 'waist', 'hip'].filter((k) => f[k]);
+    for (const k of ks) {
       const v = parseNum(fd.get(k));
       if (v == null) continue;
-      const cm = fromLen(v);
-      if (Number.isNaN(v) || cm < LIMITS[k][0] || cm > LIMITS[k][1]) { toast(`${M[k].label} looks off`); return; }
-      meas[k] = Math.round(cm * 1000) / 1000;
+      const m = k === 'bf' ? v : fromLen(v);
+      if (Number.isNaN(v) || m < LIMITS[k][0] || m > LIMITS[k][1]) { toast(`${M[k].label} looks off`); return; }
+      meas[k] = Math.round(m * 1000) / 1000;
     }
     if (Object.keys(meas).length && md) {
-      // move measurements to the chosen day if they were on another day this week
-      for (let i = 0; i < 7; i++) { const d = C.addDays(ui.weekDate, i); if (d !== md && state.entries[d]?.neck != null) setEntry(d, { neck: null, waist: null, hip: null }); }
+      // move the week's reading to the chosen day if it was on another day this week
+      const key = weekMeasKey();
+      for (let i = 0; i < 7; i++) { const d = C.addDays(ui.weekDate, i); if (d !== md && state.entries[d]?.[key] != null) setEntry(d, Object.fromEntries(ks.map((k) => [k, null]))); }
       setEntry(md, meas);
     }
     closeSheet();
@@ -390,8 +385,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // Units toggle in onboarding updates the height suffix live.
 document.addEventListener('change', (e) => {
-  if (e.target.name === 'trackMode' && e.target.closest('form[data-form="onboard"]')) {
-    e.target.closest('form').classList.toggle('wo', e.target.value === 'weight');
+  if (['track', 'bfHow'].includes(e.target.name) && e.target.closest('form[data-form="onboard"]')) {
+    const f = e.target.closest('form');
+    f.classList.remove('wo', 'tp', 'dv'); f.classList.add(modeClass(formMode(new FormData(f))));
   }
   if (e.target.name === 'units' && e.target.closest('form[data-form="onboard"]')) {
     P().units = e.target.value;

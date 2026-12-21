@@ -61,3 +61,4 @@
 .ln-card > .ic { color: var(--mu); }
 .ln-tag { font-style: normal; font-family: var(--mono); font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--mu); margin-left: 6px; vertical-align: 2px; }
 .ln-f { font-family: var(--mono); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--mu); margin: 10px 0 -4px; }
+.ln-card-f > .ic { width: 26px; height: 26px; color: #0a0a0a; }

@@ -24,10 +24,9 @@
 .kt-n.over { color: var(--bad); }
 /* copy only, or copy and open the AI app */
 .copy-btns { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
-.paste-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
-.paste-row textarea { height: 44px; resize: none; }
+.paste-box { height: 44px; resize: none; }
 #aiWeights { resize: none; field-sizing: content; max-height: 96px; } /* one line, growing as you type */
-.copy-btns .btn, .paste-row .btn { min-height: 44px; }
+.copy-btns .btn { min-height: 44px; }
 .copy-btns .btn { padding-left: 14px; padding-right: 14px; white-space: nowrap; }
 
 .kt-set { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--tx2); }

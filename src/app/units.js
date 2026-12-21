@@ -31,8 +31,8 @@ export const heightText = (cm) => {
   if (!imp()) return `${n1(cm)} cm`;
   const inch = cm / CM_IN; return `${Math.floor(inch / 12)}′ ${n1(inch % 12)}″`;
 };
-export const parseNum = (v) => { const s = String(v ?? '').trim().replace(',', '.'); if (!s) return null; const n = parseFloat(s); return Number.isFinite(n) ? n : NaN; };
-export const LIMITS = { w: [20, 400], neck: [15, 80], waist: [35, 260], hip: [40, 260], height: [90, 250] };
+export { parseNum } from '../lib/calc.js';
+export const LIMITS = { w: [20, 400], neck: [15, 80], waist: [35, 260], hip: [40, 260], height: [90, 250], bf: [2, 75] };
 
 export function delta(k, d, { unit = true, sign = false } = {}) {
   if (d == null || !Number.isFinite(d)) return '';

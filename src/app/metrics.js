@@ -1,5 +1,6 @@
 // The metrics kaeji charts, their colours (per theme) and the theme switch.
 import { state } from '../lib/store.js';
+import { I } from '../components/icons.js';
 import { P } from './state.js';
 
 /* ---------- metrics ---------- */
@@ -28,7 +29,12 @@ export function applyTheme() {
 applyTheme();
 export const ORDER = ['bf', 'fm', 'lbm', 'w', 'waist', 'neck', 'hip'];
 export const wo = () => P().trackMode === 'weight'; // weight-only mode hides tape and body-fat features; data is kept
-export const metricKeys = () => (wo() ? ['w'] : ORDER.filter((k) => !M[k].female || P().sex === 'female'));
+export const dev = () => P().trackMode === 'device'; // body fat typed in from a scale or scan, not the tape
+// What a body-fat reading is called and shown with, in the current mode.
+export const measIcon = () => (dev() ? I.bolt : I.tape);
+// Tape mode needs sex and height for the formula; scale-or-scan mode only needs sex, for the body-fat ranges.
+export const needsSetup = () => { const p = P(); return p.trackMode === 'weight' ? false : !p.sex || (!dev() && !p.height); };
+export const metricKeys = () => (wo() ? ['w'] : dev() ? ['bf', 'fm', 'lbm', 'w', 'waist'] : ORDER.filter((k) => !M[k].female || P().sex === 'female'));
 export const PRESETS = [
   ['Composition', ['bf', 'fm', 'lbm']],
   ['Scale', ['w', 'fm', 'lbm']],

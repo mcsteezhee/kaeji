@@ -100,7 +100,7 @@ export const ACTIVITY = [
 ];
 export const KCAL_PER_KG = 7700, KCAL_PER_LB = 3500;
 // Weekly goals, stored as kg/week. Pound goals are stored so lb × 3,500 kcal matches kg × 7,700 exactly.
-const KG = [-1, -0.75, -0.5, -0.25, 0, 0.25], LB = [-2, -1.5, -1, -0.5, 0, 0.5];
+const KG = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1], LB = [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2];
 export const lbToRate = (lb) => (lb * KCAL_PER_LB) / KCAL_PER_KG;
 export const rateToLb = (rate) => Math.round(((rate * KCAL_PER_KG) / KCAL_PER_LB) * 100) / 100;
 const fmt = (v, u) => (v === 0 ? 'Maintain' : `${v < 0 ? 'Lose' : 'Gain'} ${Math.abs(v)} ${u}/week`);

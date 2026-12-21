@@ -3,7 +3,7 @@ import { state } from '../../lib/store.js';
 import { mountChart } from '../../components/chart.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { M, PRESETS, metricKeys, wo } from '../../app/metrics.js';
+import { M, PRESETS, dev, metricKeys, wo } from '../../app/metrics.js';
 import { $, D, P, rt, ui } from '../../app/state.js';
 import { conv, dp, lU, mU, n1, nd, nk, toMass, unitOf } from '../../app/units.js';
 
@@ -50,7 +50,7 @@ export function trendsHTML() {
         <button class="link ${u.from === lo ? 'on' : ''}" data-act="rangeStart">First entry</button>
         <button class="link ${now ? 'on' : ''}" data-act="rangeNow">Today</button></div>`;
     })() : ''}
-    ${wo() ? '' : `<div class="presets">${PRESETS.map(([n, ks], i) => `<button class="preset ${presetOn(ks) ? 'on' : ''}" data-act="preset" data-i="${i}">${n}</button>`).join('')}</div>
+    ${wo() ? '' : `<div class="presets">${PRESETS.map(([n, ks], i) => (ks.filter((k) => keys.includes(k)).length < 2 ? '' : `<button class="preset ${presetOn(ks) ? 'on' : ''}" data-act="preset" data-i="${i}">${n}</button>`)).join('')}</div>
     <div class="mchips" role="group" aria-label="Metrics on the chart">${keys.map((k) => `<button class="mchip ${u.metrics.includes(k) ? 'on' : ''}" data-act="metric" data-k="${k}" aria-pressed="${u.metrics.includes(k)}" style="--c:${M[k].color}"><i></i>${M[k].label}</button>`).join('')}</div>`}
     <section class="card chart-card">
       <div class="card-h"><div class="seg sm">${chip('mode', 'values', u.mode, 'Values')}${chip('mode', 'change', u.mode, 'Change %')}</div>
@@ -101,6 +101,12 @@ export function mountTrends() {
   if (t1 - t0 < 6 * C.DAY) { t0 -= 3 * C.DAY; t1 += 3 * C.DAY; }
 
   const series = u.metrics.map((k) => ({ k, ...seriesFor(k, view, t0, t1) }));
+  // Where body fat switched between the tape and a scale or scan: a dashed line, since the two can differ by a few points.
+  const marks = [];
+  if (u.metrics.some((k) => ['bf', 'fm', 'lbm'].includes(k))) {
+    const ms = src.filter((r) => r.src && r.bf != null && r.t >= t0 && r.t <= t1);
+    for (let i = 1; i < ms.length; i++) if (ms[i].src !== ms[i - 1].src) marks.push({ t: ms[i].t, label: ms[i].src === 'device' ? 'Scale/scan' : 'Tape' });
+  }
   const fmtDec = (k, v) => `${nk(k, v)}${unitOf(k) === '%' ? '%' : ' ' + unitOf(k)}`;
   const sgn = (v, d = 1) => `${v > 0 ? '+' : ''}${n1(v, d)}`;
   const tipFor = (k) => (t, q) => {
@@ -173,14 +179,15 @@ export function mountTrends() {
     if (view === 'weekly') { const w = D.weeks.find((x) => x.t === t); return w ? `Week ${C.fmtRange(w.start, w.end)}` : C.fmtDate(k, { year: true }); }
     return C.fmtDate(k, { wd: true, year: true });
   };
-  rt.disposeChart = mountChart(el, { t0, t1, fmtX, fmtTip, panels, xTicks: xt.length >= 2 ? xt : null, mr: u.mode === 'change' && u.metrics.includes('bf') ? 96 : 84 });
+  rt.disposeChart = mountChart(el, { t0, t1, fmtX, fmtTip, panels, marks, xTicks: xt.length >= 2 ? xt : null, mr: u.mode === 'change' && u.metrics.includes('bf') ? 96 : 84 });
   const basis = { week: 'that week’s average weight', trail7: 'the 7-day average weight', day: 'that day’s weight' }[P().weightBasis];
   const chgNote = u.mode === 'change'
     ? ` Lines show relative change, so kg, cm and % can be compared on one chart.${u.metrics.includes('bf') ? ' Body fat is labelled in percentage points (20% → 15% is −5 pts), with its relative change beside it.' : ''}` : '';
   note.innerHTML = (view === 'weekly'
-    ? `Each point is one ${C.DOW[P().weekStart]}–${C.DOW[(P().weekStart + 6) % 7]} week: average weight${wo() ? '' : ', plus tape measures averaged over the week'}. Drag across the chart to read values.`
+    ? `Each point is one ${C.DOW[P().weekStart]}–${C.DOW[(P().weekStart + 6) % 7]} week: average weight${wo() ? '' : dev() ? ', plus body-fat readings averaged over the week' : ', plus tape measures averaged over the week'}. Drag across the chart to read values.`
     : `Dots are single weigh-ins; the weight line is a 7-day average. Fat and lean mass use ${basis}. Drag across the chart to read values.`) + chgNote
-    + (SHORT.includes(u.range) && !wo() && P().measureFreq === 'weekly' ? ' You measure the tape weekly, so short ranges show one body-fat reading per week.' : '');
+    + (SHORT.includes(u.range) && !wo() && P().measureFreq === 'weekly' ? ` You measure ${dev() ? 'body fat' : 'the tape'} weekly, so short ranges show one body-fat reading per week.` : '')
+    + (marks.length ? ' The dashed line marks where you switched between the tape and a scale or scan, so readings either side aren’t directly comparable.' : '');
   renderTable(series, t0, t1);
 }
 

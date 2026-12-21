@@ -16,7 +16,7 @@ export function historyHTML() {
     const days = w.days.slice().reverse().map((d) => `<button class="hday" data-act="log" data-date="${d.date}">
         <span class="hd-d">${C.fmtDate(d.date, { wd: true })}</span>
         <span class="hd-w">${d.w != null ? `${rawW(d.w)} <small>${mU()}</small>` : '<span class="muted">—</span>'}</span>
-        <span class="hd-m">${d.meas && !wo() ? `${I.tape} ${n1(toLen(d.neck))} / ${n1(toLen(d.waist))}${d.hip != null && P().sex === 'female' ? ' / ' + n1(toLen(d.hip)) : ''}` : ''}${d.note ? `<span class="hd-note">${esc(d.note)}</span>` : ''}</span>
+        <span class="hd-m">${d.src === 'device' && !wo() ? `${I.bolt} ${nd(d.bf)}%${d.waist != null ? ` · ${n1(toLen(d.waist))}` : ''}` : d.meas && !wo() ? `${I.tape} ${n1(toLen(d.neck))} / ${n1(toLen(d.waist))}${d.hip != null && P().sex === 'female' ? ' / ' + n1(toLen(d.hip)) : ''}` : ''}${d.note ? `<span class="hd-note">${esc(d.note)}</span>` : ''}</span>
         ${I.chev}</button>`).join('');
     return `<section class="card hweek ${open ? 'open' : ''}">
       <button class="hweek-h" data-act="hist" data-s="${w.start}">

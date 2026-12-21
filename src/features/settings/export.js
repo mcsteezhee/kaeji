@@ -16,8 +16,9 @@ export function download(name, text, type) {
 }
 export function csvText() {
   const r3 = (v) => (v == null ? '' : +v.toFixed(2));
-  const lines = ['date,weight_kg,neck_cm,waist_cm,hip_cm,height_cm,body_fat_pct,fat_mass_kg,lean_mass_kg,note'];
-  for (const d of D.days) lines.push([d.date, r3(d.w), r3(d.neck), r3(d.waist), r3(d.hip), state.entries[d.date].height ?? '', r3(d.bf), r3(d.fm), r3(d.lbm), d.note ? `"${d.note.replace(/"/g, "'")}"` : ''].join(','));
+  // method: where body fat came from, 'tape' (worked out from neck and waist) or 'scan' (typed in from a scale or scan)
+  const lines = ['date,weight_kg,neck_cm,waist_cm,hip_cm,height_cm,body_fat_pct,fat_mass_kg,lean_mass_kg,method,note'];
+  for (const d of D.days) lines.push([d.date, r3(d.w), r3(d.neck), r3(d.waist), r3(d.hip), state.entries[d.date].height ?? '', r3(d.bf), r3(d.fm), r3(d.lbm), { tape: 'tape', device: 'scan' }[d.src] || '', d.note ? `"${d.note.replace(/"/g, "'")}"` : ''].join(','));
   return lines.join('\n');
 }
 

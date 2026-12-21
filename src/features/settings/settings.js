@@ -2,7 +2,7 @@
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import * as F from '../food/model.js';
-import { theme, wo } from '../../app/metrics.js';
+import { dev, theme, wo } from '../../app/metrics.js';
 import { APP_VERSION, D, P, measured } from '../../app/state.js';
 import { dp, heightText, imp, lU, mU, n1, rawW, toLen } from '../../app/units.js';
 
@@ -14,8 +14,8 @@ export function settingsHTML() {
   return `
     <section class="card set">
       <h2>${I.scale} Tracking</h2>
-      <label class="srow col"><span>What to track</span>${sel('trackMode', [['full', 'Weight + body fat (tape measurements)'], ['weight', 'Weight only']], p.trackMode)}</label>
-      <p class="muted sm">${wo() ? 'Tape measurements and body fat are hidden. Switch back any time: nothing you logged is deleted.' : 'Switch to weight only to hide tape measurements and body fat. Your logged data is kept.'}</p>
+      <label class="srow col"><span>What to track</span>${sel('trackMode', [['full', 'Weight + body fat from a tape measure'], ['device', 'Weight + body fat from a scale or scan'], ['weight', 'Weight only']], p.trackMode)}</label>
+      <p class="muted sm">${wo() ? 'Body fat is hidden. Switch back any time: nothing you logged is deleted.' : dev() ? 'You type in body fat % from your InBody, DEXA, smart scale or calipers. Past tape readings keep their numbers, and the chart marks where you switched.' : 'Body fat from neck and waist with the US Navy formula. Switching method keeps your past readings as they are.'}</p>
     </section>
     <section class="card set">
       <h2>${I.user} Profile</h2>
@@ -28,7 +28,7 @@ export function settingsHTML() {
     <section class="card set">
       <h2>${I.calendar} Routine</h2>
       <label class="srow"><span>Weigh-ins</span>${sel('weighFreq', [['daily', 'Every day'], ['weekly', 'Once a week']], p.weighFreq)}</label>
-      ${wo() ? '' : `<label class="srow"><span>Tape measurements</span>${sel('measureFreq', [['weekly', 'Once a week'], ['daily', 'Every day']], p.measureFreq)}</label>`}
+      ${wo() ? '' : `<label class="srow"><span>${dev() ? 'Body-fat readings' : 'Tape measurements'}</span>${sel('measureFreq', [['weekly', 'Once a week'], ['daily', 'Every day']], p.measureFreq)}</label>`}
       ${!wo() && p.measureFreq === 'weekly' ? `<label class="srow"><span>Measurement day</span>${sel('measureDay', dows, p.measureDay)}</label>` : ''}
       <label class="srow"><span>Week starts on</span>${sel('weekStart', dows, p.weekStart)}</label>
     </section>
@@ -36,9 +36,9 @@ export function settingsHTML() {
       <h2>${I.flame} ${wo() ? 'Goal' : 'Calculation'}</h2>
       ${wo() ? `<label class="srow"><span>Goal weight</span><span class="inp sm"><input data-set="goalW" inputmode="decimal" value="${p.goalW ? rawW(p.goalW) : ''}" placeholder="${imp() ? 'e.g. 170' : 'e.g. 75'}"><span class="suf">${mU()}</span></span></label>` : `
       <label class="srow col"><span>Weight used for fat and lean mass</span>${sel('weightBasis', [['week', 'Average of that week (recommended)'], ['trail7', '7-day rolling average'], ['day', 'Weight on the measurement day']], p.weightBasis)}</label>
-      <label class="srow col"><span>US Navy formula</span>${sel('formula', [['metric', 'Metric form (Hodgdon & Beckett)'], ['imperial', 'Imperial form (DoD tape test)']], p.formula)}</label>
+      ${dev() ? '' : `<label class="srow col"><span>US Navy formula</span>${sel('formula', [['metric', 'Metric form (Hodgdon & Beckett)'], ['imperial', 'Imperial form (DoD tape test)']], p.formula)}</label>`}
       <label class="srow"><span>Body-fat goal</span><span class="inp sm"><input data-set="goalBF" inputmode="decimal" value="${p.goalBF ?? ''}" placeholder="e.g. 15"><span class="suf">%</span></span></label>
-      <button class="link" data-act="guide">${I.info} The US Navy method: how to measure, and the maths</button>`}
+      ${dev() ? `<button class="link" data-act="bfTips">${I.info} Tips for steady scale and scan readings</button>` : `<button class="link" data-act="guide">${I.info} The US Navy method: how to measure, and the maths</button>`}`}
     </section>
     <section class="card set">
       <h2>${I.flame} Food</h2>

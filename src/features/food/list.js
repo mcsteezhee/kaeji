@@ -9,9 +9,9 @@ import { $, esc, ui } from '../../app/state.js';
 import { parseNum } from '../../app/units.js';
 import { foodDay, foodTabs, kc, logSub } from './food.js';
 
-let FOODS = null, CREDIT = null;
+let FOODS = null;
 async function loadFoods() {
-  if (!FOODS) ({ FOODS, CREDIT } = await import('../../data/foods.js'));
+  if (!FOODS) ({ FOODS } = await import('../../data/foods.js'));
   return FOODS;
 }
 
@@ -32,7 +32,6 @@ function recent(n = 12) {
 // "1 plate · 480 g", or just "100 g" when the serving already is a weight.
 const servingText = (f) => esc(/\d\s*g$/.test(f.serving) || !f.g ? f.serving : `${f.serving} · ${f.g} ${f.u || 'g'}`);
 const mealPick = (act) => (ui.mealLocked ? '' : `<div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="${act}" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>`);
-const credit = () => (CREDIT ? `<p class="fl-credit">${CREDIT.html}</p>` : '');
 
 /* ---------- search ---------- */
 export async function openFoodList() {
@@ -45,8 +44,8 @@ export async function openFoodList() {
     if (ui.sheet !== 'foodList') return; // closed or switched tab while loading
   }
   openSheet(`${head}${mealPick('flMeal')}
-    <label class="field fl-q"><span class="lab">Search ${FOODS.length.toLocaleString('en')} foods</span><input id="flQ" type="search" value="${esc(ui.flQ || '')}" placeholder="e.g. chicken rice, kopi, prata" autocomplete="off" enterkeyhint="search"></label>
-    <div id="flRes" class="sv-list fl-res"></div>${credit()}`, 'food-ai');
+    <label class="field fl-q"><input id="flQ" type="search" aria-label="Search foods" value="${esc(ui.flQ || '')}" placeholder="e.g. chicken rice, kopi, prata" autocomplete="off" enterkeyhint="search"></label>
+    <div id="flRes" class="sv-list fl-res"></div>`, 'food-ai');
   drawFoodResults();
   if (!ui.flQ) $('#flQ')?.focus({ preventScroll: true });
 }
