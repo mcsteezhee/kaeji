@@ -2,6 +2,7 @@
 import { I, NAV } from '../components/icons.js';
 import * as C from '../lib/calc.js';
 import { needsSetup, theme } from './metrics.js';
+import { plusOpen } from './plus-menu.js';
 import { $, rt, ui } from './state.js';
 import { fadeNames, foodHTML } from '../features/food/food.js';
 import { mountWeek } from '../features/food/week.js';
@@ -46,8 +47,11 @@ export function navHTML() {
   // History lives under Trends now, so Trends stays lit on both.
   const on = (t) => ui.tab === t || (t === 'trends' && ui.tab === 'history');
   const b = (t, ic, label) => `<button class="nav-b ${on(t) ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}" aria-current="${on(t) ? 'page' : 'false'}" title="${label}">${ic}</button>`;
-  // The + always logs food. Weight and tape are logged from the This week card on Today.
-  return `<nav class="nav">${b('home', NAV.today, 'Today')}${b('food', NAV.food, 'Calorie calculator')}
-    <button class="nav-fab" data-act="foodLog" aria-label="Log food">${I.plus}</button>
+  // The + opens a small menu: food or weight (tap, or press and slide; see plus-menu.js).
+  const opt = (act, ic, label) => `<button class="pm-o" data-pm="${act}" role="menuitem">${ic}<span>${label}</span></button>`;
+  return `<nav class="nav ${plusOpen() ? 'pm-on' : ''}"><div class="pm-scrim"></div>
+    <div class="pm" role="menu" aria-label="Log">${opt('foodLog', I.flame, 'Log food')}${opt('log', I.scale, 'Log weight')}</div>
+    ${b('home', NAV.today, 'Today')}${b('food', NAV.food, 'Calorie calculator')}
+    <button class="nav-fab" aria-label="Log food or weight" aria-haspopup="menu" aria-expanded="${plusOpen()}">${I.plus}</button>
     ${b('trends', NAV.trends, 'Trends')}${b('settings', NAV.settings, 'Settings')}</nav>`;
 }
