@@ -84,6 +84,13 @@ export function mountChart(root, cfg) {
           g += `<text x="${X(t).toFixed(1)}" y="${H - 8}" class="xl" text-anchor="${anchor}">${esc(cfg.fmtX(t))}</text>`;
         }
       }
+      // method changes: a dashed vertical line on every panel, labelled on the first
+      for (const m of cfg.marks || []) {
+        if (m.t < cfg.t0 || m.t > cfg.t1) continue;
+        const x = X(m.t).toFixed(1);
+        g += `<line x1="${x}" x2="${x}" y1="${mt}" y2="${mt + ph}" class="mk"/>`;
+        if (pi === 0) g += `<text x="${(+x + 4).toFixed(1)}" y="${mt + 9}" class="mk-t">${esc(m.label)}</text>`;
+      }
       if (!vals.length) g += `<text x="${ml + pw / 2}" y="${mt + ph / 2}" class="empty-t" text-anchor="middle">No data in this range</text>`;
 
       const single = P.series.length === 1;

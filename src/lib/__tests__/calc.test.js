@@ -44,3 +44,39 @@ test('baselineWeek follows the range start, not the first week', () => {
   assert.equal(C.baselineWeek(weeks, cur, '2026-08-19', 1), null);     // range starts in the current week → nothing to compare
   assert.equal(C.baselineWeek(weeks, cur, '2026-09-30', 1), null);     // range starts after all data
 });
+
+// A profile and entries in the shape the store keeps them.
+const st = (mode, entries) => ({ profile: { sex: 'male', height: 178, weekStart: 1, weightBasis: 'week', formula: 'metric', trackMode: mode }, entries });
+
+test('body fat typed in from a scale or scan gives fat and lean mass', () => {
+  const D = C.derive(st('device', { '2026-12-07': { w: 80, bf: 20 }, '2026-12-09': { w: 82, bf: 22 } }));
+  const day = D.byDate.get('2026-12-07');
+  assert.equal(day.src, 'device');
+  assert.equal(day.bf, 20);
+  near(day.fm, 81 * 0.2); // that week's average weight
+  const wk = D.weeks[0];
+  assert.equal(wk.src, 'device');
+  assert.equal(wk.nMeas, 2);
+  near(wk.bf, 21);
+  near(wk.fm, 81 * 0.21);
+  near(wk.lbm, 81 * 0.79);
+});
+
+test('a waist without neck is kept, but gives no tape body fat', () => {
+  const wk = C.derive(st('device', { '2026-12-07': { w: 80, waist: 88 } })).weeks[0];
+  assert.equal(wk.waist, 88);
+  assert.equal(wk.bf, null);
+});
+
+test('switching method keeps past readings; the current method wins when both exist', () => {
+  const entries = {
+    '2026-11-30': { w: 80, neck: 38, waist: 90 }, // a tape week
+    '2026-12-07': { w: 80, bf: 18 }, // a scan week
+    '2026-12-14': { w: 80, neck: 38, waist: 90, bf: 18 }, // both
+  };
+  const tape = C.derive(st('full', entries)).weeks, dev = C.derive(st('device', entries)).weeks;
+  assert.deepEqual(tape.map((w) => w.src), ['tape', 'device', 'tape']);
+  assert.deepEqual(dev.map((w) => w.src), ['tape', 'device', 'device']);
+  near(tape[0].bf, dev[0].bf); // the old tape week reads the same either way
+  near(dev[2].bf, 18);
+});

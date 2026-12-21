@@ -53,6 +53,9 @@ export function parseDate(raw) {
   return null;
 }
 
+// A number typed by a person: '72,4' works too. Blank is null; anything unreadable is NaN.
+export const parseNum = (v) => { const s = String(v ?? '').trim().replace(',', '.'); if (!s) return null; const n = parseFloat(s); return Number.isFinite(n) ? n : NaN; };
+
 /* ---------- US Navy body-fat formula ---------- */
 // metric: Hodgdon & Beckett (cm).  imperial: the DoD tape-test form (inches). Both are "US Navy"; they differ by a few tenths.
 export function navyBF(sex, h, neck, waist, hip, formula = 'metric') {
@@ -107,7 +110,10 @@ export function derive(st) {
   const fem = p.sex === 'female';
   const keys = Object.keys(st.entries).sort();
   const raw = keys.map((k) => ({ date: k, ...st.entries[k] }));
-  const hasMeas = (e) => isNum(e.neck) && isNum(e.waist) && (!fem || isNum(e.hip));
+  const hasTape = (e) => isNum(e.neck) && isNum(e.waist) && (!fem || isNum(e.hip));
+  // Body fat comes from the tape (US Navy) or is typed in from a scale or scan (e.bf). Each entry keeps its own
+  // source, so switching method never changes past numbers. When a day or week has both, the current method wins.
+  const pref = p.trackMode === 'device' ? 'device' : 'tape';
 
   // weight look-ups
   const wByDate = new Map(raw.filter((e) => isNum(e.w)).map((e) => [e.date, e.w]));
@@ -123,27 +129,29 @@ export function derive(st) {
     if (p.weightBasis === 'trail7') return trail7(d).avg ?? weekAvg(d).avg;
     return weekAvg(d).avg ?? trail7(d).avg; // 'week' (default)
   };
-  const comp = (sex, h, neck, waist, hip, w) => {
-    const bf = navyBF(sex, h, neck, waist, hip, p.formula);
+  const masses = (bf, w) => {
     if (bf == null) return { bf: null, fm: null, lbm: null };
     if (!isNum(w)) return { bf, fm: null, lbm: null };
     const fm = (w * bf) / 100;
     return { bf, fm, lbm: w - fm };
   };
+  const pick = (tape, dev) => (dev && (pref === 'device' || !tape) ? 'device' : tape ? 'tape' : null);
 
   const days = raw.map((e) => {
     const h = isNum(e.height) ? e.height : p.height;
     const t = toT(e.date);
     const d = { date: e.date, t, w: isNum(e.w) ? e.w : null, trend: trail7(e.date).avg, note: e.note || '',
-      neck: e.neck ?? null, waist: e.waist ?? null, hip: e.hip ?? null, height: h, meas: hasMeas(e), bf: null, fm: null, lbm: null, basisW: null };
+      neck: e.neck ?? null, waist: e.waist ?? null, hip: e.hip ?? null, height: h, bfIn: isNum(e.bf) ? e.bf : null,
+      src: pick(hasTape(e), isNum(e.bf)), meas: false, bf: null, fm: null, lbm: null, basisW: null };
+    d.meas = d.src != null;
     if (d.meas) {
       d.basisW = weightFor(e.date);
-      Object.assign(d, comp(p.sex, h, e.neck, e.waist, e.hip, d.basisW));
+      Object.assign(d, masses(d.src === 'device' ? e.bf : navyBF(p.sex, h, e.neck, e.waist, e.hip, p.formula), d.basisW));
     }
     return d;
   });
 
-  // weeks: average weight of the week; tape measures averaged over the week's measurement days
+  // weeks: average weight of the week; tape measures (or typed-in body fat) averaged over the week's measurement days
   const map = new Map();
   for (const d of days) {
     const s = weekStartOf(d.date, p.weekStart);
@@ -152,13 +160,17 @@ export function derive(st) {
   }
   const weeks = [...map.values()].sort((a, b) => (a.start < b.start ? -1 : 1)).map((wk) => {
     const ws = wk.days.filter((d) => d.w != null).map((d) => d.w);
-    const ms = wk.days.filter((d) => d.meas);
-    const avg = (k) => mean(ms.map((d) => d[k]).filter(isNum));
+    const tape = wk.days.filter((d) => hasTape(d)), dev = wk.days.filter((d) => d.bfIn != null);
+    const src = pick(tape.length > 0, dev.length > 0);
+    const ms = src === 'device' ? dev : tape;
+    const avg = (list, k) => mean(list.map((d) => d[k]).filter(isNum));
     const r = { start: wk.start, end: wk.end, t: toT(wk.end), days: wk.days, n: ws.length, w: mean(ws),
       wMin: ws.length ? Math.min(...ws) : null, wMax: ws.length ? Math.max(...ws) : null,
-      neck: avg('neck'), waist: avg('waist'), hip: avg('hip'), height: avg('height') ?? p.height, nMeas: ms.length, measDate: ms.at(-1)?.date || null };
+      neck: avg(tape, 'neck'), waist: tape.length ? avg(tape, 'waist') : avg(wk.days, 'waist'), hip: avg(tape, 'hip'),
+      height: avg(tape, 'height') ?? p.height, src, nMeas: ms.length, measDate: ms.at(-1)?.date || null };
     const W = r.w ?? (ms.length ? weightFor(ms.at(-1).date) : null);
-    Object.assign(r, ms.length ? comp(p.sex, r.height, r.neck, r.waist, r.hip, W) : { bf: null, fm: null, lbm: null });
+    const bf = src === 'device' ? avg(dev, 'bfIn') : src === 'tape' ? navyBF(p.sex, r.height, r.neck, r.waist, r.hip, p.formula) : null;
+    Object.assign(r, masses(bf, W));
     return r;
   });
 

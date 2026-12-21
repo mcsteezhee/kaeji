@@ -15,7 +15,7 @@ export const DEFAULT_PROFILE = {
   formula: 'metric',      // US Navy, metric (Hodgdon-Beckett) or imperial (DoD) form
   goalBF: null,
   goalW: null,            // goal weight in kg (weight-only mode)
-  trackMode: 'full',      // 'full' (weight + tape → body fat) | 'weight' (weight only)
+  trackMode: 'full',      // 'full' (weight + tape → body fat) | 'device' (weight + body fat typed in from a scale or scan) | 'weight' (weight only)
   decimals: 1,            // 1 or 2, for weight, fat/lean mass and body fat %
   kcalWeekStart: null,    // calorie week start day 0–6; null = follow the measurement day
   kcalGoal: null,         // daily food targets (all optional)

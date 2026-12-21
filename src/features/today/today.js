@@ -2,16 +2,19 @@
 import { sparkline } from '../../components/chart.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { M, wo } from '../../app/metrics.js';
+import { M, dev, measIcon, wo } from '../../app/metrics.js';
 import { wordmark } from '../../app/render.js';
 import { D, P, esc, measured } from '../../app/state.js';
 import { conv, delta, fmtK, mU, n1, nd, nk, rawW, toMass, unitOf } from '../../app/units.js';
 import { foodTodayHTML } from '../food/food.js';
-import { methodCard } from '../learn/navy-guide.js';
+import { bfTipsCard } from '../learn/bf-tips.js';
+import { methodCard as navyCard } from '../learn/navy-guide.js';
 import { feedbackHref } from '../settings/settings.js';
 import { rangeBaseline } from '../trends/trends.js';
 
 /* ---------- home ---------- */
+// The learn card at the bottom: the tape method, or tips for scale and scan readings.
+const methodCard = () => (dev() ? bfTipsCard() : navyCard());
 export function homeHTML() {
   const p = P(), today = C.todayKey();
   const MW = measured(), cur = MW.at(-1), prev = MW.at(-2), first = MW[0];
@@ -20,7 +23,7 @@ export function homeHTML() {
   if (!hasAny) {
     return `<section class="card empty">
       <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
-      <p class="muted">Weigh in each morning after the bathroom, before food. On ${C.DOW[p.measureDay]}s add neck and waist${p.sex === 'female' ? ' and hip' : ''} to calculate body fat.</p>
+      <p class="muted">Weigh in each morning after the bathroom, before food. On ${C.DOW[p.measureDay]}s ${dev() ? 'add your body fat % from your scale or scan' : `add neck and waist${p.sex === 'female' ? ' and hip' : ''} to calculate body fat`}.</p>
       <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
       <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML() + methodCard();
   }
@@ -121,7 +124,7 @@ export function bandHero() {
 function logTodayButton(today) {
   const p = P(), e = D.byDate.get(today);
   const due = !wo() && !e?.meas && (p.measureFreq === 'daily' || C.dow(today) === p.measureDay);
-  if (due) return `<button class="wk-log due" data-act="log" data-date="${today}" data-meas="1">${I.tape} Measure today</button>`;
+  if (due) return `<button class="wk-log due" data-act="log" data-date="${today}" data-meas="1">${measIcon()} ${dev() ? 'Log body fat' : 'Measure today'}</button>`;
   return `<button class="wk-log" data-act="log" data-date="${today}">${e?.w != null ? `${I.edit} Edit today` : `${I.plus} Log weight`}</button>`;
 }
 
@@ -132,8 +135,8 @@ export function heroHTML(cur, prev, first) {
     return `<section class="hero">
       <div class="hero-l"><span class="eyebrow">Weekly average weight</span>
       <div class="big">${nd(toMass(lw?.w))}<small>${mU()}</small></div>
-      <p class="muted">Body fat appears after your first tape measurement.</p></div>
-      <button class="btn primary" data-act="log" data-meas="1">${I.tape} Add measurements</button></section>`;
+      <p class="muted">Body fat appears after your first ${dev() ? 'body-fat reading' : 'tape measurement'}.</p></div>
+      <button class="btn primary" data-act="log" data-meas="1">${measIcon()} ${dev() ? 'Add body fat' : 'Add measurements'}</button></section>`;
   }
   const sexKey = p.sex === 'female' ? 'female' : 'male';
   const cats = C.CATEGORIES[sexKey], max = sexKey === 'female' ? 45 : 40, min = cats[0][1];
@@ -174,7 +177,7 @@ export function weekStripHTML(today) {
     cells += `<button class="day ${e?.w != null ? 'has' : ''} ${d === today ? 'today' : ''} ${e?.meas ? 'meas' : ''}" ${fut ? 'disabled' : ''} data-act="log" data-date="${d}">
       <span class="dw">${C.DOW[C.dow(d)][0]}</span><span class="dn">${C.toDate(d).getUTCDate()}</span>
       <span class="dv">${e?.w != null ? rawW(e.w) : fut ? '' : '+'}</span>
-      ${mday || e?.meas ? `<span class="dm ${e?.meas ? 'done' : ''}" title="Measurement day">${I.tape}</span>` : ''}</button>`;
+      ${mday || e?.meas ? `<span class="dm ${e?.meas ? 'done' : ''}" title="Measurement day">${e?.src === 'device' || (!e?.meas && dev()) ? I.bolt : I.tape}</span>` : ''}</button>`;
   }
   const avg = wk?.w;
   return `<section class="card week">
@@ -226,13 +229,13 @@ export function progressHTML(cur, first) {
   const perWk = slope != null ? slope * 7 : null;
   const pctBW = perWk != null && lw.at(-1)?.w ? (perWk / lw.at(-1).w) * 100 : null;
   const hM = (cur.height || p.height) / 100;
-  const ffmi = cur.lbm != null ? cur.lbm / (hM * hM) : null;
+  const ffmi = cur.lbm != null && hM > 0 ? cur.lbm / (hM * hM) : null; // no height yet in scale-or-scan mode: no FFMI
   const ffmiN = ffmi != null ? ffmi + 6.1 * (1.8 - hM) : null;
   const row = (k, d, extra = '') => `<div class="prow"><span><i style="background:${M[k].color}"></i>${M[k].label}</span><span class="pv">${fmtK(k, first[k])} → <b>${fmtK(k, cur[k])}</b></span>${delta(k, d, { sign: true })}${extra}</div>`;
   return `<section class="card">
     <div class="card-h"><h2>Progress</h2><span class="muted sm">${weeks} week${weeks > 1 ? 's' : ''} since week of ${C.fmtDate(first.start)}</span></div>
     ${insight ? `<p class="insight">${I.bolt}<span>${insight}</span></p>` : ''}
-    <div class="plist">${row('bf', cur.bf - first.bf)}${row('w', dW)}${row('fm', dF)}${row('lbm', dL)}${row('waist', cur.waist - first.waist)}</div>
+    <div class="plist">${row('bf', cur.bf - first.bf)}${row('w', dW)}${row('fm', dF)}${row('lbm', dL)}${cur.waist != null && first.waist != null ? row('waist', cur.waist - first.waist) : ''}</div>
     <div class="stats3">
       <div><span class="eyebrow">Weekly pace</span><b class="mid">${perWk != null ? `${perWk > 0 ? '+' : ''}${nd(toMass(perWk), 2)} <small>${mU()}/wk</small>` : '—'}</b><span class="muted sm">${pctBW != null ? `${pctBW > 0 ? '+' : ''}${n1(pctBW, 2)}% of body weight` : 'needs 2+ weeks'}</span></div>
       <div><span class="eyebrow">FFMI</span><b class="mid">${n1(ffmi)}</b><span class="muted sm">${ffmiN != null ? `normalised ${n1(ffmiN)}` : ''}</span></div>

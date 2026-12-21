@@ -68,7 +68,8 @@ test('parseReply keeps an optional note', () => {
 });
 
 test('goal rates follow the units: kg as is, lb matching 3,500 kcal per lb', () => {
-  assert.deepEqual(F.rates(false).map((r) => r[1]), ['Lose 1 kg/week', 'Lose 0.75 kg/week', 'Lose 0.5 kg/week', 'Lose 0.25 kg/week', 'Maintain', 'Gain 0.25 kg/week']);
+  assert.deepEqual(F.rates(false).map((r) => r[1]), ['Lose 1 kg/week', 'Lose 0.75 kg/week', 'Lose 0.5 kg/week', 'Lose 0.25 kg/week', 'Maintain', 'Gain 0.25 kg/week', 'Gain 0.5 kg/week', 'Gain 0.75 kg/week', 'Gain 1 kg/week']);
+  assert.deepEqual(F.rates(true).map((r) => r[1]).slice(-4), ['Gain 0.5 lb/week', 'Gain 1 lb/week', 'Gain 1.5 lb/week', 'Gain 2 lb/week']);
   const lb = F.rates(true);
   assert.equal(lb[2][1], 'Lose 1 lb/week');
   assert.equal(Math.round(F.target({ bmr: 2000, act: 1, rate: lb[2][0] }).delta), -500);
