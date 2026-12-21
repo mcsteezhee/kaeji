@@ -5,6 +5,7 @@ import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
 import { M, ORDER, PRESETS, applyTheme, metricKeys, needsSetup, theme, wo } from './metrics.js';
 import { render } from './render.js';
+import { initPlusMenu } from './plus-menu.js';
 import { closeSheet } from './sheets.js';
 import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
 import { LIMITS, fromLen, fromMass, lU, parseNum } from './units.js';
@@ -232,6 +233,8 @@ export const actions = {
   exportFoodCSV: () => download(`kaeji-food-${C.todayKey()}.csv`, foodCsv(state.food), 'text/csv'),
   erase: () => { if (confirm('Erase all Kaeji data on this device? This can’t be undone.') && confirm('Really erase everything?')) { eraseAll(); recompute(); ui.tab = 'home'; render(); toast('All data erased'); } },
 };
+
+initPlusMenu((act) => actions[act]?.({ dataset: {} }));
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
