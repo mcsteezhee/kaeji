@@ -1,4 +1,4 @@
-// The Search tab of the Log food sheet: search the starter food list, pick a portion, and change a food's calories.
+// The Search tab of the Log food sheet: search the starter food list, pick a portion, and correct a food's numbers.
 // The list (src/data/foods.js) is loaded the first time the tab opens, so it never slows down app start.
 import { state } from '../../lib/store.js';
 import * as L from '../../lib/foods.js';
@@ -55,7 +55,7 @@ export function drawFoodResults() {
   const box = $('#flRes'); if (!box || !FOODS) return;
   const q = ui.flQ || '';
   const list = q.trim() ? L.searchFoods(FOODS, q).map((f) => L.withEdit(f, state.foodEdits)) : recent();
-  const row = (f) => `<div class="sv"><button class="sv-use" data-act="flPick" data-id="${f.id}"><span class="sv-n"><b>${esc(f.name)}</b><small>${servingText(f)}${f.edited ? ' · <i class="fl-ed">your calories</i>' : ''}</small></span><span class="sv-k">${kc(f.kcal)}<small>kcal</small></span></button></div>`;
+  const row = (f) => `<div class="sv"><button class="sv-use" data-act="flPick" data-id="${f.id}"><span class="sv-n"><b>${esc(f.name)}</b><small>${servingText(f)}${f.edited ? ' · <i class="fl-ed">your numbers</i>' : ''}</small></span><span class="sv-k">${kc(f.kcal)}<small>kcal</small></span></button></div>`;
   box.innerHTML = list.length
     ? `${q.trim() ? '' : '<p class="lab fl-h">Recent</p>'}${list.map(row).join('')}`
     : q.trim() ? `<p class="muted sm">Nothing found for “${esc(q.trim())}”. Try another spelling, or log it under <b>Manually</b>.</p>`
@@ -63,57 +63,73 @@ export function drawFoodResults() {
 }
 
 /* ---------- one food: how much, which meal ---------- */
-// ui.flPick: { id, n: servings, grams: what the user typed in grams, or null }
+// ui.flPick: { id, n: servings (exact, never rounded), over?: { kcal, p, c, f } per serving, for this entry only }
 export function openFoodPick(id) {
   const f = myFood(id); if (!f) return;
   ui.sheet = 'foodPick';
-  if (ui.flPick?.id !== id) ui.flPick = { id, n: 1, grams: null };
+  if (ui.flPick?.id !== id) ui.flPick = { id, n: 1 };
   drawFoodPick();
 }
 
+// The picked food, with the numbers corrected for this entry if there are any, else the user's remembered ones.
+function pickedFood() {
+  const s = ui.flPick, base = s && foodById(s.id); if (!base) return null;
+  return s.over ? L.withEdit(base, { [s.id]: L.cleanEdit(base, s.over) }) : myFood(s.id);
+}
+
 export function drawFoodPick() {
-  const s = ui.flPick, f = s && myFood(s.id); if (!f) return;
-  const it = L.portion(f, amount(f));
-  openSheet(`${sheetHead(esc(f.name), `${servingText(f)} · ${kc(f.kcal)} kcal${f.edited ? ' (your calories)' : ''} · <button class="link fl-edit" data-act="flEdit">Edit calories</button>`)}
+  const s = ui.flPick, f = pickedFood(); if (!f) return;
+  ui.sheet = 'foodPick';
+  const it = L.portion(f, s.n), v = fieldText(f, s.n);
+  const mac = (k, label) => `<span><small>${label}</small><b data-tot="${k}">${Math.round(it[k])} g</b></span>`;
+  openSheet(`${sheetHead(esc(f.name), `${servingText(f)} · ${kc(f.kcal)} kcal${f.edited ? (s.over ? ' (this entry)' : ' (your numbers)') : ''} · <button class="link fl-edit" data-act="flEdit">Correct nutrition</button>`)}
     ${mealPick('flPickMeal')}
     <div class="fl-how" role="group" aria-label="How much?">
-      <div class="fl-amt"><div class="fl-step"><button class="icon-btn" data-act="flStep" data-d="-0.5" aria-label="Less">−</button><b id="flN">${s.grams != null ? '–' : fmtN(s.n)}</b><button class="icon-btn" data-act="flStep" data-d="0.5" aria-label="More">${I.plus}</button></div>
+      <div class="fl-amt"><div class="fl-step"><button class="icon-btn" data-act="flStep" data-d="-1" aria-label="Less">−</button><input id="flN" inputmode="decimal" value="${v.flN}" placeholder="0" autocomplete="off" aria-label="Servings"><button class="icon-btn" data-act="flStep" data-d="1" aria-label="More">${I.plus}</button></div>
       <span class="muted sm">${esc(unitOf(f.serving))}</span>
-      ${f.g ? `<label class="inp sm fl-g"><input id="flGrams" inputmode="decimal" value="${s.grams ?? ''}" placeholder="${Math.round(f.g * s.n)}" aria-label="Or ${f.u === 'ml' ? 'millilitres' : 'grams'}"><span class="suf">${f.u || 'g'}</span></label>` : ''}</div></div>
-    <div class="fl-tot" id="flTot">${totHTML(it)}</div>
+      ${f.g ? `<label class="inp sm fl-g"><input id="flGrams" inputmode="decimal" value="${v.flGrams}" placeholder="0" autocomplete="off" aria-label="Or ${f.u === 'ml' ? 'millilitres' : 'grams'}"><span class="suf">${f.u || 'g'}</span></label>` : ''}</div></div>
+    <div class="fl-tot"><label><small>Calories</small>${f.kcal ? `<input id="flKcal" inputmode="decimal" value="${v.flKcal}" placeholder="0" autocomplete="off">` : '<b>0</b>'}</label>${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}</div>
     <div class="row-btns fl-btns"><button class="btn ghost" data-act="flBack" aria-label="Back to search">${I.chevL}</button><button class="btn primary grow" data-act="flAdd">Add</button></div>`, 'food-ai');
 }
-const totHTML = (it) => [['Calories', kc(it.kcal)], ['Protein', `${Math.round(it.p)} g`], ['Carbs', `${Math.round(it.c)} g`], ['Fat', `${Math.round(it.f)} g`]].map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join('');
-// Servings on screen: from the grams box when it has a number, otherwise the stepper.
-const amount = (f) => (ui.flPick.grams != null ? L.servingsFor(f, ui.flPick.grams) ?? 0 : ui.flPick.n);
-const fmtN = (n) => (Math.round(n * 100) / 100).toString();
+// Servings, two decimals; tiny amounts keep two figures so they never read as 0.
+const fmtN = (n) => String(n < 0.1 ? +n.toPrecision(2) : Math.round(n * 100) / 100);
+// What the three linked boxes say for an amount. All are blank when there is no amount.
+function fieldText(f, n) {
+  if (!(n > 0)) return { flN: '', flGrams: '', flKcal: '' };
+  const it = L.portion(f, n);
+  return { flN: fmtN(n), flGrams: String(it.g ?? ''), flKcal: String(it.kcal) };
+}
 // "1 plate" → "plate", "100 g" → "× 100 g"
 const unitOf = (serving) => { const m = String(serving).match(/^1\s+(.+)$/); return m ? m[1] : `× ${serving}`; };
 
-// Reads the grams box and updates the totals in place, so the box keeps focus while typing.
-export function syncFoodPick() {
-  const s = ui.flPick, el = $('#flGrams'), f = s && myFood(s.id); if (!f || !el) return;
-  const g = parseNum(el.value); s.grams = g > 0 ? g : null;
-  $('#flTot').innerHTML = totHTML(L.portion(f, amount(f)));
-  $('#flN').textContent = s.grams != null ? '–' : fmtN(s.n);
+// Servings, grams and calories are three ways to say how much. Typing in one sets the amount and updates the
+// others in place, so the box being typed in keeps its text and focus.
+export function syncFoodPick(el) {
+  const s = ui.flPick, f = pickedFood(); if (!f) return;
+  const v = parseNum(el.value), ok = v > 0;
+  s.n = (ok && (el.id === 'flGrams' ? L.servingsFor(f, v) : el.id === 'flKcal' ? L.servingsForKcal(f, v) : v)) || 0;
+  const it = L.portion(f, s.n);
+  for (const [id, text] of Object.entries(fieldText(f, s.n))) { const box = $(`#${id}`); if (box && box !== el) box.value = text; }
+  document.querySelectorAll('[data-tot]').forEach((b) => { b.textContent = `${Math.round(it[b.dataset.tot])} g`; });
 }
 
 // The log item for what's on screen, or null.
 export function pickedItem() {
-  const f = ui.flPick && myFood(ui.flPick.id); if (!f) return null;
-  const n = amount(f);
-  return n > 0 ? L.portion(f, n) : null;
+  const f = pickedFood();
+  return f && ui.flPick.n > 0 ? L.portion(f, ui.flPick.n) : null;
 }
 
-/* ---------- change a food's numbers ---------- */
+/* ---------- correct a food's numbers ---------- */
+// For a listing that is wrong. Each number is separate here, since a label can be wrong in only one of them.
 export function openFoodEdit() {
   const s = ui.flPick, base = s && foodById(s.id); if (!base) return;
   ui.sheet = 'foodEdit';
-  const f = L.withEdit(base, state.foodEdits);
+  const f = pickedFood();
   const fld = (k, label, suf) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${k}" inputmode="decimal" value="${f[k] ?? ''}"><span class="suf">${suf}</span></div>${f.edited ? `<small class="muted fl-def">List: ${Math.round(base[k] * 10) / 10} ${suf}</small>` : ''}</label>`;
-  openSheet(`<form data-form="foodEdit" autocomplete="off">${sheetHead('Edit calories', `${esc(base.name)} · per ${esc(base.serving)}`)}
-    <p class="muted sm">Used for this food from now on. Days already logged don’t change.</p>
+  openSheet(`<form data-form="foodEdit" autocomplete="off">${sheetHead('Correct nutrition', `${esc(base.name)} · per ${esc(base.serving)}`)}
+    <p class="muted sm">For when the listed numbers are wrong. If you ate more or less, go back and change the amount instead.</p>
     <div class="grid2">${fld('kcal', 'Calories', 'kcal')}${fld('p', 'Protein', 'g')}</div>
     <div class="grid2">${fld('c', 'Carbs', 'g')}${fld('f', 'Fat', 'g')}</div>
+    <label class="fl-keep"><input type="checkbox" name="keep"><span>Remember for next time<small class="muted">Off: used for this entry only. Days already logged don’t change.</small></span></label>
     <div class="row-btns fl-btns"><button type="button" class="btn ghost" data-act="flEditBack" aria-label="Back">${I.chevL}</button>${f.edited ? '<button type="button" class="btn" data-act="flReset">Reset</button>' : ''}<button class="btn primary grow" type="submit">Save</button></div></form>`, 'food-ai');
 }

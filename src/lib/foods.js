@@ -64,12 +64,22 @@ export function withEdit(food, edits) {
   return out;
 }
 
-// A log item for `servings` of a food (1 = one serving as listed).
+// A log item for `servings` of a food (1 = one serving as listed). Servings are used exactly as given, however
+// small: only the finished numbers are rounded, so 10 g of a 192 g slice is logged as 10 g.
 export function portion(food, servings) {
-  const n = num(servings) || 0, r = (v) => Math.round(v * n * 10) / 10;
-  return { name: food.name, g: food.g ? Math.round(food.g * n) : null, kcal: Math.round(food.kcal * n), p: r(food.p || 0), c: r(food.c || 0), f: r(food.f || 0), fid: food.id };
+  const n = Number.isFinite(servings) && servings > 0 ? servings : 0, r = (v) => Math.round(v * n * 10) / 10;
+  return { name: food.name, g: food.g ? r(food.g) : null, kcal: Math.round(food.kcal * n), p: r(food.p || 0), c: r(food.c || 0), f: r(food.f || 0), fid: food.id };
 }
 
 // Servings for a weight in grams (when the user weighs instead of counting plates).
 export const servingsFor = (food, grams) => (food.g && num(grams) ? num(grams) / food.g : null);
+// Servings that come to a calorie total. The macros follow, since they scale with the amount.
+export const servingsForKcal = (food, kcal) => (food.kcal && num(kcal) ? num(kcal) / food.kcal : null);
+
+// The next half serving up (dir 1) or down (dir -1), from any amount. Stays between 0.5 and 20, except that an
+// amount typed outside that range is left alone rather than jumping the wrong way.
+export function stepServings(n, dir) {
+  if (dir > 0) return n >= 20 ? n : Math.floor(n * 2 + 1) / 2;
+  return n <= 0.5 ? n : Math.ceil(n * 2 - 1) / 2;
+}
 

@@ -1,6 +1,6 @@
 // Every tap, change and form submit, routed through one actions table.
 import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, deleteFood, setFoodEdit } from '../lib/store.js';
-import { cleanEdit } from '../lib/foods.js';
+import { cleanEdit, stepServings } from '../lib/foods.js';
 import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
 import { M, ORDER, PRESETS, applyTheme, metricKeys, needsSetup, theme, wo } from './metrics.js';
@@ -125,19 +125,18 @@ export const actions = {
   savedMeal: (b) => { ui.draftMeal = b.dataset.v; openSaved(); },
   flMeal: (b) => { ui.draftMeal = b.dataset.v; openFoodList(); },
   flPick: (b) => { ui.flPick = null; openFoodPick(b.dataset.id); },
-  flPickMeal: (b) => { syncFoodPick(); ui.draftMeal = b.dataset.v; drawFoodPick(); },
-  flStep: (b) => { const s = ui.flPick; s.grams = null; s.n = Math.max(0.5, Math.min(20, s.n + +b.dataset.d)); drawFoodPick(); },
+  flPickMeal: (b) => { ui.draftMeal = b.dataset.v; drawFoodPick(); },
+  flStep: (b) => { ui.flPick.n = stepServings(ui.flPick.n, +b.dataset.d); drawFoodPick(); },
   flBack: () => { ui.flPick = null; openFoodList(); },
   flAdd: () => {
-    syncFoodPick();
     const it = pickedItem(); if (!it) { toast('Choose how much'); return; }
     addFood(foodDay(), [{ ...it, meal: ui.draftMeal, src: 'list' }]);
     ui.flPick = null; ui.flQ = ''; closeSheet(); ui.tab = 'food';
     commit(`Logged ${it.name} · ${kc(it.kcal)} kcal`);
   },
-  flEdit: () => { syncFoodPick(); openFoodEdit(); },
+  flEdit: () => openFoodEdit(),
   flEditBack: () => drawFoodPick(),
-  flReset: () => { setFoodEdit(ui.flPick.id, null); save(); toast('Back to the list’s numbers'); drawFoodPick(); },
+  flReset: () => { delete ui.flPick.over; setFoodEdit(ui.flPick.id, null); save(); toast('Back to the list’s numbers'); drawFoodPick(); },
   savedUse: (b) => {
     const s = savedMeals().find((m) => m.id === b.dataset.id); if (!s) return;
     addFood(foodDay(), s.items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'saved' })));
@@ -286,7 +285,7 @@ document.addEventListener('input', (e) => {
   else if (e.target.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); }
   if (e.target.closest('.fd-rows')) syncDraft();
   if (e.target.id === 'flQ') { ui.flQ = e.target.value; drawFoodResults(); }
-  if (e.target.id === 'flGrams') syncFoodPick();
+  if (['flN', 'flGrams', 'flKcal'].includes(e.target.id)) syncFoodPick(e.target);
 });
 
 document.addEventListener('submit', (e) => {
@@ -366,8 +365,9 @@ document.addEventListener('submit', (e) => {
     const base = foodById(ui.flPick?.id); if (!base) return;
     const fd = new FormData(f), raw = Object.fromEntries(['kcal', 'p', 'c', 'f'].map((k) => [k, parseNum(fd.get(k))]));
     if (!(raw.kcal >= 0)) { toast('Add the calories'); return; }
-    setFoodEdit(base.id, cleanEdit(base, raw)); save();
-    toast('Saved. Used whenever you log this food'); drawFoodPick();
+    if (fd.get('keep')) { delete ui.flPick.over; setFoodEdit(base.id, cleanEdit(base, raw)); save(); toast('Saved. Used whenever you log this food'); }
+    else { ui.flPick.over = raw; toast('Changed for this entry only'); }
+    drawFoodPick();
     return;
   }
   if (kind === 'goal') {

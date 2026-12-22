@@ -55,6 +55,30 @@ test('scales a portion and remembers which food it came from', () => {
   assert.deepEqual(L.portion(LIST[3], 2.5), { name: 'Rice, white, cooked', g: 250, kcal: 325, p: 6.8, c: 70, f: 0.8, fid: 'usda-4' });
 });
 
+// A 192 g slice, so small weights are a tiny part of one serving.
+const SLICE = { id: 'x-1', name: 'Slice', serving: '1 slice', g: 192, kcal: 783, p: 11.1, c: 85.4, f: 43.4 };
+
+test('logs the exact weight typed, however small', () => {
+  const at = (g) => { const it = L.portion(SLICE, L.servingsFor(SLICE, g)); return [it.g, it.kcal]; };
+  assert.deepEqual([5, 10, 50, 100].map(at), [[5, 20], [10, 41], [50, 204], [100, 408]]);
+  assert.equal(L.portion(SLICE, 0.25).kcal, 196);
+});
+
+test('scales the weight and macros to a calorie total', () => {
+  assert.deepEqual(L.portion(SLICE, L.servingsForKcal(SLICE, 50)), { name: 'Slice', g: 12.3, kcal: 50, p: 0.7, c: 5.5, f: 2.8, fid: 'x-1' });
+  assert.equal(L.servingsForKcal({ ...SLICE, kcal: 0 }, 50), null);
+  assert.equal(L.servingsForKcal(SLICE, ''), null);
+});
+
+test('an amount that is missing or not a number logs nothing', () => {
+  for (const n of [0, -1, NaN, null, undefined]) assert.equal(L.portion(SLICE, n).kcal, 0);
+});
+
+test('steps by half servings from any amount', () => {
+  assert.deepEqual([0, 0.052, 1, 1.3, 20].map((n) => L.stepServings(n, 1)), [0.5, 0.5, 1.5, 1.5, 20]);
+  assert.deepEqual([0.25, 0.5, 1, 1.3, 25].map((n) => L.stepServings(n, -1)), [0.25, 0.5, 0.5, 1, 24.5]);
+});
+
 test('works out servings from a weight', () => {
   assert.equal(L.servingsFor(LIST[0], 200), 0.5);
   assert.equal(L.servingsFor(LIST[0], ''), null);
