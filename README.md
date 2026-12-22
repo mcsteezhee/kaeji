@@ -81,9 +81,10 @@ npm install      # dev tools only: ESLint
 npm run dev      # http://localhost:8765
 npm test         # unit tests (node:test, no extra libraries)
 npm run lint     # ESLint, including undefined-name checks
+npm run screens  # main screens in WebKit, the iPhone engine (first: npx playwright install webkit)
 ```
 
-CI runs lint and tests on every pull request (`.github/workflows/ci.yml`).
+CI runs lint, tests, the WebKit screens and an Android build on every pull request (`.github/workflows/ci.yml`), and an iOS build when the native project changes (`ios.yml`).
 
 ## Food list
 

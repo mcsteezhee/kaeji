@@ -25,6 +25,20 @@ jobs:
       - run: npm run lint
       - run: npm test
 
+  # Walks through the main screens in WebKit, the engine iPhones use.
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npm run screens
+
   # Compiles the Android app, so a broken project shows up here. The APK can be downloaded from the run and installed on a phone.
   android:
     runs-on: ubuntu-latest

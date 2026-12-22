@@ -1,0 +1,117 @@
+// Walks through the main screens in WebKit, the engine Safari and the iOS app use, on an iPhone-sized page.
+// Run with `npm run screens` (once before: npx playwright install webkit). The Android and iOS shells are not covered.
+import { after, afterEach, before, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { devices, webkit } from 'playwright';
+
+const PORT = 8799, URL_ = `http://localhost:${PORT}/`;
+let server, browser, context, page, errors;
+
+const key = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// Made-up data: five weeks of weigh-ins, a tape reading each week and two meals a day.
+function demo() {
+  const entries = {}, food = {};
+  for (let i = 0; i < 35; i++) {
+    entries[key(i)] = { w: 78 + i * 0.05, ...(i % 7 === 0 && { neck: 38, waist: 85 + i * 0.05 }) };
+    food[key(i)] = [
+      { id: `a${i}`, meal: 'breakfast', name: 'Kaya toast with two soft boiled eggs and kopi', g: 200, kcal: 420, p: 15, c: 50, f: 16, src: 'manual' },
+      { id: `b${i}`, meal: 'lunch', name: 'Chicken rice', g: 350, kcal: 600, p: 30, c: 75, f: 20, src: 'manual' },
+    ];
+  }
+  return { v: 1, profile: { sex: 'male', height: 175, age: 30, kcalGoal: 2100 }, entries, food, meals: [], foodEdits: {}, ui: {} };
+}
+
+const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('kaeji:v1')));
+const tab = (t) => page.locator(`.nav [data-tab="${t}"]`).click();
+// #app clips whatever sticks out, so the page itself never gets wider: measure the content. Parts that scroll sideways are fine.
+const tooWide = () => page.evaluate(() => [...document.querySelectorAll('.view *')].filter((e) => {
+  if (e.getBoundingClientRect().right <= innerWidth + 1) return false;
+  for (let p = e.parentElement; p && !p.matches('.view'); p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false;
+  return true;
+}).map((e) => `${e.tagName} ${e.getAttribute('class') || ''}`).slice(0, 5));
+async function open(data) {
+  if (data) await context.addInitScript((s) => { if (!localStorage.getItem('kaeji:v1')) localStorage.setItem('kaeji:v1', s); }, JSON.stringify(data));
+  await page.goto(URL_);
+  await page.locator('#splash.gone').waitFor({ state: 'attached' });
+}
+
+before(async () => {
+  server = spawn(process.execPath, ['scripts/serve.mjs'], { env: { ...process.env, PORT }, stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', () => no(new Error(`the preview server did not start on port ${PORT}`))); });
+  browser = await webkit.launch();
+});
+after(async () => { await browser?.close(); server?.kill(); });
+beforeEach(async () => {
+  context = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
+  context.setDefaultTimeout(8000);
+  page = await context.newPage();
+  errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+});
+afterEach(async () => { await context.close(); assert.deepEqual(errors, [], 'errors on the page'); });
+
+test('a new user can set up kaeji', async () => {
+  await open();
+  await page.locator('[name="height"]').fill('175');
+  await page.getByRole('button', { name: 'Start tracking' }).click();
+  await page.locator('.nav').waitFor();
+  assert.equal((await stored()).profile.height, 175);
+});
+
+test('every tab opens and fits the screen', async () => {
+  await open(demo());
+  for (const [t, text] of [['home', 'Weight this week'], ['food', 'Logged'], ['trends', 'Composition'], ['settings', 'Your data']]) {
+    await tab(t);
+    await page.locator('#app').getByText(text).first().waitFor();
+    assert.deepEqual(await tooWide(), [], `${t} is wider than the screen`);
+  }
+});
+
+test('the fields are big enough that iOS does not zoom in', async () => {
+  await open(demo());
+  const small = () => page.evaluate(() => [...document.querySelectorAll('input:not([type=checkbox], [type=radio], [type=file]), textarea, select')]
+    .filter((e) => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.id || e.name || e.className));
+  await tab('settings');
+  assert.deepEqual(await small(), []);
+  await tab('home');
+  await page.locator('[data-act="log"]').first().click();
+  assert.deepEqual(await small(), []);
+});
+
+test('logging a weight', async () => {
+  await open(demo());
+  await page.locator('[data-act="log"]').first().click();
+  await page.locator('.sheet [name="w"]').fill('76.4');
+  await page.locator('.sheet form').getByRole('button', { name: 'Save' }).click();
+  await page.locator('#sheets:not(.on)').waitFor({ state: 'attached' });
+  assert.ok(Object.values((await stored()).entries).some((e) => e.w === 76.4));
+});
+
+test('logging food from an AI reply', async () => {
+  await open(demo());
+  await tab('food');
+  await page.locator('[data-act="mealAdd"][data-meal="dinner"]').click();
+  await page.getByRole('tab', { name: 'Your AI' }).or(page.locator('.food-tabs button', { hasText: 'Your AI' })).first().click();
+  await page.locator('#aiReply').fill('KAEJI {"items":[{"name":"Laksa","g":500,"kcal":590,"p":25,"c":60,"f":28}]}');
+  await page.locator('[data-act="draftSave"]').click();
+  await page.locator('.logged').getByText('Laksa').waitFor();
+  assert.equal((await stored()).food[key()].at(-1).kcal, 590);
+});
+
+test('searching the food list', async () => {
+  await open(demo());
+  await tab('food');
+  await page.locator('[data-act="mealAdd"]').first().click();
+  await page.locator('.food-tabs button', { hasText: 'Search' }).click();
+  await page.locator('#flQ').fill('laksa');
+  await page.locator('.fl-res').getByText('Laksa', { exact: true }).first().waitFor();
+});
+
+test('dark mode stays on after a restart', async () => {
+  await open(demo());
+  await page.locator('header button').first().click();
+  await page.locator('html[data-theme="dark"]').waitFor();
+  await page.reload();
+  await page.locator('html[data-theme="dark"]').waitFor();
+});

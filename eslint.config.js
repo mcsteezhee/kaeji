@@ -11,5 +11,5 @@ export default [
     },
   },
   { files: ['sw.js'], languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker } } },
-  { files: ['scripts/**', 'tests/**', '**/__tests__/**', 'eslint.config.js'], languageOptions: { globals: { ...globals.node } } },
+  { files: ['scripts/**', 'tests/**', 'e2e/**', '**/__tests__/**', 'eslint.config.js'], languageOptions: { globals: { ...globals.node } } },
 ];
