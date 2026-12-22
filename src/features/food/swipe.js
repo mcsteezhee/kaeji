@@ -74,6 +74,7 @@ export function initFoodSwipe(onDelete) {
   let row = null, inner = null, name = null, from = 0, x0 = 0, y0 = 0, dx = 0, mode = null, id = null, w = 1;
 
   const slide = (el, x) => { el.style.transition = 'transform .2s cubic-bezier(.2, .8, .2, 1)'; el.style.transform = x; };
+  const back = (r, el) => { r.classList.remove('sw-on', 'sw-go'); r.style.removeProperty('--dx'); slide(el, ''); };
   const drop = () => { row = inner = name = null; mode = null; id = null; };
 
   document.addEventListener('pointerdown', (e) => {
@@ -97,7 +98,7 @@ export function initFoodSwipe(onDelete) {
     }
     if (mode === 'name') { name.scrollLeft = from - mx; return; }
     dx = Math.max(0, Math.min(-mx, w));
-    inner.style.transform = `translateX(${-dx}px)`;
+    inner.style.transform = `translateX(${-dx}px)`; row.style.setProperty('--dx', `${dx}px`);
     row.classList.toggle('sw-go', dx > w * FIRE);
   });
 
@@ -107,18 +108,18 @@ export function initFoodSwipe(onDelete) {
     if (!was) return;
     noTap();
     if (was === 'name') return;
-    if (dx <= w * FIRE) { slide(i, ''); r.classList.remove('sw-on', 'sw-go'); return; }
+    if (dx <= w * FIRE) { back(r, i); return; }
     navigator.vibrate?.(10);
     const { date, id: food } = i.dataset;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { onDelete(date, food); return; }
     // It slides out and the rows below close the gap, then it is deleted.
     r.style.height = `${r.offsetHeight}px`; void r.offsetHeight;
-    r.classList.add('gone'); slide(i, 'translateX(-100%)');
+    r.classList.remove('sw-on'); r.classList.add('gone'); r.style.setProperty('--dx', `${w + 10}px`); slide(i, 'translateX(-100%)');
     setTimeout(() => onDelete(date, food), 260);
   });
   document.addEventListener('pointercancel', (e) => {
     if (!row || e.pointerId !== id) return;
-    if (mode === 'row') { slide(inner, ''); row.classList.remove('sw-on', 'sw-go'); }
+    if (mode === 'row') back(row, inner);
     drop();
   });
 }

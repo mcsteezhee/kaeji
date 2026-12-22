@@ -76,10 +76,10 @@
 .fi { position: relative; background: var(--card); cursor: pointer; }
 .fi-sw { position: relative; overflow: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .fi-sw + .fi-sw { border-top: 1px dashed var(--line); }
-/* Swiped left: red shows behind the food, solid once letting go would delete it. */
-.fi-rev { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 14px; font-size: 13px; font-weight: 700; color: var(--bad); background: var(--bad-bg); opacity: 0; }
-.fi-rev .ic { width: 16px; height: 16px; }
-.fi-sw.sw-on .fi-rev { opacity: 1; }
+/* Swiped left: a red pill grows in the space the food leaves (--dx), solid once letting go would delete it. */
+.fi-rev { position: absolute; inset: 4px 0 4px auto; width: max(0px, calc(var(--dx, 0px) - 10px)); overflow: hidden; border-radius: 12px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--bad); background: var(--bad-bg); transition: width .2s cubic-bezier(.2, .8, .2, 1), background .15s, color .15s; }
+.fi-rev .ic { width: 16px; height: 16px; flex: none; margin-right: 14px; }
+.fi-sw.sw-on .fi-rev { transition: background .15s, color .15s; }
 .fi-sw.sw-go .fi-rev { background: var(--bad); color: #fff; }
 [data-theme="dark"] .fi-sw.sw-go .fi-rev { color: #0a0a0a; }
 .fi-sw.gone { height: 0 !important; transition: height .14s ease-in .12s; pointer-events: none; }
