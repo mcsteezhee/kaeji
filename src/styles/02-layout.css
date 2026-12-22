@@ -124,11 +124,16 @@ button.gauge { width: 100%; text-align: left; padding: 0; }
 .pm-scrim { position: fixed; inset: 0; z-index: 1; background: rgba(10, 10, 10, .32); opacity: 0; pointer-events: none; transition: opacity .15s; }
 .nav.pm-on .pm-scrim { opacity: 1; pointer-events: auto; }
 .pm { position: absolute; z-index: 2; left: 50%; bottom: calc(100% + 26px); width: 0; height: 0; }
-.pm-o { position: absolute; bottom: 0; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px 12px;
-  border-radius: 20px; background: var(--card); color: var(--tx); border: 2px solid var(--ink); font-weight: 700; font-size: 14px;
+.pm-o { position: absolute; bottom: 0; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 14px 8px 12px;
+  border-radius: 20px; background: var(--card); color: var(--tx); border: 2px solid var(--ink);
   opacity: 0; pointer-events: none; transform: translate(0, 40px) scale(.5);
   transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), opacity .12s, background .1s; -webkit-user-select: none; user-select: none; }
 .pm-o .ic { width: 26px; height: 26px; }
+/* the word is a volt tag, like the meal names; it flips to black while its card is lit */
+.pm-o span { padding: 3px 10px; border: 1.5px solid var(--ink); border-radius: 8px; background: var(--volt); color: #0a0a0a;
+  font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; transition: background .1s, color .1s; }
+[data-theme="dark"] .pm-o span { border-color: var(--volt); }
+.nav.pm-on .pm-o.hot span { background: #0a0a0a; color: var(--volt); border-color: #0a0a0a; }
 .pm-o[data-pm="foodLog"] { left: -116px; }
 .pm-o[data-pm="log"] { left: 12px; transition-delay: .03s; }
 .nav.pm-on .pm-o { opacity: 1; pointer-events: auto; transform: none; }
