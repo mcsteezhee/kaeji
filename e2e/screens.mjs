@@ -115,3 +115,20 @@ test('dark mode stays on after a restart', async () => {
   await page.reload();
   await page.locator('html[data-theme="dark"]').waitFor();
 });
+
+// The blob picks its moves at random, so this uses the same random numbers every time, and only asks that walking and climbing
+// happen. The clock stands still at noon, or the blob would fall asleep. Its rests are shorter; its moves run at normal speed.
+test('the blob walks and climbs instead of only popping up', async () => {
+  const noon = new Date(); noon.setHours(12, 0, 0, 0);
+  await page.clock.setFixedTime(noon);
+  await page.addInitScript(() => {
+    let n = 7; Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => later(f, ms >= 3900 && ms <= 9000 ? ms / 20 : ms, ...a);
+    window.moves = [];
+    new MutationObserver((list) => list.forEach(({ target: t }) => { if (t.id === 'pet') ['walk', 'climb'].forEach((c) => t.classList.contains(c) && !window.moves.includes(c) && window.moves.push(c)); }))
+      .observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+  await open(demo());
+  await tab('food');
+  await page.waitForFunction(() => window.moves.length === 2, null, { timeout: 40000 });
+});
