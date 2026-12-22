@@ -1,5 +1,6 @@
 // Entry point: first render, resume after the AI app, splash, service worker.
 import './app/events.js'; // registers every tap, change and submit handler
+import { initAndroid } from './app/android.js';
 import { state } from './lib/store.js';
 import { render } from './app/render.js';
 import { $, rt, ui } from './app/state.js';
@@ -17,6 +18,7 @@ export const resumeAI = () => {
 };
 resumeAI();
 greet();
+initAndroid();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(resumeAI, 50); });
 
 // Launch splash: CSS runs the animation; this only lets a tap skip it and removes it afterwards.
@@ -28,7 +30,8 @@ if (splash) {
   setTimeout(done, 2600);
 }
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+// The store apps carry their own files, so only the website needs the service worker.
+if ('serviceWorker' in navigator && !window.Capacitor && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('/sw.js');
   navigator.serviceWorker.addEventListener('controllerchange', () => {

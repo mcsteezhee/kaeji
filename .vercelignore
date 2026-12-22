@@ -2,6 +2,7 @@
 node_modules
 scripts
 tests
+e2e
 **/__tests__
 .github
 package.json
@@ -10,4 +11,6 @@ eslint.config.js
 CLAUDE.md
 www
 ios
+android
+TODO.md
 capacitor.config.json

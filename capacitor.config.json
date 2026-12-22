@@ -4,5 +4,14 @@
   "webDir": "www",
   "ios": {
     "backgroundColor": "#d4ff3a"
+  },
+  "android": {
+    "backgroundColor": "#d4ff3a"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
   }
 }

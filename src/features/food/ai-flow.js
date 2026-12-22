@@ -25,7 +25,7 @@ export function openFoodAI() {
       <li class="${back ? 'done' : ''}">
         <div class="as-h"><b>${ai.url ? `Copy the instructions into ${ai.name}` : 'Copy the instructions into your AI'}</b></div>
         <div class="ai-w"><label class="field"><span class="lab">Weighed it yourself? <small class="muted">(optional)</small></span>
-          <textarea id="aiWeights" rows="1" placeholder="chicken 100g, rice 150g">${esc(state.ui.aiWeights || '')}</textarea></label>${clearBtn('aiWeights')}</div>
+          <textarea id="aiWeights" rows="1" placeholder="rice 150g, egg 50g">${esc(state.ui.aiWeights || '')}</textarea></label>${clearBtn('aiWeights')}</div>
         ${ai.url ? `<div class="copy-btns"><button class="btn" data-act="aiCopy">${I.copy} Copy</button><a class="btn primary" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">Copy &amp; open ${ai.name}</a></div>` : `<button class="btn primary" data-act="aiCopy">${I.copy} Copy instructions</button>`}
         <p class="muted sm">Paste, attach your photo and send. Save the instructions ${ai.id === 'gemini' ? 'in a Gem' : ai.url ? 'in a Project' : 'as a custom instruction or project'} and next time you only need the photo.</p>
         <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><div class="ap-box"><button class="ap-copy" data-act="aiCopy" aria-label="Copy instructions" title="Copy">${I.copy}</button><pre>${esc(F.PROMPT)}</pre></div></details>

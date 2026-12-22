@@ -1,0 +1,29 @@
+# Compiles the iOS app when its native project changes. Mac runners use up the free minutes much faster than Linux ones,
+# so changes that only touch src/ don't start it; run it by hand from the Actions tab, or check them in the simulator.
+name: iOS
+on:
+  pull_request:
+    paths: ['ios/**', 'capacitor.config.json', 'scripts/prepare-web.mjs', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/prepare-web.mjs && npx cap sync ios
+      - run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+        working-directory: ios/App

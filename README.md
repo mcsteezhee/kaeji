@@ -51,6 +51,7 @@ src/
     render.js           header band, current screen, bottom nav
     events.js           every tap / change / submit, through one actions table
     sheets.js           bottom sheets
+    android.js          Android app only: Back button, system bar colours
     metrics.js          the charted metrics, colours per theme, theme switch
     units.js            metric / imperial conversion and number formatting
   lib/                no UI: pure logic
@@ -80,9 +81,10 @@ npm install      # dev tools only: ESLint
 npm run dev      # http://localhost:8765
 npm test         # unit tests (node:test, no extra libraries)
 npm run lint     # ESLint, including undefined-name checks
+npm run screens  # main screens in WebKit, the iPhone engine (first: npx playwright install webkit)
 ```
 
-CI runs lint and tests on every pull request (`.github/workflows/ci.yml`).
+CI runs lint, tests, the WebKit screens and an Android build on every pull request (`.github/workflows/ci.yml`), and an iOS build when the native project changes (`ios.yml`).
 
 ## Food list
 
@@ -100,6 +102,17 @@ Each food's id is HPB's own code (`hpb-F05060020`), so ids stay the same between
 1. Bump the version in **three** places: `APP_VERSION` in `src/app/state.js`, `VERSION` in `sw.js`, and `version` in `package.json`. A test fails if `sw.js` and the app disagree.
 2. Adding a file under `src/` or `assets/`? Add it to `ASSETS` in `sw.js`, or the installed app breaks offline. A test lists anything missing.
 3. Merge to `main`; Vercel deploys it. `.vercelignore` keeps tooling and tests out of the deployment.
+
+## iOS and Android apps
+
+Both wrap this same web code with Capacitor. `ios/` and `android/` hold only the native projects; the web files are copied in and git-ignored.
+
+```bash
+npm run ios      # copies the app in and opens Xcode
+npm run android  # the same for Android Studio
+```
+
+Run it again after changing the web code. (Xcode also copies it on every build; Android Studio doesn't.) CI compiles the Android app on every pull request. `src/app/android.js` handles Android's Back button and system bars. What is left before release is in [TODO.md](TODO.md).
 
 ## Towards the App Store
 

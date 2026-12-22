@@ -1,7 +1,7 @@
 import globals from 'globals';
 
 export default [
-  { ignores: ['node_modules/**', 'www/**', 'ios/**'] },
+  { ignores: ['node_modules/**', 'www/**', 'ios/**', 'android/**'] },
   {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.browser } },
@@ -11,5 +11,5 @@ export default [
     },
   },
   { files: ['sw.js'], languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker } } },
-  { files: ['scripts/**', 'tests/**', '**/__tests__/**', 'eslint.config.js'], languageOptions: { globals: { ...globals.node } } },
+  { files: ['scripts/**', 'tests/**', 'e2e/**', '**/__tests__/**', 'eslint.config.js'], languageOptions: { globals: { ...globals.node } } },
 ];
