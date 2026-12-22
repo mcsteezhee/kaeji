@@ -115,3 +115,17 @@ test('dark mode stays on after a restart', async () => {
   await page.reload();
   await page.locator('html[data-theme="dark"]').waitFor();
 });
+
+// The blob picks its moves at random, so this only asks that walking and climbing happen, not how often.
+test('the blob walks and climbs instead of only popping up', async () => {
+  await page.clock.install();
+  await open(demo());
+  await page.evaluate(() => {
+    window.moves = new Set();
+    new MutationObserver((list) => list.forEach(({ target: t }) => { if (t.id === 'pet') ['walk', 'climb'].forEach((c) => t.classList.contains(c) && window.moves.add(c)); }))
+      .observe(document.querySelector('#app'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+  await tab('food');
+  for (let i = 0; i < 150 && await page.evaluate(() => window.moves.size) < 2; i++) { await page.clock.fastForward(3000); await page.waitForTimeout(150); }
+  assert.deepEqual(await page.evaluate(() => [...window.moves].sort()), ['climb', 'walk']);
+});

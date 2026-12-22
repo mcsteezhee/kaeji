@@ -8,6 +8,7 @@
 /* Behind a card. The box is widened for the cape: Safari shows nothing outside it here, whatever the inset says. */
 #pet.peek, #pet.clip { box-sizing: content-box; padding: 8px 24px 0; margin: -8px 0 0 -24px; clip-path: inset(0); }
 #pet.peek { pointer-events: none; } #pet.peek:not(.clip) .pet-b { pointer-events: auto; }
+#pet.thru, #pet.thru .pet-b { pointer-events: none !important; } /* over a row you can tap: the row gets the tap */
 .pet-b { width: 36px; height: 36px; transform-origin: 50% 96%; }
 #pet.peek .pet-b { margin-top: -7px; } /* skip the empty space above its head */
 #pet.peek[data-crown] .pet-b { margin-top: 0; }

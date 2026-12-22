@@ -37,10 +37,13 @@ let show = null; // the stage of the scene being played
 const origin = () => $('#app').getBoundingClientRect();
 const box = (r, o) => ({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
 
-// Everything on screen that must stay visible and tappable, relative to #app.
+// Everything on screen that must stay visible and tappable, relative to #app. The text and icons inside a button are listed
+// on their own, so the empty part of a wide one is treated more lightly: a whole card, like a small icon button, can be
+// passed but not stood on (`pass`), and a row with nothing drawn around it is left out. Taps go through the blob there, see `rows` and put().
+let rows = [];
 function taken() {
   const o = origin(), out = [], app = $('#app');
-  const add = (r) => { if (r.width > 0 && r.height > 0) out.push(box(r, o)); };
+  const add = (r, pass) => { if (r.width > 0 && r.height > 0) out.push({ ...box(r, o), pass }); };
   const walk = (n) => {
     if (n === el || n === bubble || n.id === 'pet-fx' || n.nodeName === 'NAV') return;
     if (n.nodeType === 3) {
@@ -52,10 +55,14 @@ function taken() {
     if (n.nodeType !== 1) return;
     if (n.matches('.pb')) { add(n.parentNode.getBoundingClientRect()); return; } // its canvas is bigger than it looks
     const solid = !n.childNodes.length || n.matches('svg, canvas, button, a, input, select, textarea, label, summary, [data-act], [role="button"]');
-    if (solid) { add(n.getBoundingClientRect()); if (n.nodeName === 'svg') return; }
+    if (solid) {
+      const r = n.getBoundingClientRect(), broad = r.width >= 120 && n.matches('button, a, [data-act], [role="button"]');
+      if (broad && r.height < 56 && !hasEdge(n)) rows.push(box(r, o)); else add(r, (broad && r.height >= 56) || !!n.closest('.icon-btn'));
+      if (n.nodeName === 'svg') return;
+    }
     n.childNodes.forEach(walk);
   };
-  app.childNodes.forEach(walk);
+  rows = []; app.childNodes.forEach(walk);
   return out;
 }
 
@@ -112,6 +119,7 @@ function play(name, ms = 700) { // a one-off move, from the stylesheet
 }
 function put(s) {
   el.classList.toggle('peek', s.kind === 'peek');
+  el.classList.toggle('thru', rows.some((r) => B.hits(r, spotBox(s))));
   el.style.height = `${s.kind === 'peek' ? PEEK : H}px`;
   el.style.transform = `translate(${s.x}px, ${s.y - (s.kind === 'peek' ? PEEK : H)}px)`;
   at = s;
@@ -148,18 +156,37 @@ function halt() {
   moving.forEach((a) => a.cancel());
 }
 
-// A way there on foot: along the card, or down the page edge and along the other card. Null when anything is in the way.
-function route(a, b, block) {
-  if (a.kind !== 'stand' || b.kind !== 'stand') return null;
-  const strip = (x1, x2, y) => B.isFree({ x: Math.min(x1, x2) - wide(), y: y - H, w: Math.abs(x1 - x2) + W + wide() * 2, h: H - 0.5 }, block);
-  if (a.surface === b.surface) return strip(a.x, b.x, a.y) ? [[b.x, b.y, 'walk']] : null;
-  const width = $('#app').clientWidth;
-  for (const x of Math.abs(a.x) < width / 2 ? [-6, width - W + 6] : [width - W + 6, -6]) {
-    const side = { x: x < 0 ? 0 : width - W + 6, y: Math.min(a.y, b.y) - H, w: W - 6, h: Math.abs(a.y - b.y) + H - 0.5 };
-    if (strip(a.x, x, a.y) && B.isFree(side, block) && strip(x, b.x, b.y)) return [[x, a.y, 'walk'], [x, b.y, 'climb'], [b.x, b.y, 'walk']];
-  }
-  return null;
+// What it can do on foot from `a`, with everything in `block` in the way.
+function paths(block) {
+  const solid = block.filter((b) => !b.pass), width = $('#app').clientWidth, edges = [-6, width - W + 6];
+  const strip = (x1, x2, y) => B.isFree({ x: Math.min(x1, x2) - wide(), y: y - H, w: Math.abs(x1 - x2) + W + wide() * 2, h: H - 0.5 }, solid);
+  const side = (x, y1, y2) => B.isFree({ x: x < 0 ? 0 : width - W + 6, y: Math.min(y1, y2) - H, w: W - 6, h: Math.abs(y1 - y2) + H - 0.5 }, solid);
+  const near = (a) => (Math.abs(a.x) < width / 2 ? edges : [...edges].reverse());
+  return {
+    // A way there: along the card, or along the page edge and then the other card. Null when anything is in the way.
+    route(a, b) {
+      if (a.kind !== 'stand' || b.kind !== 'stand') return null;
+      if (a.surface === b.surface) return strip(a.x, b.x, a.y) ? [[b.x, b.y, 'walk']] : null;
+      const x = near(a).find((e) => strip(a.x, e, a.y) && side(e, a.y, b.y) && strip(e, b.x, b.y));
+      return x == null ? null : [[x, a.y, 'walk'], [x, b.y, 'climb'], [b.x, b.y, 'walk']];
+    },
+    // A trip along the page edge, a look around there, and back to `b` on the same card. For when there is nowhere to climb to.
+    outing(a, b) {
+      if (a.kind !== 'stand' || a.surface !== b.surface) return null;
+      const top = origin().top, ways = [];
+      for (const x of near(a)) {
+        if (!strip(a.x, x, a.y) || !strip(x, b.x, a.y)) continue;
+        for (const d of [1, -1]) {
+          let far = 0;
+          while (far < 260) { const y = a.y + d * (far + 20); if (y - H + top < safeTop() + 2 || y + top > innerHeight - 120 || !side(x, a.y, y)) break; far += 20; }
+          if (far >= 60) ways.push([[x, a.y, 'walk'], [x, a.y + d * rand(60, far), 'climb'], [x, 0, 'hang'], [x, a.y, 'climb'], [b.x, b.y, 'walk']]);
+        }
+      }
+      return ways.length ? any(ways) : null;
+    },
+  };
 }
+const route = (a, b, block) => paths(block).route(a, b);
 
 let been = [], strolled = false; // its last few spots on this screen, and whether its last move was a stroll
 const went = (s) => { been = [...been.slice(-3), { x: s.x, y: s.y }]; };
@@ -168,14 +195,22 @@ async function move() {
   const me = ++run, block = taken(), list = spots(block).filter((s) => !at || Math.hypot(s.x - at.x, s.y - at.y) > 40);
   if (!list.length) { if (at && !stillGood(at)) await duck(); return; }
   hush();
-  // Now and then a stroll along the card it is on. Never twice in a row, or it would pace up and down.
-  const near = at && !calm() && !strolled && Math.random() < 0.4 ? list.filter((s) => s.surface === at.surface && route(at, s, block)) : [];
-  strolled = near.length > 0;
-  const climbs = !strolled && at && !calm() && Math.random() < 0.25 ? list.map((s) => [s, route(at, s, block)]).filter((r) => r[1]?.length > 1) : [];
-  const s = strolled ? any(near) : climbs.length ? any(climbs)[0] : B.pickSpot(list, been), legs = at && !calm() && (strolled || Math.random() < 0.8) ? route(at, s, block) : null;
+  // On foot whenever it can: mostly a climb to another card, else a trip along the page edge or a stroll along its own card.
+  // Not two strolls in a row, or it would pace up and down. Now and then, or with no way on foot, it ducks and pops up elsewhere.
+  let s = null, legs = null;
+  if (at && !calm() && Math.random() < 0.88) {
+    const go = paths(block), here = list.filter((c) => c.surface === at.surface), climbs = list.filter((c) => c.surface !== at.surface && go.route(at, c));
+    const climb = () => { s = B.pickSpot(climbs, been); legs = s && go.route(at, s); };
+    const outing = () => { s = any(here.length ? here : [at]); legs = go.outing(at, s); };
+    const stroll = () => { s = strolled ? null : B.pickSpot(here.filter((c) => go.route(at, c)), been); legs = s && go.route(at, s); };
+    const r = Math.random();
+    for (const way of r < 0.65 ? [climb, outing, stroll] : r < 0.8 ? [outing, climb, stroll] : [stroll, climb, outing]) { way(); if (legs) break; }
+  }
+  strolled = legs?.length === 1;
   if (legs) {
     for (const [x, y, how] of legs) {
       if (me !== run || !el) return;
+      if (how === 'hang') { el.classList.add('climb'); await wait(rand(700, 1600)); el?.classList.remove('climb'); continue; } // still climbing, so taps still go through
       const [, px, py] = el.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px/).map(Number);
       const far = Math.abs(x - px) + Math.abs(y - H - py);
       if (far < 1) continue;
@@ -187,6 +222,7 @@ async function move() {
     put(s); went(s); look('idle'); play('land');
     return;
   }
+  s = B.pickSpot(list, been);
   await duck();
   if (me !== run || !el) return;
   await wait(rand(300, 900));
