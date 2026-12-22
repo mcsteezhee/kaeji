@@ -3,24 +3,33 @@
 //
 // It must never be in the way. Before it goes anywhere it checks that the spot, and the way there, is clear of every
 // text, button, bar and chart on screen (see taken()). With no clear spot it stays hidden. It scrolls with the page.
+//
+// Around the streak it now and then puts on a show (scenes.js), and at 10, 30 and 100 days it gets a new outfit. The
+// outfits are a surprise, so nothing in the app may mention them beforehand.
 import { state, save } from '../../lib/store.js';
 import * as C from '../../lib/calc.js';
 import * as B from '../../lib/pet.js';
+import { SHORTS, drawScene, stageFor, streakInfo } from '../../lib/streak.js';
 import { plusOpen } from '../../app/plus-menu.js';
 import { $, D, P, ui } from '../../app/state.js';
-import { blob } from './art.js';
+import { FLAME, blob } from './art.js';
+import { SCENES, evolve } from './scenes.js';
 
 const W = 36, H = 36, PEEK = 21; // px. Peeking shows only the top of the blob
 const recent = []; // lines said lately
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = () => state.ui.pet || (state.ui.pet = {});
 export const petOn = () => !mem().off;
+const wears = (stage) => ({ band: stage > 0, shades: stage > 1, crown: stage > 2 });
+export const outfit = () => wears(mem().stage || 0); // it keeps what it has earned, also when a streak ends
+const streak = () => streakInfo(state, C.todayKey(), P().weekStart);
 const rand = (a, b) => a + Math.random() * (b - a);
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let el = null, at = null; // the element, and its spot: { x, y, kind: 'stand' | 'peek', surface: index } or null when hidden
 let busy = false, run = 0, timer = 0, tab = null, mood = '', asleep = false, touched = Date.now(), arrived = Date.now(), pokes = [], bubble = null, bubbleT = 0;
+let show = null; // the stage of the scene being played
 
 /* ---------- where it may go ---------- */
 const origin = () => $('#app').getBoundingClientRect();
@@ -31,7 +40,7 @@ function taken() {
   const o = origin(), out = [], app = $('#app');
   const add = (r) => { if (r.width > 0 && r.height > 0) out.push(box(r, o)); };
   const walk = (n) => {
-    if (n === el || n === bubble || n.nodeName === 'NAV') return;
+    if (n === el || n === bubble || n.id === 'pet-fx' || n.nodeName === 'NAV') return;
     if (n.nodeType === 3) {
       if (!n.data.trim()) return;
       const r = document.createRange(); r.selectNodeContents(n);
@@ -78,8 +87,12 @@ const stillGood = (s) => { const c = surfaces()[s.surface]; return c?.ok && s.x 
 
 /* ---------- drawing ---------- */
 function look(m) {
-  if (!el || m === mood) return;
-  mood = m; el.firstElementChild.innerHTML = blob(m);
+  if (!el) return;
+  const wear = outfit();
+  if (m === 'cool' && !wear.shades) m = 'flex'; // sunglasses are earned
+  if (m === 'flex' && at && !show) { const b = spotBox(at); if (at.kind === 'peek' || !B.isFree({ ...b, x: b.x - 5, w: b.w + 10 }, taken())) m = 'happy'; } // flexing is wider
+  if (m === mood) return;
+  mood = m; el.toggleAttribute('data-crown', wear.crown); el.firstElementChild.innerHTML = blob(m, wear);
 }
 function play(name, ms = 700) { // a one-off move, from the stylesheet
   const b = el?.firstElementChild; if (!b || calm()) return;
@@ -179,15 +192,17 @@ async function tick() {
   try { await live(); } finally { busy = false; }
 }
 async function live() {
+  if (Date.now() - arrived > 800 && showDue()) { perform(); return; }
   if (!at || !inView(at) || !stillGood(at)) { asleep = false; await move(); next(); return; }
   if (Date.now() - arrived > 6000 && praise()) return;
   if (calm()) { look('idle'); next(20000); return; }
   if (asleep) { if (Math.random() < 0.15 && !night()) { asleep = false; look('look'); play('stretch'); } next(9000); return; }
   if (Date.now() - touched > (night() ? 15e3 : 60e3) && Math.random() < 0.5) { asleep = true; look('sleep'); next(20000); return; }
   if (Math.random() < 0.55) { await move(); next(); return; }
-  const [m, how, ms] = any([['look', 'glance', 1800], ['idle', 'stretch', 900], ['wave', 'wobble', 1100], ['idle', 'hop', 700], ['lift', 'press', 1700], ['wink', 'wobble', 1000]]);
+  const [m, how, ms] = any([['look', 'glance', 1800], ['idle', 'stretch', 900], ['wave', 'wobble', 1100], ['idle', 'hop', 700], ['lift', 'press', 1700], ['wink', 'wobble', 1000], ['flex', 'squash', 2600], ['flex', 'hop', 2600]]);
   const me = ++run;
   look(at.kind === 'peek' ? 'look' : m); play(at.kind === 'peek' ? 'glance' : how, ms);
+  if (mood === 'flex' && Math.random() < 0.35) say(B.pickLine('flex', recent), 2400);
   await wait(ms + 200);
   if (me === run) look('idle');
   next();
@@ -197,8 +212,10 @@ async function live() {
 function hush() { clearTimeout(bubbleT); bubble?.remove(); bubble = null; }
 
 // Where a bubble of this size fits beside a spot without covering anything, or null.
-function bubbleSpot(at, w, h, block) {
+// `props` are boxes of things around the blob that the bubble has to sit beside too.
+function bubbleSpot(at, w, h, block, props = []) {
   const me = spotBox(at), width = $('#app').clientWidth;
+  const right = Math.max(me.x + me.w, ...props.map((b) => b.x + b.w)); me.x = Math.min(me.x, ...props.map((b) => b.x)); me.w = right - me.x;
   for (const y of [me.y + me.h - h - 2, me.y + (me.h - h) / 2, me.y - 2, me.y - h - 4]) {
     for (const x of [me.x - w - 4, me.x + me.w + 4, me.x + (me.w - w) / 2]) {
       const t = { x, y, w, h };
@@ -218,9 +235,9 @@ function showBubble(t, ms) {
   bubbleT = setTimeout(hush, ms);
 }
 // Says it from where it is. With no clear space for the bubble it stays quiet.
-function say(text, ms = 2600) {
+function say(text, ms = 2600, props) {
   if (!at) return;
-  const t = bubbleSpot(at, ...makeBubble(text), taken());
+  const t = bubbleSpot(at, ...makeBubble(text), taken(), props);
   if (t) showBubble(t, ms); else hush();
 }
 
@@ -231,10 +248,18 @@ function confetti() {
   el.append(bits); setTimeout(() => bits.remove(), 1700);
 }
 
-const MOVE = { lift: ['press', 1700], cool: ['wobble', 900], dizzy: ['spin', 900], wink: ['wobble', 900], party: ['hop', 700], happy: ['hop', 700], wow: ['hop', 700], chew: ['squash', 500] };
+const MOVE = { flex: ['squash', 500], lift: ['press', 1700], cool: ['wobble', 900], dizzy: ['spin', 900], wink: ['wobble', 900], party: ['hop', 700], happy: ['hop', 700], wow: ['hop', 700], chew: ['squash', 500] };
+
+// taken(), and the message at the bottom while it shows.
+function blocked() {
+  const block = taken(), msg = $('#toast');
+  if (msg.classList.contains('on')) { const b = box(msg.getBoundingClientRect(), origin()); block.push({ x: b.x - 6, y: b.y - 24, w: b.w + 12, h: b.h + 48 }); }
+  return block;
+}
 
 // The blob on screen reacts: it wakes, comes to a clear spot if it isn't in one, and says its line.
 async function cheer(line, m, bits) {
+  stopShow();
   const me = ++run; clearTimeout(timer); halt();
   const mine = () => me === run && petOn() && el;
   // wait for the screen to settle, for an open sheet to close, and for a move that was under way to stop
@@ -243,8 +268,7 @@ async function cheer(line, m, bits) {
   if (!mine() || busy || !free()) { if (mine()) next(); return; }
   busy = true; asleep = false; touched = Date.now();
   try {
-    const [w, h] = makeBubble(line), block = taken(), o = origin(), msg = $('#toast');
-    if (msg.classList.contains('on')) { const b = box(msg.getBoundingClientRect(), o); block.push({ x: b.x - 6, y: b.y - 24, w: b.w + 12, h: b.h + 48 }); }
+    const [w, h] = makeBubble(line), block = blocked();
     const fits = (s) => inView(s) && B.isFree(spotBox(s), block) && bubbleSpot(s, w, h, block);
     if (!at || at.moving || !fits(at)) {
       const all = spots(block), good = all.filter(fits), stand = good.filter((s) => s.kind === 'stand');
@@ -264,6 +288,134 @@ async function cheer(line, m, bits) {
   } finally { busy = false; next(6500); }
 }
 
+/* ---------- shows ---------- */
+const newOutfit = (s) => s.done && stageFor(s.best) > (mem().stage || 0);
+
+// Is there something to play on Today? Only once something is logged that day. The scene is drawn once a day.
+function showDue() {
+  if (ui.tab !== 'home' || show) return false;
+  const s = streak(), today = C.todayKey(), m = mem();
+  if (!s.done) return false;
+  if (newOutfit(s)) return !!at || spots().length > 0;
+  if (calm()) return false;
+  if (m.scene?.d !== today) { m.scene = { d: today, k: s.n > 1 ? drawScene(m) : null }; save(); }
+  return !!m.scene.k && !!findPlace(m.scene.k);
+}
+
+// Where the scene fits right now: { kind, x, f, c, y }. When it doesn't, one of the short ones may.
+function findPlace(kind) {
+  const chip = $('#app .stk'), card = chip?.closest('.card'); if (!card) return null;
+  const o = origin(), f = box(chip.querySelector('svg').getBoundingClientRect(), o), c = box(card.getBoundingClientRect(), o), g = { f, c, y: c.y }, block = blocked(), width = $('#app').clientWidth;
+  if (!inView({ x: c.x, y: c.y, kind: 'stand' })) return null;
+  const clear = (x, y, w, h) => x >= 2 && x + w <= width - 2 && y + o.top > safeTop() && B.isFree({ x, y, w, h }, block);
+  for (const k of [kind, ...SHORTS.filter((n) => n !== kind)]) { const x = SCENES[k].place(g, clear); if (x != null) return { kind: k, x, ...g }; }
+  return null;
+}
+
+const STOP = new Error('stopped');
+function stopShow() { show?.end(); }
+
+// The stage a scene plays on. Everything it adds goes when it ends, however it ends.
+function makeStage(place, n) {
+  const me = run, timers = new Set(), over = [], body = el.firstElementChild, on = () => me === run && !!el;
+  const fx = document.createElement('div'); fx.id = 'pet-fx'; fx.setAttribute('aria-hidden', 'true'); $('#app').append(fx);
+  const s = {
+    ...place, body, n, box: (e) => box(e.getBoundingClientRect(), origin()), look, play,
+    wait: async (ms) => { await wait(ms); if (!on()) throw STOP; },
+    to: async (e, frames, ms, easing = 'ease-out', opt = {}) => {
+      const ok = await e.animate(frames, { duration: ms, easing, fill: 'both', ...opt }).finished.then(() => true, () => false);
+      if (!on() || !ok) throw STOP;
+    },
+    go: (e, ...a) => (e ? s.to(e, ...a) : Promise.resolve()).catch(() => {}), // in the background
+    every: (ms, f) => { timers.add(setInterval(() => (on() ? f() : s.quiet()), ms)); },
+    quiet: () => { timers.forEach(clearInterval); timers.clear(); },
+    still: (e = body) => e.getAnimations().forEach((a) => { if (!a.animationName) a.cancel(); }),
+    add: (html, behind = false, into = fx) => {
+      const t = document.createElement('template'); t.innerHTML = html.trim(); const e = t.content.firstChild;
+      if (behind) fx.style.zIndex = 1;
+      into.append(e); return e;
+    },
+    dot: (x, y, size, into) => s.add(`<i class="pet-spk" style="left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px"></i>`, false, into),
+    sparks: (x, y, count, far = 22, size = 4, into = fx) => {
+      for (let i = 0; i < count; i++) { const e = s.dot(x, y, size, into), a = rand(0, 6.3), d = rand(far / 2, far); s.go(e, [{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d * 0.7}px) scale(.3)`, opacity: 0 }], rand(400, 800)).then(() => e.remove()); }
+    },
+    ember: (x, y, dx, dy, ms = 800) => { const e = s.dot(x, y, 3); s.go(e, [{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px)`, opacity: 0 }], ms).then(() => e.remove()); },
+    spark: async (x1, y1, x2, y2, ms, high) => { // a small flame that jumps from one place to another
+      const e = s.add(`<svg class="pet-fly" viewBox="0 0 40 47"><path d="${FLAME}"/></svg>`), spin = x2 > x1 ? 360 : -360;
+      await s.to(e, Array.from({ length: 15 }, (_, i) => { const t = i / 14; return { transform: `translate(${x1 + (x2 - x1) * t - 6}px, ${y1 + (y2 - y1) * t - Math.sin(t * Math.PI) * high - 7}px) rotate(${t * spin}deg)` }; }), ms, 'cubic-bezier(.4, 0, .6, 1)');
+      e.remove();
+    },
+    say: async (key, ms, ...also) => {
+      const props = [...fx.children].filter((e) => !e.matches('.pet-spk, .pet-puff')).map(s.box);
+      say(B.pickLine(key, recent).replace('{n}', n), ms, [...props, ...also]); await s.wait(ms); hush();
+    },
+    run: async (x, ms) => { at = { ...at, x, moving: true }; await step(x, at.y, ms, 'run'); if (!on()) throw STOP; put({ ...at, moving: false }); },
+    number: () => s.box($('#app .stk b')),
+    flare: () => { const c = $('#app .stk'); c.classList.remove('flare'); void c.offsetWidth; c.classList.add('flare'); },
+    visible: () => !!at && !el.hidden, here: () => ({ x: at.x, y: spotBox(at).y - (at.kind === 'peek' ? 7 : 0) }), screen: () => (at && !el.hidden ? el.getBoundingClientRect() : null),
+    hide: () => { el.style.visibility = 'hidden'; },
+    overlay: (html) => { const e = s.add(html, false, document.body); e.setAttribute('aria-hidden', 'true'); e.addEventListener('click', stopShow); over.push(e); return e; },
+  };
+  s.end = () => {
+    if (show !== s) return;
+    show = null; busy = false; run++; s.quiet(); hush(); halt(); fx.remove();
+    over.forEach((e) => { e.style.pointerEvents = 'none'; e.animate([{ opacity: 1 }, { opacity: 0 }], 200).finished.catch(() => {}).then(() => e.remove()); });
+    touched = Date.now();
+    if (el) { el.style.visibility = ''; el.classList.remove('walk', 'run', 'climb', 'clip'); if (at?.moving) at = { ...at, moving: false }; mood = ''; look('idle'); }
+    next(5000);
+  };
+  return s;
+}
+
+// Plays what is due. `instead` is the usual reaction, for when there turns out to be no room.
+async function perform(instead) {
+  stopShow();
+  const me = ++run; clearTimeout(timer); halt();
+  const mine = () => me === run && petOn() && el;
+  await wait(450);
+  for (let i = 0; i < 100 && mine() && (busy || !free()); i++) await wait(150);
+  if (!mine()) return;
+  if (busy || !free() || !showDue()) { if (instead) instead(); else next(); return; }
+  const info = streak(), m = mem(), today = C.todayKey();
+  if (newOutfit(info)) {
+    const from = outfit(), stage = stageFor(info.best), line = () => B.pickLine(`outfit${stage}`, recent);
+    const wear = () => { m.stage = stage; m.scene = { d: today, k: null }; save(); mood = ''; };
+    if (calm()) { wear(); cheer(line(), 'happy'); return; }
+    busy = true; asleep = false;
+    if (!at || at.moving || !inView(at) || !stillGood(at)) { const list = spots(); if (list.length) { look('look'); await rise(any(list)); } }
+    if (!mine()) { busy = false; return; }
+    const chip = $('#app .stk svg'), s = show = makeStage({ f: chip && box(chip.getBoundingClientRect(), origin()) }, info.n);
+    const now = stageFor(info.n) === stage;
+    await evolve(s, { stage, from, to: wears(stage), count: now ? info.n : info.best, caption: now ? 'days in a row' : 'days, your best streak', onNew: wear }).catch(stopped);
+    if ((m.stage || 0) < stage) wear(); // skipped before the reveal
+    if (show === s) s.end();
+    if (petOn() && ui.tab === 'home' && !show) cheer(line(), 'happy');
+    return;
+  }
+  const place = findPlace(m.scene.k), surface = surfaces().findIndex((c) => Math.abs(c.y - place.y) < 1 && Math.abs(c.w - place.c.w) < 1);
+  busy = true; asleep = false; m.scene.k = null; save();
+  const s = show = makeStage(place, info.n);
+  try {
+    await goTo({ x: place.x, y: place.y, kind: 'stand', surface }, s);
+    await SCENES[place.kind].play(s, info.n, place.x);
+  } catch (e) { stopped(e); }
+  if (show === s) s.end();
+}
+function stopped(e) { if (e !== STOP) console.error(e); }
+
+// To its mark: on foot when the way is clear, else down behind the card and up again there.
+async function goTo(to, s) {
+  const legs = at && !at.moving && !el.hidden ? route(at, to, taken()) : null;
+  if (!legs) { if (at) await duck(); await s.wait(150); look('look'); await rise(to); await s.wait(200); return; }
+  for (const [x, y, how] of legs) {
+    const [, px, py] = el.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px/).map(Number), far = Math.abs(x - px) + Math.abs(y - H - py);
+    if (far < 1) continue;
+    look(how === 'climb' ? 'climb' : 'look'); at = { ...at, x, y, moving: true };
+    await step(x, y, far * 14, how); await s.wait(0);
+  }
+  put(to);
+}
+
 /* ---------- called by the app ---------- */
 const news = () => B.weekNews(D.weeks, P(), C.weekStartOf(C.todayKey(), P().weekStart));
 
@@ -273,11 +425,15 @@ export function petReact(event, extra = {}) {
   const today = C.todayKey(), date = extra.date || today, p = P(), weekStart = C.weekStartOf(today, p.weekStart);
   const r = B.reaction(event, {
     today, date, meal: extra.meal, meals: (state.food[date] || []).map((x) => x.meal), pick: Math.random(), weekStart, goalW: p.goalW,
-    streak: B.streak(state, today), news: event === 'weight' ? news() : null, weighIns: D.weeks.find((w) => w.start === weekStart)?.n || 0,
+    streak: streak().n, news: event === 'weight' ? news() : null, weighIns: D.weeks.find((w) => w.start === weekStart)?.n || 0,
   }, mem());
   if (r.key === 'toward' || r.key === 'goal') mem().praised = today;
   save();
-  cheer(B.pickLine(r.key, recent).replace('{n}', r.n), r.mood, r.confetti);
+  const reply = () => cheer(B.pickLine(r.key, recent).replace('{n}', r.n), r.mood, r.confetti);
+  // On Today a show can take the place of the usual reaction. On other screens it waits until Today is opened.
+  const logged = (event === 'food' || event === 'weight') && date === today;
+  if (r.key === 'streak' && !newOutfit(streak())) mem().scene = { d: today, k: null }; // one celebration is enough
+  if (logged && (!r.confetti || (r.key === 'streak' && newOutfit(streak()))) && showDue()) perform(reply); else reply();
 }
 
 // A good week, brought up by itself on Today or Trends: once a day at most. True when it had something to say.
@@ -290,6 +446,7 @@ function praise() {
 }
 
 function poke() {
+  if (show) return;
   const now = Date.now(); touched = now; run++;
   pokes = [...pokes.filter((t) => now - t < 3000), now];
   const lots = pokes.length >= 5, was = asleep; asleep = false;
@@ -305,6 +462,7 @@ function poke() {
 
 // After every render: the screen was redrawn, so put the blob back, or move it if its spot is gone.
 export function mountPet() {
+  stopShow();
   if (!petOn()) { hush(); run++; clearTimeout(timer); el?.remove(); el = null; at = null; return; }
   if (!el) {
     el = document.createElement('div'); el.id = 'pet'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
@@ -337,9 +495,12 @@ export function greet() {
 export function togglePet(on) { mem().off = !on; save(); }
 
 // The switch, shown on the Settings screen.
-export const petCard = () => `<section class="card pet-set"><div class="pet-set-b">${blob(petOn() ? 'happy' : 'sleep')}</div>
+export const petCard = () => `<section class="card pet-set"><div class="pet-set-b">${blob(petOn() ? 'happy' : 'sleep', outfit())}</div>
   <div><h2>The blob</h2><p class="muted sm">Hangs around the app and cheers when you log. It keeps clear of your numbers and buttons.</p></div>
   <div class="seg sm" role="group" aria-label="The blob">${[['1', 'On'], ['', 'Off']].map(([v, l]) => `<button class="chip ${petOn() === !!v ? 'on' : ''}" data-act="pet" data-v="${v}" aria-pressed="${petOn() === !!v}">${l}</button>`).join('')}</div></section>`;
 
 let scrollT = 0;
-addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => { if (free() && !at?.moving && (!at || !inView(at))) next(700); }, 500); }, { passive: true });
+addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => {
+  if (show && at && !inView(at) && !document.querySelector('.pet-evo')) { stopShow(); at = null; if (el) el.hidden = true; }
+  if (free() && !show && !at?.moving && (!at || !inView(at))) next(700);
+}, 500); }, { passive: true });

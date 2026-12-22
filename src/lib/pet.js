@@ -15,6 +15,18 @@ export const LINES = {
   toward: ['Your weekly average is moving your way.', 'This week beat last week. Quietly brilliant.', 'The trend likes you.', 'Slow and steady, and it’s working.', 'Look at that weekly average. Yours, by the way.'],
   goal: ['You reached your goal. YOU did that.', 'Goal reached. I’m not crying, I’m a blob.'],
   streak: ['{n} days in a row. Look at you go.', '{n}-day streak. I’m impressed, and I’m hard to impress.', '{n} days straight. That’s who you are now.'],
+  // The streak scenes (features/pet/scenes.js), and the outfits, which are a surprise: nothing may hint at them.
+  fire: ['{n} days. Keep it burning.', '{n} days warm.', '{n} days. Pull up a log.'],
+  fireEnd: ['Warm. Strong. Humble.', 'Best kind of log.', 'Same time tomorrow?'],
+  smith: ['{n}. Forged.', '{n}. Built by hand.', '{n} days. Solid steel.'],
+  burpOops: ['…Excuse me.', '…That was the streak.', '…Pardon.'],
+  burp: ['{n} days. Getting spicy.', '{n} days. I’m on fire.', '{n} days. Feel the heat.'],
+  heavy: ['{n} days. Heavy.', '{n} days. Light weight.', '{n} on each side.'],
+  torch: ['{n} days. Still running.', '{n} days. Keep it lit.', '{n} days. No stopping.'],
+  flex: ['Logging muscles.', 'Been working on these.', 'Oh, these? Just habit.', 'Blob day. Every day.'],
+  outfit1: ['It suits me. We both know it.'],
+  outfit2: ['Too bright? That’s just your streak.'],
+  outfit3: ['You may call me Your Blobness.'],
   savedMeal: ['Saved. Future you says thanks.', 'One tap next time. Smart.', 'Good meal. Worth keeping.'],
   goalSet: ['Goal set. We’ve got time.', 'Good target. Small steps.', 'Locked in. No rush.'],
   undo: ['That never happened.', 'And it’s back.', 'Time travel. Neat.'],
@@ -41,13 +53,8 @@ export function pickLine(key, recent = [], rnd = Math.random) {
   return line;
 }
 
-// Days in a row, up to and including today, with any food or weight logged.
-export function streak(st, today) {
-  let n = 0;
-  for (let d = today; st.food?.[d]?.length || isNum(st.entries?.[d]?.w); d = addDays(d, -1)) n++;
-  return n;
-}
-export const MILESTONES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 250, 300, 365];
+// Days in a row worth a cheer. The streak itself is worked out in lib/streak.js.
+export const MILESTONES = [3, 7, 10, 14, 21, 30, 50, 75, 100, 150, 200, 250, 300, 365];
 
 // Which way the user wants their weight to go: -1, 1, or 0 when they haven't said.
 export function goalDirection(p, w) {
