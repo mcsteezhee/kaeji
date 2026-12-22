@@ -61,7 +61,7 @@ export const PIECE = { shades: EYES.shades, crown: CROWN };
 export const MOODS = {
   flex: ['arcs', 'grin', 'flex'], toast: ['open', 'smirk', 'right', STICK], hammer: ['open', 'smirk', 'right', HAMMER], torch: ['arcs', 'grin', 'right', TORCH],
   grip: ['shut', 'wavy', 'grip'], hoist: ['shut', 'grin', 'bar'], puff: ['open', 'o', 'down'],
-  idle: ['idle', 'smirk', 'down'], look: ['open', 'smirk', 'down'], happy: ['arcs', 'grin', 'up'], wave: ['arcs', 'grin', 'wave'], sleep: ['shut', 'o', 'down', ZZ],
+  idle: ['idle', 'smirk', 'down'], look: ['open', 'smirk', 'down'], happy: ['arcs', 'grin', 'up'], wave: ['arcs', 'grin', 'wave'], doze: ['shut', 'o', 'down', ZZ],
   chew: ['arcs', 'chew', 'down'], wink: ['wink', 'smirk', 'hip'], cool: ['shades', 'smirk', 'hip'], dizzy: ['dizzy', 'wavy', 'down'], wow: ['open', 'o', 'up'],
   lift: ['shut', 'grin', 'bar', BAR], party: ['arcs', 'grin', 'up', HAT], climb: ['open', 'smirk', 'up'],
 };
@@ -70,7 +70,7 @@ export const BODY = 'M50 24c22 0 33 15 33 35 0 19-10 29-33 29S17 78 17 59c0-20 1
 export const FACE = (cape) => `${EYES.shades}${MOUTH.smirk}${cape ? TIE : ''}`; // for the twirl
 
 // It takes its sunglasses off its eyes for these: where the hand pushes them up to, and how they sit there. [x, y, turn, size]
-const HELD = { wink: [80, 28, -10, 0.92], dizzy: [79, 38, 13, 0.88], sleep: [76, 31, 0, 0.86] };
+const HELD = { wink: [80, 28, -10, 0.92], dizzy: [79, 38, 13, 0.88], doze: [76, 31, 0, 0.86] };
 export const takesOff = (mood) => mood in HELD;
 export const letsGo = (mood) => mood !== 'wink'; // for a wink it keeps hold of them
 
@@ -84,6 +84,27 @@ export function glasses(k, pose = 'wink') {
   return `<g class="${k === 1 && pose === 'wink' ? 'pb-dangle' : ''}" style="transform-origin:${x}px ${y}px"><g transform="${at}">${EYES.shades}</g></g>${drop === 1 ? '' : `${line(arm, 10)}${line(arm, 4.5, V)}<circle cx="${ax}" cy="${ay}" r="4.6" fill="${V}" stroke="${K}" stroke-width="2.6"/>`}`;
 }
 
+/* asleep in bed. Where there is no room to lie down it dozes standing up, see MOODS.doze */
+const PILLOW = `<path d="M-6 70c-3-8 5-11 12-8q14 5 28 0c8-3 14 1 12 9q-3 9 0 15c2 7-4 10-11 8q-15-4-30 0c-7 2-13-2-11-9q3-7 0-15z" fill="${W}" stroke="${K}" stroke-width="4.5" stroke-linejoin="round"/>`;
+const NAP = line('M32.5 53q5.5 6.5 11 0M56.5 53q5.5 6.5 11 0', 4); // eyelids
+// Pulled up from its feet to its chin. up: 0 to 1. Once it has a cape, that is its blanket.
+function blanket(up, own) {
+  const x = (a) => mix(103, a, up), y = (a) => mix(94, a, Math.min(1, up * 1.35)), edge = `M${x(69)} ${y(41)}C${x(73)} ${y(62)} ${x(56)} ${y(78)} ${x(35)} ${y(91)}`;
+  return `<path d="${edge}Q${x(34)} 95 ${x(38)} 95H101Q105 95 104 90C103 ${y(66)} ${x(94)} ${y(42)} ${x(69)} ${y(41)}z" fill="${own ? '#ff5a1f' : '#6f8cff'}" stroke="${K}" stroke-width="4.5" stroke-linejoin="round"/>
+    ${up > 0.6 ? line('M88 66Q89 76 82 84', 3, own ? '#c43a08' : '#4a63d6') : ''}${line(edge, 11.5 * Math.min(1, up * 2))}${line(edge, 6 * Math.min(1, up * 2), own ? '#ffd23c' : W)}`;
+}
+
+// Lying down with its head on a pillow, under a blanket. k: 0 = still standing, 1 = tucked in. It lies down first and then
+// pulls the blanket up. The sunglasses are already up on its forehead by then.
+export function bed(k, wear = {}) {
+  const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, lie = ease(k / 0.5), up = ease((k - 0.42) / 0.58);
+  const limb = (x1, y1, x2, y2) => `M${x1} ${y1} ${mix(x2, x1, lie)} ${mix(y2, y1, lie)}`; // tucked in
+  return `<svg viewBox="0 0 100 98" class="pb pb-bed" aria-hidden="true">${lie > 0 ? `<g transform="translate(20 94) scale(${lie}) translate(-20 -94)">${PILLOW}</g>` : ''}<g class="pb-all">
+    <g transform="translate(${mix(50, 47, lie)} ${mix(59, 64, lie)}) scale(${mix(1, 1.08, lie)} ${mix(1, 0.8, lie)}) rotate(${-42 * lie}) translate(-50 -59)">${wear.cape && up < 1 ? cape(0, 0, 1 - ease((k - 0.2) / 0.4)) : ''}${line(limb(38, 84, 38, 94) + limb(62, 84, 62, 94), 7, 'var(--pet-line)')}${line(limb(23, 62, 12, 73) + limb(77, 62, 88, 73), 6.5, 'var(--pet-line)')}
+    <path d="${BODY}" fill="${V}" stroke="${K}" stroke-width="5"/><g class="pb-face">${NAP}${MOUTH.o}</g>${wear.cape && up < 0.5 ? TIE : ''}${wear.crown ? CROWN : ''}${wear.shades ? glasses(1, 'doze') : ''}</g>
+    ${up > 0 ? blanket(up, wear.cape) : ''}</g>${k === 1 ? ZZ : ''}</svg>`;
+}
+
 // wear: { shades, cape, crown }. off: how far the sunglasses are off (see glasses), pose: the mood they came off for.
 export function blob(mood = 'idle', wear = {}, off = takesOff(mood) ? 1 : 0, pose = mood) {
   const [eyes, mouth, arms, extra = ''] = MOODS[mood] || MOODS.idle, hand = wear.shades && (off > 0 || takesOff(mood)), busy = hand && !(off === 1 && letsGo(pose));
@@ -91,5 +112,5 @@ export function blob(mood = 'idle', wear = {}, off = takesOff(mood) ? 1 : 0, pos
   return `<svg viewBox="0 0 100 98" class="pb pb-${mood}" aria-hidden="true">${wear.cape ? `<g class="pb-all"><g class="pb-cape">${cape()}</g></g>` : ''}<g class="pb-legs">${line('M38 86v8M62 86v8', 7, 'var(--pet-line)')}</g><g class="pb-all">
     <g class="pb-arms">${limbs}</g>
     <path d="${BODY}" fill="${V}" stroke="${K}" stroke-width="5"/>
-    <g class="pb-face"><g class="pb-eyes">${wear.shades && !hand ? EYES.shades : EYES[eyes]}</g>${MOUTH[mouth]}</g>${wear.cape ? TIE : ''}${wear.crown && mood !== 'party' ? CROWN : ''}${extra}${hand ? `<g class="pb-gl">${glasses(off, pose)}</g>` : ''}</g></svg>`;
+    <g class="pb-face"><g class="pb-eyes">${wear.shades && !hand ? EYES.shades : EYES[eyes]}</g>${MOUTH[mouth]}</g>${wear.cape ? TIE : ''}${wear.crown && mood !== 'party' ? CROWN : ''}${mood === 'doze' && hand && off < 1 ? '' : extra}${hand ? `<g class="pb-gl">${glasses(off, pose)}</g>` : ''}</g></svg>`;
 }

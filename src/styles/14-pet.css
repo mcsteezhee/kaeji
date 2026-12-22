@@ -13,11 +13,12 @@
 
 /* always a little alive */
 .pb-all { transform-origin: 50px 90px; animation: pb-breathe 3.2s ease-in-out infinite; }
-.pb-sleep .pb-all { animation: pb-doze 4.5s ease-in-out infinite; }
+.pb-doze .pb-all { animation: pb-doze 4.5s ease-in-out infinite; }
 .pb-idle .pb-eyes, .pb-look .pb-eyes { transform-origin: 50px 54px; animation: pb-blink 5.3s infinite; }
 .pb-bi { transform-box: fill-box; transform-origin: 50% 90%; animation: pb-bi .55s ease-in-out infinite alternate; }
 .pb-cape { transform-origin: 50px 38px; animation: pb-cape 1.7s ease-in-out infinite alternate; }
-.pb-sleep .pb-cape { animation-duration: 4.5s; }
+.pb-doze .pb-cape { animation-duration: 4.5s; }
+.pb-bed .pb-all { transform-origin: 50px 95px; animation: pb-snooze 4.5s ease-in-out infinite; }
 .pb-dangle { animation: pb-dangle .5s ease-in-out infinite alternate; } /* the sunglasses, jiggled in its hand */
 .pb-swing { transform-origin: 22px 61px; transform: rotate(70deg); }
 .pb-mallow { transition: fill .8s; } .pb-mallow.done { fill: #c98a3c; }
@@ -25,6 +26,7 @@
 .pb-munch { transform-origin: 50px 70px; animation: pb-munch .32s ease-in-out infinite alternate; }
 @keyframes pb-breathe { 50% { transform: scale(1.025, .965); } }
 @keyframes pb-doze { 0%, 100% { transform: scale(1.06, .88); } 50% { transform: scale(1.1, .8); } }
+@keyframes pb-snooze { 50% { transform: scale(1.01, 1.06); } }
 @keyframes pb-blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
 @keyframes pb-z { 0% { opacity: 0; transform: translate(-6px, 8px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -8px); } }
 @keyframes pb-munch { to { transform: scale(.55, 1.5); } }
