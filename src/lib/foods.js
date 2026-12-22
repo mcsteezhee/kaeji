@@ -85,6 +85,26 @@ export function servingsOf(food, item) {
   return near('kcal', 1) && ['p', 'c', 'f'].every((k) => near(k, 0.2)) ? n : null;
 }
 
+// A logged item that isn't on the list (from an AI, or typed in) as a food of its own: the portion logged is one serving.
+export const loggedAsFood = (x) => ({ id: `log:${norm(x.name)}`, name: x.name, serving: x.g ? `${x.g} g` : '1 portion', g: x.g || null, kcal: x.kcal, p: x.p || 0, c: x.c || 0, f: x.f || 0, src: x.src });
+
+// Foods logged lately, newest first, each once. `find` looks up a food from the list by id. Anything else goes
+// through loggedAsFood.
+export function recentFoods(log, find, limit = 20) {
+  const seen = new Set(), out = [];
+  for (const d of Object.keys(log || {}).sort().reverse()) {
+    for (const x of [...log[d]].reverse()) {
+      if (!x.name || x.kcal == null) continue;
+      const f = (x.fid && find(x.fid)) || loggedAsFood(x);
+      const key = norm(f.name);
+      if (seen.has(key)) continue;
+      seen.add(key); out.push(f);
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}
+
 // The next half serving up (dir 1) or down (dir -1), from any amount. Stays between 0.5 and 20, except that an
 // amount typed outside that range is left alone rather than jumping the wrong way.
 export function stepServings(n, dir) {

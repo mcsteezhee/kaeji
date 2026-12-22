@@ -93,3 +93,8 @@ textarea { font-family: var(--mono); font-size: 12px; resize: vertical; }
 .ow-ic .nv .hl { fill: var(--volt); }
 .onb-what b { display: block; font-size: 15px; letter-spacing: -.01em; }
 .onb-what small { display: block; font-size: 13px; line-height: 1.4; color: var(--tx2); margin-top: 2px; }
+
+#toast.has-undo { display: flex; align-items: center; width: max-content; text-align: left; }
+#toast.has-undo.on { pointer-events: auto; }
+#toast button { flex: none; margin: -8px -8px -8px 12px; padding: 8px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; color: var(--volt); }
+[data-theme="dark"] #toast button { color: var(--ink); }

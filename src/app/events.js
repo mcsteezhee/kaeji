@@ -1,5 +1,5 @@
 // Every tap, change and form submit, routed through one actions table.
-import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, deleteFood, setFoodEdit } from '../lib/store.js';
+import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, deleteFood, restoreFood, setFoodEdit } from '../lib/store.js';
 import { cleanEdit, stepServings } from '../lib/foods.js';
 import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
@@ -12,7 +12,7 @@ import { LIMITS, fromLen, fromMass, lU, parseNum } from './units.js';
 import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
 import { openFoodItem } from '../features/food/item.js';
-import { drawFoodPick, drawFoodResults, foodById, openFoodEdit, openFoodList, openFoodPick, pickedItem, syncFoodPick } from '../features/food/list.js';
+import { drawFoodPick, drawFoodResults, foodById, openFoodEdit, openFoodList, openAmountOf, openFoodPick, pickedItem, syncFoodPick } from '../features/food/list.js';
 import { openCalendar } from '../features/food/calendar.js';
 import { initMealSwipe } from '../features/food/swipe.js';
 import { addSavedItem, commitSavedEdit, deleteSaved, drawSavedEdit, openByHand, openNewSaved, openSaved, openSavedEdit, openSavedItem, putSavedItem, savedMeals } from '../features/food/saved.js';
@@ -36,6 +36,7 @@ function dismiss() {
   if (ui.toMeal) { drawSavedEdit(); return; }
   keepFeedback(); closeSheet();
 }
+const putBack = (date, before) => { restoreFood(date, before); commit('Restored'); };
 const dropSavedDraft = () => { if (ui.savedDraft === ui.newMeal) ui.newMeal = null; ui.savedDraft = null; };
 
 // The add/edit food form as an item, or null (with a message) when something is missing.
@@ -73,9 +74,8 @@ function copyText(text, msg, detailsId) {
     () => { const d = $(detailsId); if (d) d.open = true; toast('Couldn’t copy automatically. Copy the text below.'); });
 }
 function copyFoodPrompt(msg) {
-  ui.aiWeights = $('#aiWeights')?.value ?? ui.aiWeights ?? '';
   state.ui.aiPendingAt = Date.now(); save();
-  copyText(F.buildPrompt(ui.aiWeights), msg, '#aiPrompt');
+  copyText(F.buildPrompt(state.ui.aiWeights), msg, '#aiPrompt');
 }
 function copyTargetPrompt(msg) {
   keepTargetForm(); state.ui.tPendingAt = Date.now(); save();
@@ -121,11 +121,25 @@ export const actions = {
     if (!p.height) p.height = r.cm;
     closeSheet(); commit(`Calorie goal set to ${kc(r.kcal)} kcal`);
   },
-  foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
+  foodEdit: async (b) => {
+    const { date, id } = b.dataset, x = dayFood(date).find((i) => i.id === id); if (!x) return;
+    const pick = await openAmountOf(x, { edit: { date, id } }); if (!pick) return;
+    ui.mealLocked = false; ui.draftMeal = x.meal;
+    openFoodPick(pick);
+  },
+  flByHand: () => {
+    const e = ui.flPick.edit, now = pickedItem();
+    if (e) openFoodItem(e.date, e.id, null, { ...now, meal: ui.draftMeal }); else openByHand(now);
+  },
   foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
   foodToday: () => { ui.foodDate = null; ui.calMonth = null; closeSheet(); render(); },
-  aiClear: (b) => { const id = b.dataset.for, el = $(`#${id}`); ui[id] = ''; el.value = ''; if (id === 'aiReply') readReply(''); el.focus(); },
-  aiPick: (b) => { ui.aiWeights = $('#aiWeights')?.value || ''; P().ai = b.dataset.v; save(); openFoodAI(); },
+  aiClear: (b) => {
+    const id = b.dataset.for, el = $(`#${id}`); el.value = '';
+    if (id === 'tReply') readTargetReply(''); else { state.ui[id] = ''; save(); }
+    if (id === 'aiReply') readReply('');
+    el.focus();
+  },
+  aiPick: (b) => { P().ai = b.dataset.v; save(); openFoodAI(); },
   // aiGo is a real link (so iOS hands it to the AI app) that also copies on the way out; aiCopy stays here, for a chat the user already has.
   aiGo: () => copyFoodPrompt(`Copied. In ${aiName()}: paste, add your photo, send.`),
   aiCopy: () => copyFoodPrompt('Copied. Paste it into any chat, add your photo, send.'),
@@ -136,10 +150,13 @@ export const actions = {
     const items = ui.draft.filter((x) => x.name && x.kcal != null);
     if (!items.length) { toast('Nothing to save'); return; }
     addFood(foodDay(), items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'ai' })));
-    state.ui.aiPendingAt = null; ui.draft = null; ui.aiReply = ''; closeSheet(); ui.tab = 'food';
+    state.ui.aiPendingAt = null; ui.draft = null; state.ui.aiReply = ''; closeSheet(); ui.tab = 'food';
     commit(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${Math.round(F.totals(items).kcal)} kcal`);
   },
-  foodDel: (b) => { deleteFood(b.dataset.date, b.dataset.id); closeSheet(); commit('Removed'); },
+  foodDel: (b) => {
+    const { date, id } = b.dataset, before = dayFood(date), x = before.find((i) => i.id === id);
+    deleteFood(date, id); closeSheet(); commit(`Removed ${x?.name || 'food'}`, () => putBack(date, before));
+  },
   savedMeal: (b) => { ui.draftMeal = b.dataset.v; openSaved(); },
   flMeal: (b) => { ui.draftMeal = b.dataset.v; openFoodList(); },
   flPick: (b) => { ui.flPick = null; openFoodPick(b.dataset.id); },
@@ -149,7 +166,13 @@ export const actions = {
   flAdd: () => {
     const it = pickedItem(); if (!it) { toast('Choose how much'); return; }
     if (ui.toMeal) { putSavedItem(it); return; }
-    addFood(foodDay(), [{ ...it, meal: ui.draftMeal, src: 'list' }]);
+    if (ui.flPick.edit) {
+      const { date, id } = ui.flPick.edit, src = dayFood(date).find((x) => x.id === id)?.src;
+      updateFood(date, id, { ...it, src, meal: ui.draftMeal }); // where it came from stays as logged
+      ui.flPick = null; closeSheet(); commit('Updated');
+      return;
+    }
+    addFood(foodDay(), [{ ...it, meal: ui.draftMeal }]);
     ui.flPick = null; ui.flQ = ''; closeSheet(); ui.tab = 'food';
     commit(`Logged ${it.name} · ${kc(it.kcal)} kcal`);
   },
@@ -184,7 +207,8 @@ export const actions = {
     const { date, meal } = b.dataset, label = F.MEALS.find((m) => m[0] === meal)[1].toLowerCase();
     const its = dayFood(date).filter((x) => x.meal === meal);
     if (!its.length || !confirm(`Delete all of ${label} (${its.length} item${its.length > 1 ? 's' : ''}, ${kc(F.totals(its).kcal)} kcal)?`)) return;
-    its.forEach((x) => deleteFood(date, x.id)); commit(`${label[0].toUpperCase() + label.slice(1)} deleted`);
+    const before = dayFood(date);
+    its.forEach((x) => deleteFood(date, x.id)); commit(`${label[0].toUpperCase() + label.slice(1)} deleted`, () => putBack(date, before));
   },
   week: (b) => openWeek(b.dataset.date),
   closeSheet: () => dismiss(),
@@ -302,7 +326,7 @@ document.addEventListener('change', (e) => {
 
 document.addEventListener('input', (e) => {
   if (e.target.closest('form[data-form="log"]')) updatePreview();
-  if (['aiWeights', 'aiReply'].includes(e.target.id)) ui[e.target.id] = e.target.value;
+  if (['aiWeights', 'aiReply'].includes(e.target.id)) { state.ui[e.target.id] = e.target.value; save(); }
   if (e.target.id === 'aiReply') readReply(e.target.value);
   if (e.target.id === 'tReply') readTargetReply(e.target.value);
   else if (e.target.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); }

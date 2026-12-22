@@ -33,7 +33,7 @@ export function buildBackup(state, parts) {
   if (parts.includes('food')) out.food = state.food;
   if (parts.includes('meals')) out.meals = state.meals || [];
   if (parts.includes('foodEdits')) out.foodEdits = state.foodEdits || {};
-  if (parts.includes('profile')) { out.profile = state.profile; out.ui = state.ui; }
+  if (parts.includes('profile')) { out.profile = state.profile; out.ui = { ...state.ui }; delete out.ui.aiWeights; delete out.ui.aiReply; } // not the half-typed AI text
   return out;
 }
 

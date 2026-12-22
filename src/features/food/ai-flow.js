@@ -8,8 +8,9 @@ import { parseNum } from '../../app/units.js';
 import { MAC, foodDay, foodTabs, logSub, kc, macColor } from './food.js';
 
 /* ---------- the AI flow: pick → copy & open → paste → check → save ---------- */
-// Both boxes keep their text (ui.aiWeights, ui.aiReply) when the sheet closes. The × empties one.
-const clearBtn = (id) => `<button class="ai-clr" data-act="aiClear" data-for="${id}" aria-label="Clear the text" title="Clear">${I.x}</button>`;
+// Both boxes keep their text (state.ui.aiWeights, state.ui.aiReply), even if iOS shuts kaeji down while the AI app is open.
+// The × empties a box; it needs an .ai-w around it.
+export const clearBtn = (id) => `<button type="button" class="ai-clr" data-act="aiClear" data-for="${id}" aria-label="Clear the text" title="Clear">${I.x}</button>`;
 export function openFoodAI() {
   ui.sheet = 'foodAI';
   const p = P(), ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
@@ -24,7 +25,7 @@ export function openFoodAI() {
       <li class="${back ? 'done' : ''}">
         <div class="as-h"><b>${ai.url ? `Copy the instructions into ${ai.name}` : 'Copy the instructions into your AI'}</b></div>
         <div class="ai-w"><label class="field"><span class="lab">Weighed it yourself? <small class="muted">(optional)</small></span>
-          <textarea id="aiWeights" rows="1" placeholder="chicken 100g, rice 150g">${esc(ui.aiWeights || '')}</textarea></label>${clearBtn('aiWeights')}</div>
+          <textarea id="aiWeights" rows="1" placeholder="chicken 100g, rice 150g">${esc(state.ui.aiWeights || '')}</textarea></label>${clearBtn('aiWeights')}</div>
         ${ai.url ? `<div class="copy-btns"><button class="btn" data-act="aiCopy">${I.copy} Copy</button><a class="btn primary" data-act="aiGo" href="${ai.url}" target="_blank" rel="noopener">Copy &amp; open ${ai.name}</a></div>` : `<button class="btn primary" data-act="aiCopy">${I.copy} Copy instructions</button>`}
         <p class="muted sm">Paste, attach your photo and send. Save the instructions ${ai.id === 'gemini' ? 'in a Gem' : ai.url ? 'in a Project' : 'as a custom instruction or project'} and next time you only need the photo.</p>
         <details class="ai-prompt" id="aiPrompt"><summary>See the instructions</summary><div class="ap-box"><button class="ap-copy" data-act="aiCopy" aria-label="Copy instructions" title="Copy">${I.copy}</button><pre>${esc(F.PROMPT)}</pre></div></details>
@@ -32,12 +33,12 @@ export function openFoodAI() {
       <li class="${back ? 'now' : ''}">
         <div class="as-h"><b>Paste the reply</b></div>
         <p class="muted sm as-sub">Copy the code block at the end, or the whole reply.</p>
-        <div class="ai-w"><textarea id="aiReply" class="paste-box" rows="1" placeholder="Paste the reply" aria-label="The AI’s reply">${esc(ui.aiReply || '')}</textarea>${clearBtn('aiReply')}</div>
+        <div class="ai-w"><textarea id="aiReply" class="paste-box" rows="1" placeholder="Paste the reply" aria-label="The AI’s reply">${esc(state.ui.aiReply || '')}</textarea>${clearBtn('aiReply')}</div>
         <div id="aiOut"></div>
       </li>
     </ol>`, 'food-ai');
   if (ui.draft) drawDraft();
-  else if (ui.aiReply) readReply(ui.aiReply);
+  else if (state.ui.aiReply) readReply(state.ui.aiReply);
 }
 
 export function readReply(text) {

@@ -3,7 +3,7 @@ import { state, save } from '../lib/store.js';
 import * as C from '../lib/calc.js';
 import { render } from './render.js';
 
-export const APP_VERSION = '1.33.0';
+export const APP_VERSION = '1.34.0';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const P = () => state.profile;
@@ -12,7 +12,7 @@ export const P = () => state.profile;
 export let D = C.derive(state);
 export const recompute = () => { D = C.derive(state); };
 export const measured = () => D.weeks.filter((w) => w.bf != null);
-export function commit(msg) { save(); recompute(); render(); if (msg) toast(msg); }
+export function commit(msg, undo) { save(); recompute(); render(); if (msg) toast(msg, undo); }
 
 /* ---------- ui state ---------- */
 export const rt = { disposeChart: null, updateReady: false, manualUpdate: false };
@@ -20,10 +20,17 @@ export const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, his
 
 /* ---------- toast ---------- */
 export let toastT;
-export function toast(msg) {
+// undo: a function that takes the change back. The message then has an Undo button and stays longer.
+export function toast(msg, undo) {
   const t = $('#toast');
-  t.textContent = msg; t.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400);
+  t.textContent = msg;
+  if (undo) {
+    const b = document.createElement('button');
+    b.textContent = 'Undo'; b.onclick = () => { t.classList.remove('on'); undo(); };
+    t.append(b);
+  }
+  t.classList.toggle('has-undo', !!undo); t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), undo ? 6000 : 2400);
 }
 
 /* ---------- updates ---------- */
