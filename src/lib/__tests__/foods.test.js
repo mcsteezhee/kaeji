@@ -66,6 +66,7 @@ test('logs the exact weight typed, however small', () => {
 
 test('scales the weight and macros to a calorie total', () => {
   assert.deepEqual(L.portion(SLICE, L.servingsForKcal(SLICE, 50)), { name: 'Slice', g: 12.3, kcal: 50, p: 0.7, c: 5.5, f: 2.8, fid: 'x-1' });
+  assert.equal(L.portion(SLICE, L.servingsForKcal(SLICE, 119.5), 2).kcal, 119.5); // 500 kJ
   assert.equal(L.servingsForKcal({ ...SLICE, kcal: 0 }, 50), null);
   assert.equal(L.servingsForKcal(SLICE, ''), null);
 });

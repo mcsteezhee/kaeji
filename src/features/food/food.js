@@ -6,7 +6,7 @@ import * as F from './model.js';
 import { M } from '../../app/metrics.js';
 import { openSheet } from '../../app/sheets.js';
 import { P, esc, ui } from '../../app/state.js';
-import { hU, imp } from '../../app/units.js';
+import { eU, hU, imp, toEnergy } from '../../app/units.js';
 import { dayGoal, weekCardHTML, weekLine } from './week.js';
 import { streakChip } from '../streak/streak.js';
 
@@ -28,11 +28,15 @@ export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist
 export const foodSub = (d) => (d === C.todayKey() ? 'For today' : `For ${C.fmtDate(d, { wd: true })}`);
 // Sheet subtitle: when opened from a meal's + button, say which meal.
 export const logSub = (d) => (ui.mealLocked ? `${F.MEALS.find((m) => m[0] === ui.draftMeal)[1]} · ${foodSub(d)}` : foodSub(d));
-export const kc = (v) => Math.round(v).toLocaleString('en');
+export const whole = (v) => Math.round(v).toLocaleString('en');
+// Energy (kcal) as text in the unit picked in Settings, without the unit: eU() is its name.
+export const kc = (kcal) => whole(toEnergy(kcal));
+// What is left of a goal, or how far over. From the rounded numbers, so goal − eaten = left adds up on screen in kJ too.
+export const kcLeft = (goal, eaten) => whole(Math.abs(Math.round(toEnergy(goal)) - Math.round(toEnergy(eaten))));
 
 export function kcalRing(eaten, goal, size = 92) {
   const r = 38, L = 2 * Math.PI * r, frac = goal ? Math.min(1, eaten / goal) : 0, over = goal && eaten > goal;
-  const big = goal ? kc(Math.abs(goal - eaten)) : kc(eaten), small = !goal ? 'eaten' : over ? 'over' : 'left';
+  const big = goal ? kcLeft(goal, eaten) : kc(eaten), small = !goal ? 'eaten' : over ? 'over' : 'left';
   return `<svg class="ring" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">
     <circle cx="50" cy="50" r="${r}" class="ring-t"/>
     ${goal ? `<circle cx="50" cy="50" r="${r}" class="ring-v ${over ? 'over' : ''}" stroke-dasharray="${(frac * L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}
@@ -40,7 +44,7 @@ export function kcalRing(eaten, goal, size = 92) {
 }
 
 // Eaten − goal = left, spelled out under the ring.
-export const budgetLine = (eaten, goal) => goal ? `<div class="budget"><span><small>Goal</small><b>${kc(goal)}</b></span><i>−</i><span><small>Eaten</small><b>${kc(eaten)}</b></span><i>=</i><span class="${eaten > goal ? 'over' : 'left'}"><small>${eaten > goal ? 'Over' : 'Left'}</small><b>${kc(Math.abs(goal - eaten))}</b></span></div>` : '';
+export const budgetLine = (eaten, goal) => goal ? `<div class="budget"><span><small>Goal</small><b>${kc(goal)}</b></span><i>−</i><span><small>Eaten</small><b>${kc(eaten)}</b></span><i>=</i><span class="${eaten > goal ? 'over' : 'left'}"><small>${eaten > goal ? 'Over' : 'Left'}</small><b>${kcLeft(goal, eaten)}</b></span></div>` : '';
 
 export function macroBars(t) {
   const p = P();
@@ -57,7 +61,7 @@ export function foodTodayHTML() {
   // The whole card opens Food; the flame on it opens the streak.
   return `<section class="card kcal-today"><button class="kt-go" data-act="${g ? 'tab' : 'target'}" data-tab="food" aria-label="${g ? 'Open Food' : 'Set a calorie goal'}"></button>
     <div class="kt-h"><h2 class="kt-t">Food</h2>${streakChip()}${g
-    ? `<span class="kt-s"><span>${kc(t.kcal)} of ${kc(g)}</span></span><span class="kt-n ${over ? 'over' : ''}">${kc(Math.abs(g - t.kcal))}<small>${over ? 'over' : 'left'}</small></span>`
+    ? `<span class="kt-s"><span>${kc(t.kcal)} of ${kc(g)}</span></span><span class="kt-n ${over ? 'over' : ''}">${kcLeft(g, t.kcal)}<small>${over ? 'over' : 'left'}</small></span>`
     : `<span class="kt-n">${kc(t.kcal)}<small>eaten</small></span>`}</div>
     ${g ? `<div class="kt-bar"><i class="${over ? 'over' : ''}" style="width:${Math.min(100, (t.kcal / g) * 100)}%"></i></div>` : `<div class="kt-set">Set a calorie goal to see what’s left${I.chev}</div>`}</section>`;
 }
@@ -69,7 +73,7 @@ function repeatRow(d, m, lc) {
   if (!prev.length) return `<p class="fg-empty">Nothing yet</p>`;
   const when = d === C.todayKey() ? 'yesterday' : 'the day before';
   // No visible hint: pressing the meal makes it peek right. Screen readers get a plain button.
-  return `<p class="fg-empty">Nothing yet<button class="sr-only" data-act="mealRepeat" data-date="${d}" data-meal="${m}">Repeat ${lc} from ${when}, ${kc(F.totals(prev).kcal)} kcal</button></p>`;
+  return `<p class="fg-empty">Nothing yet<button class="sr-only" data-act="mealRepeat" data-date="${d}" data-meal="${m}">Repeat ${lc} from ${when}, ${kc(F.totals(prev).kcal)} ${eU()}</button></p>`;
 }
 
 export function foodHTML() {
@@ -78,7 +82,7 @@ export function foodHTML() {
   const groups = F.MEALS.map(([m, label]) => {
     const its = items.filter((x) => x.meal === m), lc = label.toLowerCase();
     const rep = !its.length && prevMeal(d, m).length;
-    return `<div class="fg ${rep ? 'fg-sw' : ''}" ${rep ? `data-date="${d}" data-meal="${m}"` : ''}>${rep ? `<div class="fg-rev" aria-hidden="true">${I.refresh}<span>Repeat ${d === today ? 'yesterday' : 'the day before'}<small>${kc(F.totals(prevMeal(d, m)).kcal)} kcal</small></span></div>` : ''}<div class="fg-in"><div class="fg-h"><b>${label}</b><span>${its.length ? `${kc(F.totals(its).kcal)} kcal` : ''}</span>
+    return `<div class="fg ${rep ? 'fg-sw' : ''}" ${rep ? `data-date="${d}" data-meal="${m}"` : ''}>${rep ? `<div class="fg-rev" aria-hidden="true">${I.refresh}<span>Repeat ${d === today ? 'yesterday' : 'the day before'}<small>${kc(F.totals(prevMeal(d, m)).kcal)} ${eU()}</small></span></div>` : ''}<div class="fg-in"><div class="fg-h"><b>${label}</b><span>${its.length ? `${kc(F.totals(its).kcal)} ${eU()}` : ''}</span>
       ${its.length ? `<button class="fg-del" data-act="mealDel" data-date="${d}" data-meal="${m}" aria-label="Delete all of ${lc}">${I.trash}</button>` : ''}
       <button class="fg-add" data-act="mealAdd" data-date="${d}" data-meal="${m}" aria-label="Add to ${lc}">${I.plus}</button></div>
       ${its.map((x) => `<div class="fi-sw"><div class="fi-rev" aria-hidden="true">Delete${I.trash}</div><div class="fi" role="button" tabindex="0" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.name)}</span>${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></div></div>`).join('')}
@@ -118,11 +122,11 @@ export function openFoodInfo() {
       <code class="fi-eq">goal = BMR × activity − deficit</code>
     </div>
     ${sec('01', 'Resting burn', 'What you burn doing nothing', `<p>Your BMR is what your body uses at complete rest. Kaeji uses <b>Mifflin-St Jeor</b> (weight, height, age, sex), generally the most accurate of the standard formulas.</p>
-      <code>men: 10·kg + 6.25·cm − 5·age + 5\nwomen: 10·kg + 6.25·cm − 5·age − 161</code>${imp() || hU() === 'in' ? '<p class="muted sm">The formula works in kg and cm. Kaeji converts your units for you.</p>' : ''}
+      <code>men: 10·kg + 6.25·cm − 5·age + 5\nwomen: 10·kg + 6.25·cm − 5·age − 161</code>${imp() || hU() === 'in' ? '<p class="muted sm">The formula works in kg and cm. Kaeji converts your units for you.</p>' : ''}${eU() === 'kJ' ? '<p class="muted sm">Both formulas give kcal. Kaeji shows kJ: 1 kcal is 4.184 kJ.</p>' : ''}
       <p>If you track body fat, you can switch to <b>Katch-McArdle</b>, which uses your measured lean mass: <b>370 + 21.6 × lean kg</b>. It’s often better for lean or muscular people.</p>`)}
     ${sec('02', 'Activity', 'The biggest guess in the sum', `<p>Maintenance = BMR × an activity factor, from <b>1.2</b> (desk job) to <b>1.9</b> (physical job plus hard training).</p>
       <p>It counts your <b>whole day</b>, not just workouts. Most people overestimate it, so if you sit most of the day, start at Sedentary even if you train. Or use <b>Ask my AI</b>, which adds your actual workouts on top of a sedentary baseline.</p>`)}
-    ${sec('03', 'Deficit', 'Turning a weekly goal into a daily number', `<p>${imp() ? 'About <b>3,500 kcal</b> of deficit ≈ 1 lb of body weight. Losing 1 lb a week ≈ 3,500 ÷ 7 ≈ <b>500 kcal a day</b> below maintenance.' : 'About <b>7,700 kcal</b> of deficit ≈ 1 kg of body weight. Losing 0.5 kg a week ≈ 0.5 × 7,700 ÷ 7 ≈ <b>550 kcal a day</b> below maintenance.'}</p>
+    ${sec('03', 'Deficit', 'Turning a weekly goal into a daily number', `<p>${imp() ? `About <b>${kc(F.KCAL_PER_LB)} ${eU()}</b> of deficit ≈ 1 lb of body weight. Losing 1 lb a week ≈ ${kc(F.KCAL_PER_LB)} ÷ 7 ≈ <b>${kc(500)} ${eU()} a day</b> below maintenance.` : `About <b>${kc(F.KCAL_PER_KG)} ${eU()}</b> of deficit ≈ 1 kg of body weight. Losing 0.5 kg a week ≈ 0.5 × ${kc(F.KCAL_PER_KG)} ÷ 7 ≈ <b>${kc(550)} ${eU()} a day</b> below maintenance.`}</p>
       <p class="muted sm">Real loss is often a little slower than this rule predicts, because the body adapts as you lose.</p>`)}
     ${sec('04', 'Weekly budget', 'It’s not a daily game', `<p>Your daily goal stays the same every day. Your week’s budget is that goal × 7, and the This week card shows how you’re tracking against it.</p>
       <p>Eat under on one day and kaeji shows it as a bonus you can use later in the week if you want. Eat over and it tells you, so you can even it out. Days you didn’t log are left out.</p>`)}

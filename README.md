@@ -2,7 +2,7 @@
 
 **Body fat from a tape measure, and a calorie calculator that uses your own AI.**
 
-No frills. No BS. No account, no subscription, no ads, no tracking. Your data never leaves your phone.
+No frills. No BS. No account, no subscription. What you log stays on your phone.
 
 **Live:** https://kaeji.vercel.app (add it to your home screen; it works offline)
 
@@ -11,7 +11,7 @@ No frills. No BS. No account, no subscription, no ads, no tracking. Your data ne
 - **Not an AI wrapper.** Most calorie apps resell an AI behind a subscription. Kaeji doesn't call any AI at all. You snap your meal in the AI app you already use (ChatGPT, Claude, Gemini or any other), paste its reply back, and kaeji reads one line from it. You keep your AI; kaeji just does the counting.
 - **Body fat for the price of a tape measure.** The US Navy method turns neck and waist (plus hip for women) into body fat %, fat mass and lean mass. No smart scale, no clinic.
 - **Calories in weeks, not days.** Go over on Monday and kaeji quietly lowers the rest of the week's goal so the week still adds up.
-- **Nothing to sign up for.** No server, no database, no analytics. Everything lives in your browser's storage; export a backup whenever you like.
+- **Nothing to sign up for.** No server and no database. Everything lives in your browser's storage; export a backup whenever you like.
 
 ## What it does
 
@@ -31,7 +31,7 @@ No frills. No BS. No account, no subscription, no ads, no tracking. Your data ne
 
 ## Privacy
 
-No server, no database. Vercel only hosts the static files. All data is stored in the browser's localStorage on your device. Export backups from Settings.
+No server, no database, and nothing is tracked today. Minimal usage tracking (active users, age band, gender) is planned: see `TODO.md`. What people log will stay on the device. Vercel only hosts the static files. All data is stored in the browser's localStorage on your device. Export backups from Settings.
 
 ## Project structure
 
@@ -119,7 +119,7 @@ Run it again after changing the web code. (Xcode also copies it on every build; 
 The code is laid out so it can be wrapped as a native app later (for example with Capacitor, which ships this same web code inside an iOS app). Things Apple will look at:
 
 - **Real functionality** (guideline 4.2): a native wrapper should add something a website can't, such as Apple Health sync for weight, or reminders.
-- **Privacy** (5.1): a privacy policy URL and an accurate privacy label. Kaeji collects nothing, which makes this simple; keep it that way.
+- **Privacy** (5.1): a privacy policy URL and an accurate privacy label. Kaeji collects nothing today. The planned usage tracking (see `TODO.md`) has to be declared in both.
 - **Health claims** (1.4.1): body-fat and calorie numbers are estimates. The app already says so; keep that wording.
 
 **Never commit personal data.** `.gitignore` blocks Kaeji exports and `*.private.*` files.

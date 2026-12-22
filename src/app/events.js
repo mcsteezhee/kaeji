@@ -8,7 +8,7 @@ import { render } from './render.js';
 import { initPlusMenu } from './plus-menu.js';
 import { closeSheet } from './sheets.js';
 import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
-import { LIMITS, fieldValue, lU, parseNum, showUnits, syncHeight } from './units.js';
+import { LIMITS, eName, eU, fieldValue, lU, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
 import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
@@ -46,17 +46,21 @@ const dropSavedDraft = () => { if (ui.savedDraft === ui.newMeal) ui.newMeal = nu
 function readFoodForm(f) {
   const fd = new FormData(f);
   const n = (k) => { const v = parseNum(fd.get(k)); return v == null || Number.isNaN(v) || v < 0 ? null : Math.round(v * 10) / 10; };
-  const it = { name: String(fd.get('name') || '').trim().slice(0, 60), g: n('g'), kcal: n('kcal'), p: n('p') ?? 0, c: n('c') ?? 0, f: n('f') ?? 0 };
+  const e = readEnergy(f.kcal, parseNum(fd.get('kcal')));
+  const it = { name: String(fd.get('name') || '').trim().slice(0, 60), g: n('g'), kcal: e >= 0 ? e : null, p: n('p') ?? 0, c: n('c') ?? 0, f: n('f') ?? 0 };
   if (!it.name) { toast('Give it a name'); return null; }
-  if (it.kcal == null) { toast('Add the calories'); return null; }
+  if (it.kcal == null) { toast(`Add the ${eName().toLowerCase()}`); return null; }
   return it;
 }
+
+// A daily goal field, in kcal: whole, unless it was typed in kJ.
+const readGoal = (el) => { const k = readEnergy(el, parseNum(el.value)); return eU() === 'kJ' ? k : k && Math.round(k); };
 
 // Copies a meal from the day before (the hint under an empty meal, or swiping it right).
 function repeatMeal(date, meal) {
   const prev = dayFood(C.addDays(date, -1)).filter((x) => x.meal === meal); if (!prev.length) return;
   addFood(date, prev.map(({ id, ...x }) => ({ ...x })));
-  commit(`Repeated ${F.MEALS.find((m) => m[0] === meal)[1].toLowerCase()} · ${kc(F.totals(prev).kcal)} kcal`);
+  commit(`Repeated ${F.MEALS.find((m) => m[0] === meal)[1].toLowerCase()} · ${kc(F.totals(prev).kcal)} ${eU()}`);
   petReact('food', { date, meal });
 }
 initMealSwipe(repeatMeal);
@@ -113,14 +117,14 @@ export const actions = {
   targetUseAI: () => {
     const r = ui.aiTarget; if (!r) return;
     const p = P(); p.kcalGoal = Math.round(r.kcal); if (r.protein) p.pGoal = Math.round(r.protein); state.ui.tPendingAt = null;
-    closeSheet(); commit(`Calorie goal set to ${kc(p.kcalGoal)} kcal`); petReact('goalSet');
+    closeSheet(); commit(`Calorie goal set to ${kc(p.kcalGoal)} ${eU()}`); petReact('goalSet');
   },
   targetManual: () => {
     const fd = new FormData($('form[data-form="target"]'));
-    const k = parseNum(fd.get('kcal')), pr = parseNum(fd.get('prot'));
-    if (!(k >= 800 && k <= 6000)) { toast('Enter a daily goal between 800 and 6,000 kcal'); return; }
-    const p = P(); p.kcalGoal = Math.round(k); if (pr > 0 && pr < 500) p.pGoal = Math.round(pr);
-    closeSheet(); commit(`Calorie goal set to ${kc(p.kcalGoal)} kcal`); petReact('goalSet');
+    const k = readGoal($('form[data-form="target"]').kcal), pr = parseNum(fd.get('prot'));
+    if (!(k >= 800 && k <= 6000)) { toast(`Enter a daily goal between ${kc(800)} and ${kc(6000)} ${eU()}`); return; }
+    const p = P(); p.kcalGoal = k; if (pr > 0 && pr < 500) p.pGoal = Math.round(pr);
+    closeSheet(); commit(`Calorie goal set to ${kc(p.kcalGoal)} ${eU()}`); petReact('goalSet');
   },
   targetClear: () => { P().kcalGoal = null; closeSheet(); commit('Goal removed'); },
   targetUse: () => {
@@ -129,7 +133,7 @@ export const actions = {
     Object.assign(p, { age: r.age, act: r.act, rate: r.rate, bmrMethod: r.method, kcalGoal: r.kcal });
     if (!p.sex) p.sex = r.sex;
     if (!p.height) p.height = r.cm;
-    closeSheet(); commit(`Calorie goal set to ${kc(r.kcal)} kcal`); petReact('goalSet');
+    closeSheet(); commit(`Calorie goal set to ${kc(r.kcal)} ${eU()}`); petReact('goalSet');
   },
   foodEdit: async (b) => {
     const { date, id } = b.dataset, x = dayFood(date).find((i) => i.id === id); if (!x) return;
@@ -161,7 +165,7 @@ export const actions = {
     if (!items.length) { toast('Nothing to save'); return; }
     addFood(foodDay(), items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'ai' })));
     state.ui.aiPendingAt = null; ui.draft = null; state.ui.aiReply = ''; closeSheet(); ui.tab = 'food';
-    commit(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${Math.round(F.totals(items).kcal)} kcal`);
+    commit(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${kc(F.totals(items).kcal)} ${eU()}`);
     petReact('food', { date: foodDay(), meal: ui.draftMeal });
   },
   foodDel: (b) => { closeSheet(); removeFood(b.dataset.date, b.dataset.id); },
@@ -182,7 +186,7 @@ export const actions = {
     }
     addFood(foodDay(), [{ ...it, meal: ui.draftMeal }]);
     ui.flPick = null; ui.flQ = ''; closeSheet(); ui.tab = 'food';
-    commit(`Logged ${it.name} · ${kc(it.kcal)} kcal`);
+    commit(`Logged ${it.name} · ${kc(it.kcal)} ${eU()}`);
     petReact('food', { date: foodDay(), meal: ui.draftMeal });
   },
   flEdit: () => openFoodEdit(),
@@ -192,7 +196,7 @@ export const actions = {
     const s = savedMeals().find((m) => m.id === b.dataset.id); if (!s) return;
     addFood(foodDay(), s.items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'saved' })));
     closeSheet(); ui.tab = 'food';
-    commit(`Added ${s.name} · ${kc(F.totals(s.items).kcal)} kcal`);
+    commit(`Added ${s.name} · ${kc(F.totals(s.items).kcal)} ${eU()}`);
     petReact('food', { date: foodDay(), meal: ui.draftMeal });
   },
   savedNew: () => openNewSaved(),
@@ -217,7 +221,7 @@ export const actions = {
   mealDel: (b) => {
     const { date, meal } = b.dataset, label = F.MEALS.find((m) => m[0] === meal)[1].toLowerCase();
     const its = dayFood(date).filter((x) => x.meal === meal);
-    if (!its.length || !confirm(`Delete all of ${label} (${its.length} item${its.length > 1 ? 's' : ''}, ${kc(F.totals(its).kcal)} kcal)?`)) return;
+    if (!its.length || !confirm(`Delete all of ${label} (${its.length} item${its.length > 1 ? 's' : ''}, ${kc(F.totals(its).kcal)} ${eU()})?`)) return;
     const before = dayFood(date);
     its.forEach((x) => deleteFood(date, x.id)); commit(`${label[0].toUpperCase() + label.slice(1)} deleted`, () => putBack(date, before));
   },
@@ -346,7 +350,8 @@ document.addEventListener('change', (e) => {
     }
     else if (k === 'kcalWeekStart') v = v === 'auto' ? null : +v;
     else if (['weekStart', 'measureDay', 'decimals'].includes(k)) v = +v;
-    else if (['kcalGoal', 'pGoal', 'cGoal', 'fGoal'].includes(k)) { const n = parseNum(v); v = n > 0 && n < 20000 ? Math.round(n) : null; }
+    else if (k === 'kcalGoal') { const n = readGoal(t); v = n > 0 && n < 20000 ? n : null; }
+    else if (['pGoal', 'cGoal', 'fGoal'].includes(k)) { const n = parseNum(v); v = n > 0 && n < 20000 ? Math.round(n) : null; }
     else if (k === 'name') v = v.trim().slice(0, 40);
     p[k] = v;
     commit('Saved');
@@ -441,7 +446,8 @@ document.addEventListener('submit', (e) => {
   if (kind === 'foodEdit') {
     const base = foodById(ui.flPick?.id); if (!base) return;
     const fd = new FormData(f), raw = Object.fromEntries(['kcal', 'p', 'c', 'f'].map((k) => [k, parseNum(fd.get(k))]));
-    if (!(raw.kcal >= 0)) { toast('Add the calories'); return; }
+    raw.kcal = readEnergy(f.kcal, raw.kcal);
+    if (!(raw.kcal >= 0)) { toast(`Add the ${eName().toLowerCase()}`); return; }
     if (fd.get('keep')) { delete ui.flPick.over; setFoodEdit(base.id, cleanEdit(base, raw)); save(); toast('Saved. Used whenever you log this food'); }
     else { ui.flPick.over = raw; toast('Changed for this entry only'); }
     drawFoodPick();

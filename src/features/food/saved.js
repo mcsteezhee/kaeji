@@ -4,6 +4,7 @@ import { I } from '../../components/icons.js';
 import * as F from './model.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { esc, ui } from '../../app/state.js';
+import { eName, eU, unitAttrs } from '../../app/units.js';
 import { MAC, foodDay, foodTabs, kc, logSub } from './food.js';
 import { openAmountOf, openFoodList, openFoodPick } from './list.js';
 
@@ -19,7 +20,7 @@ export function openSaved() {
   openSheet(`${sheetHead('Log food', logSub(date))}${foodTabs('saved')}
     ${ui.mealLocked ? '' : `<div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="savedMeal" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>`}
     <div class="sv-list">${list.length ? list.map((s) => `<div class="sv">
-      <button class="sv-use" data-act="savedUse" data-id="${s.id}"><span class="sv-n"><b>${esc(s.name)}</b><small>${s.items.length} item${s.items.length > 1 ? 's' : ''} · ${s.items.map((x) => esc(x.name)).join(', ')}</small></span><span class="sv-k">${kc(F.totals(s.items).kcal)}<small>kcal</small></span></button>
+      <button class="sv-use" data-act="savedUse" data-id="${s.id}"><span class="sv-n"><b>${esc(s.name)}</b><small>${s.items.length} item${s.items.length > 1 ? 's' : ''} · ${s.items.map((x) => esc(x.name)).join(', ')}</small></span><span class="sv-k">${kc(F.totals(s.items).kcal)}<small>${eU()}</small></span></button>
       <button class="icon-btn sm" data-act="savedEdit" data-id="${s.id}" aria-label="Edit ${esc(s.name)}">${I.edit}</button></div>`).join('') : `<p class="muted sm">No saved meals yet. Save one from any meal with <b>Save as meal</b>, or make a new one below.</p>`}</div>
     <button class="btn big" data-act="savedNew">${I.plus} New saved meal</button>`, 'food-ai');
 }
@@ -47,13 +48,13 @@ export function drawSavedEdit() {
   ui.sheet = 'savedEdit'; ui.toMeal = false; ui.flPick = null; d.at = null;
   const t = F.totals(d.items), isNew = d === ui.newMeal;
   const g = (v) => `${Math.round(v || 0)} g`;
-  const row = (x, i) => `<div class="sv"><button class="sv-use" data-act="savedItem" data-i="${i}"><span class="sv-n"><b>${esc(x.name)}</b><small>${x.g ? `${x.g} g · ` : ''}Protein ${g(x.p)} · Carbs ${g(x.c)} · Fat ${g(x.f)}</small></span><span class="sv-k">${kc(x.kcal)}<small>kcal</small></span></button>
+  const row = (x, i) => `<div class="sv"><button class="sv-use" data-act="savedItem" data-i="${i}"><span class="sv-n"><b>${esc(x.name)}</b><small>${x.g ? `${x.g} g · ` : ''}Protein ${g(x.p)} · Carbs ${g(x.c)} · Fat ${g(x.f)}</small></span><span class="sv-k">${kc(x.kcal)}<small>${eU()}</small></span></button>
       <button class="fd-x" data-act="savedDelItem" data-i="${i}" aria-label="Remove ${esc(x.name)}">${I.x}</button></div>`;
   const drop = d.id || (isNew && d.items.length);
   openSheet(`${sheetHead(d.id ? 'Edit saved meal' : isNew ? 'New saved meal' : 'Save as a meal', 'Reuse it any day')}
     <label class="field"><span class="lab">Name</span><input id="svName" value="${esc(d.name)}" maxlength="40" placeholder="e.g. Usual breakfast" autocomplete="off"></label>
     ${d.items.length ? `<div class="sv-list sv-edit">${d.items.map(row).join('')}</div>
-    <div class="fl-tot"><span><small>Calories</small><b>${kc(t.kcal)}</b></span>${MAC.map(([k, l]) => `<span><small>${l}</small><b>${g(t[k])}</b></span>`).join('')}</div>`
+    <div class="fl-tot"><span><small>${eName()}</small><b>${kc(t.kcal)}</b></span>${MAC.map(([k, l]) => `<span><small>${l}</small><b>${g(t[k])}</b></span>`).join('')}</div>`
     : '<p class="muted sm sv-none">Search for each food and the calories and macros fill in for you.</p>'}
     <button class="btn big" data-act="savedAddItem">${I.plus} Add food</button>
     <div class="row-btns">${drop ? `<button type="button" class="btn danger ghost" data-act="savedDelete" aria-label="${d.id ? 'Delete saved meal' : 'Discard this meal'}">${I.trash}</button>` : ''}<button class="btn primary big grow" data-act="savedSave">Save</button></div>`, 'food-ai');
@@ -80,7 +81,7 @@ export function openByHand(now = null) {
   const f = (name, label, suf) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" inputmode="decimal" value="${x?.[name] ?? ''}"><span class="suf">${suf}</span></div></label>`;
   openSheet(`<form data-form="savedItem" autocomplete="off">${sheetHead(x ? 'Edit food' : 'Enter manually', `${x ? 'In' : 'To'} ${esc(d.name) || 'your saved meal'}`)}
     <label class="field"><span class="lab">Food</span><input name="name" value="${esc(x ? x.name : ui.flQ || '')}" placeholder="e.g. Greek yoghurt"></label>
-    <div class="grid2">${f('g', 'Portion', 'g')}${f('kcal', 'Calories', 'kcal')}</div>
+    <div class="grid2">${f('g', 'Portion', 'g')}<label class="field"><span class="lab">${eName()}</span><div class="inp"><input name="kcal" ${unitAttrs('energy', x?.kcal)}><span class="suf">${eU()}</span></div></label></div>
     <div class="grid3">${f('p', 'Protein', 'g')}${f('c', 'Carbs', 'g')}${f('f', 'Fat', 'g')}</div>
     <div class="row-btns fl-btns"><button type="button" class="btn ghost" data-act="flBack" aria-label="Back">${I.chevL}</button><button class="btn primary grow" type="submit">${x ? 'Save' : 'Add to meal'}</button></div></form>`, 'food-ai');
 }

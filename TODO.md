@@ -14,6 +14,14 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - **Idea:** keep the data in native storage (`@capacitor/preferences`, or a file through `@capacitor/filesystem`) in the store apps, and `localStorage` on the website. Native reads are async, so `load()` has to finish before the first render. Copy existing `localStorage` data across once.
 - **Decide too:** Android's `allowBackup` is on (Capacitor's default), so Android may include app data in the user's own Google backup, as iCloud does on iPhone. Check this against the privacy wording.
 
+## Minimal usage tracking (decided 22 Dec 2026, not built)
+
+- **Goal:** know how many people use kaeji, and roughly who, to show sponsors. Only active users, age band and gender. Never anything people log.
+- **Idea:** the app sends "active today / this week / this month" once per period with the age band and gender. No user id is needed to count people that way.
+- **Decide:** where the counts are kept (it could share the food search server), and whether it is opt-in. Some countries need consent first, and age and gender sit next to health data here.
+- **Ask for the details:** age is only asked in the calorie goal, and sex only for body fat (it is male/female for the formulas, not gender). Offer "Prefer not to say".
+- **Change before it ships:** "Your data stays on this device" (`brandFoot()` in `today.js`), "your data stays on your device" in `index.html`, the onboarding wording, the README, a privacy policy, the App Store privacy label and Google Play's Data safety form.
+
 ## Settings wording in the store apps
 
 - "Kept only in this browser on this device" should not say browser.

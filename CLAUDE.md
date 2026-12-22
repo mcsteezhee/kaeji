@@ -6,7 +6,8 @@
 - Before committing, run `npm run check` (lint + tests). Lint must stay at zero errors and zero warnings.
 - Every release: bump `APP_VERSION` (src/app/state.js), `VERSION` (sw.js) and `version` (package.json). New files must be added to `ASSETS` in sw.js.
 - Never commit personal data: exports and `*.private.*` files are git-ignored.
-- All data stays on the device. Don't add network calls, analytics or accounts.
+- What people log (weight, tape, body fat, food and later cycle and gym) stays on the device. No accounts.
+- Minimal usage tracking is planned, not built (see `TODO.md`). It may count active users and send an age band and gender, nothing else: never anything people log, an exact age, a name or an email. Ask before adding more to it, before adding any other network call, and before using an analytics or ads SDK.
 - iOS comes first. One `src/` serves iOS, Android and the website; never fork it. An Android fix must not change how iOS looks or behaves: keep it small and in `src/app/android.js` (or `android/`), behind the platform check. If Android can't be fixed without touching shared code, ask first.
 - Check visible changes in the iPhone simulator before merging. If Android could be affected, check its emulator too.
 - Never merge a pull request until every check has finished and passed (`gh pr checks <number>`). GitHub doesn't enforce this on the current plan, so check it each time. Don't skip or weaken a failing check to get it through.

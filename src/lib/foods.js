@@ -66,9 +66,10 @@ export function withEdit(food, edits) {
 
 // A log item for `servings` of a food (1 = one serving as listed). Servings are used exactly as given, however
 // small: only the finished numbers are rounded, so 10 g of a 192 g slice is logged as 10 g.
-export function portion(food, servings) {
-  const n = Number.isFinite(servings) && servings > 0 ? servings : 0, r = (v) => Math.round(v * n * 10) / 10;
-  return { name: food.name, g: food.g ? r(food.g) : null, kcal: Math.round(food.kcal * n), p: r(food.p || 0), c: r(food.c || 0), f: r(food.f || 0), fid: food.id };
+// dp: decimals for the kcal. Whole by default; someone working in kJ needs more, or 500 kJ would be logged as 502.
+export function portion(food, servings, dp = 0) {
+  const n = Number.isFinite(servings) && servings > 0 ? servings : 0, by = 10 ** dp, r = (v) => Math.round(v * n * 10) / 10;
+  return { name: food.name, g: food.g ? r(food.g) : null, kcal: Math.round(food.kcal * n * by) / by, p: r(food.p || 0), c: r(food.c || 0), f: r(food.f || 0), fid: food.id };
 }
 
 // Servings for a weight in grams (when the user weighs instead of counting plates).

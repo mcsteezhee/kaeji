@@ -3,16 +3,26 @@ import assert from 'node:assert/strict';
 import { feetInches, fromUnit, otherUnit, setUnit, switchHeight, toUnit, unitsOf } from '../units.js';
 
 test('older profiles keep their units', () => {
-  assert.deepEqual(unitsOf({ units: 'metric' }), { mass: 'kg', len: 'cm', height: 'cm' });
-  assert.deepEqual(unitsOf({ units: 'imperial', lenUnit: null, heightUnit: null }), { mass: 'lb', len: 'in', height: 'in' });
+  assert.deepEqual(unitsOf({ units: 'metric' }), { mass: 'kg', len: 'cm', height: 'cm', energy: 'kcal' });
+  assert.deepEqual(unitsOf({ units: 'imperial', lenUnit: null, heightUnit: null }), { mass: 'lb', len: 'in', height: 'in', energy: 'kcal' });
 });
 
 test('changing one unit leaves the others alone', () => {
   const p = { units: 'imperial' };
-  setUnit(p, 'mass', 'kg'); assert.deepEqual(unitsOf(p), { mass: 'kg', len: 'in', height: 'in' });
-  setUnit(p, 'height', 'cm'); assert.deepEqual(unitsOf(p), { mass: 'kg', len: 'in', height: 'cm' });
-  setUnit(p, 'mass', 'lb'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'in', height: 'cm' });
-  setUnit(p, 'len', 'cm'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'cm', height: 'cm' });
+  setUnit(p, 'mass', 'kg'); assert.deepEqual(unitsOf(p), { mass: 'kg', len: 'in', height: 'in', energy: 'kcal' });
+  setUnit(p, 'height', 'cm'); assert.deepEqual(unitsOf(p), { mass: 'kg', len: 'in', height: 'cm', energy: 'kcal' });
+  setUnit(p, 'mass', 'lb'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'in', height: 'cm', energy: 'kcal' });
+  setUnit(p, 'len', 'cm'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'cm', height: 'cm', energy: 'kcal' });
+});
+
+test('energy is in kcal until kJ is picked, and the other units stay', () => {
+  const p = { units: 'imperial', lenUnit: 'cm' };
+  setUnit(p, 'energy', 'kJ'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'cm', height: 'cm', energy: 'kJ' });
+  setUnit(p, 'mass', 'kg'); assert.equal(unitsOf(p).energy, 'kJ');
+  assert.equal(toUnit('kJ', 100).toFixed(1), '418.4');
+  assert.equal(toUnit('kcal', 100), 100);
+  for (const kj of [1, 500, 8700]) assert.equal(Math.round(toUnit('kJ', Math.round(fromUnit('kJ', kj) * 100) / 100)), kj); // as stored
+  assert.equal(otherUnit('energy', 'kcal'), 'kJ');
 });
 
 test('converts there and back', () => {
