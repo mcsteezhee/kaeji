@@ -76,6 +76,15 @@ export const servingsFor = (food, grams) => (food.g && num(grams) ? num(grams) /
 // Servings that come to a calorie total. The macros follow, since they scale with the amount.
 export const servingsForKcal = (food, kcal) => (food.kcal && num(kcal) ? num(kcal) / food.kcal : null);
 
+// Servings behind an item that was picked from the list earlier, so its amount can be changed and the rest follows.
+// Null when the item no longer matches the food (renamed, or its numbers were typed by hand).
+export function servingsOf(food, item) {
+  const n = servingsFor(food, item.g) ?? servingsForKcal(food, item.kcal);
+  if (!n || item.name !== food.name) return null;
+  const now = portion(food, n), near = (k, by) => Math.abs((now[k] || 0) - (item[k] || 0)) <= by;
+  return near('kcal', 1) && ['p', 'c', 'f'].every((k) => near(k, 0.2)) ? n : null;
+}
+
 // The next half serving up (dir 1) or down (dir -1), from any amount. Stays between 0.5 and 20, except that an
 // amount typed outside that range is left alone rather than jumping the wrong way.
 export function stepServings(n, dir) {
