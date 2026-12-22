@@ -4,7 +4,7 @@ import { I } from '../../components/icons.js';
 import * as F from './model.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, P, esc, ui } from '../../app/state.js';
-import { parseNum } from '../../app/units.js';
+import { eU, parseNum, readEnergy, unitAttrs } from '../../app/units.js';
 import { MAC, foodDay, foodTabs, logSub, kc, macColor } from './food.js';
 
 /* ---------- the AI flow: pick → copy & open → paste → check → save ---------- */
@@ -56,13 +56,13 @@ export function drawDraft() {
   const t = F.totals(ui.draft);
   const num = (i, k, v, l) => `<label><small>${l}</small><input data-i="${i}" data-k="${k}" inputmode="decimal" value="${v ?? ''}"></label>`;
   out.innerHTML = `<div class="draft">
-    <div class="d-tot"><span class="eyebrow">Check it, then save</span><b>${kc(t.kcal)} <small>kcal</small></b>
+    <div class="d-tot"><span class="eyebrow">Check it, then save</span><b>${kc(t.kcal)} <small>${eU()}</small></b>
       <span class="d-mac">${MAC.map(([k, l]) => `<span><i style="background:${macColor(k)}"></i>${l} ${Math.round(t[k])} g</span>`).join('')}</span></div>
     ${ui.mealLocked ? '' : `<div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="draftMeal" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>`}
     <div class="fd-rows">
       ${ui.draft.map((x, i) => `<div class="fd-item">
         <div class="fd-top"><input data-i="${i}" data-k="name" value="${esc(x.name)}" aria-label="Food"><button class="fd-x" data-act="draftDel" data-i="${i}" aria-label="Remove">${I.x}</button></div>${x.note ? `<p class="muted sm fd-note">${esc(x.note)}</p>` : ''}
-        <div class="fd-nums">${num(i, 'g', x.g, 'g')}${num(i, 'kcal', x.kcal, 'kcal')}${num(i, 'p', x.p, 'Prot')}${num(i, 'c', x.c, 'Carb')}${num(i, 'f', x.f, 'Fat')}</div></div>`).join('')}
+        <div class="fd-nums">${num(i, 'g', x.g, 'g')}<label><small>${eU()}</small><input data-i="${i}" data-k="kcal" ${unitAttrs('energy', x.kcal)}></label>${num(i, 'p', x.p, 'Prot')}${num(i, 'c', x.c, 'Carb')}${num(i, 'f', x.f, 'Fat')}</div></div>`).join('')}
     </div>
     <button class="btn primary big" data-act="draftSave">Add to ${F.MEALS.find((m) => m[0] === ui.draftMeal)[1].toLowerCase()}</button>
   </div>`;
@@ -74,8 +74,8 @@ export function syncDraft() {
     const x = ui.draft[+el.dataset.i]; if (!x) return;
     const k = el.dataset.k;
     if (k === 'name') x.name = el.value.trim();
-    else { const n = parseNum(el.value); x[k] = n == null || Number.isNaN(n) ? (k === 'kcal' || k === 'g' ? null : 0) : n; }
+    else { const v = parseNum(el.value), n = k === 'kcal' ? readEnergy(el, v) : v; x[k] = n == null || Number.isNaN(n) ? (k === 'kcal' || k === 'g' ? null : 0) : n; }
   });
   const t = F.totals(ui.draft), b = $('.d-tot b');
-  if (b) b.innerHTML = `${kc(t.kcal)} <small>kcal</small>`;
+  if (b) b.innerHTML = `${kc(t.kcal)} <small>${eU()}</small>`;
 }

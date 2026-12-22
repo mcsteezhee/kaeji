@@ -18,6 +18,7 @@ export const DEFAULT_PROFILE = {
   goalBF: null,
   goalW: null,            // goal weight in kg (weight-only mode)
   trackMode: 'full',      // 'full' (weight + tape → body fat) | 'device' (weight + body fat typed in from a scale or scan) | 'weight' (weight only)
+  energyUnit: 'kcal',     // 'kcal' | 'kJ', only for showing and typing: food and goals are always stored in kcal
   decimals: 1,            // 1 or 2, for weight, fat/lean mass and body fat %
   kcalWeekStart: null,    // calorie week start day 0–6; null = follow the measurement day
   kcalGoal: null,         // daily food targets (all optional)

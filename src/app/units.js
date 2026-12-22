@@ -12,6 +12,9 @@ export const imp = () => U().mass === 'lb'; // weight in pounds
 export const mU = () => U().mass, lU = () => U().len, hU = () => U().height;
 export const toMass = (kg) => toUnit(mU(), kg), fromMass = (v) => fromUnit(mU(), v);
 export const toLen = (cm) => toUnit(lU(), cm), fromLen = (v) => fromUnit(lU(), v);
+// Energy: kcal or kJ. A kJ amount is kept to 2 decimals of a kcal, so what was typed comes back as typed.
+export const eU = () => U().energy, eName = () => (eU() === 'kJ' ? 'Kilojoules' : 'Calories'), eDp = () => (eU() === 'kJ' ? 2 : 0);
+export const toEnergy = (kcal) => toUnit(eU(), kcal), fromEnergy = (v) => fromUnit(eU(), v);
 export const toHeight = (cm) => toUnit(hU(), cm), fromHeight = (v) => fromUnit(hU(), v);
 export const conv = (k, v) => (v == null ? null : M[k].group === 'mass' ? toMass(v) : M[k].group === 'len' ? toLen(v) : v);
 export const unitOf = (k) => (M[k].group === 'mass' ? mU() : M[k].group === 'len' ? lU() : '%');
@@ -49,10 +52,10 @@ export function delta(k, d, { unit = true, sign = false } = {}) {
 }
 
 /* ---------- fields with a unit you can tap ---------- */
-const shown = (g, m, dec) => (g === 'mass' && !dec ? rawW(m) : n1(toUnit(U()[g], m)));
-// The attributes of an input that holds a weight, a tape measurement or a height. m: the saved value in kg or cm, ph: one to
+const shown = (g, m, dec) => (g === 'energy' ? String(+toEnergy(m).toFixed(eU() === 'kJ' ? 0 : 1)) : g === 'mass' && !dec ? rawW(m) : n1(toUnit(U()[g], m)));
+// The attributes of an input that holds a weight, a tape measurement, a height or energy. m: the saved value in kg, cm or kcal, ph: one to
 // hint at (kg or cm), eg: what to hint at without one, [metric, imperial], dec: always one decimal.
-export const unitAttrs = (g, m, { ph, eg = ['', ''], dec } = {}) => `inputmode="decimal" value="${m != null ? shown(g, m, dec) : ''}" placeholder="${ph != null ? shown(g, ph, dec) : eg[['lb', 'in'].includes(U()[g]) ? 1 : 0]}" data-g="${g}" data-m="${m ?? ''}" data-ph="${ph ?? ''}" data-eg="${eg.join('|')}" ${dec ? 'data-dec="1"' : ''}`;
+export const unitAttrs = (g, m, { ph, eg = ['', ''], dec } = {}) => `inputmode="decimal" value="${m != null ? shown(g, m, dec) : ''}" placeholder="${ph != null ? shown(g, ph, dec) : eg[['lb', 'in', 'kJ'].includes(U()[g]) ? 1 : 0]}" data-g="${g}" data-m="${m ?? ''}" data-ph="${ph ?? ''}" data-eg="${eg.join('|')}" ${dec ? 'data-dec="1"' : ''}`;
 const called = (g, u) => (g === 'height' && u === 'in' ? 'ft' : u);
 export const unitBtn = (g) => `<button type="button" class="suf ubtn" data-act="unit" data-u="${g}" aria-label="In ${called(g, U()[g])}. Switch to ${called(g, otherUnit(g, U()[g]))}"><span>${called(g, U()[g])}</span>${I.swap}</button>`;
 // A height. In cm it is one input. In feet that input is hidden and keeps the total in inches, so forms read it the same
@@ -71,8 +74,13 @@ export function syncHeight(box) {
 }
 export const massText = (kg, dec) => `<span data-kg="${kg}" ${dec ? 'data-dec="1"' : ''}>${dec ? nd(toMass(kg)) : rawW(kg)} ${mU()}</span>`;
 const typed = (el) => el.value !== el.defaultValue;
-// What a field holds, in kg or cm. An untouched one gives back exactly what was saved, not its rounded self.
+// What a field holds, in kg, cm or kcal. An untouched one gives back exactly what was saved, not its rounded self.
 export const fieldValue = (el, v) => (el?.dataset.m && !typed(el) ? +el.dataset.m : fromUnit(U()[el?.dataset.g], v));
+// The same for energy, rounded when it was just typed.
+export function readEnergy(el, v) {
+  const k = fieldValue(el, v), by = eU() === 'kJ' ? 100 : 10;
+  return !Number.isFinite(k) || (el.dataset.m && !typed(el)) ? k : Math.round(k * by) / by;
+}
 
 // Shows everything under `root` in the units picked now, without redrawing it. A saved number is converted. One that was
 // just typed stays as it is: whoever types 32 and then taps cm to in means 32 inches.
@@ -86,7 +94,7 @@ export function showUnits(root) {
       box.classList.toggle('ft', hU() === 'in');
       const v = parts(hU() === 'in' ? el.value : ''); ['ft', 'in'].forEach((k, i) => { box.querySelector(`[data-part="${k}"]`).value = v[i]; });
     }
-    el.placeholder = ph ? shown(g, +ph, dec) : eg.split('|')[['lb', 'in'].includes(U()[g]) ? 1 : 0];
+    el.placeholder = ph ? shown(g, +ph, dec) : eg.split('|')[['lb', 'in', 'kJ'].includes(U()[g]) ? 1 : 0];
   });
   root.querySelectorAll('.ubtn').forEach((b) => { b.outerHTML = unitBtn(b.dataset.u); });
   root.querySelectorAll('[data-kg]').forEach((e) => { e.outerHTML = massText(+e.dataset.kg, e.dataset.dec); });

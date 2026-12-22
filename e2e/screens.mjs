@@ -108,6 +108,30 @@ test('searching the food list', async () => {
   await page.locator('.fl-res').getByText('Laksa', { exact: true }).first().waitFor();
 });
 
+test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', async () => {
+  await open(demo());
+  await tab('settings');
+  await page.locator('[data-act="unit"][data-v="kJ"]').click();
+  assert.equal((await stored()).profile.kcalGoal, 2100); // switching changes nothing that was saved
+  const goal = page.locator('[data-set="kcalGoal"]');
+  assert.equal(await goal.inputValue(), '8786');
+  await goal.fill('8700'); await goal.blur();
+  assert.equal(await goal.inputValue(), '8700');
+  assert.deepEqual(await tooWide(), []);
+  await tab('food');
+  const [g, eaten, left] = (await page.locator('.budget b').allTextContents()).map((t) => +t.replace(/,/g, ''));
+  assert.deepEqual([g, eaten, left], [8700, 4268, 8700 - 4268]);
+  assert.deepEqual(await tooWide(), []);
+  await page.locator('[data-act="mealAdd"][data-meal="dinner"]').click();
+  await page.locator('.food-tabs button', { hasText: 'Manually' }).click();
+  await page.locator('.sheet [name="name"]').fill('Oats');
+  await page.locator('.sheet [name="kcal"]').fill('500');
+  await page.locator('.sheet').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.locator('.logged .fi', { hasText: 'Oats' }).getByText('500', { exact: true }).waitFor();
+  assert.equal((await stored()).food[key()].at(-1).kcal, 119.5);
+  assert.equal(await page.locator('#app').getByText('kcal').count(), 0);
+});
+
 test('dark mode stays on after a restart', async () => {
   await open(demo());
   await page.locator('header button').first().click();

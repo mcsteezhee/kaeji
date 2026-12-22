@@ -7,7 +7,7 @@ import * as F from './model.js';
 import { wo } from '../../app/metrics.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, D, P, esc, measured, ui } from '../../app/state.js';
-import { LIMITS, fieldValue, heightField, heightText, imp, mU, massText, n1, nd, parseNum, toMass, unitAttrs, unitBtn } from '../../app/units.js';
+import { LIMITS, eName, eU, fieldValue, heightField, heightText, imp, mU, massText, n1, nd, parseNum, toMass, unitAttrs, unitBtn } from '../../app/units.js';
 import { kc } from './food.js';
 
 /* ---------- daily calorie target ---------- */
@@ -16,7 +16,7 @@ export const latestLBM = () => (wo() ? null : measured().at(-1)?.lbm ?? null);
 
 export function rateOptions(rate) {
   const opts = F.rates(imp()), cur = F.nearestRate(opts, rate);
-  return opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('');
+  return opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${kc(Math.abs(v) * F.KCAL_PER_KG / 7)} ${eU()}/day)` : ''}</option>`).join('');
 }
 
 export function openTarget(mode) {
@@ -58,7 +58,7 @@ export function openTarget(mode) {
   }
   if (m === 'manual') body = `<p class="muted sm t-lead">Already know your number, from a coach, a dietitian or your own maths? Put it in here.</p>
     <div class="grid2">
-      <label class="field"><span class="lab">Calories a day</span><div class="inp"><input name="kcal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="2000" autofocus><span class="suf">kcal</span></div></label>
+      <label class="field"><span class="lab">${eName()} a day</span><div class="inp"><input name="kcal" ${unitAttrs('energy', p.kcalGoal, { eg: ['2000', '8700'] })} autofocus><span class="suf">${eU()}</span></div></label>
       <label class="field"><span class="lab">Protein (optional)</span><div class="inp"><input name="prot" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="150"><span class="suf">g</span></div></label>
     </div>
     <button type="button" class="btn primary big" data-act="targetManual">Save goal</button>
@@ -127,9 +127,9 @@ export function readTargetReply(text) {
   const r = F.parseTarget(text);
   if (!r) { out.innerHTML = text.trim() ? `<p class="warn sm">Couldn’t find the kaeji line. Copy the whole reply, including the line that starts with KAEJI.</p>` : ''; ui.aiTarget = null; return; }
   ui.aiTarget = r;
-  out.innerHTML = `<div class="tcalc"><div class="t-res"><span class="eyebrow">Your AI suggests</span><b>${kc(r.kcal)} <small>kcal</small></b></div>
+  out.innerHTML = `<div class="tcalc"><div class="t-res"><span class="eyebrow">Your AI suggests</span><b>${kc(r.kcal)} <small>${eU()}</small></b></div>
     ${r.protein ? `<div class="t-row"><span>Protein minimum</span><b>${Math.round(r.protein)} g</b></div>` : ''}
-    <button type="button" class="btn primary big" data-act="targetUseAI">Use ${kc(r.kcal)} kcal a day</button></div>`;
+    <button type="button" class="btn primary big" data-act="targetUseAI">Use ${kc(r.kcal)} ${eU()} a day</button></div>`;
 }
 
 export function readTarget() {
@@ -158,17 +158,17 @@ export function drawTarget() {
     <div class="t-row"><span>Resting burn (BMR)<small>${r.method === 'katch' ? 'Katch-McArdle' : 'Mifflin-St Jeor'}</small></span><b>${kc(r.bmr)}</b></div>
     <div class="t-row"><span>× ${r.act} activity<small>${F.ACTIVITY.find((a) => a[0] === r.act)?.[1] || ''}</small></span><b>${kc(r.tdee)}</b></div>
     <div class="t-row"><span>Maintenance<small>Eat this to stay the same weight</small></span><b>${kc(r.tdee)}</b></div>
-    ${r.rate ? `<div class="t-row"><span>${r.rate < 0 ? 'Deficit' : 'Surplus'}<small>${F.rateText(r.rate, imp())}/week × ${imp() ? '3,500' : '7,700'} kcal ÷ 7</small></span><b>${r.delta > 0 ? '+' : '−'}${kc(Math.abs(r.delta))}</b></div>` : ''}
-    <div class="t-res"><span class="eyebrow">Your daily goal</span><b>${kc(r.kcal)} <small>kcal</small></b></div>
+    ${r.rate ? `<div class="t-row"><span>${r.rate < 0 ? 'Deficit' : 'Surplus'}<small>${F.rateText(r.rate, imp())}/week × ${kc(imp() ? F.KCAL_PER_LB : F.KCAL_PER_KG)} ${eU()} ÷ 7</small></span><b>${r.delta > 0 ? '+' : '−'}${kc(Math.abs(r.delta))}</b></div>` : ''}
+    <div class="t-res"><span class="eyebrow">Your daily goal</span><b>${kc(r.kcal)} <small>${eU()}</small></b></div>
     ${low ? `<p class="muted sm t-low">This is below your resting burn, which is common with a desk job. If it feels hard to stick to, try a slower rate.</p>` : ''}
     ${r.rate > 0.3 ? `<p class="muted sm t-low">Gaining faster than about ${imp() ? '0.5 lb' : '0.25 kg'} a week is mostly fat. For lean muscle, pick a slower rate.</p>` : ''}
-    <button type="button" class="btn primary big" data-act="targetUse">Use ${kc(r.kcal)} kcal a day</button>
+    <button type="button" class="btn primary big" data-act="targetUse">Use ${kc(r.kcal)} ${eU()} a day</button>
   </div>
   <div class="reality">
     <span class="eyebrow">Reality check</span>
     ${obs.ok
-      ? `<p>Over the last 3 weeks you ate about <b>${kc(obs.intake)} kcal</b> a day and your weight trend moved <b>${obs.perWeek > 0 ? '+' : ''}${nd(toMass(obs.perWeek), 2)} ${mU()}/week</b>. That puts your real maintenance near <b>${kc(obs.tdee)} kcal</b>${Math.abs(obs.tdee - r.tdee) > 150 ? `, ${obs.tdee > r.tdee ? 'higher' : 'lower'} than the formula. Trust your real number, or adjust your activity level.` : ', close to the formula.'}</p>`
+      ? `<p>Over the last 3 weeks you ate about <b>${kc(obs.intake)} ${eU()}</b> a day and your weight trend moved <b>${obs.perWeek > 0 ? '+' : ''}${nd(toMass(obs.perWeek), 2)} ${mU()}/week</b>. That puts your real maintenance near <b>${kc(obs.tdee)} ${eU()}</b>${Math.abs(obs.tdee - r.tdee) > 150 ? `, ${obs.tdee > r.tdee ? 'higher' : 'lower'} than the formula. Trust your real number, or adjust your activity level.` : ', close to the formula.'}</p>`
       : `<p>Formulas are a starting point: activity level is the biggest guess. Log food on 10 of the next 21 days with your daily weigh-ins, and kaeji will show your <b>real</b> maintenance from what the scale does. <span class="muted">(${obs.logged}/10 days so far)</span></p>`}
-    <p class="muted sm">Uses about ${imp() ? '3,500 kcal per lb' : '7,700 kcal per kg'} of body weight. Real loss is often a bit slower than this rule predicts as your body adapts, which is why the reality check matters.</p>
+    <p class="muted sm">Uses about ${kc(imp() ? F.KCAL_PER_LB : F.KCAL_PER_KG)} ${eU()} per ${mU()} of body weight. Real loss is often a bit slower than this rule predicts as your body adapts, which is why the reality check matters.</p>
   </div>`;
 }

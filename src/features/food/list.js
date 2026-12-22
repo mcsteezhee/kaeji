@@ -6,7 +6,7 @@ import { I } from '../../components/icons.js';
 import * as F from './model.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
-import { parseNum } from '../../app/units.js';
+import { eDp, eName, eU, fromEnergy, parseNum, toEnergy, unitAttrs } from '../../app/units.js';
 import { foodDay, foodTabs, kc, logSub } from './food.js';
 
 let FOODS = null;
@@ -68,7 +68,7 @@ export function drawFoodResults() {
   const box = $('#flRes'); if (!box || !FOODS) return;
   const q = ui.flQ || '';
   const list = q.trim() ? L.searchFoods(FOODS, q).map((f) => L.withEdit(f, state.foodEdits)) : recent();
-  const row = (f) => `<div class="sv"><button class="sv-use" data-act="flPick" data-id="${f.id}"><span class="sv-n"><b>${esc(f.name)}</b><small>${servingText(f)}${f.edited ? ' · <i class="fl-ed">your numbers</i>' : ''}</small></span><span class="sv-k">${kc(f.kcal)}<small>kcal</small></span></button></div>`;
+  const row = (f) => `<div class="sv"><button class="sv-use" data-act="flPick" data-id="${f.id}"><span class="sv-n"><b>${esc(f.name)}</b><small>${servingText(f)}${f.edited ? ' · <i class="fl-ed">your numbers</i>' : ''}</small></span><span class="sv-k">${kc(f.kcal)}<small>${eU()}</small></span></button></div>`;
   box.innerHTML = list.length
     ? `${q.trim() ? '' : '<p class="lab fl-h">Recent</p>'}${list.map(row).join('')}`
     : q.trim() ? `<p class="muted sm">Nothing found for “${esc(q.trim())}”. Try another spelling, or ${ui.toMeal ? 'enter it manually' : 'log it under <b>Manually</b>'}.</p>`
@@ -97,13 +97,13 @@ export function drawFoodPick() {
   const changing = s.edit || (ui.toMeal && ui.savedDraft.at != null);
   const link = changing ? ['flByHand', 'Edit by hand'] : past.has(f.id) ? null : ['flEdit', 'Correct nutrition'];
   const mac = (k, label) => `<span><small>${label}</small><b data-tot="${k}">${Math.round(it[k])} g</b></span>`;
-  openSheet(`${sheetHead(esc(f.name), `${servingText(f)} · ${kc(f.kcal)} kcal${f.edited ? (s.over ? ' (this entry)' : ' (your numbers)') : ''}${link ? ` · <button class="link fl-edit" data-act="${link[0]}">${link[1]}</button>` : ''}`)}
+  openSheet(`${sheetHead(esc(f.name), `${servingText(f)} · ${kc(f.kcal)} ${eU()}${f.edited ? (s.over ? ' (this entry)' : ' (your numbers)') : ''}${link ? ` · <button class="link fl-edit" data-act="${link[0]}">${link[1]}</button>` : ''}`)}
     ${mealPick('flPickMeal')}
     <div class="fl-how" role="group" aria-label="How much?">
       <div class="fl-amt"><div class="fl-step"><button class="icon-btn" data-act="flStep" data-d="-1" aria-label="Less">−</button><input id="flN" inputmode="decimal" value="${v.flN}" placeholder="0" autocomplete="off" aria-label="Servings"><button class="icon-btn" data-act="flStep" data-d="1" aria-label="More">${I.plus}</button></div>
       <span class="muted sm">${esc(unitOf(f.serving))}</span>
       ${f.g ? `<label class="inp sm fl-g"><input id="flGrams" inputmode="decimal" value="${v.flGrams}" placeholder="0" autocomplete="off" aria-label="Or ${f.u === 'ml' ? 'millilitres' : 'grams'}"><span class="suf">${f.u || 'g'}</span></label>` : ''}</div></div>
-    <div class="fl-tot"><label><small>Calories</small>${f.kcal ? `<input id="flKcal" inputmode="decimal" value="${v.flKcal}" placeholder="0" autocomplete="off">` : '<b>0</b>'}</label>${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}</div>
+    <div class="fl-tot"><label><small>${eName()}</small>${f.kcal ? `<input id="flKcal" inputmode="decimal" value="${v.flKcal}" placeholder="0" autocomplete="off">` : '<b>0</b>'}</label>${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}</div>
     <div class="row-btns fl-btns">${s.edit ? `<button class="btn danger ghost" data-act="foodDel" data-date="${s.edit.date}" data-id="${s.edit.id}" aria-label="Delete">${I.trash}</button>` : `<button class="btn ghost" data-act="flBack" aria-label="Back">${I.chevL}</button>`}<button class="btn primary grow" data-act="flAdd">${changing ? 'Save' : ui.toMeal ? 'Add to meal' : 'Add'}</button></div>`, 'food-ai');
 }
 // Servings, two decimals; tiny amounts keep two figures so they never read as 0.
@@ -111,8 +111,8 @@ const fmtN = (n) => String(n < 0.1 ? +n.toPrecision(2) : Math.round(n * 100) / 1
 // What the three linked boxes say for an amount. All are blank when there is no amount.
 function fieldText(f, n) {
   if (!(n > 0)) return { flN: '', flGrams: '', flKcal: '' };
-  const it = L.portion(f, n);
-  return { flN: fmtN(n), flGrams: String(it.g ?? ''), flKcal: String(it.kcal) };
+  const it = L.portion(f, n, eDp());
+  return { flN: fmtN(n), flGrams: String(it.g ?? ''), flKcal: String(Math.round(toEnergy(it.kcal))) };
 }
 // "1 plate" → "plate", "100 g" → "× 100 g"
 const unitOf = (serving) => { const m = String(serving).match(/^1\s+(.+)$/); return m ? m[1] : `× ${serving}`; };
@@ -122,7 +122,7 @@ const unitOf = (serving) => { const m = String(serving).match(/^1\s+(.+)$/); ret
 export function syncFoodPick(el) {
   const s = ui.flPick, f = pickedFood(); if (!f) return;
   const v = parseNum(el.value), ok = v > 0;
-  s.n = (ok && (el.id === 'flGrams' ? L.servingsFor(f, v) : el.id === 'flKcal' ? L.servingsForKcal(f, v) : v)) || 0;
+  s.n = (ok && (el.id === 'flGrams' ? L.servingsFor(f, v) : el.id === 'flKcal' ? L.servingsForKcal(f, fromEnergy(v)) : v)) || 0;
   const it = L.portion(f, s.n);
   for (const [id, text] of Object.entries(fieldText(f, s.n))) { const box = $(`#${id}`); if (box && box !== el) box.value = text; }
   document.querySelectorAll('[data-tot]').forEach((b) => { b.textContent = `${Math.round(it[b.dataset.tot])} g`; });
@@ -132,7 +132,7 @@ export function syncFoodPick(el) {
 export function pickedItem() {
   const f = pickedFood();
   if (!f || !(ui.flPick.n > 0)) return null;
-  const { fid, ...it } = L.portion(f, ui.flPick.n);
+  const { fid, ...it } = L.portion(f, ui.flPick.n, eDp());
   return past.has(fid) ? { ...it, src: f.src } : { ...it, fid, src: 'list' }; // an AI estimate logged again is still an AI estimate
 }
 
@@ -142,10 +142,10 @@ export function openFoodEdit() {
   const s = ui.flPick, base = s && foodById(s.id); if (!base) return;
   ui.sheet = 'foodEdit';
   const f = pickedFood();
-  const fld = (k, label, suf) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${k}" inputmode="decimal" value="${f[k] ?? ''}"><span class="suf">${suf}</span></div>${f.edited ? `<small class="muted fl-def">List: ${Math.round(base[k] * 10) / 10} ${suf}</small>` : ''}</label>`;
+  const fld = (k, label, suf) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${k}" ${k === 'kcal' ? unitAttrs('energy', f.kcal) : `inputmode="decimal" value="${f[k] ?? ''}"`}><span class="suf">${suf}</span></div>${f.edited ? `<small class="muted fl-def">List: ${k === 'kcal' ? kc(base.kcal) : Math.round(base[k] * 10) / 10} ${suf}</small>` : ''}</label>`;
   openSheet(`<form data-form="foodEdit" autocomplete="off">${sheetHead('Correct nutrition', `${esc(base.name)} · per ${esc(base.serving)}`)}
     <p class="muted sm">For when the listed numbers are wrong. If you ate more or less, go back and change the amount instead.</p>
-    <div class="grid2">${fld('kcal', 'Calories', 'kcal')}${fld('p', 'Protein', 'g')}</div>
+    <div class="grid2">${fld('kcal', eName(), eU())}${fld('p', 'Protein', 'g')}</div>
     <div class="grid2">${fld('c', 'Carbs', 'g')}${fld('f', 'Fat', 'g')}</div>
     <label class="fl-keep"><input type="checkbox" name="keep"><span>Remember for next time<small class="muted">Off: used for this entry only. Days already logged don’t change.</small></span></label>
     <div class="row-btns fl-btns"><button type="button" class="btn ghost" data-act="flEditBack" aria-label="Back">${I.chevL}</button>${f.edited ? '<button type="button" class="btn" data-act="flReset">Reset</button>' : ''}<button class="btn primary grow" type="submit">Save</button></div></form>`, 'food-ai');

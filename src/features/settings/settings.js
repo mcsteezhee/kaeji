@@ -5,7 +5,7 @@ import { UNITS } from '../../lib/units.js';
 import * as F from '../food/model.js';
 import { dev, theme, wo } from '../../app/metrics.js';
 import { APP_VERSION, D, P, measured } from '../../app/state.js';
-import { dp, heightField, heightText, lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
+import { dp, eName, eU, heightField, heightText, lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
 
 /* ---------- settings ---------- */
 export function settingsHTML() {
@@ -45,7 +45,8 @@ export function settingsHTML() {
     </section>
     <section class="card set">
       <h2>${I.flame} Food</h2>
-      <label class="srow"><span>Daily calories</span><span class="inp sm"><input data-set="kcalGoal" inputmode="numeric" value="${p.kcalGoal ?? ''}" placeholder="e.g. 2000"><span class="suf">kcal</span></span></label>
+      <label class="srow"><span>Daily ${eName().toLowerCase()}</span><span class="inp sm"><input data-set="kcalGoal" ${unitAttrs('energy', p.kcalGoal, { eg: ['e.g. 2000', 'e.g. 8700'] })}><span class="suf">${eU()}</span></span></label>
+      <div class="srow"><span>Food energy in</span>${pick('energy', eU())}</div>
       <button class="link" data-act="target">${I.target} Work out my calorie goal</button>
       <label class="srow"><span>Calorie week starts <small class="muted">budget resets</small></span>${sel('kcalWeekStart', [['auto', `Measure day (${C.DOW[F.calWeekStart({ ...p, kcalWeekStart: null })].slice(0, 3)})`], ...dows], p.kcalWeekStart ?? 'auto')}</label>
       <label class="srow"><span>Protein</span><span class="inp sm"><input data-set="pGoal" inputmode="numeric" value="${p.pGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
