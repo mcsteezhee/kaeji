@@ -59,11 +59,17 @@ function taken() {
   return out;
 }
 
-// What it can stand on: the tops of the cards, buttons and controls on this screen, and the ruler under the header.
+// What it can stand on: the tops of the cards, buttons and controls on this screen, and the ruler under the header. Only
+// where there is an edge to see: a row that merely holds other things would leave it standing in mid-air.
+const seen = (c) => c !== 'transparent' && !/[,/] ?0\)$/.test(c);
+function hasEdge(n) {
+  const c = getComputedStyle(n);
+  return (parseFloat(c.borderTopWidth) > 0 && c.borderTopStyle !== 'none' && seen(c.borderTopColor)) || (seen(c.backgroundColor) && c.backgroundColor !== getComputedStyle(document.body).backgroundColor);
+}
 function surfaces() {
-  const o = origin(), out = [...document.querySelectorAll('#app main > *, #app main :is(button, select, .seg, .inp)')].map((n) => box(n.getBoundingClientRect(), o));
-  const band = $('#app .band'); if (band) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40 }); }
-  return out.map((s) => ({ ...s, ok: s.h >= 24 && s.w >= W - 6 }));
+  const o = origin(), out = [...document.querySelectorAll('#app main > *, #app main :is(button, select, .seg, .inp)')].map((n) => ({ ...box(n.getBoundingClientRect(), o), edge: !n.disabled && hasEdge(n) }));
+  const band = $('#app .band'); if (band) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40, edge: true }); }
+  return out.map((s) => ({ ...s, ok: s.edge && s.h >= 24 && s.w >= W - 6 }));
 }
 const wide = () => (outfit().cape ? 3 : 0); // the cape reaches past its sides
 const spotBox = (s, by = wide()) => (s.kind === 'peek' ? { x: s.x - by, y: s.y - PEEK, w: W + by * 2, h: PEEK - 0.5 } : { x: s.x - by, y: s.y - H, w: W + by * 2, h: H - 0.5 });
