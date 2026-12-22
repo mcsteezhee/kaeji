@@ -79,6 +79,16 @@ test('steps by half servings from any amount', () => {
   assert.deepEqual([0.25, 0.5, 1, 1.3, 25].map((n) => L.stepServings(n, -1)), [0.25, 0.5, 0.5, 1, 24.5]);
 });
 
+test('finds the servings behind a saved item, unless it was changed by hand', () => {
+  for (const n of [0.052, 0.5, 1, 2.5]) assert.ok(Math.abs(L.servingsOf(SLICE, L.portion(SLICE, n)) - n) < 0.001);
+  const noWeight = { ...SLICE, g: null };
+  assert.ok(Math.abs(L.servingsOf(noWeight, L.portion(noWeight, 2)) - 2) < 0.01);
+  const it = L.portion(SLICE, 1);
+  assert.equal(L.servingsOf(SLICE, { ...it, kcal: 700 }), null);
+  assert.equal(L.servingsOf(SLICE, { ...it, p: 20 }), null);
+  assert.equal(L.servingsOf(SLICE, { ...it, name: 'My slice' }), null);
+});
+
 test('works out servings from a weight', () => {
   assert.equal(L.servingsFor(LIST[0], 200), 0.5);
   assert.equal(L.servingsFor(LIST[0], ''), null);

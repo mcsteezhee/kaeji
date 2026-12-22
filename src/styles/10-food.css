@@ -26,6 +26,12 @@
 .copy-btns { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
 .paste-box { height: 44px; resize: none; }
 #aiWeights { resize: none; field-sizing: content; max-height: 96px; } /* one line, growing as you type */
+/* × inside the box, only while there is text to clear */
+.ai-w { position: relative; }
+.ai-w textarea { display: block; padding-right: 44px; }
+.ai-clr { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--mu); cursor: pointer; }
+.ai-clr .ic { width: 18px; height: 18px; }
+.ai-w:has(textarea:placeholder-shown) .ai-clr { display: none; }
 .copy-btns .btn { min-height: 44px; }
 .copy-btns .btn { padding-left: 14px; padding-right: 14px; white-space: nowrap; }
 

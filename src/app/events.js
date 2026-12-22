@@ -15,7 +15,7 @@ import { openFoodItem } from '../features/food/item.js';
 import { drawFoodPick, drawFoodResults, foodById, openFoodEdit, openFoodList, openFoodPick, pickedItem, syncFoodPick } from '../features/food/list.js';
 import { openCalendar } from '../features/food/calendar.js';
 import { initMealSwipe } from '../features/food/swipe.js';
-import { commitSavedEdit, deleteSaved, drawSavedEdit, openSaved, openSavedEdit, savedMeals, syncSavedEdit } from '../features/food/saved.js';
+import { addSavedItem, commitSavedEdit, deleteSaved, drawSavedEdit, openByHand, openNewSaved, openSaved, openSavedEdit, openSavedItem, putSavedItem, savedMeals } from '../features/food/saved.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
 import { openBfTips } from '../features/learn/bf-tips.js';
 import { openGuide } from '../features/learn/navy-guide.js';
@@ -30,6 +30,23 @@ import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.j
 import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
+
+// Closing a sheet by hand. While adding a food to a saved meal it goes back to the meal, so nothing added so far is lost.
+function dismiss() {
+  if (ui.toMeal) { drawSavedEdit(); return; }
+  keepFeedback(); closeSheet();
+}
+const dropSavedDraft = () => { if (ui.savedDraft === ui.newMeal) ui.newMeal = null; ui.savedDraft = null; };
+
+// The add/edit food form as an item, or null (with a message) when something is missing.
+function readFoodForm(f) {
+  const fd = new FormData(f);
+  const n = (k) => { const v = parseNum(fd.get(k)); return v == null || Number.isNaN(v) || v < 0 ? null : Math.round(v * 10) / 10; };
+  const it = { name: String(fd.get('name') || '').trim().slice(0, 60), g: n('g'), kcal: n('kcal'), p: n('p') ?? 0, c: n('c') ?? 0, f: n('f') ?? 0 };
+  if (!it.name) { toast('Give it a name'); return null; }
+  if (it.kcal == null) { toast('Add the calories'); return null; }
+  return it;
+}
 
 // Copies a meal from the day before (the hint under an empty meal, or swiping it right).
 function repeatMeal(date, meal) {
@@ -107,6 +124,7 @@ export const actions = {
   foodEdit: (b) => openFoodItem(b.dataset.date, b.dataset.id),
   foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
   foodToday: () => { ui.foodDate = null; ui.calMonth = null; closeSheet(); render(); },
+  aiClear: (b) => { const id = b.dataset.for, el = $(`#${id}`); ui[id] = ''; el.value = ''; if (id === 'aiReply') readReply(''); el.focus(); },
   aiPick: (b) => { ui.aiWeights = $('#aiWeights')?.value || ''; P().ai = b.dataset.v; save(); openFoodAI(); },
   // aiGo is a real link (so iOS hands it to the AI app) that also copies on the way out; aiCopy stays here, for a chat the user already has.
   aiGo: () => copyFoodPrompt(`Copied. In ${aiName()}: paste, add your photo, send.`),
@@ -118,7 +136,7 @@ export const actions = {
     const items = ui.draft.filter((x) => x.name && x.kcal != null);
     if (!items.length) { toast('Nothing to save'); return; }
     addFood(foodDay(), items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'ai' })));
-    state.ui.aiPendingAt = null; ui.draft = null; closeSheet(); ui.tab = 'food';
+    state.ui.aiPendingAt = null; ui.draft = null; ui.aiReply = ''; closeSheet(); ui.tab = 'food';
     commit(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${Math.round(F.totals(items).kcal)} kcal`);
   },
   foodDel: (b) => { deleteFood(b.dataset.date, b.dataset.id); closeSheet(); commit('Removed'); },
@@ -127,9 +145,10 @@ export const actions = {
   flPick: (b) => { ui.flPick = null; openFoodPick(b.dataset.id); },
   flPickMeal: (b) => { ui.draftMeal = b.dataset.v; drawFoodPick(); },
   flStep: (b) => { ui.flPick.n = stepServings(ui.flPick.n, +b.dataset.d); drawFoodPick(); },
-  flBack: () => { ui.flPick = null; openFoodList(); },
+  flBack: () => { if (ui.toMeal && ui.savedDraft.at != null) drawSavedEdit(); else { ui.flPick = null; openFoodList(); } },
   flAdd: () => {
     const it = pickedItem(); if (!it) { toast('Choose how much'); return; }
+    if (ui.toMeal) { putSavedItem(it); return; }
     addFood(foodDay(), [{ ...it, meal: ui.draftMeal, src: 'list' }]);
     ui.flPick = null; ui.flQ = ''; closeSheet(); ui.tab = 'food';
     commit(`Logged ${it.name} · ${kc(it.kcal)} kcal`);
@@ -143,19 +162,22 @@ export const actions = {
     closeSheet(); ui.tab = 'food';
     commit(`Added ${s.name} · ${kc(F.totals(s.items).kcal)} kcal`);
   },
-  savedNew: () => openSavedEdit({ back: true }),
+  savedNew: () => openNewSaved(),
   savedEdit: (b) => openSavedEdit({ id: b.dataset.id, back: true }),
   mealSave: (b) => openSavedEdit({ items: dayFood(b.dataset.date).filter((x) => x.meal === b.dataset.meal), name: F.MEALS.find((m) => m[0] === b.dataset.meal)[1], back: false }),
-  savedAddItem: () => { syncSavedEdit(); ui.savedDraft.items.push({ name: '', g: null, kcal: null, p: 0, c: 0, f: 0 }); drawSavedEdit(); },
-  savedDelItem: (b) => { syncSavedEdit(); ui.savedDraft.items.splice(+b.dataset.i, 1); if (!ui.savedDraft.items.length) ui.savedDraft.items.push({ name: '', g: null, kcal: null, p: 0, c: 0, f: 0 }); drawSavedEdit(); },
+  savedAddItem: () => addSavedItem(),
+  savedItem: (b) => openSavedItem(+b.dataset.i),
+  savedByHand: () => openByHand(),
+  savedDelItem: (b) => { ui.savedDraft.items.splice(+b.dataset.i, 1); drawSavedEdit(); },
   savedSave: () => {
     const err = commitSavedEdit(); if (err) { toast(err); return; }
-    const back = ui.savedDraft.back; ui.savedDraft = null;
+    const back = ui.savedDraft.back; dropSavedDraft();
     if (back) { openSaved(); toast('Saved'); } else { closeSheet(); toast('Saved. Find it under Saved when you log food'); }
   },
   savedDelete: () => {
-    const d = ui.savedDraft; if (!d?.id || !confirm(`Delete “${d.name || 'this meal'}”?`)) return;
-    deleteSaved(d.id); ui.savedDraft = null; openSaved(); toast('Deleted');
+    const d = ui.savedDraft; if (!d || !confirm(`${d.id ? 'Delete' : 'Discard'} “${d.name || 'this meal'}”?`)) return;
+    if (d.id) deleteSaved(d.id);
+    dropSavedDraft(); openSaved(); toast(d.id ? 'Deleted' : 'Discarded');
   },
   mealRepeat: (b) => repeatMeal(b.dataset.date, b.dataset.meal),
   mealDel: (b) => {
@@ -165,7 +187,7 @@ export const actions = {
     its.forEach((x) => deleteFood(date, x.id)); commit(`${label[0].toUpperCase() + label.slice(1)} deleted`);
   },
   week: (b) => openWeek(b.dataset.date),
-  closeSheet: () => { keepFeedback(); closeSheet(); },
+  closeSheet: () => dismiss(),
   feedback: () => openFeedback(),
   fbPick: (b) => pickFeedback(b),
   fbSend: () => sendFeedback(),
@@ -280,10 +302,12 @@ document.addEventListener('change', (e) => {
 
 document.addEventListener('input', (e) => {
   if (e.target.closest('form[data-form="log"]')) updatePreview();
+  if (['aiWeights', 'aiReply'].includes(e.target.id)) ui[e.target.id] = e.target.value;
   if (e.target.id === 'aiReply') readReply(e.target.value);
   if (e.target.id === 'tReply') readTargetReply(e.target.value);
   else if (e.target.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); }
   if (e.target.closest('.fd-rows')) syncDraft();
+  if (e.target.id === 'svName') ui.savedDraft.name = e.target.value.slice(0, 40);
   if (e.target.id === 'flQ') { ui.flQ = e.target.value; drawFoodResults(); }
   if (['flN', 'flGrams', 'flKcal'].includes(e.target.id)) syncFoodPick(e.target);
 });
@@ -352,15 +376,13 @@ document.addEventListener('submit', (e) => {
     P().goalW = Math.round(kg * 1000) / 1000; closeSheet(); commit('Goal saved');
   }
   if (kind === 'food') {
-    const fd = new FormData(f);
-    const n = (k) => { const v = parseNum(fd.get(k)); return v == null || Number.isNaN(v) || v < 0 ? null : Math.round(v * 10) / 10; };
-    const it = { name: String(fd.get('name') || '').trim().slice(0, 60), g: n('g'), kcal: n('kcal'), p: n('p') ?? 0, c: n('c') ?? 0, f: n('f') ?? 0, meal: fd.get('meal') };
-    if (!it.name) { toast('Give it a name'); return; }
-    if (it.kcal == null) { toast('Add the calories'); return; }
+    const r = readFoodForm(f); if (!r) return;
+    const it = { ...r, meal: new FormData(f).get('meal') };
     if (f.dataset.id) updateFood(f.dataset.date, f.dataset.id, it); else addFood(f.dataset.date, [{ ...it, src: 'manual' }]);
     closeSheet(); commit(f.dataset.id ? 'Updated' : 'Logged');
     return;
   }
+  if (kind === 'savedItem') { const it = readFoodForm(f); if (it) putSavedItem(it); return; }
   if (kind === 'foodEdit') {
     const base = foodById(ui.flPick?.id); if (!base) return;
     const fd = new FormData(f), raw = Object.fromEntries(['kcal', 'p', 'c', 'f'].map((k) => [k, parseNum(fd.get(k))]));
@@ -383,7 +405,7 @@ window.addEventListener('resize', fadeNames);
 document.addEventListener('keydown', (e) => { // a row that is a div acts like a button
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.fi[role="button"]')) { e.preventDefault(); e.target.click(); }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet !== undefined && $('#sheets').classList.contains('on')) closeSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet !== undefined && $('#sheets').classList.contains('on')) dismiss(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { recompute(); if (!$('#sheets').classList.contains('on')) render(); checkUpdate(false); } });
 
 // Units toggle in onboarding updates the height suffix live.

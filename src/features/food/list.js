@@ -10,7 +10,7 @@ import { parseNum } from '../../app/units.js';
 import { foodDay, foodTabs, kc, logSub } from './food.js';
 
 let FOODS = null;
-async function loadFoods() {
+export async function loadFoods() {
   if (!FOODS) ({ FOODS } = await import('../../data/foods.js'));
   return FOODS;
 }
@@ -31,13 +31,14 @@ function recent(n = 12) {
 
 // "1 plate · 480 g", or just "100 g" when the serving already is a weight.
 const servingText = (f) => esc(/\d\s*g$/.test(f.serving) || !f.g ? f.serving : `${f.serving} · ${f.g} ${f.u || 'g'}`);
-const mealPick = (act) => (ui.mealLocked ? '' : `<div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="${act}" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>`);
+const mealPick = (act) => (ui.mealLocked || ui.toMeal ? '' : `<div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="${act}" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>`);
 
 /* ---------- search ---------- */
+// ui.toMeal: search and the amount screen are adding to a saved meal being made (saved.js), not to the day's log.
 export async function openFoodList() {
   ui.sheet = 'foodList';
   if (!ui.draftMeal) ui.draftMeal = F.mealFor();
-  const date = foodDay(), head = `${sheetHead('Log food', logSub(date))}${foodTabs('list')}`;
+  const head = ui.toMeal ? sheetHead('Add food', `To ${esc(ui.savedDraft.name) || 'your saved meal'}`) : `${sheetHead('Log food', logSub(foodDay()))}${foodTabs('list')}`;
   if (!FOODS) {
     openSheet(`${head}<p class="muted sm">Loading the food list…</p>`, 'food-ai');
     try { await loadFoods(); } catch { openSheet(`${head}<p class="muted sm">Couldn’t load the food list. Check for updates in Settings, then try again.</p>`, 'food-ai'); return; }
@@ -45,7 +46,8 @@ export async function openFoodList() {
   }
   openSheet(`${head}${mealPick('flMeal')}
     <label class="field fl-q"><input id="flQ" type="search" aria-label="Search foods" value="${esc(ui.flQ || '')}" placeholder="e.g. chicken rice, kopi, prata" autocomplete="off" enterkeyhint="search"></label>
-    <div id="flRes" class="sv-list fl-res"></div>`, 'food-ai');
+    <div id="flRes" class="sv-list fl-res"></div>
+    ${ui.toMeal ? `<p class="fl-hand"><button class="link" data-act="savedByHand">Enter manually</button></p>` : ''}`, 'food-ai');
   drawFoodResults();
   if (!ui.flQ) $('#flQ')?.focus({ preventScroll: true });
 }
@@ -58,7 +60,7 @@ export function drawFoodResults() {
   const row = (f) => `<div class="sv"><button class="sv-use" data-act="flPick" data-id="${f.id}"><span class="sv-n"><b>${esc(f.name)}</b><small>${servingText(f)}${f.edited ? ' · <i class="fl-ed">your numbers</i>' : ''}</small></span><span class="sv-k">${kc(f.kcal)}<small>kcal</small></span></button></div>`;
   box.innerHTML = list.length
     ? `${q.trim() ? '' : '<p class="lab fl-h">Recent</p>'}${list.map(row).join('')}`
-    : q.trim() ? `<p class="muted sm">Nothing found for “${esc(q.trim())}”. Try another spelling, or log it under <b>Manually</b>.</p>`
+    : q.trim() ? `<p class="muted sm">Nothing found for “${esc(q.trim())}”. Try another spelling, or ${ui.toMeal ? 'enter it manually' : 'log it under <b>Manually</b>'}.</p>`
       : '<p class="muted sm">Type a food or drink. Hawker dishes, kopi and teh, snacks and basics are all here.</p>';
 }
 
@@ -89,7 +91,7 @@ export function drawFoodPick() {
       <span class="muted sm">${esc(unitOf(f.serving))}</span>
       ${f.g ? `<label class="inp sm fl-g"><input id="flGrams" inputmode="decimal" value="${v.flGrams}" placeholder="0" autocomplete="off" aria-label="Or ${f.u === 'ml' ? 'millilitres' : 'grams'}"><span class="suf">${f.u || 'g'}</span></label>` : ''}</div></div>
     <div class="fl-tot"><label><small>Calories</small>${f.kcal ? `<input id="flKcal" inputmode="decimal" value="${v.flKcal}" placeholder="0" autocomplete="off">` : '<b>0</b>'}</label>${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}</div>
-    <div class="row-btns fl-btns"><button class="btn ghost" data-act="flBack" aria-label="Back to search">${I.chevL}</button><button class="btn primary grow" data-act="flAdd">Add</button></div>`, 'food-ai');
+    <div class="row-btns fl-btns"><button class="btn ghost" data-act="flBack" aria-label="Back">${I.chevL}</button><button class="btn primary grow" data-act="flAdd">${!ui.toMeal ? 'Add' : ui.savedDraft.at != null ? 'Save' : 'Add to meal'}</button></div>`, 'food-ai');
 }
 // Servings, two decimals; tiny amounts keep two figures so they never read as 0.
 const fmtN = (n) => String(n < 0.1 ? +n.toPrecision(2) : Math.round(n * 100) / 100);
