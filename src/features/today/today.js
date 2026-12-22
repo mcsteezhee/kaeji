@@ -10,7 +10,6 @@ import { foodTodayHTML } from '../food/food.js';
 import { bfTipsCard } from '../learn/bf-tips.js';
 import { methodCard as navyCard } from '../learn/navy-guide.js';
 import { feedbackHref } from '../settings/settings.js';
-import { streakCard, streakChip } from '../streak/streak.js';
 import { rangeBaseline } from '../trends/trends.js';
 
 /* ---------- home ---------- */
@@ -22,14 +21,13 @@ export function homeHTML() {
   const hasAny = D.days.length > 0;
   if (wo()) return homeWeightHTML(today);
   if (!hasAny) {
-    return `${streakCard()}<section class="card empty">
+    return `<section class="card empty">
       <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
       <p class="muted">Weigh in each morning after the bathroom, before food. On ${C.DOW[p.measureDay]}s ${dev() ? 'add your body fat % from your scale or scan' : `add neck and waist${p.sex === 'female' ? ' and hip' : ''} to calculate body fat`}.</p>
       <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
       <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML() + methodCard();
   }
-  let h = weekStripHTML(today);
-  h += foodTodayHTML();
+  let h = foodTodayHTML() + weekStripHTML(today);
   h += tilesHTML(cur, prev);
   if (cur) h += progressHTML(cur, rangeBaseline(MW, cur) || first);
   if (cur) h += goalHTML(cur, MW);
@@ -41,14 +39,14 @@ export const weightWeeks = () => D.weeks.filter((w) => w.w != null);
 
 export function homeWeightHTML(today) {
   if (!D.days.length) {
-    return `${streakCard()}<section class="card empty">
+    return `<section class="card empty">
       <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
       <p class="muted">Weigh in each morning after the bathroom, before food. Kaeji shows your weekly average, which smooths out daily ups and downs.</p>
       <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
       <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML();
   }
   const lw = weightWeeks();
-  return weekStripHTML(today) + foodTodayHTML() + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
+  return foodTodayHTML() + weekStripHTML(today) + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
 }
 
 export function weightHeroHTML() {
@@ -182,7 +180,7 @@ export function weekStripHTML(today) {
   }
   const avg = wk?.w;
   return `<section class="card week">
-    <div class="card-h"><div class="wk-h"><h2>This week</h2>${streakChip()}</div>${logTodayButton(today)}</div>
+    <div class="card-h"><h2>Weight this week</h2>${logTodayButton(today)}</div>
     <div class="days">${cells}</div>
     <div class="week-sum">
       <div><span class="eyebrow">Avg so far</span><b class="mid">${avg != null ? `${nd(toMass(avg))} <small>${mU()}</small>` : '—'}</b></div>

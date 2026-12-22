@@ -77,7 +77,7 @@ export function weekNews(weeks, p, weekStart) {
 // ctx: { today, date, meal, meals: meals logged that day, streak, news, weekStart, weighIns }
 export function reaction(event, ctx, seen) {
   const { today, date = today } = ctx;
-  if ((event === 'food' || event === 'weight') && date === today) {
+  if (event === 'food' && date === today) {
     // The number of days is kept with the date, so one streak is celebrated once per milestone.
     if (MILESTONES.includes(ctx.streak) && seen.streak !== `${today}:${ctx.streak}`) {
       seen.streak = `${today}:${ctx.streak}`;

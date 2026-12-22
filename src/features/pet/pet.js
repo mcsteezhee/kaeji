@@ -9,7 +9,7 @@
 import { state, save } from '../../lib/store.js';
 import * as C from '../../lib/calc.js';
 import * as B from '../../lib/pet.js';
-import { SHORTS, drawScene, stageFor, streakInfo } from '../../lib/streak.js';
+import { SHORTS, drawScene, keepOutfit, stageFor, streakInfo } from '../../lib/streak.js';
 import { plusOpen } from '../../app/plus-menu.js';
 import { $, D, P, ui } from '../../app/state.js';
 import { FLAME, blob } from './art.js';
@@ -21,7 +21,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = () => state.ui.pet || (state.ui.pet = {});
 export const petOn = () => !mem().off;
 const wears = (stage) => ({ band: stage > 0, shades: stage > 1, crown: stage > 2 });
-export const outfit = () => wears(mem().stage || 0); // it keeps what it has earned, also when a streak ends
+export const outfit = () => wears(mem().stage || 0); // kept until the streak ends, see keepOutfit()
 const streak = () => streakInfo(state, C.todayKey(), P().weekStart);
 const rand = (a, b) => a + Math.random() * (b - a);
 const any = (list) => list[Math.floor(Math.random() * list.length)];
@@ -289,15 +289,16 @@ async function cheer(line, m, bits) {
 }
 
 /* ---------- shows ---------- */
-const newOutfit = (s) => s.done && stageFor(s.best) > (mem().stage || 0);
+const newOutfit = (s) => s.done && stageFor(s.n) > (mem().stage || 0);
 
-// Is there something to play on Today? Only once something is logged that day. The scene is drawn once a day.
+// Is there something to play now? Only once food is logged that day. A new outfit can also come on Food, where logging
+// ends up; scenes need the flame, so they wait for Today. Which scene, if any, is drawn once a day.
 function showDue() {
-  if (ui.tab !== 'home' || show) return false;
+  if (show || !['home', 'food'].includes(ui.tab)) return false;
   const s = streak(), today = C.todayKey(), m = mem();
   if (!s.done) return false;
   if (newOutfit(s)) return !!at || spots().length > 0;
-  if (calm()) return false;
+  if (calm() || ui.tab !== 'home') return false;
   if (m.scene?.d !== today) { m.scene = { d: today, k: s.n > 1 ? drawScene(m) : null }; save(); }
   return !!m.scene.k && !!findPlace(m.scene.k);
 }
@@ -378,18 +379,17 @@ async function perform(instead) {
   if (busy || !free() || !showDue()) { if (instead) instead(); else next(); return; }
   const info = streak(), m = mem(), today = C.todayKey();
   if (newOutfit(info)) {
-    const from = outfit(), stage = stageFor(info.best), line = () => B.pickLine(`outfit${stage}`, recent);
+    const from = outfit(), stage = stageFor(info.n), line = () => B.pickLine(`outfit${stage}`, recent);
     const wear = () => { m.stage = stage; m.scene = { d: today, k: null }; save(); mood = ''; };
     if (calm()) { wear(); cheer(line(), 'happy'); return; }
     busy = true; asleep = false;
     if (!at || at.moving || !inView(at) || !stillGood(at)) { const list = spots(); if (list.length) { look('look'); await rise(any(list)); } }
     if (!mine()) { busy = false; return; }
     const chip = $('#app .stk svg'), s = show = makeStage({ f: chip && box(chip.getBoundingClientRect(), origin()) }, info.n);
-    const now = stageFor(info.n) === stage;
-    await evolve(s, { stage, from, to: wears(stage), count: now ? info.n : info.best, caption: now ? 'days in a row' : 'days, your best streak', onNew: wear }).catch(stopped);
+    await evolve(s, { stage, from, to: wears(stage), count: info.n, caption: 'days in a row', onNew: wear }).catch(stopped);
     if ((m.stage || 0) < stage) wear(); // skipped before the reveal
     if (show === s) s.end();
-    if (petOn() && ui.tab === 'home' && !show) cheer(line(), 'happy');
+    if (petOn() && !show) cheer(line(), 'happy');
     return;
   }
   const place = findPlace(m.scene.k), surface = surfaces().findIndex((c) => Math.abs(c.y - place.y) < 1 && Math.abs(c.w - place.c.w) < 1);
@@ -430,8 +430,8 @@ export function petReact(event, extra = {}) {
   if (r.key === 'toward' || r.key === 'goal') mem().praised = today;
   save();
   const reply = () => cheer(B.pickLine(r.key, recent).replace('{n}', r.n), r.mood, r.confetti);
-  // On Today a show can take the place of the usual reaction. On other screens it waits until Today is opened.
-  const logged = (event === 'food' || event === 'weight') && date === today;
+  // A show can take the place of the usual reaction.
+  const logged = event === 'food' && date === today;
   if (r.key === 'streak' && !newOutfit(streak())) mem().scene = { d: today, k: null }; // one celebration is enough
   if (logged && (!r.confetti || (r.key === 'streak' && newOutfit(streak()))) && showDue()) perform(reply); else reply();
 }
@@ -463,6 +463,7 @@ function poke() {
 // After every render: the screen was redrawn, so put the blob back, or move it if its spot is gone.
 export function mountPet() {
   stopShow();
+  if (keepOutfit(mem(), streak())) { save(); mood = ''; look('idle'); }
   if (!petOn()) { hush(); run++; clearTimeout(timer); el?.remove(); el = null; at = null; return; }
   if (!el) {
     el = document.createElement('div'); el.id = 'pet'; el.hidden = true; el.setAttribute('aria-hidden', 'true');

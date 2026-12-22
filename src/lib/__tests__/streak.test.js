@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SHORTS, drawScene, stageFor, streakInfo } from '../streak.js';
+import { SHORTS, drawScene, keepOutfit, stageFor, streakInfo } from '../streak.js';
 import { addDays } from '../calc.js';
 
 // 2026-12-21 is a Monday
 const st = (...days) => ({ food: Object.fromEntries(days.map((d) => [`2026-12-${d}`, [{}]])), entries: {} });
 const info = (s, d) => streakInfo(s, `2026-12-${d}`, 1);
 
-test('counts days in a row from food or weight', () => {
-  const s = { food: { '2026-12-21': [{}], '2026-12-22': [] }, entries: { '2026-12-22': { w: 80 }, '2026-12-23': { w: null } } };
+test('counts days in a row with food, and not weigh-ins', () => {
+  const s = { food: { '2026-12-19': [{}], '2026-12-21': [{}], '2026-12-22': [{}], '2026-12-23': [] }, entries: { '2026-12-18': { w: 80 }, '2026-12-23': { w: 80 } } };
   const r = info(s, '23');
-  assert.deepEqual([r.n, r.done, r.total, r.best], [2, false, 2, 2]);
+  assert.deepEqual([r.n, r.start, r.done, r.total, r.best], [3, '2026-12-19', false, 3, 3]);
   assert.equal(info({}, '23').n, 0);
   assert.equal(info({ food: {}, entries: {} }, '23').first, null);
 });
@@ -56,6 +56,22 @@ test('years of logs are quick to go through', () => {
 
 test('outfits arrive at 10, 30 and 100 days', () => {
   assert.deepEqual([9, 10, 29, 30, 99, 100, 400].map(stageFor), [0, 1, 1, 2, 2, 3, 3]);
+});
+
+test('outfits go when the streak ends, and can be earned again', () => {
+  const m = { stage: 1, from: '2026-12-01' };
+  keepOutfit(m, { n: 12, start: '2026-12-01' }); assert.equal(m.stage, 1);
+  keepOutfit(m, { n: 9, start: '2026-12-01' }); assert.equal(m.stage, 1); // today's food deleted, to be logged again
+  keepOutfit(m, { n: 14, start: '2026-11-29' }); assert.equal(m.stage, 1); // an earlier day filled in
+  keepOutfit(m, { n: 1, start: '2026-12-20' }); assert.equal(m.stage, 0);
+  assert.equal(keepOutfit(m, { n: 2, start: '2026-12-20' }), false);
+  m.stage = 2; keepOutfit(m, { n: 0, start: null }); assert.equal(m.stage, 0);
+});
+
+test('an outfit from before this rule stays only if this streak earned it', () => {
+  const short = { stage: 1 }, long = { stage: 1 };
+  keepOutfit(short, { n: 5, start: '2026-12-18' }); assert.equal(short.stage, 0);
+  keepOutfit(long, { n: 12, start: '2026-12-11' }); assert.equal(long.stage, 1);
 });
 
 test('scenes: the campfire first, then one campfire and two shorts in seven, never the same short twice running', () => {

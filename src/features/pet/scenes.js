@@ -145,10 +145,10 @@ export const SCENES = {
 // from and to are what it wears before and after; `stage` is the outfit it gets (1 headband, 2 sunglasses, 3 crown).
 export async function evolve(s, { stage, from, to, count, caption, onNew }) {
   const last = { 2: 'shades', 3: 'crown' }[stage], mid = last ? { ...to, [last]: false } : to;
-  if (s.f && s.visible()) {
+  if (s.visible()) {
     const p = s.here();
     s.look('look'); s.play('glance', 1800); await s.wait(500);
-    await s.spark(s.f.x + s.f.w / 2, s.f.y + 8, p.x + 18, p.y + 22, 850, 30);
+    if (s.f) await s.spark(s.f.x + s.f.w / 2, s.f.y + 8, p.x + 18, p.y + 22, 850, 30);
     s.look('chew'); s.play('squash', 500); await s.wait(800);
     s.look('wow'); s.play('wobble', 900); await s.wait(500);
   }

@@ -1,7 +1,5 @@
-/* The streak flame beside "This week", and its sheet. Files load in number order; later files may override earlier ones. */
-.wk-h { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.wk-h h2 { white-space: nowrap; }
-.stk { display: inline-flex; align-items: center; gap: 4px; margin: -12px 0; padding: 10px 8px; min-height: 44px; font: 800 19px/1 var(--display); color: var(--tx); }
+/* The streak flame on Today's Food card, and its sheet. Files load in number order; later files may override earlier ones. */
+.stk { position: relative; display: inline-flex; align-items: center; gap: 4px; margin: -12px 0; padding: 10px 8px; min-height: 44px; font: 800 19px/1 var(--display); color: var(--tx); }
 .stk-f { display: block; width: 21px; height: 25px; overflow: visible; transform-origin: 50% 90%; }
 .stk-f path { fill: var(--volt); stroke: #0a0a0a; stroke-width: 3.6; stroke-linejoin: round; }
 [data-theme="dark"] .stk-f path { stroke: var(--volt); }
@@ -9,7 +7,6 @@
 .stk.flare .stk-f { animation: stk-flare .65s ease-out; } .stk.flare b { display: inline-block; animation: stk-num .32s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes stk-flare { 0% { transform: scale(.5); } 35% { transform: scale(1.45, 1.6); } 70% { transform: scale(.92, .95); } 100% { transform: none; } }
 @keyframes stk-num { from { transform: translateY(9px); opacity: 0; } to { transform: none; opacity: 1; } }
-.stk-card { display: flex; align-items: center; justify-content: space-between; } .stk-card h2 { font-size: 18px; }
 
 .stk-top { display: flex; align-items: center; gap: 12px; margin: 2px 0 10px; padding: 12px 14px; border-radius: 16px; background: #0a0a0a; color: #d4ff3a; border: 1px solid var(--line2); --pet-line: #d4ff3a; }
 .stk-top .stk-f { width: 38px; height: 45px; flex: none; } .stk-top .stk-f path { fill: #d4ff3a; stroke: #d4ff3a; } .stk-top.out .stk-f path { fill: none; }

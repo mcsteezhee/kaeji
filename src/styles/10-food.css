@@ -14,13 +14,17 @@
 .t-how { margin-top: 14px; }
 
 /* calories on the Today screen */
-.kcal-today { display: block; width: 100%; text-align: left; padding: 13px 16px 14px; }
-.kcal-today:active { transform: scale(.985); }
-.kt-h { display: flex; align-items: baseline; gap: 10px; }
+.kcal-today { position: relative; padding: 13px 16px 14px; }
+.kcal-today:has(.kt-go:active) { transform: scale(.985); }
+.kt-go { position: absolute; inset: 0; border-radius: inherit; }
+.kt-h { display: flex; align-items: center; gap: 4px; }
 .kt-t { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.03em; }
-.kt-s { font-family: var(--mono); font-size: 10.5px; color: var(--mu); }
-.kt-n { margin-left: auto; font-stretch: 74%; font-weight: 800; font-size: 24px; line-height: 1; }
+/* the small count drops out of sight, whole, when the row is too narrow for it */
+.kt-s::before { content: ''; width: 1px; height: 14px; }
+.kt-s { flex: 1 1 0; min-width: 0; height: 14px; line-height: 14px; overflow: hidden; display: flex; flex-wrap: wrap; justify-content: flex-end; font-family: var(--mono); font-size: 10.5px; color: var(--mu); white-space: nowrap; }
+.kt-n { margin-left: auto; white-space: nowrap; font-stretch: 74%; font-weight: 800; font-size: 24px; line-height: 1; }
 .kt-n small { margin-left: 4px; font-stretch: 100%; font-weight: 600; font-size: 12px; color: var(--mu); }
+.kt-s + .kt-n { margin-left: 8px; }
 .kt-n.over { color: var(--bad); }
 /* copy only, or copy and open the AI app */
 .copy-btns { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
