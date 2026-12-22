@@ -5,7 +5,7 @@ import { UNITS } from '../../lib/units.js';
 import * as F from '../food/model.js';
 import { dev, theme, wo } from '../../app/metrics.js';
 import { APP_VERSION, D, P, measured } from '../../app/state.js';
-import { dp, heightText, lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
+import { dp, heightField, heightText, lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
 
 /* ---------- settings ---------- */
 export function settingsHTML() {
@@ -22,7 +22,7 @@ export function settingsHTML() {
     <section class="card set">
       <h2>${I.user} Profile</h2>
       ${wo() ? '' : `<label class="srow"><span>Sex</span>${sel('sex', [['male', 'Male'], ['female', 'Female']], p.sex)}</label>
-      <label class="srow"><span>Height <small class="muted">${heightText(p.height)}</small></span><span class="inp sm"><input data-set="height" ${unitAttrs('height', p.height)}>${unitBtn('height')}</span></label>`}
+      <label class="srow"><span>Height <small class="muted">${heightText(p.height)}</small></span>${heightField('data-set="height"', p.height, 'sm')}</label>`}
       <label class="srow"><span>Decimal places <small class="muted">e.g. 72.4 or 72.42</small></span>${sel('decimals', [[1, '1'], [2, '2']], dp())}</label>
       <div class="srow"><span>Appearance</span><div class="seg sm">${['light', 'dark'].map((t) => `<button class="chip ${theme() === t ? 'on' : ''}" data-act="theme" data-v="${t}">${t === 'light' ? 'Light' : 'Dark'}</button>`).join('')}</div></div>
       <div class="srow"><span>Weight in</span>${pick('mass', mU())}</div>

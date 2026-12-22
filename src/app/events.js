@@ -8,7 +8,7 @@ import { render } from './render.js';
 import { initPlusMenu } from './plus-menu.js';
 import { closeSheet } from './sheets.js';
 import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
-import { LIMITS, fieldValue, hU, lU, parseNum, showUnits } from './units.js';
+import { LIMITS, fieldValue, lU, parseNum, showUnits, syncHeight } from './units.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
 import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
@@ -234,7 +234,7 @@ export const actions = {
     if (unit === unitsOf(p)[g]) return;
     const field = b.closest('.inp')?.querySelector('input[data-set]'), edited = field && field.value !== field.defaultValue;
     setUnit(p, g, unit); save();
-    if (edited) { field.dispatchEvent(new Event('change', { bubbles: true })); return; } // Settings: saves the number just typed
+    if (edited) { showUnits(b.closest('.srow')); field.dispatchEvent(new Event('change', { bubbles: true })); return; } // Settings: saves the number just typed
     if (!form) { render(); return; }
     showUnits(form);
     if (form.dataset.form === 'onboard') return;
@@ -372,7 +372,7 @@ document.addEventListener('submit', (e) => {
     const mode = formMode(fd);
     if (mode === 'full') {
       const h = fieldValue(f.height, parseNum(fd.get('height')));
-      if (!(h >= LIMITS.height[0] && h <= LIMITS.height[1])) { toast(`Enter your height in ${hU()}`); return; }
+      if (!(h >= LIMITS.height[0] && h <= LIMITS.height[1])) { toast('Enter your height'); return; }
       p.height = Math.round(h * 10) / 10;
     }
     if (mode !== 'weight') { p.sex = fd.get('sex'); p.measureFreq = fd.get('measureFreq'); p.measureDay = +fd.get('measureDay'); }
@@ -459,6 +459,14 @@ document.addEventListener('keydown', (e) => { // a row that is a div acts like a
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet !== undefined && $('#sheets').classList.contains('on')) dismiss(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { recompute(); if (!$('#sheets').classList.contains('on')) render(); checkUpdate(false); } });
+
+// Height in feet and inches: the total is kept up to date before anything else reads the form. In Settings it is saved once
+// both boxes are left, not between them.
+document.addEventListener('input', (e) => { if (e.target.dataset.part) syncHeight(e.target.closest('.hgt')); }, true);
+document.addEventListener('focusout', (e) => {
+  const box = e.target.dataset?.part && e.target.closest('.hgt'), total = box && box.querySelector('[data-set]');
+  if (total && !box.contains(e.relatedTarget) && total.value !== total.defaultValue) total.dispatchEvent(new Event('change', { bubbles: true }));
+});
 
 // Tapping a unit keeps the keyboard up and the cursor in its field.
 document.addEventListener('mousedown', (e) => { if (e.target.closest('.ubtn')) e.preventDefault(); });

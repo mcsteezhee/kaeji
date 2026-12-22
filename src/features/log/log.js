@@ -5,7 +5,7 @@ import * as C from '../../lib/calc.js';
 import { M, dev, wo } from '../../app/metrics.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, D, P, esc, ui } from '../../app/state.js';
-import { LIMITS, fieldValue, mU, massText, n1, nd, parseNum, toMass, unitAttrs, unitBtn } from '../../app/units.js';
+import { LIMITS, fieldValue, heightField, mU, massText, n1, nd, parseNum, toMass, unitAttrs, unitBtn } from '../../app/units.js';
 
 /* ---------- log a day ---------- */
 export function openLog(date, forceMeas) {
@@ -16,7 +16,7 @@ export function openLog(date, forceMeas) {
   const lastM = D.days.filter((x) => (dev() ? x.bfIn != null : x.src === 'tape') && x.date !== d).at(-1);
   const due = p.measureFreq === 'daily' || C.dow(d) === p.measureDay;
   const openMeas = !wo() && (forceMeas || due || e.neck != null || e.waist != null || e.bf != null);
-  const f = (name, label, val, ph, g = 'len') => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" ${unitAttrs(g, val, { ph })}>${unitBtn(g)}</div></label>`;
+  const f = (name, label, val, ph) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" ${unitAttrs('len', val, { ph })}>${unitBtn('len')}</div></label>`;
   openSheet(`<form data-form="log" autocomplete="off">
     ${sheetHead(state.entries[d] ? 'Edit entry' : 'Log', `${C.fmtDate(d, { wd: true, year: true })}${d === C.todayKey() ? ' · today' : ''}`)}
     <div class="date-row">
@@ -40,7 +40,7 @@ export function openLog(date, forceMeas) {
         ${f('neck', 'Neck', e.neck, lastM?.neck)}
         ${f('waist', p.sex === 'female' ? 'Waist (narrowest)' : 'Waist (at navel)', e.waist, lastM?.waist)}
         ${p.sex === 'female' ? f('hip', 'Hip (widest)', e.hip, lastM?.hip) : ''}
-        ${f('height', 'Height', e.height ?? p.height, null, 'height')}
+        <label class="field"><span class="lab">Height</span>${heightField('name="height"', e.height ?? p.height)}</label>
       </div>
       <button type="button" class="link" data-act="guide">${I.info} How to measure</button>
     </details>`}

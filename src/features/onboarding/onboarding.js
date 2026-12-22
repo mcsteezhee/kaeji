@@ -3,7 +3,7 @@ import { I, NAV } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { logo, wordmark } from '../../app/render.js';
 import { P } from '../../app/state.js';
-import { lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
+import { heightField, lU, mU } from '../../app/units.js';
 
 /* ---------- onboarding ---------- */
 // The form's class says which mode is picked; CSS shows only that mode's fields and hints.
@@ -37,7 +37,7 @@ export function onboardingHTML() {
       <div class="field fo om-full"><span class="lab">Tape measure in</span>${seg('uLen', [['cm', 'cm'], ['in', 'inches']], lU())}
         <span class="hint">Mix them however you like. You can switch any time by tapping the unit next to a number.</span></div>
       <label class="field fo om-full"><span class="lab">Height</span>
-        <div class="inp"><input name="height" ${unitAttrs('height', p.height, { eg: ['178', '70'] })}>${unitBtn('height')}</div>
+        ${heightField('name="height"', p.height)}
         <span class="hint">You only enter this once. Change it in Settings if needed.</span></label>
       <div class="field"><span class="lab">How often do you weigh in?</span>${seg('weighFreq', [['daily', 'Every day'], ['weekly', 'Once a week']], p.weighFreq)}</div>
       <div class="field fo"><span class="lab">How often do you measure body fat?</span>${seg('measureFreq', [['weekly', 'Once a week'], ['daily', 'Every day']], p.measureFreq)}</div>

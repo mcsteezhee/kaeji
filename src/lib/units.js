@@ -18,3 +18,16 @@ export function setUnit(p, group, unit) {
 export const otherUnit = (group, unit) => UNITS[group].find((u) => u !== unit);
 export const toUnit = (unit, v) => (v == null ? null : unit === 'lb' ? v * KG_LB : unit === 'in' ? v / CM_IN : v);
 export const fromUnit = (unit, v) => (v == null ? null : unit === 'lb' ? v / KG_LB : unit === 'in' ? v * CM_IN : v);
+
+// Heights in inches are shown and typed as feet and inches. 69.5 → [5, 9.5]. Rounded first, so 71.98 is 6 ft 0, not 5 ft 12.
+export function feetInches(inches) {
+  const t = Math.round(inches * 10) / 10, ft = Math.floor(t / 12);
+  return [ft, Math.round((t - ft * 12) * 10) / 10];
+}
+// A height that was just typed, when its unit is switched. 172 cm becomes inches, but 69 or 5 typed under "cm" can only have
+// been meant as inches or feet. Anything that makes no sense gives null.
+export function switchHeight(v, to) {
+  const ok = (cm) => cm >= 90 && cm <= 250;
+  if (to === 'cm') return ok(v * CM_IN) ? v * CM_IN : ok(v) ? v : null;
+  return ok(v) ? v / CM_IN : ok(v * CM_IN) ? v : ok(v * 12 * CM_IN) ? v * 12 : null;
+}

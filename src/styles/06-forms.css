@@ -64,6 +64,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--acc); box-shadow
 .inp.xl .suf { font-size: 18px; right: 18px; }
 .inp.xl .ubtn { right: 8px; min-height: 44px; } .inp.xl:has(.ubtn) input { padding-right: 78px; }
 .inp.sm:has(.ubtn) input { padding-right: 56px; }
+.hgt .hpt, .hgt.ft > input { display: none; }
+.hgt.ft { gap: 8px; } .hgt.ft .hpt { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
+.hgt.ft .hpt input { padding-right: 32px; } .hgt.ft .ubtn { position: relative; right: 0; flex: none; }
+.hgt.sm.ft { width: 212px; gap: 5px; } .hgt.sm.ft .hpt input { padding: 9px 28px 9px 6px; } .hgt.sm.ft .hpt .suf { right: 9px; }
+.grid2 > .field:has(.hgt.ft) { grid-column: 1 / -1; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .warn { color: var(--bad); margin: 0; }
 
