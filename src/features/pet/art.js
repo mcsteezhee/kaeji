@@ -1,6 +1,7 @@
 // The blob, drawn in code. One body, many moods, and the outfits it earns.
 export const K = '#0a0a0a', V = '#d4ff3a';
 const W = '#ffffff';
+export const mix = (a, b, t) => a + (b - a) * t;
 export const line = (d, w, c = K) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const both = (f) => [38, 62].map(f).join('');
 
@@ -40,7 +41,17 @@ const HAMMER = `<g class="pb-swing">${line('M22 61-16 36', 6.5, 'var(--pet-line)
 const TORCH = `${line('M21 60 3 40', 6.5, 'var(--pet-line)')}${line('M6 50-2 22', 11)}${line('M6 50-2 22', 5, WOOD)}<g transform="translate(-22 -22) scale(.95)"><g class="pet-fk">${fire}</g></g>`;
 
 /* outfits */
-const CAPE = `<g class="pb-cape"><path d="M27 38C14 48 5 68-3 87q9 7 19 1 9 7 19 2 15 6 30 0 10 5 19-2 10 6 19-1C95 68 86 48 73 38z" fill="#ff5a1f" stroke="${K}" stroke-width="4.5" stroke-linejoin="round"/>${line('M16 66 11 80M84 66 89 80', 3, '#c43a08')}</g>`;
+// The cape, for any moment of it. flare: how far the hem is thrown out, lean: how far it trails the turn, size: 0 to 1 as it grows
+// out of the twirl, phase: the ripple along the hem, back: seen from behind.
+export function cape(flare = 0, lean = 0, size = 1, phase = 0, back = false) {
+  const w = mix(20, 53 + flare * 34, size), y = mix(46, 88 - flare * 20, size), l = 50 - w + lean, r = 50 + w + lean, n = 5;
+  const hem = Array.from({ length: n + 1 }, (_, i) => [mix(l, r, i / n), y + Math.sin(phase + i * 1.9) * flare * 5 - Math.abs(i / n - 0.5) * flare * 10]);
+  let d = `M${back ? 24 : 27} 38C${mix(24, l, 0.45)} ${mix(38, y, 0.28)} ${mix(24, l, 0.78)} ${mix(38, y, 0.66)} ${hem[0]}`;
+  for (let i = 1; i <= n; i++) d += `Q${(hem[i - 1][0] + hem[i][0]) / 2} ${(hem[i - 1][1] + hem[i][1]) / 2 + 9 * size} ${hem[i]}`;
+  d += `C${mix(76, r, 0.78)} ${mix(38, y, 0.66)} ${mix(76, r, 0.45)} ${mix(38, y, 0.28)} ${back ? 76 : 73} 38${back ? 'Q50 48 24 38' : ''}z`;
+  const folds = size < 0.6 ? '' : (back ? [1, 2, 3, 4] : [0.6, 4.4]).map((i) => { const x = mix(l, r, i / n); return line(`M${mix(50, x, 0.72)} ${mix(42, y, 0.62)}L${mix(50, x, 0.93)} ${y - 5}`, 3, '#c43a08'); }).join('');
+  return `<path d="${d}" fill="#ff5a1f" stroke="${K}" stroke-width="4.5" stroke-linejoin="round"/>${folds}`;
+}
 const STRAP = 'M17.5 61Q50 97.5 82.5 61';
 const TIE = `${line(STRAP, 7.5)}${line(STRAP, 3.4, '#ff5a1f')}<circle cx="50" cy="80.5" r="4.4" fill="#ffd23c" stroke="${K}" stroke-width="3"/>`;
 const CROWN = `<path d="M30 29 27 4l12 10L50-2l11 16 12-10-3 25c-13 4-27 4-40 0z" fill="#ffd23c" stroke="${K}" stroke-width="4.5" stroke-linejoin="round"/><circle cx="50" cy="19" r="3.6" fill="${W}" stroke="${K}" stroke-width="2.5"/>`;
@@ -60,22 +71,23 @@ export const FACE = (cape) => `${EYES.shades}${MOUTH.smirk}${cape ? TIE : ''}`; 
 // It takes its sunglasses off its eyes for these: where the hand pushes them up to, and how they sit there. [x, y, turn, size]
 const HELD = { wink: [80, 28, -10, 0.92], dizzy: [79, 38, 13, 0.88], sleep: [76, 31, 0, 0.86] };
 export const takesOff = (mood) => mood in HELD;
+export const letsGo = (mood) => mood !== 'wink'; // for a wink it keeps hold of them
 
 // The arm and the sunglasses in its hand. k: 0 = on its face with the arm down, 1 = off its eyes. In between, the hand goes up to
-// them and pushes them up on its forehead, the one place with room for them.
+// them and pushes them up on its forehead, the one place with room for them. Then it lets go, unless it is winking.
 export function glasses(k, pose = 'wink') {
-  const [hx, hy, turn, size] = HELD[pose] || HELD.wink, ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
-  const reach = ease(k / 0.35), pull = ease((k - 0.35) / 0.65), out = Math.sin(pull * Math.PI) * 6;
-  const x = mix(mix(88, 80, reach), hx, pull) + out, y = mix(mix(73, 47, reach), hy, pull), arm = `M79 63Q${Math.max(88, x) + 3} ${mix(68, 60, reach)} ${x} ${y}`;
+  const [hx, hy, turn, size] = HELD[pose] || HELD.wink, ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  const free = letsGo(pose), end = free ? 0.7 : 1, reach = ease(k / (end * 0.35)), pull = ease((k - end * 0.35) / (end * 0.65)), drop = free ? ease((k - end) / (1 - end)) : 0, out = Math.sin(pull * Math.PI) * 6;
+  const x = mix(mix(88, 80, reach), hx, pull) + out, y = mix(mix(73, 47, reach), hy, pull), ax = mix(x, 88, drop), ay = mix(y, 73, drop), arm = `M79 63Q${Math.max(88, ax) + 3} ${mix(68, 60, reach * (1 - drop))} ${ax} ${ay}`;
   const at = pull ? `translate(${x} ${y}) rotate(${turn * pull}) scale(${mix(1, size, pull)}) translate(-80 -47)` : '';
-  return `<g class="${k === 1 && pose === 'wink' ? 'pb-dangle' : ''}" style="transform-origin:${x}px ${y}px"><g transform="${at}">${EYES.shades}</g></g>${line(arm, 10)}${line(arm, 4.5, V)}<circle cx="${x}" cy="${y}" r="4.6" fill="${V}" stroke="${K}" stroke-width="2.6"/>`;
+  return `<g class="${k === 1 && pose === 'wink' ? 'pb-dangle' : ''}" style="transform-origin:${x}px ${y}px"><g transform="${at}">${EYES.shades}</g></g>${drop === 1 ? '' : `${line(arm, 10)}${line(arm, 4.5, V)}<circle cx="${ax}" cy="${ay}" r="4.6" fill="${V}" stroke="${K}" stroke-width="2.6"/>`}`;
 }
 
 // wear: { shades, cape, crown }. off: how far the sunglasses are off (see glasses), pose: the mood they came off for.
 export function blob(mood = 'idle', wear = {}, off = takesOff(mood) ? 1 : 0, pose = mood) {
-  const [eyes, mouth, arms, extra = ''] = MOODS[mood] || MOODS.idle, hand = wear.shades && off > 0 || wear.shades && takesOff(mood);
-  const limbs = arms === 'flex' ? flexArm() + flexArm(true) : line(hand ? ARMS[arms].slice(0, ARMS[arms].lastIndexOf('M')) || ARMS.down.slice(0, 11) : ARMS[arms], 6.5, 'var(--pet-line)');
-  return `<svg viewBox="0 0 100 98" class="pb pb-${mood}" aria-hidden="true">${wear.cape ? `<g class="pb-all">${CAPE}</g>` : ''}<g class="pb-legs">${line('M38 86v8M62 86v8', 7, 'var(--pet-line)')}</g><g class="pb-all">
+  const [eyes, mouth, arms, extra = ''] = MOODS[mood] || MOODS.idle, hand = wear.shades && (off > 0 || takesOff(mood)), busy = hand && !(off === 1 && letsGo(pose));
+  const limbs = arms === 'flex' ? flexArm() + flexArm(true) : line(busy ? ARMS[arms].slice(0, ARMS[arms].lastIndexOf('M')) || ARMS.down.slice(0, 11) : ARMS[arms], 6.5, 'var(--pet-line)');
+  return `<svg viewBox="0 0 100 98" class="pb pb-${mood}" aria-hidden="true">${wear.cape ? `<g class="pb-all"><g class="pb-cape">${cape()}</g></g>` : ''}<g class="pb-legs">${line('M38 86v8M62 86v8', 7, 'var(--pet-line)')}</g><g class="pb-all">
     <g class="pb-arms">${limbs}</g>
     <path d="${BODY}" fill="${V}" stroke="${K}" stroke-width="5"/>
     <g class="pb-face"><g class="pb-eyes">${wear.shades && !hand ? EYES.shades : EYES[eyes]}</g>${MOUTH[mouth]}</g>${wear.cape ? TIE : ''}${wear.crown && mood !== 'party' ? CROWN : ''}${extra}${hand ? `<g class="pb-gl">${glasses(off, pose)}</g>` : ''}</g></svg>`;

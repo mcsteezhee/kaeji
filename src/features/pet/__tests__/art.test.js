@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOODS, blob, takesOff } from '../art.js';
-import { TWIRL, twirl } from '../motion.js';
+import { TWIRL, swing, twirl } from '../motion.js';
 
 // The drawing is <svg class="pb pb-MOOD">, so a part inside it must never share a mood's name: its animation would then
 // also move the whole blob.
@@ -32,4 +32,18 @@ test('every frame of the twirl and of taking the sunglasses off can be drawn', (
   for (const mood of ['wink', 'sleep', 'dizzy']) for (let k = 0; k <= 1; k += 0.05) assert.doesNotMatch(blob(mood, { shades: true }, k), /NaN|undefined/);
   assert.doesNotMatch(twirl(0), /#ff5a1f/); // no cape yet
   assert.match(twirl(TWIRL), /#ff5a1f/);
+});
+
+test('the hand lets go of the sunglasses to sleep or be dizzy, and holds them to wink', () => {
+  const arms = (mood) => blob(mood, { shades: true }).match(/pb-arms"><path d="([^"]+)"/)[1].split('M').length - 1;
+  assert.deepEqual(['sleep', 'dizzy', 'wink'].map(arms), [2, 2, 1]); // the other arm is the one holding them
+});
+
+test('the cape trails behind, flies up in a fall, and hangs still again', () => {
+  const c = { lean: 0, flare: 0, vl: 0, vf: 0, phase: 0 }, run = (vx, vy, s) => { for (let t = 0; t < s; t += 0.016) swing(c, vx, vy, false, 0.016); return { ...c }; };
+  assert.ok(run(2, 0, 1).lean < -8); // moving right, so it hangs to the left
+  assert.ok(run(-2, 0, 1).lean > 8);
+  run(0, 0, 2); assert.ok(run(0, 1.5, 0.3).flare > 0.15);
+  const rest = run(0, 0, 2); assert.ok(Math.abs(rest.lean) < 0.1 && Math.abs(rest.flare) < 0.01);
+  for (const dt of [0, 0.5, 5]) { swing(c, 40, -40, true, dt); assert.ok(Math.abs(c.lean) < 40 && Math.abs(c.flare) < 1); }
 });

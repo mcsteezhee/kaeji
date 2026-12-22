@@ -17,6 +17,7 @@
 .pb-idle .pb-eyes, .pb-look .pb-eyes { transform-origin: 50px 54px; animation: pb-blink 5.3s infinite; }
 .pb-bi { transform-box: fill-box; transform-origin: 50% 90%; animation: pb-bi .55s ease-in-out infinite alternate; }
 .pb-cape { transform-origin: 50px 38px; animation: pb-cape 1.7s ease-in-out infinite alternate; }
+.pb-sleep .pb-cape { animation-duration: 4.5s; }
 .pb-dangle { animation: pb-dangle .5s ease-in-out infinite alternate; } /* the sunglasses, jiggled in its hand */
 .pb-swing { transform-origin: 22px 61px; transform: rotate(70deg); }
 .pb-mallow { transition: fill .8s; } .pb-mallow.done { fill: #c98a3c; }

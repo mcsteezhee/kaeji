@@ -13,7 +13,7 @@ import { SHORTS, drawScene, keepOutfit, stageFor, streakInfo } from '../../lib/s
 import { plusOpen } from '../../app/plus-menu.js';
 import { $, D, P, ui } from '../../app/state.js';
 import { FLAME, blob } from './art.js';
-import { drawMood } from './motion.js';
+import { drawMood, flow } from './motion.js';
 import { SCENES, evolve } from './scenes.js';
 
 const W = 36, H = 36, PEEK = 21; // px. Peeking shows only the top of the blob
@@ -95,11 +95,11 @@ function look(m) {
   if (m === 'cool' && !wear.shades) m = 'flex'; // sunglasses are earned
   if (m === 'flex' && at && !show) { const b = spotBox(at); if (at.kind === 'peek' || !B.isFree({ ...b, x: b.x - 5, w: b.w + 10 }, taken())) m = 'happy'; } // flexing is wider
   if (m === mood) return;
-  mood = m; el.toggleAttribute('data-crown', wear.crown); drawMood(el.firstElementChild, m, wear, lens, calm() || el.hidden);
+  mood = m; el.toggleAttribute('data-crown', wear.crown); drawMood(el.firstElementChild, m, wear, lens, calm() || el.hidden); flow(el.firstElementChild);
 }
 function play(name, ms = 700) { // a one-off move, from the stylesheet
   const b = el?.firstElementChild; if (!b || calm()) return;
-  b.className = 'pet-b'; void b.offsetWidth; b.classList.add(`do-${name}`);
+  b.className = 'pet-b'; void b.offsetWidth; b.classList.add(`do-${name}`); flow(b);
   setTimeout(() => b.classList.remove(`do-${name}`), ms);
 }
 function put(s) {
@@ -114,7 +114,7 @@ async function rise(s) { // pops up from behind a card
   if (!el) return;
   put(s); el.hidden = false;
   if (calm()) return;
-  el.classList.add('clip'); await slide('105%', '0%', 420); el?.classList.remove('clip');
+  flow(el.firstElementChild); el.classList.add('clip'); await slide('105%', '0%', 420); el?.classList.remove('clip');
 }
 async function duck() { // drops down behind the card
   if (!at || !el) return;
@@ -127,7 +127,7 @@ async function duck() { // drops down behind the card
 /* ---------- getting around ---------- */
 async function step(x, y, ms, cls) {
   const to = `translate(${x}px, ${y - H}px)`;
-  el.classList.add(cls);
+  el.classList.add(cls); flow(el.firstElementChild);
   const there = await el.animate([{ transform: el.style.transform }, { transform: to }], { duration: ms, easing: 'linear' }).finished.then(() => true, () => false);
   if (!el) return;
   if (there) el.style.transform = to;

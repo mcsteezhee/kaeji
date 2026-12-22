@@ -4,7 +4,7 @@
 // isn't clear. g: { f: the flame, c: its card, y: the card's top }. play(s, n, x) then runs it; `s` is the stage made by
 // pet.js. Every s.wait and s.to throws once the scene is stopped, and the stage clears up, so scenes don't have to.
 import { PIECE, blob, fire } from './art.js';
-import { TWIRL, twirl } from './motion.js';
+import { TWIRL, flow, twirl } from './motion.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const K = '#0a0a0a', V = '#d4ff3a';
@@ -197,10 +197,10 @@ export async function evolve(s, { stage, from, to, count, caption, onNew }) {
   }
   $('.cap b').textContent = count; $('.cap span').textContent = caption; cap.style.visibility = 'visible';
   s.go(cap, [{ transform: 'translateY(26px) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, 'cubic-bezier(.2, 1.7, .4, 1)');
-  draw(last === 'cape' ? 'cool' : 'flex', to); thud();
+  draw(last === 'cape' ? 'cool' : 'flex', to); thud(); flow(bb);
   for (let i = 0; i < (stage === 3 ? 70 : 34); i++) s.go(s.add(`<i class="cft c${i % 3}" style="left:${rnd(0, W)}px;opacity:0"></i>`, false, o), [{ transform: 'translateY(-20px)', opacity: 1 }, { transform: `translate(${rnd(-50, 50)}px, ${HH + 30}px) rotate(${rnd(-700, 700)}deg)`, opacity: 1 }], rnd(1500, 2900), 'linear', { delay: rnd(0, 700) });
   await s.wait(2700);
   for (const e of [cap, rays, glow]) s.go(e, [{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], 280);
-  draw('happy', to); dark(0.9, 0, 700);
+  draw('happy', to); flow(bb); dark(0.9, 0, 700);
   await s.to(big, [{ transform: 'none' }, { transform: 'translateY(-30px) scale(1.05)', offset: 0.25 }, { transform: home }], 750, 'cubic-bezier(.5, 0, .4, 1)');
 }
