@@ -73,11 +73,19 @@
 .fg-h b { font-family: var(--mono); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--tx2); }
 .fg-h span { font-family: var(--mono); font-size: 10.5px; color: var(--mu); }
 .fi { display: grid; grid-template-columns: 1fr auto 64px; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 9px 0; font-size: 15px; }
-.fi + .fi { border-top: 1px dashed var(--line); }
-.fi { cursor: pointer; }
+.fi { position: relative; background: var(--card); cursor: pointer; }
+.fi-sw { position: relative; overflow: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.fi-sw + .fi-sw { border-top: 1px dashed var(--line); }
+/* Swiped left: red shows behind the food, solid once letting go would delete it. */
+.fi-rev { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 14px; font-size: 13px; font-weight: 700; color: var(--bad); background: var(--bad-bg); opacity: 0; }
+.fi-rev .ic { width: 16px; height: 16px; }
+.fi-sw.sw-on .fi-rev { opacity: 1; }
+.fi-sw.sw-go .fi-rev { background: var(--bad); color: #fff; }
+[data-theme="dark"] .fi-sw.sw-go .fi-rev { color: #0a0a0a; }
+.fi-sw.gone { height: 0 !important; transition: height .14s ease-in .12s; pointer-events: none; }
 .fi-n { font-weight: 650; min-width: 0; display: flex; align-items: center; }
 /* long names scroll sideways, no scrollbar; the AI tag stays pinned beside them */
-.fi-t { min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.fi-t { min-width: 0; touch-action: pan-y; overflow-x: auto; white-space: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .fi-t::-webkit-scrollbar { display: none; }
 .fi-t.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .fi-t.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
