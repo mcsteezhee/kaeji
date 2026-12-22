@@ -1,15 +1,17 @@
 // Settings and the feedback links.
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
+import { UNITS } from '../../lib/units.js';
 import * as F from '../food/model.js';
 import { dev, theme, wo } from '../../app/metrics.js';
 import { APP_VERSION, D, P, measured } from '../../app/state.js';
-import { dp, heightText, imp, lU, mU, n1, rawW, toLen } from '../../app/units.js';
+import { dp, heightText, lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
 
 /* ---------- settings ---------- */
 export function settingsHTML() {
   const p = P();
   const sel = (name, opts, cur) => `<select data-set="${name}">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const pick = (g, cur) => `<div class="seg sm">${UNITS[g].map((u) => `<button class="chip ${u === cur ? 'on' : ''}" data-act="unit" data-u="${g}" data-v="${u}" aria-pressed="${u === cur}">${u}</button>`).join('')}</div>`;
   const dows = C.DOW.map((d, i) => [i, d]);
   return `
     <section class="card set">
@@ -20,10 +22,11 @@ export function settingsHTML() {
     <section class="card set">
       <h2>${I.user} Profile</h2>
       ${wo() ? '' : `<label class="srow"><span>Sex</span>${sel('sex', [['male', 'Male'], ['female', 'Female']], p.sex)}</label>
-      <label class="srow"><span>Height <small class="muted">${heightText(p.height)}</small></span><span class="inp sm"><input data-set="height" inputmode="decimal" value="${p.height ? n1(toLen(p.height)) : ''}"><span class="suf">${lU()}</span></span></label>`}
+      <label class="srow"><span>Height <small class="muted">${heightText(p.height)}</small></span><span class="inp sm"><input data-set="height" ${unitAttrs('height', p.height)}>${unitBtn('height')}</span></label>`}
       <label class="srow"><span>Decimal places <small class="muted">e.g. 72.4 or 72.42</small></span>${sel('decimals', [[1, '1'], [2, '2']], dp())}</label>
       <div class="srow"><span>Appearance</span><div class="seg sm">${['light', 'dark'].map((t) => `<button class="chip ${theme() === t ? 'on' : ''}" data-act="theme" data-v="${t}">${t === 'light' ? 'Light' : 'Dark'}</button>`).join('')}</div></div>
-      <label class="srow"><span>Units</span>${sel('units', [['metric', 'Metric (kg, cm)'], ['imperial', 'Imperial (lb, in)']], p.units)}</label>
+      <div class="srow"><span>Weight in</span>${pick('mass', mU())}</div>
+      ${wo() ? '' : `<div class="srow"><span>${dev() ? 'Waist in' : 'Tape measurements in'}</span>${pick('len', lU())}</div>`}
     </section>
     <section class="card set">
       <h2>${I.calendar} Routine</h2>
@@ -34,7 +37,7 @@ export function settingsHTML() {
     </section>
     <section class="card set">
       <h2>${I.flame} ${wo() ? 'Goal' : 'Calculation'}</h2>
-      ${wo() ? `<label class="srow"><span>Goal weight</span><span class="inp sm"><input data-set="goalW" inputmode="decimal" value="${p.goalW ? rawW(p.goalW) : ''}" placeholder="${imp() ? 'e.g. 170' : 'e.g. 75'}"><span class="suf">${mU()}</span></span></label>` : `
+      ${wo() ? `<label class="srow"><span>Goal weight</span><span class="inp sm"><input data-set="goalW" ${unitAttrs('mass', p.goalW || null, { eg: ['e.g. 75', 'e.g. 170'] })}>${unitBtn('mass')}</span></label>` : `
       <label class="srow col"><span>Weight used for fat and lean mass</span>${sel('weightBasis', [['week', 'Average of that week (recommended)'], ['trail7', '7-day rolling average'], ['day', 'Weight on the measurement day']], p.weightBasis)}</label>
       ${dev() ? '' : `<label class="srow col"><span>US Navy formula</span>${sel('formula', [['metric', 'Metric form (Hodgdon & Beckett)'], ['imperial', 'Imperial form (DoD tape test)']], p.formula)}</label>`}
       <label class="srow"><span>Body-fat goal</span><span class="inp sm"><input data-set="goalBF" inputmode="decimal" value="${p.goalBF ?? ''}" placeholder="e.g. 15"><span class="suf">%</span></span></label>

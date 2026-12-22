@@ -6,7 +6,9 @@ export const DEFAULT_PROFILE = {
   name: '',
   sex: null,              // 'male' | 'female'; null until onboarding is finished
   height: null,           // cm
-  units: 'metric',        // 'metric' | 'imperial'
+  units: 'metric',        // 'metric' (kg) | 'imperial' (lb); the next two follow it while null, see lib/units.js
+  lenUnit: null,          // tape measurements: 'cm' | 'in'
+  heightUnit: null,       // 'cm' | 'in'
   weekStart: 1,           // 0 Sun … 6 Sat
   weighFreq: 'daily',     // 'daily' | 'weekly'
   measureFreq: 'weekly',  // 'weekly' | 'daily'

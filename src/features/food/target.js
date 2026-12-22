@@ -7,12 +7,17 @@ import * as F from './model.js';
 import { wo } from '../../app/metrics.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, D, P, esc, measured, ui } from '../../app/state.js';
-import { LIMITS, fromLen, fromMass, heightText, imp, lU, mU, n1, nd, parseNum, toMass } from '../../app/units.js';
+import { LIMITS, fieldValue, heightText, imp, mU, massText, n1, nd, parseNum, toMass, unitAttrs, unitBtn } from '../../app/units.js';
 import { kc } from './food.js';
 
 /* ---------- daily calorie target ---------- */
 export const latestW = () => D.weeks.filter((w) => w.w != null).at(-1)?.w ?? null;
 export const latestLBM = () => (wo() ? null : measured().at(-1)?.lbm ?? null);
+
+export function rateOptions(rate) {
+  const opts = F.rates(imp()), cur = F.nearestRate(opts, rate);
+  return opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('');
+}
 
 export function openTarget(mode) {
   ui.sheet = 'target';
@@ -20,13 +25,12 @@ export function openTarget(mode) {
   const p = P(), w = latestW(), lbm = latestLBM(), m = ui.targetMode;
   const radio = (name, v, cur, label, sub = '') => `<label class="opt"><input type="radio" name="${name}" value="${v}" ${String(v) === String(cur) ? 'checked' : ''}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`;
   const tabs = `<div class="seg sm t-modes">${[['calc', 'Work it out'], ['ai', 'Ask my AI'], ['manual', 'Type it in']].map(([v, l]) => `<button type="button" class="chip ${m === v ? 'on' : ''}" data-act="targetMode" data-v="${v}">${l}</button>`).join('')}</div>`;
-  const opts = F.rates(imp()), cur = F.nearestRate(opts, p.rate);
-  const rateSel = `<label class="field"><span class="lab">Weight change</span><select name="rate">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}${v ? ` (${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * F.KCAL_PER_KG / 7)} kcal/day)` : ''}</option>`).join('')}</select></label>`;
+  const rateSel = `<label class="field"><span class="lab">Weight change</span><select name="rate">${rateOptions(p.rate)}</select></label>`;
   const stats = `<div class="grid2">
       ${!p.sex ? `<label class="field"><span class="lab">Sex</span><select name="sex"><option value="male">Male</option><option value="female">Female</option></select></label>` : ''}
       <label class="field"><span class="lab">Age</span><div class="inp"><input name="age" inputmode="numeric" value="${p.age ?? ''}" placeholder="30"><span class="suf">yrs</span></div></label>
-      <label class="field"><span class="lab">Weight</span><div class="inp"><input name="w" inputmode="decimal" value="${w != null ? n1(toMass(w)) : ''}" placeholder="${imp() ? '180' : '80'}"><span class="suf">${mU()}</span></div></label>
-      ${!p.height ? `<label class="field"><span class="lab">Height</span><div class="inp"><input name="h" inputmode="decimal" placeholder="${imp() ? '70' : '178'}"><span class="suf">${lU()}</span></div></label>` : ''}
+      <label class="field"><span class="lab">Weight</span><div class="inp"><input name="w" ${unitAttrs('mass', w, { eg: ['80', '180'], dec: true })}>${unitBtn('mass')}</div></label>
+      ${!p.height ? `<label class="field"><span class="lab">Height</span><div class="inp"><input name="h" ${unitAttrs('height', null, { eg: ['178', '70'] })}>${unitBtn('height')}</div></label>` : ''}
     </div>`;
   let body = '';
   if (m === 'calc') body = `${stats}
@@ -36,7 +40,7 @@ export function openTarget(mode) {
       <span class="hint">Counted for the whole day, not just workouts. Most people overestimate this, so if you sit most of the day, start at Sedentary.</span></div>
     ${rateSel}
     ${lbm != null ? `<div class="field"><span class="lab">Formula</span>
-      <div class="opts">${radio('method', 'mifflin', p.bmrMethod, 'Mifflin-St Jeor', 'Age, height and weight. The standard choice.')}${radio('method', 'katch', p.bmrMethod, 'Katch-McArdle', `Uses your measured lean mass (${nd(toMass(lbm))} ${mU()}). Often better if you’re lean or muscular.`)}</div></div>` : ''}
+      <div class="opts">${radio('method', 'mifflin', p.bmrMethod, 'Mifflin-St Jeor', 'Age, height and weight. The standard choice.')}${radio('method', 'katch', p.bmrMethod, 'Katch-McArdle', `Uses your measured lean mass (${massText(lbm, true)}). Often better if you’re lean or muscular.`)}</div></div>` : ''}
     <div id="tOut"></div>`;
   if (m === 'ai') {
     const ai = F.AIS.find((a) => a.id === p.ai) || F.AIS[0];
@@ -83,7 +87,7 @@ export function targetPromptText() {
   const fd = new FormData(f), p = P();
   const sex = p.sex || fd.get('sex') || 'male';
   const age = fd.get('age') || '[age]';
-  const wv = parseNum(fd.get('w')), cm = p.height || fromLen(parseNum(fd.get('h')));
+  const wv = parseNum(fd.get('w')), cm = p.height || fieldValue(f.h, parseNum(fd.get('h')));
   const bf = wo() ? null : measured().at(-1)?.bf;
   const rate = +fd.get('rate'), ex = String(fd.get('ex') || '').trim();
   const goal = rate < 0 ? `lose about ${F.rateText(rate, imp())} a week` : rate > 0 ? `gain about ${F.rateText(rate, imp())} a week` : 'maintain my weight';
@@ -132,9 +136,9 @@ export function readTarget() {
   const f = $('form[data-form="target"]'); if (!f) return null;
   const fd = new FormData(f), p = P();
   const age = parseNum(fd.get('age')), wv = parseNum(fd.get('w'));
-  const cm = p.height || fromLen(parseNum(fd.get('h')));
+  const cm = p.height || fieldValue(f.h, parseNum(fd.get('h')));
   const sex = p.sex || fd.get('sex') || 'male';
-  const kg = fromMass(wv), lbm = latestLBM();
+  const kg = fieldValue(f.w, wv), lbm = latestLBM();
   const method = fd.get('method') === 'katch' && lbm != null ? 'katch' : 'mifflin';
   if (!(age >= 14 && age <= 100) || !(kg >= LIMITS.w[0] && kg <= LIMITS.w[1]) || !(cm >= LIMITS.height[0] && cm <= LIMITS.height[1])) return null;
   const bmr = method === 'katch' ? F.bmrKatch(lbm) : F.bmrMifflin(sex, kg, cm, age);

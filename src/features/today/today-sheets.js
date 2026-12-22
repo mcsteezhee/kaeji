@@ -2,7 +2,7 @@
 import * as C from '../../lib/calc.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { P, measured } from '../../app/state.js';
-import { imp, mU, nd, rawW } from '../../app/units.js';
+import { nd, unitAttrs, unitBtn } from '../../app/units.js';
 
 export function openScale() {
   const p = P(), cur = measured().at(-1);
@@ -40,7 +40,7 @@ export function openGoal() {
 export function openGoalW() {
   const g = P().goalW;
   openSheet(`<form data-form="goalW">${sheetHead('Goal weight')}
-    <label class="field"><span class="lab">Target weight</span><div class="inp xl"><input name="g" inputmode="decimal" value="${g ? rawW(g) : ''}" placeholder="${imp() ? '170' : '75'}" autofocus><span class="suf">${mU()}</span></div>
+    <label class="field"><span class="lab">Target weight</span><div class="inp xl"><input name="g" ${unitAttrs('mass', g || null, { eg: ['75', '170'] })} autofocus>${unitBtn('mass')}</div>
     <span class="hint">Progress and the estimated date use your weekly average weight.</span></label>
     <div class="row-btns">${g ? '<button type="button" class="btn ghost" data-act="clearGoalW">Remove goal</button>' : ''}<button class="btn primary big grow" type="submit">Save goal</button></div></form>`);
 }

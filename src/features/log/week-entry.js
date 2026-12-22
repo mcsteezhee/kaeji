@@ -5,7 +5,7 @@ import * as C from '../../lib/calc.js';
 import { dev, measIcon, wo } from '../../app/metrics.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { P, ui } from '../../app/state.js';
-import { lU, mU, n1, rawW, toLen } from '../../app/units.js';
+import { n1, unitAttrs, unitBtn } from '../../app/units.js';
 
 // The field that marks the week's measurement day: typed-in body fat, or the tape's neck.
 export const weekMeasKey = () => (dev() ? 'bf' : 'neck');
@@ -23,9 +23,9 @@ export function openWeek(date) {
   const rows = days.map((d) => {
     const e = state.entries[d] || {};
     return `<label class="wrow ${d > today ? 'fut' : ''}"><span><b>${C.DOW[C.dow(d)].slice(0, 3)}</b> <span class="muted">${C.fmtDate(d)}</span></span>
-      <span class="inp sm"><input name="w_${d}" inputmode="decimal" value="${rawW(e.w)}" ${d > today ? 'disabled' : ''} placeholder="—"><span class="suf">${mU()}</span></span></label>`;
+      <span class="inp sm"><input name="w_${d}" ${unitAttrs('mass', e.w, { eg: ['—', '—'] })} ${d > today ? 'disabled' : ''}>${unitBtn('mass')}</span></label>`;
   }).join('');
-  const f = (name, label, val, unit = lU()) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" inputmode="decimal" value="${val != null ? n1(val) : ''}"><span class="suf">${unit}</span></div></label>`;
+  const f = (name, label, val) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" ${unitAttrs('len', val)}>${unitBtn('len')}</div></label>`;
   openSheet(`<form data-form="week" autocomplete="off">
     ${sheetHead('Week entry', 'Fill in a whole week at once. Blank fields are left as they are.')}
     <div class="date-row">
@@ -37,7 +37,7 @@ export function openWeek(date) {
     ${wo() ? '' : `<div class="meas static"><div class="meas-h">${measIcon()}<b>${dev() ? 'Body fat' : 'Tape measurements'}</b>
       <select name="md">${days.filter((d) => d <= today).map((d) => `<option value="${d}" ${d === md ? 'selected' : ''}>${C.fmtDate(d, { wd: true })}</option>`).join('')}</select></div>
       <div class="grid2">${dev()
-    ? `${f('bf', 'Body fat', me.bf, '%')}${f('waist', 'Waist <small class="muted">(optional)</small>', toLen(me.waist))}`
-    : `${f('neck', 'Neck', toLen(me.neck))}${f('waist', 'Waist', toLen(me.waist))}${p.sex === 'female' ? f('hip', 'Hip', toLen(me.hip)) : ''}`}</div></div>`}
+    ? `<label class="field"><span class="lab">Body fat</span><div class="inp"><input name="bf" inputmode="decimal" value="${me.bf != null ? n1(me.bf) : ''}"><span class="suf">%</span></div></label>${f('waist', 'Waist <small class="muted">(optional)</small>', me.waist)}`
+    : `${f('neck', 'Neck', me.neck)}${f('waist', 'Waist', me.waist)}${p.sex === 'female' ? f('hip', 'Hip', me.hip) : ''}`}</div></div>`}
     <button class="btn primary big" type="submit">Save week</button></form>`);
 }
