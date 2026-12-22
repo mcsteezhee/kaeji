@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SHORTS, drawScene, keepOutfit, stageFor, streakInfo } from '../streak.js';
+import { SHORTS, drawScene, heatFor, keepOutfit, stageFor, streakInfo } from '../streak.js';
 import { addDays } from '../calc.js';
 
 // 2026-12-21 is a Monday
@@ -52,6 +52,10 @@ test('years of logs are quick to go through', () => {
   const food = {}; for (let i = 0, d = '2016-01-01'; i < 3650; i++, d = addDays(d, 1)) food[d] = [{}];
   const t = performance.now(), r = streakInfo({ food, entries: {} }, '2025-12-28', 1);
   assert.equal(r.n, 3650); assert.ok(performance.now() - t < 500);
+});
+
+test('the flame turns purple at 10 days and blue at 30', () => {
+  assert.deepEqual([0, 1, 9, 10, 29, 30, 400].map(heatFor), [0, 0, 0, 1, 1, 2, 2]);
 });
 
 test('outfits arrive at 10, 30 and 100 days', () => {

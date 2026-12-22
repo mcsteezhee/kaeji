@@ -33,6 +33,12 @@
 @keyframes pb-cape { from { transform: skewX(-1.5deg); } to { transform: skewX(1.5deg) scaleY(.97); } }
 @keyframes pb-dangle { from { transform: rotate(3deg); } to { transform: rotate(-4deg); } }
 
+/* Saves battery. At this size its idle movements are about a pixel, so a few steps look the same as 60 redraws a second.
+   Once it has slept for a while (pet.js) they stop altogether, until it is touched or something is logged. */
+#pet :is(.pb-all, .pb-cape, .pb-z) { animation-timing-function: steps(6); }
+#pet :is(.pb-idle, .pb-look) .pb-eyes { animation-timing-function: step-end; }
+#pet.rest .pb * { animation-play-state: paused; }
+
 /* getting about */
 #pet.walk .pet-b { animation: pet-walk .34s ease-in-out infinite; }
 #pet.run .pet-b { animation: pet-walk .2s ease-in-out infinite; }
@@ -72,8 +78,8 @@
 #pet-fx > * { position: absolute; }
 #pet-fx svg { display: block; overflow: visible; }
 .pet-spk { position: absolute; border-radius: 50%; background: var(--volt); box-shadow: 0 0 0 1px #0a0a0a; pointer-events: none; }
-.pet-spk:nth-of-type(odd) { background: #ff7a1a; }
-.pet-fly { left: 0; top: 0; width: 12px; height: 14px; } .pet-fly path { fill: var(--volt); stroke: #0a0a0a; stroke-width: 3.6; stroke-linejoin: round; }
+.pet-spk:nth-of-type(odd) { background: var(--fire); }
+.pet-fly { left: 0; top: 0; width: 12px; height: 14px; }
 .pet-fk { transform-box: fill-box; transform-origin: 50% 100%; animation: pet-flick .34s ease-in-out infinite alternate; }
 @keyframes pet-flick { from { transform: scale(1, .92) skewX(-3deg); } to { transform: scale(.93, 1.1) skewX(4deg); } }
 .pet-camp { width: 34px; height: 32px; } .pet-camp .fl { transform-origin: 34px 52px; }

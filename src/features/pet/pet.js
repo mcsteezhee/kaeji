@@ -12,7 +12,7 @@ import * as B from '../../lib/pet.js';
 import { SHORTS, drawScene, keepOutfit, stageFor, streakInfo } from '../../lib/streak.js';
 import { plusOpen } from '../../app/plus-menu.js';
 import { $, D, P, ui } from '../../app/state.js';
-import { FLAME, blob } from './art.js';
+import { blob, fire } from './art.js';
 import { drawMood, flow } from './motion.js';
 import { SCENES, evolve } from './scenes.js';
 
@@ -94,6 +94,7 @@ function look(m) {
   const wear = outfit();
   if (m === 'cool' && !wear.shades) m = 'flex'; // sunglasses are earned
   if (m === 'flex' && at && !show) { const b = spotBox(at); if (at.kind === 'peek' || !B.isFree({ ...b, x: b.x - 5, w: b.w + 10 }, taken())) m = 'happy'; } // flexing is wider
+  el.classList.remove('rest');
   if (m === mood) return;
   mood = m; el.toggleAttribute('data-crown', wear.crown); drawMood(el.firstElementChild, m, wear, lens, calm() || el.hidden); flow(el.firstElementChild);
 }
@@ -199,7 +200,7 @@ async function live() {
   if (!at || !inView(at) || !stillGood(at)) { asleep = false; await move(); next(); return; }
   if (Date.now() - arrived > 6000 && praise()) return;
   if (calm()) { look('idle'); next(20000); return; }
-  if (asleep) { if (Math.random() < 0.15 && !night()) { asleep = false; look('look'); play('stretch'); } next(9000); return; }
+  if (asleep) { if (Date.now() - touched > 120e3) { el.classList.add('rest'); next(60000); return; } if (Math.random() < 0.15 && !night()) { asleep = false; look('look'); play('stretch'); } next(9000); return; }
   if (Date.now() - touched > (night() ? 15e3 : 60e3) && Math.random() < 0.5) { asleep = true; look('sleep'); next(20000); return; }
   if (Math.random() < 0.55) { await move(); next(); return; }
   const [m, how, ms] = any([['look', 'glance', 1800], ['idle', 'stretch', 900], ['wave', 'wobble', 1100], ['idle', 'hop', 700], ['lift', 'press', 1700], ['wink', 'wobble', 2200], ['flex', 'squash', 2600], ['flex', 'hop', 2600]]);
@@ -349,7 +350,7 @@ function makeStage(place, n) {
     },
     ember: (x, y, dx, dy, ms = 800) => { const e = s.dot(x, y, 3); s.go(e, [{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px)`, opacity: 0 }], ms).then(() => e.remove()); },
     spark: async (x1, y1, x2, y2, ms, high) => { // a small flame that jumps from one place to another
-      const e = s.add(`<svg class="pet-fly" viewBox="0 0 40 47"><path d="${FLAME}"/></svg>`), spin = x2 > x1 ? 360 : -360;
+      const e = s.add(`<svg class="pet-fly" viewBox="0 0 40 47">${fire}</svg>`), spin = x2 > x1 ? 360 : -360;
       await s.to(e, Array.from({ length: 15 }, (_, i) => { const t = i / 14; return { transform: `translate(${x1 + (x2 - x1) * t - 6}px, ${y1 + (y2 - y1) * t - Math.sin(t * Math.PI) * high - 7}px) rotate(${t * spin}deg)` }; }), ms, 'cubic-bezier(.4, 0, .6, 1)');
       e.remove();
     },

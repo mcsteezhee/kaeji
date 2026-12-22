@@ -34,7 +34,8 @@ const flexArm = (flip) => `<g${flip ? ' transform="translate(100 0) scale(-1 1)"
 
 /* things it holds */
 export const FLAME = 'M20 45C9.5 45 3 38 3 28.5 3 21 7.5 17 10 11.5c2 1.5 3.2 3.5 3.7 6C17 13.5 19 8.5 18.5 2 27 6 30 12 30.5 17.5c1.3-.8 2.2-2 2.7-3.5C35.8 18 37 23 37 28.5 37 38 30.5 45 20 45z';
-export const fire = `<path d="${FLAME}" fill="#ff7a1a" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><path transform="translate(8.5 18) scale(.57)" d="${FLAME}" fill="#ffe45c"/>`;
+// In the colours of the streak now, see heatFor() in lib/streak.js.
+export const fire = `<path d="${FLAME}" fill="var(--fire)" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><path class="core" transform="translate(8.5 18) scale(.57)" d="${FLAME}" fill="var(--core)"/>`;
 const WOOD = '#a5642e';
 const STICK = `${line('M20 62-34 46', 3.6, 'var(--pet-line)')}<rect class="pb-mallow" x="-47" y="36" width="16" height="14" rx="5" fill="${W}" stroke="${K}" stroke-width="3.5" transform="rotate(16 -39 43)"/>`;
 const HAMMER = `<g class="pb-swing">${line('M22 61-16 36', 6.5, 'var(--pet-line)')}${line('M-2 45-18 34', 5, WOOD)}<rect x="-37" y="22" width="32" height="17" rx="3" fill="#b9bec6" stroke="${K}" stroke-width="4" transform="rotate(-57 -21 30.5)"/></g>`;
