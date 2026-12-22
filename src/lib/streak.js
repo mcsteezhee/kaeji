@@ -28,7 +28,7 @@ export function streakInfo(st, today, weekStart = 1) {
 export const STAGES = [10, 30, 100];
 export const stageFor = (n) => STAGES.filter((s) => n >= s).length;
 
-// The flame gets hotter with the streak: orange, purple from 10 days, blue from 30, pink from 100. The colours are in 15-streak.css.
+// The flame gets hotter with the streak: orange, purple from 10 days, blue from 30, emerald from 100. The colours are in 15-streak.css.
 export const HEAT = [10, 30, 100];
 export const heatFor = (n) => HEAT.filter((h) => n >= h).length;
 
