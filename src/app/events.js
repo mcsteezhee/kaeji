@@ -15,7 +15,7 @@ import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../feat
 import { openFoodItem } from '../features/food/item.js';
 import { drawFoodPick, drawFoodResults, foodById, openFoodEdit, openFoodList, openAmountOf, openFoodPick, pickedItem, syncFoodPick } from '../features/food/list.js';
 import { openCalendar } from '../features/food/calendar.js';
-import { initMealSwipe } from '../features/food/swipe.js';
+import { initMealSwipe, initFoodSwipe } from '../features/food/swipe.js';
 import { addSavedItem, commitSavedEdit, deleteSaved, drawSavedEdit, openByHand, openNewSaved, openSaved, openSavedEdit, openSavedItem, putSavedItem, savedMeals } from '../features/food/saved.js';
 import { petReact, togglePet } from '../features/pet/pet.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, rateOptions, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
@@ -60,6 +60,12 @@ function repeatMeal(date, meal) {
   petReact('food', { date, meal });
 }
 initMealSwipe(repeatMeal);
+
+function removeFood(date, id) {
+  const before = dayFood(date), x = before.find((i) => i.id === id); if (!x) return;
+  deleteFood(date, id); commit(`Removed ${x.name || 'food'}`, () => putBack(date, before));
+}
+initFoodSwipe(removeFood);
 
 // Opens the food-logging sheet on the tab used last (AI by default).
 // The bottom + button leaves the meal to a guess by time of day (and a picker); a meal's own + locks it.
@@ -158,10 +164,7 @@ export const actions = {
     commit(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${Math.round(F.totals(items).kcal)} kcal`);
     petReact('food', { date: foodDay(), meal: ui.draftMeal });
   },
-  foodDel: (b) => {
-    const { date, id } = b.dataset, before = dayFood(date), x = before.find((i) => i.id === id);
-    deleteFood(date, id); closeSheet(); commit(`Removed ${x?.name || 'food'}`, () => putBack(date, before));
-  },
+  foodDel: (b) => { closeSheet(); removeFood(b.dataset.date, b.dataset.id); },
   savedMeal: (b) => { ui.draftMeal = b.dataset.v; openSaved(); },
   flMeal: (b) => { ui.draftMeal = b.dataset.v; openFoodList(); },
   flPick: (b) => { ui.flPick = null; openFoodPick(b.dataset.id); },
