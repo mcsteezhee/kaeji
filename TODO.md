@@ -20,11 +20,12 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - "Check for updates", its note about the home screen, and the refresh button at the top only reload the app. Hide them; the stores handle updates.
 - `appMeta()` reports "browser" in feedback emails; it should say it is the app.
 
-## Android display glitch on the food page (open)
+## Android display glitch on the food page (very likely the emulator; confirm on a phone)
 
-- **Seen:** on the Android 17 emulator (web view 145), parts of the background around the cards on the calorie page are black or show pieces of other parts of the page. Steady, light mode, with both hardware and software graphics. Today and Trends measured clean.
-- **Known:** the page itself paints correctly (a DevTools screenshot is clean), and a plain test page in the same web view is clean. Changing the layout moves the glitch. Repainting the background does not help. `will-change: transform` on `.view` clears it at the top of the page but not when scrolled, so it is not a fix.
-- **Next:** try the same APK on a real phone or an Android 16 emulator, to learn whether it is kaeji or this emulator.
+- **Seen:** on this Mac's Android 16 and 17 emulators, the background around the cards on the calorie page is black or shows pieces of other parts of the page.
+- **Cause:** the emulator loses what is already drawn when the web view smooths curves (MSAA). On Android 16, starting the web view with `--gpu-rasterization-msaa-sample-count=0` makes the page perfect; without it the glitch returns. kaeji's styles are not at fault.
+- **To test on an emulator without it** (Google APIs image, not Google Play): `adb root`, then `adb shell "echo '_ --gpu-rasterization-msaa-sample-count=0' > /data/local/tmp/webview-command-line"`, and restart kaeji.
+- **Left to do:** look at the calorie page once on a real Android phone. If it does show there, `will-change: transform` on `.view` cleared it on the emulator.
 - Also seen once: a black screen on the first launch right after the emulator started. Five cold starts after that were fine.
 
 ## Test on real phones
