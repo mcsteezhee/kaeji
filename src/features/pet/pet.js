@@ -1,4 +1,4 @@
-// The blob: a small pet that lives in the app. It stands on cards, peeks from behind them, walks, climbs and naps, and
+// The blob: a small pet that lives in the app. It stands on cards, peeks from behind them, walks along them and naps, and
 // when something is logged it cheers from where it is. There is only ever one. What it says is in src/lib/pet.js.
 //
 // It must never be in the way. Before it goes anywhere it checks that the spot, and the way there, is clear of every
@@ -149,80 +149,42 @@ async function step(x, y, ms, cls) {
   if (there) el.style.transform = to;
   el.classList.remove(cls);
 }
-// Stops a walk or climb where it is.
+// Stops a walk where it is.
 function halt() {
   const moving = el?.getAnimations({ subtree: true }).filter((a) => !a.animationName) || [];
   if (at?.moving) el.style.transform = getComputedStyle(el).transform;
   moving.forEach((a) => a.cancel());
 }
 
-// What it can do on foot from `a`, with everything in `block` in the way.
-function paths(block) {
-  const solid = block.filter((b) => !b.pass), width = $('#app').clientWidth, edges = [-6, width - W + 6];
-  const strip = (x1, x2, y) => B.isFree({ x: Math.min(x1, x2) - wide(), y: y - H, w: Math.abs(x1 - x2) + W + wide() * 2, h: H - 0.5 }, solid);
-  const side = (x, y1, y2) => B.isFree({ x: x < 0 ? 0 : width - W + 6, y: Math.min(y1, y2) - H, w: W - 6, h: Math.abs(y1 - y2) + H - 0.5 }, solid);
-  const near = (a) => (Math.abs(a.x) < width / 2 ? edges : [...edges].reverse());
-  return {
-    // A way there: along the card, or along the page edge and then the other card. Null when anything is in the way.
-    route(a, b) {
-      if (a.kind !== 'stand' || b.kind !== 'stand') return null;
-      if (a.surface === b.surface) return strip(a.x, b.x, a.y) ? [[b.x, b.y, 'walk']] : null;
-      const x = near(a).find((e) => strip(a.x, e, a.y) && side(e, a.y, b.y) && strip(e, b.x, b.y));
-      return x == null ? null : [[x, a.y, 'walk'], [x, b.y, 'climb'], [b.x, b.y, 'walk']];
-    },
-    // A trip along the page edge, a look around there, and back to `b` on the same card. For when there is nowhere to climb to.
-    outing(a, b) {
-      if (a.kind !== 'stand' || a.surface !== b.surface) return null;
-      const top = origin().top, ways = [];
-      for (const x of near(a)) {
-        if (!strip(a.x, x, a.y) || !strip(x, b.x, a.y)) continue;
-        for (const d of [1, -1]) {
-          let far = 0;
-          while (far < 260) { const y = a.y + d * (far + 20); if (y - H + top < safeTop() + 2 || y + top > innerHeight - 120 || !side(x, a.y, y)) break; far += 20; }
-          if (far >= 60) ways.push([[x, a.y, 'walk'], [x, a.y + d * rand(60, far), 'climb'], [x, 0, 'hang'], [x, a.y, 'climb'], [b.x, b.y, 'walk']]);
-        }
-      }
-      return ways.length ? any(ways) : null;
-    },
-  };
+// Whether it can walk from one spot to the other: along the same edge, with nothing in the way.
+function walkable(a, b, block) {
+  if (a.kind !== 'stand' || b.kind !== 'stand' || a.surface !== b.surface) return false;
+  return B.isFree({ x: Math.min(a.x, b.x) - wide(), y: a.y - H, w: Math.abs(a.x - b.x) + W + wide() * 2, h: H - 0.5 }, block.filter((o) => !o.pass));
 }
-const route = (a, b, block) => paths(block).route(a, b);
 
-let been = [], strolled = false; // its last few spots on this screen, and whether its last move was a stroll
+let been = [], walks = 0; // its last few spots on this screen, and how many walks it took in a row
 const went = (s) => { been = [...been.slice(-3), { x: s.x, y: s.y }]; };
 
 async function move() {
   const me = ++run, block = taken(), list = spots(block).filter((s) => !at || Math.hypot(s.x - at.x, s.y - at.y) > 40);
   if (!list.length) { if (at && !stillGood(at)) await duck(); return; }
   hush();
-  // On foot whenever it can: mostly a climb to another card, else a trip along the page edge or a stroll along its own card.
-  // Not two strolls in a row, or it would pace up and down. Now and then, or with no way on foot, it ducks and pops up elsewhere.
-  let s = null, legs = null;
-  if (at && !calm() && Math.random() < 0.88) {
-    const go = paths(block), here = list.filter((c) => c.surface === at.surface), climbs = list.filter((c) => c.surface !== at.surface && go.route(at, c));
-    const climb = () => { s = B.pickSpot(climbs, been); legs = s && go.route(at, s); };
-    const outing = () => { s = any(here.length ? here : [at]); legs = go.outing(at, s); };
-    const stroll = () => { s = strolled ? null : B.pickSpot(here.filter((c) => go.route(at, c)), been); legs = s && go.route(at, s); };
-    const r = Math.random();
-    for (const way of r < 0.65 ? [climb, outing, stroll] : r < 0.8 ? [outing, climb, stroll] : [stroll, climb, outing]) { way(); if (legs) break; }
-  }
-  strolled = legs?.length === 1;
-  if (legs) {
-    for (const [x, y, how] of legs) {
-      if (me !== run || !el) return;
-      if (how === 'hang') { el.classList.add('climb'); await wait(rand(700, 1600)); el?.classList.remove('climb'); continue; } // still climbing, so taps still go through
-      const [, px, py] = el.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px/).map(Number);
-      const far = Math.abs(x - px) + Math.abs(y - H - py);
-      if (far < 1) continue;
-      look(how === 'climb' ? 'climb' : 'look');
-      at = { ...at, x, y, moving: true };
-      await step(x, y, far * (how === 'climb' ? 16 : 20), how);
-    }
+  // Mostly it walks along the edge it is on. After two walks in a row, or with no room to walk, it ducks and pops up on
+  // another edge. When it had no room to walk, that is one where it does, or it would keep popping up.
+  const near = at && !calm() && walks < 2 && Math.random() < 0.85 ? list.filter((c) => walkable(at, c, block)) : [];
+  if (near.length) {
+    const s = B.pickSpot(near, been);
+    walks++; look('look'); at = { ...at, x: s.x, moving: true };
+    const [, px] = el.style.transform.match(/translate\((-?[\d.]+)px/).map(Number);
+    await step(s.x, s.y, Math.abs(s.x - px) * 20, 'walk');
     if (me !== run || !el) return;
     put(s); went(s); look('idle'); play('land');
     return;
   }
-  s = B.pickSpot(list, been);
+  const stuck = !walks; walks = 0;
+  const roomy = (c) => list.some((d) => Math.abs(d.x - c.x) > 40 && walkable(c, d, block));
+  const only = (all, f) => { const some = all.filter(f); return some.length ? some : all; };
+  const s = B.pickSpot(only(only(list, (c) => c.surface !== at?.surface), (c) => !stuck || roomy(c)), been);
   await duck();
   if (me !== run || !el) return;
   await wait(rand(300, 900));
@@ -420,7 +382,7 @@ function makeStage(place, n) {
     show = null; busy = false; run++; s.quiet(); hush(); halt(); fx.remove();
     over.forEach((e) => { e.style.pointerEvents = 'none'; e.animate([{ opacity: 1 }, { opacity: 0 }], 200).finished.catch(() => {}).then(() => e.remove()); });
     touched = Date.now();
-    if (el) { el.style.visibility = ''; el.classList.remove('walk', 'run', 'climb', 'clip'); if (at?.moving) at = { ...at, moving: false }; mood = ''; look('idle'); }
+    if (el) { el.style.visibility = ''; el.classList.remove('walk', 'run', 'clip'); if (at?.moving) at = { ...at, moving: false }; mood = ''; look('idle'); }
     next(5000);
   };
   return s;
@@ -463,14 +425,9 @@ function stopped(e) { if (e !== STOP) console.error(e); }
 
 // To its mark: on foot when the way is clear, else down behind the card and up again there.
 async function goTo(to, s) {
-  const legs = at && !at.moving && !el.hidden ? route(at, to, taken()) : null;
-  if (!legs) { if (at) await duck(); await s.wait(150); look('look'); await rise(to); await s.wait(200); return; }
-  for (const [x, y, how] of legs) {
-    const [, px, py] = el.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px/).map(Number), far = Math.abs(x - px) + Math.abs(y - H - py);
-    if (far < 1) continue;
-    look(how === 'climb' ? 'climb' : 'look'); at = { ...at, x, y, moving: true };
-    await step(x, y, far * 14, how); await s.wait(0);
-  }
+  if (!at || at.moving || el.hidden || !walkable(at, to, taken())) { if (at) await duck(); await s.wait(150); look('look'); await rise(to); await s.wait(200); return; }
+  const far = Math.abs(to.x - at.x);
+  if (far >= 1) { look('look'); at = { ...at, x: to.x, moving: true }; await step(to.x, to.y, far * 14, 'walk'); await s.wait(0); }
   put(to);
 }
 
