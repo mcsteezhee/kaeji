@@ -5,19 +5,22 @@
 #pet { position: absolute; z-index: 2; left: 0; top: 0; width: 36px; height: 36px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 #pet[hidden] { display: none; }
 #pet.walk, #pet.run, #pet.climb, #pet.clip { pointer-events: none; }
-#pet.peek, #pet.clip { clip-path: inset(0 -5px); } /* the cape may reach past the sides */
+/* Behind a card. The box is widened for the cape: Safari shows nothing outside it here, whatever the inset says. */
+#pet.peek, #pet.clip { box-sizing: content-box; padding: 8px 24px 0; margin: -8px 0 0 -24px; clip-path: inset(0); }
+#pet.peek { pointer-events: none; } #pet.peek:not(.clip) .pet-b { pointer-events: auto; }
 .pet-b { width: 36px; height: 36px; transform-origin: 50% 96%; }
 #pet.peek .pet-b { margin-top: -7px; } /* skip the empty space above its head */
 #pet.peek[data-crown] .pet-b { margin-top: 0; }
-.pb { display: block; width: 100%; height: 100%; overflow: visible; }
+.pb { display: block; position: relative; left: -70%; top: -70%; width: 240%; height: 240%; margin: 0 -140% -140% 0; max-width: none; overflow: visible; pointer-events: none; } /* see CANVAS in art.js */
 
 /* always a little alive */
 .pb-all { transform-origin: 50px 90px; animation: pb-breathe 3.2s ease-in-out infinite; }
-.pb-sleep .pb-all { animation: pb-doze 4.5s ease-in-out infinite; }
+.pb-doze .pb-all { animation: pb-doze 4.5s ease-in-out infinite; }
 .pb-idle .pb-eyes, .pb-look .pb-eyes { transform-origin: 50px 54px; animation: pb-blink 5.3s infinite; }
 .pb-bi { transform-box: fill-box; transform-origin: 50% 90%; animation: pb-bi .55s ease-in-out infinite alternate; }
 .pb-cape { transform-origin: 50px 38px; animation: pb-cape 1.7s ease-in-out infinite alternate; }
-.pb-sleep .pb-cape { animation-duration: 4.5s; }
+.pb-doze .pb-cape { animation-duration: 4.5s; }
+.pb-bed .pb-all { transform-origin: 50px 95px; animation: pb-snooze 4.5s ease-in-out infinite; }
 .pb-dangle { animation: pb-dangle .5s ease-in-out infinite alternate; } /* the sunglasses, jiggled in its hand */
 .pb-swing { transform-origin: 22px 61px; transform: rotate(70deg); }
 .pb-mallow { transition: fill .8s; } .pb-mallow.done { fill: #c98a3c; }
@@ -25,6 +28,7 @@
 .pb-munch { transform-origin: 50px 70px; animation: pb-munch .32s ease-in-out infinite alternate; }
 @keyframes pb-breathe { 50% { transform: scale(1.025, .965); } }
 @keyframes pb-doze { 0%, 100% { transform: scale(1.06, .88); } 50% { transform: scale(1.1, .8); } }
+@keyframes pb-snooze { 50% { transform: scale(1.01, 1.06); } }
 @keyframes pb-blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
 @keyframes pb-z { 0% { opacity: 0; transform: translate(-6px, 8px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -8px); } }
 @keyframes pb-munch { to { transform: scale(.55, 1.5); } }

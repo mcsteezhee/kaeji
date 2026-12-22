@@ -12,7 +12,7 @@ import * as B from '../../lib/pet.js';
 import { SHORTS, drawScene, keepOutfit, stageFor, streakInfo } from '../../lib/streak.js';
 import { plusOpen } from '../../app/plus-menu.js';
 import { $, D, P, ui } from '../../app/state.js';
-import { blob, fire } from './art.js';
+import { bed, blob, fire } from './art.js';
 import { drawMood, flow } from './motion.js';
 import { SCENES, evolve } from './scenes.js';
 
@@ -50,6 +50,7 @@ function taken() {
       return;
     }
     if (n.nodeType !== 1) return;
+    if (n.matches('.pb')) { add(n.parentNode.getBoundingClientRect()); return; } // its canvas is bigger than it looks
     const solid = !n.childNodes.length || n.matches('svg, canvas, button, a, input, select, textarea, label, summary, [data-act], [role="button"]');
     if (solid) { add(n.getBoundingClientRect()); if (n.nodeName === 'svg') return; }
     n.childNodes.forEach(walk);
@@ -185,6 +186,8 @@ async function move() {
 }
 
 /* ---------- its day ---------- */
+// The pillow and the blanket reach a little past its sides.
+const roomToLie = () => { const c = surfaces()[at.surface]; return at.kind === 'stand' && at.x - 3 >= c.x && at.x + W + 3 <= c.x + c.w && B.isFree(spotBox(at, 3), taken()); };
 const free = () => petOn() && el && !document.hidden && !$('#sheets').classList.contains('on') && !plusOpen();
 const night = () => { const h = new Date().getHours(); return h >= 23 || h < 6; };
 
@@ -201,7 +204,7 @@ async function live() {
   if (Date.now() - arrived > 6000 && praise()) return;
   if (calm()) { look('idle'); next(20000); return; }
   if (asleep) { if (Date.now() - touched > 120e3) { el.classList.add('rest'); next(60000); return; } if (Math.random() < 0.15 && !night()) { asleep = false; look('look'); play('stretch'); } next(9000); return; }
-  if (Date.now() - touched > (night() ? 15e3 : 60e3) && Math.random() < 0.5) { asleep = true; look('sleep'); next(20000); return; }
+  if (Date.now() - touched > (night() ? 15e3 : 60e3) && Math.random() < 0.5) { asleep = true; look(roomToLie() ? 'sleep' : 'doze'); next(20000); return; }
   if (Math.random() < 0.55) { await move(); next(); return; }
   const [m, how, ms] = any([['look', 'glance', 1800], ['idle', 'stretch', 900], ['wave', 'wobble', 1100], ['idle', 'hop', 700], ['lift', 'press', 1700], ['wink', 'wobble', 2200], ['flex', 'squash', 2600], ['flex', 'hop', 2600]]);
   const me = ++run;
@@ -361,7 +364,7 @@ function makeStage(place, n) {
     run: async (x, ms) => { at = { ...at, x, moving: true }; await step(x, at.y, ms, 'run'); if (!on()) throw STOP; put({ ...at, moving: false }); },
     number: () => s.box($('#app .stk b')),
     flare: () => { const c = $('#app .stk'); c.classList.remove('flare'); void c.offsetWidth; c.classList.add('flare'); },
-    visible: () => !!at && !el.hidden, here: () => ({ x: at.x, y: spotBox(at).y - (at.kind === 'peek' ? 7 : 0) }), screen: () => (at && !el.hidden ? el.getBoundingClientRect() : null),
+    visible: () => !!at && !el.hidden, here: () => ({ x: at.x, y: spotBox(at).y - (at.kind === 'peek' ? 7 : 0) }), screen: () => (at && !el.hidden ? body.getBoundingClientRect() : null),
     hide: () => { el.style.visibility = 'hidden'; },
     overlay: (html) => { const e = s.add(html, false, document.body); e.setAttribute('aria-hidden', 'true'); e.addEventListener('click', stopShow); over.push(e); return e; },
   };
@@ -504,7 +507,7 @@ export function greet() {
 export function togglePet(on) { mem().off = !on; save(); }
 
 // The switch, shown on the Settings screen.
-export const petCard = () => `<section class="card pet-set"><div class="pet-set-b">${blob(petOn() ? 'happy' : 'sleep', outfit())}</div>
+export const petCard = () => `<section class="card pet-set"><div class="pet-set-b">${petOn() ? blob('happy', outfit()) : bed(1, outfit())}</div>
   <div><h2>The blob</h2><p class="muted sm">Hangs around the app and cheers when you log. It keeps clear of your numbers and buttons.</p></div>
   <div class="seg sm" role="group" aria-label="The blob">${[['1', 'On'], ['', 'Off']].map(([v, l]) => `<button class="chip ${petOn() === !!v ? 'on' : ''}" data-act="pet" data-v="${v}" aria-pressed="${petOn() === !!v}">${l}</button>`).join('')}</div></section>`;
 

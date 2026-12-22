@@ -1,17 +1,26 @@
 // Moves that redraw the blob frame by frame: the twirl it does when it gets its cape, how the cape hangs and flies as it
-// moves, and its hand taking the sunglasses off and putting them back on. Drawn from numbers (no state), so any moment of them can be drawn on its own.
-import { BODY, FACE, K, V, blob, cape, glasses, letsGo, line, mix, takesOff } from './art.js';
+// moves, its hand taking the sunglasses off and putting them back on, and going to bed. Drawn from numbers (no state), so any moment of them can be drawn on its own.
+import { BODY, CANVAS, FACE, K, V, bed, blob, cape, glasses, letsGo, line, mix, takesOff } from './art.js';
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
 
-/* ---------- sunglasses ---------- */
+/* ---------- sunglasses, and going to bed ---------- */
 const TAKE = 480, LET_GO = 260; // ms
+const TUCK = 1500, UP = 420; // into bed, and out of it
 const LATE = { dizzy: 650 }; // it finishes spinning before it reaches for them
 
 // Draws `mood` into `host`. When that means sunglasses off or on, the hand does it. `m` is remembered between calls:
-// { k: how far off they are (0 on, 1 off), pose: the mood they were taken off for, run }.
-export function drawMood(host, mood, wear, m, still = false) {
+// { k: how far off they are (0 on, 1 off), pose: the mood they were taken off for, bed: how far it is tucked in, run }.
+// To sleep it first pushes them up, as for a doze, and then lies down. Waking up, it throws the blanket off first.
+export function drawMood(host, mood, wear, m, still = false, then = null) {
+  if (mood === 'sleep') {
+    if (still) { m.run = (m.run || 0) + 1; m.bed = 1; m.k = wear.shades ? 1 : 0; m.pose = 'doze'; host.innerHTML = bed(1, wear); return; }
+    if (!m.bed && wear.shades && m.k !== 1) { drawMood(host, 'doze', wear, m, false, () => drawMood(host, 'sleep', wear, m)); return; }
+    m.pose = 'doze'; tuck(host, wear, m, 1, TUCK); return;
+  }
+  if (m.bed && !still) { tuck(host, wear, m, 0, UP, () => { drawMood(host, mood, wear, m); flow(host); }); return; }
+  m.bed = 0;
   const off = wear.shades && takesOff(mood) ? 1 : 0, from = wear.shades ? m.k || 0 : 0, run = m.run = (m.run || 0) + 1;
   if (off) m.pose = mood;
   if (still || from === off) { m.k = off; host.innerHTML = blob(mood, wear); return; }
@@ -23,8 +32,20 @@ export function drawMood(host, mood, wear, m, still = false) {
     m.k = mix(from, off, t);
     if (t < 1) { hand.innerHTML = glasses(m.k, m.pose); requestAnimationFrame(frame); return; }
     if (off && !letsGo(mood)) hand.innerHTML = glasses(1, m.pose); else host.innerHTML = blob(mood, wear);
+    if (then) then();
   };
   requestAnimationFrame(frame);
+}
+function tuck(host, wear, m, to, ms, then) {
+  const run = m.run = (m.run || 0) + 1, from = m.bed || 0, begin = performance.now(), last = ms * Math.abs(to - from);
+  const frame = (now) => {
+    if (run !== m.run) return;
+    const t = last ? clamp((now - begin) / last) : 1;
+    m.bed = mix(from, to, t);
+    host.innerHTML = bed(m.bed, wear);
+    if (t < 1) requestAnimationFrame(frame); else if (then) then();
+  };
+  frame(begin);
 }
 
 /* ---------- the twirl ---------- */
@@ -46,7 +67,7 @@ export function twirl(ms) {
     for (let i = 0; i < 14; i++) { const a = turn * 0.9 + i * 2.4, k = (i * 0.37 + ms * 0.0009) % 1, r = 52 + k * 38; air += `<circle cx="${50 + Math.cos(a) * r}" cy="${72 - k * 46 + Math.sin(a) * 12}" r="${2.6 - k * 1.3}" fill="${i % 2 ? V : '#ff7a1a'}" opacity="${1 - k}"/>`; }
     if (speed > 0.5) for (const [rx, ry, y] of [[93, 16, 60], [91, 14, 76]]) air += `<ellipse cx="50" cy="${y}" rx="${rx}" ry="${ry}" fill="none" stroke="#fff" stroke-width="2" opacity="${clamp(speed - 0.5) * 0.45}" stroke-dasharray="70 190" stroke-dashoffset="${-turn * 46}" stroke-linecap="round"/>`;
   }
-  return `<svg viewBox="0 0 100 98" class="pb" aria-hidden="true"><defs><clipPath id="pb-body"><path d="${BODY}"/></clipPath></defs>
+  return `<svg viewBox="${CANVAS}" class="pb" aria-hidden="true"><defs><clipPath id="pb-body"><path d="${BODY}"/></clipPath></defs>
     <g transform="translate(50 ${94 - hop}) rotate(${spinning ? sin * 4 : 0}) scale(${1 + crouch * 0.14 + land * 0.9} ${1 - crouch * 0.2 - land}) translate(-50 -94)">${back ? '' : cloth}${line('M38 86v8M62 86v8', 7, 'var(--pet-line)')}${line(arms, 6.5, 'var(--pet-line)')}
     <path d="${BODY}" fill="${V}" stroke="${K}" stroke-width="5"/>${face}${back ? cloth : ''}</g>${air}</svg>`;
 }

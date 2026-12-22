@@ -54,8 +54,8 @@ test('years of logs are quick to go through', () => {
   assert.equal(r.n, 3650); assert.ok(performance.now() - t < 500);
 });
 
-test('the flame turns purple at 10 days and blue at 30', () => {
-  assert.deepEqual([0, 1, 9, 10, 29, 30, 400].map(heatFor), [0, 0, 0, 1, 1, 2, 2]);
+test('the flame turns purple at 10 days, blue at 30 and emerald at 100', () => {
+  assert.deepEqual([0, 1, 9, 10, 29, 30, 99, 100, 400].map(heatFor), [0, 0, 0, 1, 1, 2, 2, 3, 3]);
 });
 
 test('outfits arrive at 10, 30 and 100 days', () => {
