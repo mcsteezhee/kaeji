@@ -7,7 +7,7 @@ import * as F from './model.js';
 import { wo } from '../../app/metrics.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, D, P, esc, measured, ui } from '../../app/state.js';
-import { LIMITS, fieldValue, heightText, imp, mU, massText, n1, nd, parseNum, toMass, unitAttrs, unitBtn } from '../../app/units.js';
+import { LIMITS, fieldValue, heightField, heightText, imp, mU, massText, n1, nd, parseNum, toMass, unitAttrs, unitBtn } from '../../app/units.js';
 import { kc } from './food.js';
 
 /* ---------- daily calorie target ---------- */
@@ -30,7 +30,7 @@ export function openTarget(mode) {
       ${!p.sex ? `<label class="field"><span class="lab">Sex</span><select name="sex"><option value="male">Male</option><option value="female">Female</option></select></label>` : ''}
       <label class="field"><span class="lab">Age</span><div class="inp"><input name="age" inputmode="numeric" value="${p.age ?? ''}" placeholder="30"><span class="suf">yrs</span></div></label>
       <label class="field"><span class="lab">Weight</span><div class="inp"><input name="w" ${unitAttrs('mass', w, { eg: ['80', '180'], dec: true })}>${unitBtn('mass')}</div></label>
-      ${!p.height ? `<label class="field"><span class="lab">Height</span><div class="inp"><input name="h" ${unitAttrs('height', null, { eg: ['178', '70'] })}>${unitBtn('height')}</div></label>` : ''}
+      ${!p.height ? `<label class="field"><span class="lab">Height</span>${heightField('name="h"', null)}</label>` : ''}
     </div>`;
   let body = '';
   if (m === 'calc') body = `${stats}
