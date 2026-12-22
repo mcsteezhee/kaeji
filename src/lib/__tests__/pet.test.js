@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as B from '../pet.js';
 import { derive } from '../calc.js';
+import { SHORTS } from '../streak.js';
 
 const today = '2026-12-23', weekStart = '2026-12-21';
 const ctx = (o = {}) => ({ today, meals: [], meal: 'lunch', streak: 1, news: null, weekStart, weighIns: 1, pick: 0, ...o });
@@ -16,12 +17,6 @@ test('never repeats a line until the others have been used', () => {
 test('says nothing about calories, failing or guilt', () => {
   const bad = /calorie|kcal|\bover\b|too much|fail|missed|lazy|cheat|guilt|\bbad\b|\bfat\b|skinny|thin\b/i;
   for (const l of Object.values(B.LINES).flat()) { assert.doesNotMatch(l, bad); assert.ok(l.length <= 60, l); }
-});
-
-test('counts a streak from food or weight', () => {
-  const st = { food: { '2026-12-23': [{}], '2026-12-21': [{}], '2026-12-19': [{}] }, entries: { '2026-12-22': { w: 80 } } };
-  assert.equal(B.streak(st, today), 3);
-  assert.equal(B.streak({ food: {}, entries: {} }, today), 0);
 });
 
 test('knows which way the user wants to go', () => {
@@ -61,6 +56,7 @@ test('logging a past day gets a quiet reply', () => {
 });
 
 test('every reaction has lines', () => {
+  for (const k of [...SHORTS, 'fire', 'fireEnd', 'burpOops', 'flex', 'outfit1', 'outfit2', 'outfit3']) assert.ok(B.LINES[k], k);
   for (const e of ['savedMeal', 'goalSet', 'undo', 'dark', 'light']) assert.ok(B.LINES[B.reaction(e, ctx(), {}).key]);
   for (let h = 0; h < 24; h++) assert.ok(B.LINES[B.greetingKey(h, 0)]);
   assert.equal(B.greetingKey(9, 4), 'back');

@@ -28,6 +28,7 @@ import { applyBackup, buildBackup, foodCsv } from '../lib/backup.js';
 import { csvText, download, openBackup } from '../features/settings/export.js';
 import { keepFeedback, openFeedback, pickFeedback, sendFeedback } from '../features/settings/feedback.js';
 import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.js';
+import { openStreak, streakMonth } from '../features/streak/streak.js';
 import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
@@ -217,6 +218,8 @@ export const actions = {
     its.forEach((x) => deleteFood(date, x.id)); commit(`${label[0].toUpperCase() + label.slice(1)} deleted`, () => putBack(date, before));
   },
   week: (b) => openWeek(b.dataset.date),
+  streak: () => openStreak(),
+  streakMonth: (b) => streakMonth(+b.dataset.n),
   closeSheet: () => dismiss(),
   feedback: () => openFeedback(),
   fbPick: (b) => pickFeedback(b),
