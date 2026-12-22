@@ -8,7 +8,8 @@ import { render } from './render.js';
 import { initPlusMenu } from './plus-menu.js';
 import { closeSheet } from './sheets.js';
 import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
-import { LIMITS, fromLen, fromMass, lU, parseNum } from './units.js';
+import { LIMITS, fieldValue, hU, lU, parseNum, showUnits } from './units.js';
+import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
 import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
 import { openFoodItem } from '../features/food/item.js';
@@ -17,7 +18,7 @@ import { openCalendar } from '../features/food/calendar.js';
 import { initMealSwipe } from '../features/food/swipe.js';
 import { addSavedItem, commitSavedEdit, deleteSaved, drawSavedEdit, openByHand, openNewSaved, openSaved, openSavedEdit, openSavedItem, putSavedItem, savedMeals } from '../features/food/saved.js';
 import { petReact, togglePet } from '../features/pet/pet.js';
-import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
+import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, rateOptions, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
 import { openBfTips } from '../features/learn/bf-tips.js';
 import { openGuide } from '../features/learn/navy-guide.js';
 import { formMode, modeClass } from '../features/onboarding/onboarding.js';
@@ -226,6 +227,21 @@ export const actions = {
   fbSend: () => sendFeedback(),
   refresh: () => checkUpdate(true),
   theme: (b) => { state.ui.theme = b.dataset.v || (theme() === 'dark' ? 'light' : 'dark'); save(); applyTheme(); render(); petReact(theme()); },
+  // The unit next to a number, or the pickers in Settings. It is the same setting everywhere, so what is typed and what is
+  // shown always agree.
+  unit: (b) => {
+    const p = P(), g = b.dataset.u, unit = b.dataset.v || otherUnit(g, unitsOf(p)[g]), form = b.closest('form');
+    if (unit === unitsOf(p)[g]) return;
+    const field = b.closest('.inp')?.querySelector('input[data-set]'), edited = field && field.value !== field.defaultValue;
+    setUnit(p, g, unit); save();
+    if (edited) { field.dispatchEvent(new Event('change', { bubbles: true })); return; } // Settings: saves the number just typed
+    if (!form) { render(); return; }
+    showUnits(form);
+    if (form.dataset.form === 'onboard') return;
+    if (form.dataset.form === 'log') updatePreview();
+    if (form.dataset.form === 'target') { if (g === 'mass') form.rate.innerHTML = rateOptions(+form.rate.value); drawTarget(); drawTargetPrompt(); }
+    render(); // the screen behind the sheet
+  },
   pet: (b) => { togglePet(!!b.dataset.v); render(); if (b.dataset.v) toast('The blob is back'); },
   applyUpdate: () => location.reload(),
   logShift: (b) => { const n = C.addDays(ui.logDate, +b.dataset.n); if (n <= C.todayKey()) openLog(n); },
@@ -316,9 +332,9 @@ document.addEventListener('change', (e) => {
   if (t.dataset.set) {
     const k = t.dataset.set, p = P();
     let v = t.value;
-    if (k === 'height') { const n = parseNum(v); const cm = fromLen(n); if (!(cm >= LIMITS.height[0] && cm <= LIMITS.height[1])) { toast('That height looks off'); render(); return; } v = Math.round(cm * 10) / 10; }
+    if (k === 'height') { const cm = fieldValue(t, parseNum(v)); if (!(cm >= LIMITS.height[0] && cm <= LIMITS.height[1])) { toast('That height looks off'); render(); return; } v = Math.round(cm * 10) / 10; }
     else if (k === 'goalBF') { const n = parseNum(v); v = n && n > 2 && n < 60 ? n : null; }
-    else if (k === 'goalW') { const kg = fromMass(parseNum(v)); v = kg >= LIMITS.w[0] && kg <= LIMITS.w[1] ? Math.round(kg * 1000) / 1000 : null; }
+    else if (k === 'goalW') { const kg = fieldValue(t, parseNum(v)); v = kg >= LIMITS.w[0] && kg <= LIMITS.w[1] ? Math.round(kg * 1000) / 1000 : null; }
     else if (k === 'trackMode') {
       state.ui.metrics = v === 'weight' ? ['w'] : ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
       p[k] = v;
@@ -354,10 +370,9 @@ document.addEventListener('submit', (e) => {
     const fd = new FormData(f);
     const p = P();
     const mode = formMode(fd);
-    p.units = fd.get('units');
     if (mode === 'full') {
-      const h = fromLen(parseNum(fd.get('height')));
-      if (!(h >= LIMITS.height[0] && h <= LIMITS.height[1])) { toast(`Enter your height in ${lU()}`); return; }
+      const h = fieldValue(f.height, parseNum(fd.get('height')));
+      if (!(h >= LIMITS.height[0] && h <= LIMITS.height[1])) { toast(`Enter your height in ${hU()}`); return; }
       p.height = Math.round(h * 10) / 10;
     }
     if (mode !== 'weight') { p.sex = fd.get('sex'); p.measureFreq = fd.get('measureFreq'); p.measureDay = +fd.get('measureDay'); }
@@ -383,7 +398,7 @@ document.addEventListener('submit', (e) => {
       const d = C.addDays(ui.weekDate, i);
       const v = parseNum(fd.get(`w_${d}`));
       if (v == null) continue;
-      const kg = fromMass(v);
+      const kg = fieldValue(f[`w_${d}`], v);
       if (Number.isNaN(v) || kg < LIMITS.w[0] || kg > LIMITS.w[1]) { toast(`Weight on ${C.fmtDate(d, { wd: true })} looks off`); return; }
       setEntry(d, { w: Math.round(kg * 1000) / 1000 }); n++;
     }
@@ -392,7 +407,7 @@ document.addEventListener('submit', (e) => {
     for (const k of ks) {
       const v = parseNum(fd.get(k));
       if (v == null) continue;
-      const m = k === 'bf' ? v : fromLen(v);
+      const m = k === 'bf' ? v : fieldValue(f[k], v);
       if (Number.isNaN(v) || m < LIMITS[k][0] || m > LIMITS[k][1]) { toast(`${M[k].label} looks off`); return; }
       meas[k] = Math.round(m * 1000) / 1000;
     }
@@ -407,7 +422,7 @@ document.addEventListener('submit', (e) => {
     if (n) petReact('weight', { date: ui.weekDate });
   }
   if (kind === 'goalW') {
-    const kg = fromMass(parseNum(new FormData(f).get('g')));
+    const kg = fieldValue(f.g, parseNum(f.g.value));
     if (!(kg >= LIMITS.w[0] && kg <= LIMITS.w[1])) { toast('Enter a realistic goal weight'); return; }
     P().goalW = Math.round(kg * 1000) / 1000; closeSheet(); commit('Goal saved'); petReact('goalSet');
   }
@@ -445,14 +460,19 @@ document.addEventListener('keydown', (e) => { // a row that is a div acts like a
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet !== undefined && $('#sheets').classList.contains('on')) dismiss(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { recompute(); if (!$('#sheets').classList.contains('on')) render(); checkUpdate(false); } });
 
-// Units toggle in onboarding updates the height suffix live.
+// Tapping a unit keeps the keyboard up and the cursor in its field.
+document.addEventListener('mousedown', (e) => { if (e.target.closest('.ubtn')) e.preventDefault(); });
+
+// Setup: the fields follow the choices live. Picking lb also moves the tape and height to inches, until they are picked too.
 document.addEventListener('change', (e) => {
   if (['track', 'bfHow'].includes(e.target.name) && e.target.closest('form[data-form="onboard"]')) {
     const f = e.target.closest('form');
     f.classList.remove('wo', 'tp', 'dv'); f.classList.add(modeClass(formMode(new FormData(f))));
   }
-  if (e.target.name === 'units' && e.target.closest('form[data-form="onboard"]')) {
-    P().units = e.target.value;
-    document.querySelectorAll('[data-unit="len"]').forEach((s) => { s.textContent = lU(); });
+  if (['uMass', 'uLen'].includes(e.target.name)) {
+    const f = e.target.closest('form'), p = P();
+    if (e.target.name === 'uMass') p.units = e.target.value === 'lb' ? 'imperial' : 'metric'; else setUnit(p, 'len', e.target.value);
+    f.querySelector(`[name="uLen"][value="${lU()}"]`).checked = true;
+    showUnits(f);
   }
 });

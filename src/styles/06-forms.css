@@ -53,10 +53,17 @@ input:focus, select:focus, textarea:focus { border-color: var(--acc); box-shadow
 .inp { position: relative; display: flex; align-items: center; }
 .inp input { padding-right: 46px; font-weight: 650; }
 .inp .suf { position: absolute; right: 13px; color: var(--mu); font-weight: 600; font-size: 14px; pointer-events: none; }
+.inp .ubtn { pointer-events: auto; right: 5px; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 8px; border-radius: 9px; color: var(--tx); font-weight: 700; }
+.inp .ubtn::before { content: ''; position: absolute; inset: -6px -5px; } /* a bigger area to tap */
+.inp .ubtn .ic { width: 12px; height: 12px; color: var(--mu); }
+.inp .ubtn:active { background: var(--line); }
+.inp:has(.ubtn) input { padding-right: 58px; }
 .inp.sm { width: 140px; }
 .inp.sm input { padding: 9px 40px 9px 11px; text-align: right; }
 .inp.xl input { font-size: 44px; padding: 10px 60px 10px 16px; border-radius: 14px; }
 .inp.xl .suf { font-size: 18px; right: 18px; }
+.inp.xl .ubtn { right: 8px; min-height: 44px; } .inp.xl:has(.ubtn) input { padding-right: 78px; }
+.inp.sm:has(.ubtn) input { padding-right: 56px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .warn { color: var(--bad); margin: 0; }
 

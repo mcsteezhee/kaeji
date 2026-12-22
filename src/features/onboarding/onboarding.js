@@ -3,7 +3,7 @@ import { I, NAV } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { logo, wordmark } from '../../app/render.js';
 import { P } from '../../app/state.js';
-import { imp, lU, n1, toLen } from '../../app/units.js';
+import { lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
 
 /* ---------- onboarding ---------- */
 // The form's class says which mode is picked; CSS shows only that mode's fields and hints.
@@ -33,9 +33,11 @@ export function onboardingHTML() {
       <div class="field fo"><span class="lab">Sex</span>${seg('sex', [['male', 'Male'], ['female', 'Female']], p.sex || 'male')}
         <span class="hint om-full">Women also measure the hip. The Navy formula differs by sex.</span>
         <span class="hint om-device">Healthy body-fat ranges differ for men and women.</span></div>
-      <div class="field"><span class="lab">Units</span>${seg('units', [['metric', 'kg · cm'], ['imperial', 'lb · in']], p.units)}</div>
+      <div class="field"><span class="lab">Weight in</span>${seg('uMass', [['kg', 'kg'], ['lb', 'lb']], mU())}</div>
+      <div class="field fo om-full"><span class="lab">Tape measure in</span>${seg('uLen', [['cm', 'cm'], ['in', 'inches']], lU())}
+        <span class="hint">Mix them however you like. You can switch any time by tapping the unit next to a number.</span></div>
       <label class="field fo om-full"><span class="lab">Height</span>
-        <div class="inp"><input name="height" inputmode="decimal" placeholder="${imp() ? '70' : '178'}" value="${p.height ? n1(toLen(p.height)) : ''}"><span class="suf" data-unit="len">${lU()}</span></div>
+        <div class="inp"><input name="height" ${unitAttrs('height', p.height, { eg: ['178', '70'] })}>${unitBtn('height')}</div>
         <span class="hint">You only enter this once. Change it in Settings if needed.</span></label>
       <div class="field"><span class="lab">How often do you weigh in?</span>${seg('weighFreq', [['daily', 'Every day'], ['weekly', 'Once a week']], p.weighFreq)}</div>
       <div class="field fo"><span class="lab">How often do you measure body fat?</span>${seg('measureFreq', [['weekly', 'Once a week'], ['daily', 'Every day']], p.measureFreq)}</div>

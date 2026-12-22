@@ -5,7 +5,8 @@ import { describeBackup } from '../../lib/backup.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { partRows } from '../settings/export.js';
 import { $, esc, ui } from '../../app/state.js';
-import { CM_IN, KG_LB, LIMITS } from '../../app/units.js';
+import { LIMITS } from '../../app/units.js';
+import { fromUnit } from '../../lib/units.js';
 import { parseCSV } from '../../lib/csv.js';
 
 /* ---------- import ---------- */
@@ -16,7 +17,8 @@ export function openImport() {
       <label class="btn file">${I.upload} Choose a file<input type="file" accept=".csv,.txt,.json,text/csv,application/json" data-act-change="importFile" hidden></label>
       <label class="field"><span class="lab">…or paste rows</span><textarea id="impText" rows="7" placeholder="date,weight,neck,waist,hip,height
 2025-11-30,82.4,39.5,88.0,,178"></textarea></label>
-      <label class="field"><span class="lab">Units in the data</span><select id="impUnits"><option value="metric">kg and cm</option><option value="imperial">lb and in</option></select></label>
+      <div class="grid2"><label class="field"><span class="lab">Weight is in</span><select id="impMass"><option>kg</option><option>lb</option></select></label>
+      <label class="field"><span class="lab">Tape and height are in</span><select id="impLen"><option>cm</option><option>in</option></select></label></div>
       <p class="muted sm">Needs a header row with a <b>date</b> column and any of: <b>weight</b>, <b>neck</b>, <b>waist</b>, <b>hip</b>, <b>height</b>, <b>body fat</b> (from a scale or scan, in %), <b>note</b>. Dates like 2025-11-30, 30/11/2025 or 30 Nov 2025 all work. Existing days are updated, never deleted.</p>
       <button class="btn" data-act="importPreview">Check data</button>
       <div id="impOut"></div></div>`);
@@ -38,9 +40,9 @@ export function importPreview(text) {
     } catch { out.innerHTML = `<p class="warn sm">That isn’t a valid Kaeji backup.</p>`; }
     return;
   }
-  const units = $('#impUnits').value;
+  const mass = $('#impMass').value, len = $('#impLen').value;
   const { rows, errors } = parseCSV(text);
-  const conv1 = (k, v) => (units === 'imperial' && k !== 'bf' ? (k === 'w' ? v / KG_LB : v * CM_IN) : v);
+  const conv1 = (k, v) => (k === 'bf' ? v : fromUnit(k === 'w' ? mass : len, v));
   const clean = rows.map((r) => { const o = { date: r.date }; for (const k of ['w', 'neck', 'waist', 'hip', 'height', 'bf']) if (r[k] != null) { const m = conv1(k, r[k]); if (m >= LIMITS[k][0] && m <= LIMITS[k][1]) o[k] = Math.round(m * 1000) / 1000; else errors.push(`${C.fmtDate(r.date, { year: true })}: ${k} ${r[k]} is out of range, skipped`); } if (r.note) o.note = r.note; return o; });
   ui.importPreview = { rows: clean };
   const dates = clean.map((r) => r.date).sort();
