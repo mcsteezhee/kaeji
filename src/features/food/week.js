@@ -41,7 +41,8 @@ export function mountWeek() {
     tip: (t, q) => `${whole(q.raw)} ${unit}${pct ? ` · ${Math.round(q.v)}%` : ''}`,
     endLabel: (q) => [short, pct ? `${Math.round(q.v)}%` : whole(q.v)],
   });
-  const series = [mk('kcal', 'Calories', 'Calories', theme() === 'dark' ? '#f2f2f2' : '#0a0a0a', toEnergy(wk.g), eU()),
+  const name = eU() === 'kJ' ? 'Energy' : 'Calories';
+  const series = [mk('kcal', name, name, theme() === 'dark' ? '#f2f2f2' : '#0a0a0a', toEnergy(wk.g), eU()),
     ...macs.map(([k, l]) => mk(k, l, l, macColor(k), p[k + 'Goal'], 'g'))];
   // Goal as a dashed volt line (value boxed in volt like ‘Left’), drawn first so the data lines sit on top of it.
   if (wk.g) series.unshift({ key: 'goal', label: 'Goal', short: 'Goal', color: '#d4ff3a', dash: '4 4', box: '#d4ff3a',

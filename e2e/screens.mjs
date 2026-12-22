@@ -130,6 +130,7 @@ test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', 
   await page.locator('.logged .fi', { hasText: 'Oats' }).getByText('500', { exact: true }).waitFor();
   assert.equal((await stored()).food[key()].at(-1).kcal, 119.5);
   assert.equal(await page.locator('#app').getByText('kcal').count(), 0);
+  await page.locator('#wkChart').getByText('Energy').first().waitFor();
 });
 
 test('dark mode stays on after a restart', async () => {
