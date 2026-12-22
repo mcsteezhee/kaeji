@@ -2,13 +2,15 @@
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { state } from '../../lib/store.js';
-import { isLogged, streakInfo } from '../../lib/streak.js';
+import { heatFor, isLogged, streakInfo } from '../../lib/streak.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, P } from '../../app/state.js';
-import { FLAME } from '../pet/art.js';
+import { fire } from '../pet/art.js';
 
 export const streakNow = () => streakInfo(state, C.todayKey(), P().weekStart);
-const flame = `<svg class="stk-f" viewBox="0 0 40 47" aria-hidden="true"><path d="${FLAME}"/></svg>`;
+const flame = `<svg class="stk-f" viewBox="0 0 40 47" aria-hidden="true">${fire}</svg>`;
+// Sets the colour of every flame in the app, the blob's too.
+export const heatFlames = () => { document.documentElement.dataset.heat = heatFor(streakNow().n); };
 const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
 
 // An outline until something is logged today, then filled. Nothing at all without a streak, so nobody sees a 0.

@@ -4,6 +4,7 @@
 // isn't clear. g: { f: the flame, c: its card, y: the card's top }. play(s, n, x) then runs it; `s` is the stage made by
 // pet.js. Every s.wait and s.to throws once the scene is stopped, and the stage clears up, so scenes don't have to.
 import { PIECE, blob, fire } from './art.js';
+import { TWIRL, flow, twirl } from './motion.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const K = '#0a0a0a', V = '#d4ff3a';
@@ -142,9 +143,9 @@ export const SCENES = {
 };
 
 /* ---------- a new outfit ---------- */
-// from and to are what it wears before and after; `stage` is the outfit it gets (1 headband, 2 sunglasses, 3 crown).
+// from and to are what it wears before and after; `stage` is the outfit it gets (1 sunglasses, 2 cape, 3 crown).
 export async function evolve(s, { stage, from, to, count, caption, onNew }) {
-  const last = { 2: 'shades', 3: 'crown' }[stage], mid = last ? { ...to, [last]: false } : to;
+  const last = ['shades', 'cape', 'crown'][stage - 1], mid = { ...to, [last]: false };
   if (s.visible()) {
     const p = s.here();
     s.look('look'); s.play('glance', 1800); await s.wait(500);
@@ -164,8 +165,7 @@ export async function evolve(s, { stage, from, to, count, caption, onNew }) {
   await s.to(big, [{ transform: home }, { transform: 'translateY(-40px) scale(1.06)', offset: 0.75 }, { transform: 'none' }], 850, 'cubic-bezier(.3, 0, .2, 1)');
 
   // it gathers embers, shakes harder and flickers. No faster than three flashes a second.
-  const strain = (wear) => { draw('sleep', wear); bb.querySelector('.pb-z')?.remove(); };
-  strain(from);
+  draw('grip', from);
   s.every(70, () => { for (let i = 0; i < 2; i++) { const a = rnd(0, 6.3), d = rnd(130, 210), e = s.dot(cx, cy, 7, o); s.go(e, [{ transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`, opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: 'scale(.3)', opacity: 1 }], 620, 'ease-in').then(() => e.remove()); } });
   s.go(glow, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 0.55 }], 2300, 'ease-in');
   s.go(bb, shake(47, (k, t) => `translate(${k * t * 6}px, 0) scale(${1 + t * 0.09}, ${1 - t * 0.14})`), 2300, 'linear');
@@ -179,16 +179,17 @@ export async function evolve(s, { stage, from, to, count, caption, onNew }) {
   s.sparks(cx, cy, 26, 200, 9, o); bb.classList.remove('sil');
   const thud = () => s.go(bb, [{ transform: 'none' }, { transform: 'scale(1.2, .76)', offset: 0.25 }, { transform: 'scale(.95, 1.07)', offset: 0.6 }, { transform: 'none' }], 480);
   draw('wow', mid); s.go(bb, [{ transform: 'scale(.7)' }, { transform: 'scale(1.22, 1.16)', offset: 0.35 }, { transform: 'scale(.94, .97)', offset: 0.7 }, { transform: 'none' }], 520);
-  if (!last) {
-    s.go(bb.querySelector('.pb-tail'), [{ transform: 'rotate(-70deg) scale(1.7)' }, { transform: 'rotate(30deg)', offset: 0.4 }, { transform: 'rotate(-14deg)', offset: 0.7 }, { transform: 'none' }], 900, 'ease-out', { fill: 'none' });
-    await s.wait(900); draw('wink', to); await s.wait(700);
+  await s.wait(650);
+  if (last === 'cape') { // twirls into it
+    await s.frames(TWIRL - 500, (ms) => { bb.innerHTML = twirl(ms); });
+    s.sparks(cx, cy + 60, 14, 130, 7, o);
+    await s.frames(500, (ms) => { bb.innerHTML = twirl(TWIRL - 500 + ms); });
   } else {
-    await s.wait(650);
-    const item = s.add(`<svg class="item" viewBox="0 0 100 98">${PIECE[last]}</svg>`, false, big);
-    if (stage === 2) await s.to(item, [{ transform: 'translateY(-330px) rotate(-200deg)' }, { transform: 'translateY(-120px) rotate(-24deg)', offset: 0.55 }, { transform: 'translateY(-60px) rotate(12deg)', offset: 0.8 }, { transform: 'none' }], 1500, 'ease-in-out');
+    const item = s.add(`<svg class="item" viewBox="0 0 100 98">${PIECE[last]}</svg>`, false, big), shades = last === 'shades';
+    if (shades) await s.to(item, [{ transform: 'translateY(-330px) rotate(-200deg)' }, { transform: 'translateY(-120px) rotate(-24deg)', offset: 0.55 }, { transform: 'translateY(-60px) rotate(12deg)', offset: 0.8 }, { transform: 'none' }], 1500, 'ease-in-out');
     else { s.go(rays, [{ opacity: 0 }, { opacity: 1 }], 900); await s.to(item, [{ transform: 'translateY(-420px)' }, { transform: 'none' }], 560, 'cubic-bezier(.6, 0, .9, .5)'); }
-    item.remove(); draw(stage === 2 ? 'idle' : 'wow', to); thud(); s.sparks(cx, cy - (stage === 2 ? 0 : 70), 14, 130, 7, o); await s.wait(520);
-    if (stage === 2) {
+    item.remove(); draw(shades ? 'idle' : 'wow', to); thud(); s.sparks(cx, cy - (shades ? 0 : 70), 14, 130, 7, o); await s.wait(520);
+    if (shades) {
       const g = s.add('<svg class="glint" viewBox="0 0 40 40"><path d="M20 0q2 18 20 20-18 2-20 20-2-18-20-20 18-2 20-20z"/></svg>', false, big);
       s.go(g, [{ transform: 'scale(0)' }, { transform: 'scale(1.2) rotate(90deg)', offset: 0.5 }, { transform: 'scale(0) rotate(180deg)' }], 800);
       draw('cool', to); await s.wait(700);
@@ -196,10 +197,10 @@ export async function evolve(s, { stage, from, to, count, caption, onNew }) {
   }
   $('.cap b').textContent = count; $('.cap span').textContent = caption; cap.style.visibility = 'visible';
   s.go(cap, [{ transform: 'translateY(26px) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, 'cubic-bezier(.2, 1.7, .4, 1)');
-  draw('flex', to); thud();
+  draw(last === 'cape' ? 'cool' : 'flex', to); thud(); flow(bb);
   for (let i = 0; i < (stage === 3 ? 70 : 34); i++) s.go(s.add(`<i class="cft c${i % 3}" style="left:${rnd(0, W)}px;opacity:0"></i>`, false, o), [{ transform: 'translateY(-20px)', opacity: 1 }, { transform: `translate(${rnd(-50, 50)}px, ${HH + 30}px) rotate(${rnd(-700, 700)}deg)`, opacity: 1 }], rnd(1500, 2900), 'linear', { delay: rnd(0, 700) });
   await s.wait(2700);
   for (const e of [cap, rays, glow]) s.go(e, [{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], 280);
-  draw('happy', to); dark(0.9, 0, 700);
+  draw('happy', to); flow(bb); dark(0.9, 0, 700);
   await s.to(big, [{ transform: 'none' }, { transform: 'translateY(-30px) scale(1.05)', offset: 0.25 }, { transform: home }], 750, 'cubic-bezier(.5, 0, .4, 1)');
 }

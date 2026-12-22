@@ -9,6 +9,7 @@ import { mountWeek } from '../features/food/week.js';
 import { onboardingHTML } from '../features/onboarding/onboarding.js';
 import { mountPet, petCard } from '../features/pet/pet.js';
 import { settingsHTML } from '../features/settings/settings.js';
+import { heatFlames } from '../features/streak/streak.js';
 import { bandHero, homeHTML } from '../features/today/today.js';
 import { historyHTML } from '../features/trends/history.js';
 import { mountTrends, trendsHTML } from '../features/trends/trends.js';
@@ -18,6 +19,7 @@ import { mountTrends, trendsHTML } from '../features/trends/trends.js';
 export function render() {
   if (rt.disposeChart) { rt.disposeChart(); rt.disposeChart = null; }
   const app = $('#app');
+  heatFlames();
   if (needsSetup()) { app.innerHTML = onboardingHTML(); return; }
   const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, food: foodHTML, settings: () => settingsHTML() + petCard() }[ui.tab]();
   const titles = { home: '', trends: 'Trends', history: 'History', food: 'Calorie calculator', settings: 'Settings' };
