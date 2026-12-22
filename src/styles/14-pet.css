@@ -1,0 +1,64 @@
+/* The blob. It sits inside #app, under the tab bar and the chart tooltip, and only its own body can be tapped. */
+:root { --pet-line: #0a0a0a; }
+[data-theme="dark"] { --pet-line: var(--volt); }
+#app { overflow-x: clip; } /* climbing the page edge must not make the page wider */
+#pet { position: absolute; z-index: 2; left: 0; top: 0; width: 36px; height: 36px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+#pet[hidden] { display: none; }
+#pet.walk, #pet.climb, #pet.clip { pointer-events: none; }
+#pet.peek, #pet.clip { overflow: hidden; }
+.pet-b { width: 36px; height: 36px; transform-origin: 50% 96%; }
+#pet.peek .pet-b { margin-top: -7px; } /* skip the empty space above its head */
+.pb { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* always a little alive */
+.pb-all { transform-origin: 50px 90px; animation: pb-breathe 3.2s ease-in-out infinite; }
+.pb-sleep .pb-all { animation: pb-doze 4.5s ease-in-out infinite; }
+.pb-idle .pb-eyes, .pb-look .pb-eyes { transform-origin: 50px 54px; animation: pb-blink 5.3s infinite; }
+.pb-z { animation: pb-z 2.6s ease-in-out infinite; }
+.pb-chew { transform-origin: 50px 70px; animation: pb-chew .32s ease-in-out infinite alternate; }
+@keyframes pb-breathe { 50% { transform: scale(1.025, .965); } }
+@keyframes pb-doze { 0%, 100% { transform: scale(1.06, .88); } 50% { transform: scale(1.1, .8); } }
+@keyframes pb-blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+@keyframes pb-z { 0% { opacity: 0; transform: translate(-6px, 8px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -8px); } }
+@keyframes pb-chew { to { transform: scale(.55, 1.5); } }
+
+/* getting about */
+#pet.walk .pet-b { animation: pet-walk .34s ease-in-out infinite; }
+#pet.climb .pet-b { animation: pet-climb .46s ease-in-out infinite; }
+@keyframes pet-walk { 0%, 100% { transform: rotate(-7deg); } 25%, 75% { transform: translateY(-3px); } 50% { transform: rotate(7deg); } }
+@keyframes pet-climb { 0%, 100% { transform: rotate(-9deg) scale(.86, .92); } 50% { transform: rotate(9deg) scale(.8, 1.02); } }
+
+/* one-off moves */
+.do-hop { animation: pet-hop .7s cubic-bezier(.3, 0, .5, 1); }
+.do-land, .do-squash { animation: pet-squash .5s ease-out; }
+.do-stretch { animation: pet-stretch .9s ease-in-out; }
+.do-wobble { animation: pet-wobble .9s ease-in-out; }
+.do-spin { transform-origin: 50% 58%; animation: pet-spin .8s cubic-bezier(.4, 0, .3, 1); }
+.do-press .pb-all { animation: pet-press .85s ease-in-out 2; }
+.do-glance .pb-face { animation: pet-glance 1.8s ease-in-out; }
+@keyframes pet-hop { 0%, 100% { transform: none; } 18% { transform: scale(1.14, .78); } 50% { transform: translateY(-9px) scale(.94, 1.08); } 82% { transform: scale(1.12, .84); } }
+@keyframes pet-squash { 0% { transform: scale(1.22, .7); } 50% { transform: scale(.93, 1.08); } 100% { transform: none; } }
+@keyframes pet-stretch { 0%, 100% { transform: none; } 30% { transform: scale(1.12, .84); } 65% { transform: scale(.9, 1.1); } }
+@keyframes pet-wobble { 0%, 100% { transform: none; } 20%, 60% { transform: rotate(-9deg); } 40%, 80% { transform: rotate(9deg); } }
+@keyframes pet-spin { to { transform: rotate(360deg); } }
+@keyframes pet-press { 0%, 100% { transform: scale(1.08, .86); } 50% { transform: none; } }
+@keyframes pet-glance { 0%, 100% { transform: none; } 20%, 42% { transform: translateX(-7px); } 58%, 80% { transform: translateX(7px); } }
+
+.pet-say { position: absolute; z-index: 2; left: 0; top: 0; width: max-content; max-width: 210px; padding: 5px 9px; border-radius: 10px; border: 1.5px solid var(--pet-line); background: #0a0a0a; color: #d4ff3a;
+  font-size: 12.5px; font-weight: 700; line-height: 1.25; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.pet-say.on { opacity: 1; }
+
+/* confetti for the big ones: a small burst around the blob */
+.pet-bits { position: absolute; left: 50%; top: 45%; pointer-events: none; }
+.pet-bits i { position: absolute; width: 6px; height: 6px; border-radius: 1.5px; background: var(--volt); border: 1px solid #0a0a0a; opacity: 0; animation: pet-bit 1.2s cubic-bezier(.15, .7, .4, 1) var(--d); }
+.pet-bits .c1 { background: #0a0a0a; } .pet-bits .c2 { background: #fff; }
+[data-theme="dark"] .pet-bits .c1 { background: var(--volt); }
+@keyframes pet-bit { 0% { opacity: 1; transform: none; } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 24px)) rotate(var(--r)); } }
+
+.pet-set { display: flex; align-items: center; gap: 12px; }
+.pet-set > div:nth-child(2) { flex: 1; min-width: 0; }
+.pet-set h2 { font-size: 16px; }
+.pet-set p { margin: 2px 0 0; }
+.pet-set-b { width: 46px; height: 46px; flex: none; }
+
+@media (prefers-reduced-motion: reduce) { .pb, .pb *, .pet-b { animation: none !important; } }

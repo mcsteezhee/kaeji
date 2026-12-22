@@ -4,6 +4,7 @@ import { state } from './lib/store.js';
 import { render } from './app/render.js';
 import { $, rt, ui } from './app/state.js';
 import { openFoodAI } from './features/food/ai-flow.js';
+import { greet } from './features/pet/pet.js';
 import { openTarget } from './features/food/target.js';
 
 render();
@@ -15,6 +16,7 @@ export const resumeAI = () => {
   if (tt && Date.now() - tt < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openTarget('ai'); }
 };
 resumeAI();
+greet();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(resumeAI, 50); });
 
 // Launch splash: CSS runs the animation; this only lets a tap skip it and removes it afterwards.

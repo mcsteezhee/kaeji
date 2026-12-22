@@ -16,6 +16,7 @@ import { drawFoodPick, drawFoodResults, foodById, openFoodEdit, openFoodList, op
 import { openCalendar } from '../features/food/calendar.js';
 import { initMealSwipe } from '../features/food/swipe.js';
 import { addSavedItem, commitSavedEdit, deleteSaved, drawSavedEdit, openByHand, openNewSaved, openSaved, openSavedEdit, openSavedItem, putSavedItem, savedMeals } from '../features/food/saved.js';
+import { petReact, togglePet } from '../features/pet/pet.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
 import { openBfTips } from '../features/learn/bf-tips.js';
 import { openGuide } from '../features/learn/navy-guide.js';
@@ -36,7 +37,7 @@ function dismiss() {
   if (ui.toMeal) { drawSavedEdit(); return; }
   keepFeedback(); closeSheet();
 }
-const putBack = (date, before) => { restoreFood(date, before); commit('Restored'); };
+const putBack = (date, before) => { restoreFood(date, before); commit('Restored'); petReact('undo'); };
 const dropSavedDraft = () => { if (ui.savedDraft === ui.newMeal) ui.newMeal = null; ui.savedDraft = null; };
 
 // The add/edit food form as an item, or null (with a message) when something is missing.
@@ -54,6 +55,7 @@ function repeatMeal(date, meal) {
   const prev = dayFood(C.addDays(date, -1)).filter((x) => x.meal === meal); if (!prev.length) return;
   addFood(date, prev.map(({ id, ...x }) => ({ ...x })));
   commit(`Repeated ${F.MEALS.find((m) => m[0] === meal)[1].toLowerCase()} · ${kc(F.totals(prev).kcal)} kcal`);
+  petReact('food', { date, meal });
 }
 initMealSwipe(repeatMeal);
 
@@ -103,14 +105,14 @@ export const actions = {
   targetUseAI: () => {
     const r = ui.aiTarget; if (!r) return;
     const p = P(); p.kcalGoal = Math.round(r.kcal); if (r.protein) p.pGoal = Math.round(r.protein); state.ui.tPendingAt = null;
-    closeSheet(); commit(`Calorie goal set to ${kc(p.kcalGoal)} kcal`);
+    closeSheet(); commit(`Calorie goal set to ${kc(p.kcalGoal)} kcal`); petReact('goalSet');
   },
   targetManual: () => {
     const fd = new FormData($('form[data-form="target"]'));
     const k = parseNum(fd.get('kcal')), pr = parseNum(fd.get('prot'));
     if (!(k >= 800 && k <= 6000)) { toast('Enter a daily goal between 800 and 6,000 kcal'); return; }
     const p = P(); p.kcalGoal = Math.round(k); if (pr > 0 && pr < 500) p.pGoal = Math.round(pr);
-    closeSheet(); commit(`Calorie goal set to ${kc(p.kcalGoal)} kcal`);
+    closeSheet(); commit(`Calorie goal set to ${kc(p.kcalGoal)} kcal`); petReact('goalSet');
   },
   targetClear: () => { P().kcalGoal = null; closeSheet(); commit('Goal removed'); },
   targetUse: () => {
@@ -119,7 +121,7 @@ export const actions = {
     Object.assign(p, { age: r.age, act: r.act, rate: r.rate, bmrMethod: r.method, kcalGoal: r.kcal });
     if (!p.sex) p.sex = r.sex;
     if (!p.height) p.height = r.cm;
-    closeSheet(); commit(`Calorie goal set to ${kc(r.kcal)} kcal`);
+    closeSheet(); commit(`Calorie goal set to ${kc(r.kcal)} kcal`); petReact('goalSet');
   },
   foodEdit: async (b) => {
     const { date, id } = b.dataset, x = dayFood(date).find((i) => i.id === id); if (!x) return;
@@ -152,6 +154,7 @@ export const actions = {
     addFood(foodDay(), items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'ai' })));
     state.ui.aiPendingAt = null; ui.draft = null; state.ui.aiReply = ''; closeSheet(); ui.tab = 'food';
     commit(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${Math.round(F.totals(items).kcal)} kcal`);
+    petReact('food', { date: foodDay(), meal: ui.draftMeal });
   },
   foodDel: (b) => {
     const { date, id } = b.dataset, before = dayFood(date), x = before.find((i) => i.id === id);
@@ -175,6 +178,7 @@ export const actions = {
     addFood(foodDay(), [{ ...it, meal: ui.draftMeal }]);
     ui.flPick = null; ui.flQ = ''; closeSheet(); ui.tab = 'food';
     commit(`Logged ${it.name} · ${kc(it.kcal)} kcal`);
+    petReact('food', { date: foodDay(), meal: ui.draftMeal });
   },
   flEdit: () => openFoodEdit(),
   flEditBack: () => drawFoodPick(),
@@ -184,6 +188,7 @@ export const actions = {
     addFood(foodDay(), s.items.map((x) => ({ ...x, meal: ui.draftMeal, src: 'saved' })));
     closeSheet(); ui.tab = 'food';
     commit(`Added ${s.name} · ${kc(F.totals(s.items).kcal)} kcal`);
+    petReact('food', { date: foodDay(), meal: ui.draftMeal });
   },
   savedNew: () => openNewSaved(),
   savedEdit: (b) => openSavedEdit({ id: b.dataset.id, back: true }),
@@ -196,6 +201,7 @@ export const actions = {
     const err = commitSavedEdit(); if (err) { toast(err); return; }
     const back = ui.savedDraft.back; dropSavedDraft();
     if (back) { openSaved(); toast('Saved'); } else { closeSheet(); toast('Saved. Find it under Saved when you log food'); }
+    petReact('savedMeal');
   },
   savedDelete: () => {
     const d = ui.savedDraft; if (!d || !confirm(`${d.id ? 'Delete' : 'Discard'} “${d.name || 'this meal'}”?`)) return;
@@ -216,7 +222,8 @@ export const actions = {
   fbPick: (b) => pickFeedback(b),
   fbSend: () => sendFeedback(),
   refresh: () => checkUpdate(true),
-  theme: (b) => { state.ui.theme = b.dataset.v || (theme() === 'dark' ? 'light' : 'dark'); save(); applyTheme(); render(); },
+  theme: (b) => { state.ui.theme = b.dataset.v || (theme() === 'dark' ? 'light' : 'dark'); save(); applyTheme(); render(); petReact(theme()); },
+  pet: (b) => { togglePet(!!b.dataset.v); render(); if (b.dataset.v) toast('The blob is back'); },
   applyUpdate: () => location.reload(),
   logShift: (b) => { const n = C.addDays(ui.logDate, +b.dataset.n); if (n <= C.todayKey()) openLog(n); },
   weekShift: (b) => openWeek(C.addDays(ui.weekDate, +b.dataset.n)),
@@ -364,6 +371,7 @@ document.addEventListener('submit', (e) => {
     setEntry(d, r);
     closeSheet();
     commit(state.entries[d] ? (had ? 'Updated' : 'Logged') : 'Entry cleared');
+    if (state.entries[d]) petReact('weight', { date: d });
   }
   if (kind === 'week') {
     const fd = new FormData(f);
@@ -393,17 +401,19 @@ document.addEventListener('submit', (e) => {
     }
     closeSheet();
     commit(`Week saved${n ? ` · ${n} weigh-ins` : ''}`);
+    if (n) petReact('weight', { date: ui.weekDate });
   }
   if (kind === 'goalW') {
     const kg = fromMass(parseNum(new FormData(f).get('g')));
     if (!(kg >= LIMITS.w[0] && kg <= LIMITS.w[1])) { toast('Enter a realistic goal weight'); return; }
-    P().goalW = Math.round(kg * 1000) / 1000; closeSheet(); commit('Goal saved');
+    P().goalW = Math.round(kg * 1000) / 1000; closeSheet(); commit('Goal saved'); petReact('goalSet');
   }
   if (kind === 'food') {
     const r = readFoodForm(f); if (!r) return;
     const it = { ...r, meal: new FormData(f).get('meal') };
     if (f.dataset.id) updateFood(f.dataset.date, f.dataset.id, it); else addFood(f.dataset.date, [{ ...it, src: 'manual' }]);
     closeSheet(); commit(f.dataset.id ? 'Updated' : 'Logged');
+    if (!f.dataset.id) petReact('food', { date: f.dataset.date, meal: it.meal });
     return;
   }
   if (kind === 'savedItem') { const it = readFoodForm(f); if (it) putSavedItem(it); return; }
@@ -419,7 +429,7 @@ document.addEventListener('submit', (e) => {
   if (kind === 'goal') {
     const v = parseNum(new FormData(f).get('g'));
     if (!(v > 2 && v < 60)) { toast('Enter a goal between 3 and 59%'); return; }
-    P().goalBF = v; closeSheet(); commit('Goal saved');
+    P().goalBF = v; closeSheet(); commit('Goal saved'); petReact('goalSet');
   }
 });
 

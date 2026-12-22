@@ -7,6 +7,7 @@ import { $, rt, ui } from './state.js';
 import { fadeNames, foodHTML } from '../features/food/food.js';
 import { mountWeek } from '../features/food/week.js';
 import { onboardingHTML } from '../features/onboarding/onboarding.js';
+import { mountPet, petCard } from '../features/pet/pet.js';
 import { settingsHTML } from '../features/settings/settings.js';
 import { bandHero, homeHTML } from '../features/today/today.js';
 import { historyHTML } from '../features/trends/history.js';
@@ -18,7 +19,7 @@ export function render() {
   if (rt.disposeChart) { rt.disposeChart(); rt.disposeChart = null; }
   const app = $('#app');
   if (needsSetup()) { app.innerHTML = onboardingHTML(); return; }
-  const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, food: foodHTML, settings: settingsHTML }[ui.tab]();
+  const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, food: foodHTML, settings: () => settingsHTML() + petCard() }[ui.tab]();
   const titles = { home: '', trends: 'Trends', history: 'History', food: 'Calorie calculator', settings: 'Settings' };
   app.innerHTML = `
     ${rt.updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
@@ -36,6 +37,7 @@ export function render() {
     ${navHTML()}`;
   if (ui.tab === 'trends') mountTrends();
   if (ui.tab === 'food') mountWeek();
+  mountPet();
   fadeNames(); document.fonts?.ready.then(fadeNames); // widths settle once the fonts load
 }
 
@@ -48,9 +50,9 @@ export function navHTML() {
   const on = (t) => ui.tab === t || (t === 'trends' && ui.tab === 'history');
   const b = (t, ic, label) => `<button class="nav-b ${on(t) ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}" aria-current="${on(t) ? 'page' : 'false'}" title="${label}">${ic}</button>`;
   // The + opens a small menu: food or weight (tap, or press and slide; see plus-menu.js).
-  const opt = (act, ic, label) => `<button class="pm-o" data-pm="${act}" role="menuitem">${ic}<span>${label}</span></button>`;
+  const opt = (act, ic, label) => `<button class="pm-o" data-pm="${act}" role="menuitem" aria-label="Log ${label.toLowerCase()}">${ic}<span>${label}</span></button>`;
   return `<nav class="nav ${plusOpen() ? 'pm-on' : ''}"><div class="pm-scrim"></div>
-    <div class="pm" role="menu" aria-label="Log">${opt('foodLog', I.flame, 'Log food')}${opt('log', I.scale, 'Log weight')}</div>
+    <div class="pm" role="menu" aria-label="Log">${opt('foodLog', I.flame, 'Food')}${opt('log', I.scale, 'Weight')}</div>
     ${b('home', NAV.today, 'Today')}${b('food', NAV.food, 'Calorie calculator')}
     <button class="nav-fab" aria-label="Log food or weight" aria-haspopup="menu" aria-expanded="${plusOpen()}">${I.plus}</button>
     ${b('trends', NAV.trends, 'Trends')}${b('settings', NAV.settings, 'Settings')}</nav>`;
