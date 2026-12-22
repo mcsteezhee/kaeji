@@ -39,7 +39,8 @@ export const fire = `<path d="${FLAME}" fill="var(--fire)" stroke="${K}" stroke-
 const WOOD = '#a5642e';
 const STICK = `${line('M20 62-34 46', 3.6, 'var(--pet-line)')}<rect class="pb-mallow" x="-47" y="36" width="16" height="14" rx="5" fill="${W}" stroke="${K}" stroke-width="3.5" transform="rotate(16 -39 43)"/>`;
 const HAMMER = `<g class="pb-swing">${line('M22 61-16 36', 6.5, 'var(--pet-line)')}${line('M-2 45-18 34', 5, WOOD)}<rect x="-37" y="22" width="32" height="17" rx="3" fill="#b9bec6" stroke="${K}" stroke-width="4" transform="rotate(-57 -21 30.5)"/></g>`;
-const TORCH = `${line('M21 60 3 40', 6.5, 'var(--pet-line)')}${line('M6 50-2 22', 11)}${line('M6 50-2 22', 5, WOOD)}<g transform="translate(-22 -22) scale(.95)"><g class="pet-fk">${fire}</g></g>`;
+// Held low and out behind it: on Today there are only 39px between the card it runs on and the numbers above.
+const TORCH = `${line('M21 60-2 55', 6.5, 'var(--pet-line)')}${line('M3 65-14 38', 11)}${line('M3 65-14 38', 5, WOOD)}<g transform="translate(-32 4) scale(.8)"><g class="pet-fk">${fire}</g></g>`;
 
 /* outfits */
 // The cape, for any moment of it. flare: how far the hem is thrown out, lean: how far it trails the turn, size: 0 to 1 as it grows

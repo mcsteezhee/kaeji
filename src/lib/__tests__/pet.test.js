@@ -67,3 +67,18 @@ test('finds out whether a spot is taken', () => {
   assert.equal(B.isFree({ x: 30, y: 10, w: 5, h: 5 }, taken), true);
   assert.equal(B.isFree({ x: 25, y: 25, w: 10, h: 10 }, taken), false);
 });
+
+test('goes all over the screen, not just to the widest card', () => {
+  const row = (y, n, kind = 'stand') => Array.from({ length: n }, (_, i) => ({ x: 20 + i * 14, y, kind }));
+  const spots = [...row(355, 21, 'peek'), ...row(369, 23), ...row(467, 4, 'peek'), ...row(681, 6), ...row(681, 12, 'peek')];
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let been = [], stay = 0, longest = 0, last = 0; const n = { 369: 0, 467: 0, 681: 0 };
+  for (let i = 0; i < 600; i++) {
+    const s = B.pickSpot(spots, been, rnd), y = s.y === 355 ? 369 : s.y; // the ruler and the card are the same place
+    n[y]++; stay = y === last ? stay + 1 : 1; last = y; longest = Math.max(longest, stay); been = [...been, s].slice(-4);
+  }
+  for (const k in n) assert.ok(n[k] > 600 * 0.15 && n[k] < 600 * 0.5, `${k}: ${n[k]}`);
+  assert.ok(longest <= 5, `stayed ${longest} times`);
+  assert.equal(B.pickSpot([]), null);
+  assert.equal(B.pickSpot([spots[0]], [spots[0]]), spots[0]); // nowhere else to go
+});

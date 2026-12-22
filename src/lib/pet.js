@@ -105,3 +105,25 @@ export const greetingKey = (hour, daysAway) => (daysAway >= 3 ? 'back' : hour < 
 
 export const hits = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 export const isFree = (box, taken) => !taken.some((t) => hits(box, t));
+
+// Where it goes next. spots: [{ x, y, kind }], been: where it was lately, newest last. It picks an area of the screen first
+// and then a spot in it: picking from all spots at once, the widest card nearly always won. Edges less than 30px apart look
+// like the same place, so they are one area. Areas it was in lately are less likely, and so are spots close to the last ones.
+export function pickSpot(spots, been = [], rnd = Math.random) {
+  const areas = [];
+  for (const s of [...spots].sort((a, b) => a.y - b.y)) {
+    const a = areas.at(-1);
+    if (a && s.y - a.y < 30) a.spots.push(s); else areas.push({ y: s.y, spots: [s] });
+  }
+  if (!areas.length) return null;
+  const late = been.slice(-4);
+  for (const a of areas) {
+    const visits = late.filter((b) => b.y > a.y - 30 && b.y < a.spots.at(-1).y + 30).length;
+    a.odds = (a.spots.some((s) => s.kind === 'stand') ? 1 : 0.6) * Math.min(1, 0.5 + a.spots.length / 20) * 0.4 ** visits;
+  }
+  let r = rnd() * areas.reduce((n, a) => n + a.odds, 0);
+  const area = areas.find((a) => (r -= a.odds) < 0) || areas.at(-1);
+  const only = (list, f) => { const some = list.filter(f); return some.length ? some : list; };
+  const list = only(rnd() < 0.7 ? only(area.spots, (s) => s.kind === 'stand') : area.spots, (s) => !late.some((b) => Math.hypot(b.x - s.x, b.y - s.y) < 60));
+  return list[Math.floor(rnd() * list.length)];
+}

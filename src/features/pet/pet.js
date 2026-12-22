@@ -59,11 +59,17 @@ function taken() {
   return out;
 }
 
-// What it can stand on: the tops of the cards, buttons and controls on this screen, and the ruler under the header.
+// What it can stand on: the tops of the cards, buttons and controls on this screen, and the ruler under the header. Only
+// where there is an edge to see: a row that merely holds other things would leave it standing in mid-air.
+const seen = (c) => c !== 'transparent' && !/[,/] ?0\)$/.test(c);
+function hasEdge(n) {
+  const c = getComputedStyle(n);
+  return (parseFloat(c.borderTopWidth) > 0 && c.borderTopStyle !== 'none' && seen(c.borderTopColor)) || (seen(c.backgroundColor) && c.backgroundColor !== getComputedStyle(document.body).backgroundColor);
+}
 function surfaces() {
-  const o = origin(), out = [...document.querySelectorAll('#app main > *, #app main :is(button, select, .seg, .inp)')].map((n) => box(n.getBoundingClientRect(), o));
-  const band = $('#app .band'); if (band) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40 }); }
-  return out.map((s) => ({ ...s, ok: s.h >= 24 && s.w >= W - 6 }));
+  const o = origin(), out = [...document.querySelectorAll('#app main > *, #app main :is(button, select, .seg, .inp)')].map((n) => ({ ...box(n.getBoundingClientRect(), o), edge: !n.disabled && hasEdge(n) }));
+  const band = $('#app .band'); if (band) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40, edge: true }); }
+  return out.map((s) => ({ ...s, ok: s.edge && s.h >= 24 && s.w >= W - 6 }));
 }
 const wide = () => (outfit().cape ? 3 : 0); // the cape reaches past its sides
 const spotBox = (s, by = wide()) => (s.kind === 'peek' ? { x: s.x - by, y: s.y - PEEK, w: W + by * 2, h: PEEK - 0.5 } : { x: s.x - by, y: s.y - H, w: W + by * 2, h: H - 0.5 });
@@ -155,14 +161,19 @@ function route(a, b, block) {
   return null;
 }
 
+let been = [], strolled = false; // its last few spots on this screen, and whether its last move was a stroll
+const went = (s) => { been = [...been.slice(-3), { x: s.x, y: s.y }]; };
+
 async function move() {
   const me = ++run, block = taken(), list = spots(block).filter((s) => !at || Math.hypot(s.x - at.x, s.y - at.y) > 40);
   if (!list.length) { if (at && !stillGood(at)) await duck(); return; }
   hush();
-  const onFoot = at && !calm() ? list.map((s) => [s, route(at, s, block)]).filter((r) => r[1]) : [];
-  const climbs = onFoot.filter((r) => r[1].length > 1), pick = any(climbs.length && Math.random() < 0.65 ? climbs : onFoot);
-  if (pick && Math.random() < 0.8) {
-    const [s, legs] = pick;
+  // Now and then a stroll along the card it is on. Never twice in a row, or it would pace up and down.
+  const near = at && !calm() && !strolled && Math.random() < 0.4 ? list.filter((s) => s.surface === at.surface && route(at, s, block)) : [];
+  strolled = near.length > 0;
+  const climbs = !strolled && at && !calm() && Math.random() < 0.25 ? list.map((s) => [s, route(at, s, block)]).filter((r) => r[1]?.length > 1) : [];
+  const s = strolled ? any(near) : climbs.length ? any(climbs)[0] : B.pickSpot(list, been), legs = at && !calm() && (strolled || Math.random() < 0.8) ? route(at, s, block) : null;
+  if (legs) {
     for (const [x, y, how] of legs) {
       if (me !== run || !el) return;
       const [, px, py] = el.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px/).map(Number);
@@ -173,7 +184,7 @@ async function move() {
       await step(x, y, far * (how === 'climb' ? 16 : 20), how);
     }
     if (me !== run || !el) return;
-    put(s); look('idle'); play('land');
+    put(s); went(s); look('idle'); play('land');
     return;
   }
   await duck();
@@ -181,8 +192,8 @@ async function move() {
   await wait(rand(300, 900));
   if (me !== run || !el || !free()) return;
   const now = spots(); if (!now.length) return;
-  const stand = now.filter((s) => s.kind === 'stand');
-  look('look'); await rise(any(stand.length && Math.random() < 0.7 ? stand : now)); look('idle');
+  const to = stillGood(s) && inView(s) ? s : B.pickSpot(now, been);
+  went(to); look('look'); await rise(to); look('idle');
 }
 
 /* ---------- its day ---------- */
@@ -484,7 +495,7 @@ export function mountPet() {
   run++; hush(); halt(); el.className = '';
   $('#app').append(el);
   if (at && (tab !== ui.tab || at.moving || !stillGood(at))) { at = null; el.hidden = true; }
-  if (tab !== ui.tab) touched = arrived = Date.now();
+  if (tab !== ui.tab) { touched = arrived = Date.now(); been = []; }
   tab = ui.tab;
   if (at) put(at);
   next(at ? undefined : 900);

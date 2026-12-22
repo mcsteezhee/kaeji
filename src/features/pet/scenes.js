@@ -15,6 +15,7 @@ const drift = (s, x, y, dx, dy, ms = 800, delay = 0) => { // a puff of smoke or 
   s.go(p, [{ transform: 'scale(.4)', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px)`, opacity: 0 }], ms, 'ease-out', { delay }).then(() => p.remove());
 };
 
+// On Today there may be only 39px between the Food card and the line above it, so what happens beneath it asks for less.
 export const SCENES = {
   // Throws down two logs, lights them from the streak and toasts a marshmallow.
   fire: {
@@ -47,7 +48,7 @@ export const SCENES = {
 
   // Hammers the streak number on an anvil, then sends it back to the flame.
   smith: {
-    place: ({ f, y }, clear) => { const ax = f.x + 44; return clear(ax - 18, y - 40, 70, 39) ? ax + 11 : null; },
+    place: ({ f, y }, clear) => { const ax = f.x + 44; return clear(ax - 18, y - 38, 70, 37) ? ax + 11 : null; },
     async play(s, n, x) {
       const ax = x - 11, y = s.y;
       const anvil = s.add(`<svg viewBox="0 0 62 30" style="left:${ax - 16}px;top:${y - 15}px;width:32px;height:15.5px"><path d="M4 3h44l10 3c-4 6-12 7-18 7-2 3-2 5 2 9h4v5H16v-5h4c4-4 4-7 2-9C12 13 6 9 4 3z" fill="#8a8f98" stroke="${K}" stroke-width="4" stroke-linejoin="round"/></svg>`);
@@ -77,7 +78,7 @@ export const SCENES = {
 
   // Swallows a spark, tries to hold it in, and can't.
   burp: {
-    place: ({ f, y }, clear) => { const x = f.x + 58; return clear(x - 32, y - 40, 78, 39) ? x : null; },
+    place: ({ f, y }, clear) => { const x = f.x + 58; return clear(x - 32, y - 38, 78, 37) ? x : null; },
     async play(s, n, x) {
       const mx = x + 12, my = s.y - 11;
       s.look('look'); await s.spark(s.f.x + s.f.w / 2, s.f.y + 6, x + 18, s.y - 12, 750, 18);
@@ -128,13 +129,13 @@ export const SCENES = {
 
   // Lights a torch from the flame and runs along the card with it.
   torch: {
-    place: ({ f, c, y }, clear) => { const end = c.x + c.w - 44; for (let x = f.x + 40; x < end - 90; x += 10) if (clear(x - 14, y - 52, end - x + 50, 51)) return x; return null; },
+    place: ({ f, c, y }, clear) => { const end = c.x + c.w - 44; for (let x = f.x + 40; x < end - 90; x += 10) if (clear(x - 14, y - 38, end - x + 50, 37)) return x; return null; },
     async play(s, n, x) {
       const y = s.y, end = s.c.x + s.c.w - 44, tip = () => { const t = s.box(s.body.querySelector('.pet-fk')); return [t.x + t.w / 2, t.y + 6]; };
-      s.look('look'); await s.spark(s.f.x + s.f.w / 2, s.f.y + 4, x - 2, y - 30, 650, 8);
-      s.look('torch'); s.sparks(x, y - 34, 8, 10); s.play('squash', 500); await s.wait(650);
+      s.look('look'); await s.spark(s.f.x + s.f.w / 2, s.f.y + 4, x - 5, y - 24, 650, 8);
+      s.look('torch'); s.sparks(x - 5, y - 24, 8, 10); s.play('squash', 500); await s.wait(650);
       s.every(70, () => { if (s.body.querySelector('.pet-fk')) s.ember(...tip(), rnd(-14, -4), rnd(-5, 3), 600); });
-      await s.run(end, Math.max(700, (end - x) * 11)); s.play('hop'); await s.wait(350);
+      await s.run(end, Math.max(700, (end - x) * 11)); s.play('squash', 500); await s.wait(350);
       await s.run(Math.max(x, end - 58), 600);
       s.quiet(); s.play('land', 500); s.sparks(...tip(), 12, 16);
       const [tx, ty] = tip(); await s.say('torch', 2200, { x: tx - 8, y: ty - 14, w: 20, h: 34 });
