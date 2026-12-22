@@ -15,18 +15,29 @@ export async function loadFoods() {
   return FOODS;
 }
 
-export const foodById = (id) => FOODS?.find((f) => f.id === id) || null;
+export const foodById = (id) => FOODS?.find((f) => f.id === id) || past.get(id) || null;
 // The food with this user's own numbers on top.
 export const myFood = (id) => { const f = foodById(id); return f && L.withEdit(f, state.foodEdits); };
 
-// Foods picked from the list lately, newest first: shown before anything is typed.
-function recent(n = 12) {
-  const seen = new Set(), out = [];
-  for (const d of Object.keys(state.food || {}).sort().reverse()) {
-    for (const x of [...state.food[d]].reverse()) if (x.fid && !seen.has(x.fid)) { seen.add(x.fid); const f = myFood(x.fid); if (f) out.push(f); }
-    if (out.length >= n) break;
-  }
-  return out.slice(0, n);
+// Foods logged lately, shown before anything is typed. Those that aren't on the list are kept here so they can be picked.
+const past = new Map();
+function recent() {
+  const list = L.recentFoods(state.food, myFood);
+  list.forEach((f) => { if (f.id.startsWith('log:')) past.set(f.id, f); });
+  return list;
+}
+
+// Opens the amount screen on an item logged or saved earlier, so its calories and macros follow the amount.
+// A food from the list keeps its servings; anything else, or one changed by hand, scales from its own numbers.
+// extra: { edit: { date, id } } when the item is in the day's log.
+export async function openAmountOf(x, extra = {}) {
+  const sheet = ui.sheet, draft = ui.savedDraft;
+  if (x.fid) await loadFoods().catch(() => {});
+  if (ui.sheet !== sheet || ui.savedDraft !== draft) return false; // something else was opened while loading
+  let f = x.fid && myFood(x.fid), n = f && L.servingsOf(f, x);
+  if (!n) { f = { ...L.loggedAsFood(x), id: 'log:#edit' }; past.set(f.id, f); n = 1; }
+  ui.flPick = { id: f.id, n, ...extra };
+  return f.id;
 }
 
 // "1 plate · 480 g", or just "100 g" when the serving already is a weight.
@@ -65,7 +76,7 @@ export function drawFoodResults() {
 }
 
 /* ---------- one food: how much, which meal ---------- */
-// ui.flPick: { id, n: servings (exact, never rounded), over?: { kcal, p, c, f } per serving, for this entry only }
+// ui.flPick: { id, edit?: { date, id } of the logged item being changed, n: servings (exact, never rounded), over?: { kcal, p, c, f } per serving, for this entry only }
 export function openFoodPick(id) {
   const f = myFood(id); if (!f) return;
   ui.sheet = 'foodPick';
@@ -83,15 +94,17 @@ export function drawFoodPick() {
   const s = ui.flPick, f = pickedFood(); if (!f) return;
   ui.sheet = 'foodPick';
   const it = L.portion(f, s.n), v = fieldText(f, s.n);
+  const changing = s.edit || (ui.toMeal && ui.savedDraft.at != null);
+  const link = changing ? ['flByHand', 'Edit by hand'] : past.has(f.id) ? null : ['flEdit', 'Correct nutrition'];
   const mac = (k, label) => `<span><small>${label}</small><b data-tot="${k}">${Math.round(it[k])} g</b></span>`;
-  openSheet(`${sheetHead(esc(f.name), `${servingText(f)} · ${kc(f.kcal)} kcal${f.edited ? (s.over ? ' (this entry)' : ' (your numbers)') : ''} · <button class="link fl-edit" data-act="flEdit">Correct nutrition</button>`)}
+  openSheet(`${sheetHead(esc(f.name), `${servingText(f)} · ${kc(f.kcal)} kcal${f.edited ? (s.over ? ' (this entry)' : ' (your numbers)') : ''}${link ? ` · <button class="link fl-edit" data-act="${link[0]}">${link[1]}</button>` : ''}`)}
     ${mealPick('flPickMeal')}
     <div class="fl-how" role="group" aria-label="How much?">
       <div class="fl-amt"><div class="fl-step"><button class="icon-btn" data-act="flStep" data-d="-1" aria-label="Less">−</button><input id="flN" inputmode="decimal" value="${v.flN}" placeholder="0" autocomplete="off" aria-label="Servings"><button class="icon-btn" data-act="flStep" data-d="1" aria-label="More">${I.plus}</button></div>
       <span class="muted sm">${esc(unitOf(f.serving))}</span>
       ${f.g ? `<label class="inp sm fl-g"><input id="flGrams" inputmode="decimal" value="${v.flGrams}" placeholder="0" autocomplete="off" aria-label="Or ${f.u === 'ml' ? 'millilitres' : 'grams'}"><span class="suf">${f.u || 'g'}</span></label>` : ''}</div></div>
     <div class="fl-tot"><label><small>Calories</small>${f.kcal ? `<input id="flKcal" inputmode="decimal" value="${v.flKcal}" placeholder="0" autocomplete="off">` : '<b>0</b>'}</label>${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}</div>
-    <div class="row-btns fl-btns"><button class="btn ghost" data-act="flBack" aria-label="Back">${I.chevL}</button><button class="btn primary grow" data-act="flAdd">${!ui.toMeal ? 'Add' : ui.savedDraft.at != null ? 'Save' : 'Add to meal'}</button></div>`, 'food-ai');
+    <div class="row-btns fl-btns">${s.edit ? `<button class="btn danger ghost" data-act="foodDel" data-date="${s.edit.date}" data-id="${s.edit.id}" aria-label="Delete">${I.trash}</button>` : `<button class="btn ghost" data-act="flBack" aria-label="Back">${I.chevL}</button>`}<button class="btn primary grow" data-act="flAdd">${changing ? 'Save' : ui.toMeal ? 'Add to meal' : 'Add'}</button></div>`, 'food-ai');
 }
 // Servings, two decimals; tiny amounts keep two figures so they never read as 0.
 const fmtN = (n) => String(n < 0.1 ? +n.toPrecision(2) : Math.round(n * 100) / 100);
@@ -118,7 +131,9 @@ export function syncFoodPick(el) {
 // The log item for what's on screen, or null.
 export function pickedItem() {
   const f = pickedFood();
-  return f && ui.flPick.n > 0 ? L.portion(f, ui.flPick.n) : null;
+  if (!f || !(ui.flPick.n > 0)) return null;
+  const { fid, ...it } = L.portion(f, ui.flPick.n);
+  return past.has(fid) ? { ...it, src: f.src } : { ...it, fid, src: 'list' }; // an AI estimate logged again is still an AI estimate
 }
 
 /* ---------- correct a food's numbers ---------- */

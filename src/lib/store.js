@@ -95,6 +95,11 @@ export function setFoodEdit(id, edit) {
   if (!state.foodEdits) state.foodEdits = {};
   if (edit) state.foodEdits[id] = edit; else delete state.foodEdits[id];
 }
+// Undo for deleting: puts back what `before` (the day's items at the time) had, in its place. Anything logged since stays.
+export function restoreFood(date, before) {
+  const had = new Set(before.map((x) => x.id));
+  state.food[date] = [...before, ...(state.food[date] || []).filter((x) => !had.has(x.id))];
+}
 export function deleteFood(date, id) {
   state.food[date] = (state.food[date] || []).filter((x) => x.id !== id);
   if (!state.food[date].length) delete state.food[date];

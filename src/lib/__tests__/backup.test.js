@@ -62,3 +62,9 @@ test('food list edits are saved and restored, and merge keeps your own', () => {
   applyBackup(t, { foodEdits: { 'hpb-F3': { kcal: 1 } } }, ['foodEdits'], 'replace');
   assert.deepEqual(t.foodEdits, { 'hpb-F3': { kcal: 1 } });
 });
+
+test('leaves text typed for the AI out of a backup', () => {
+  const s = { profile: {}, ui: { theme: 'dark', aiWeights: 'rice 100g', aiReply: 'x' } };
+  assert.deepEqual(buildBackup(s, ['profile']).ui, { theme: 'dark' });
+  assert.equal(s.ui.aiWeights, 'rice 100g');
+});

@@ -89,6 +89,18 @@ test('finds the servings behind a saved item, unless it was changed by hand', ()
   assert.equal(L.servingsOf(SLICE, { ...it, name: 'My slice' }), null);
 });
 
+test('lists recent foods from the list, an AI or typed in, each once and newest first', () => {
+  const log = {
+    '2026-12-20': [{ name: 'Nasi lemak', g: 400, kcal: 640, p: 20, c: 80, f: 26, src: 'ai' }, { name: 'Kopi', g: null, kcal: 90, src: 'manual' }],
+    '2026-12-21': [{ name: 'Slice', g: 96, kcal: 392, fid: 'x-1' }, { name: 'nasi lemak', g: 300, kcal: 480, p: 15, c: 60, f: 20, src: 'ai' }],
+  };
+  const r = L.recentFoods(log, (id) => (id === 'x-1' ? SLICE : null));
+  assert.deepEqual(r.map((f) => [f.name, f.serving, f.kcal]), [['nasi lemak', '300 g', 480], ['Slice', '1 slice', 783], ['Kopi', '1 portion', 90]]);
+  assert.equal(L.portion(r[0], L.servingsFor(r[0], 150)).kcal, 240);
+  assert.equal(L.recentFoods(log, () => null, 1).length, 1);
+  assert.deepEqual(L.recentFoods(undefined, () => null), []);
+});
+
 test('works out servings from a weight', () => {
   assert.equal(L.servingsFor(LIST[0], 200), 0.5);
   assert.equal(L.servingsFor(LIST[0], ''), null);

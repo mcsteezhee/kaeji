@@ -2,6 +2,7 @@
 import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
+import { clearBtn } from './ai-flow.js';
 import * as F from './model.js';
 import { wo } from '../../app/metrics.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
@@ -48,7 +49,7 @@ export function openTarget(mode) {
     ${ai.url ? `<div class="copy-btns"><button type="button" class="btn" data-act="targetCopy">${I.copy} Copy</button><a class="btn primary" data-act="targetAsk" href="${ai.url}" target="_blank" rel="noopener">Copy &amp; open ${ai.name}</a></div>` : `<button type="button" class="btn primary" data-act="targetCopy">${I.copy} Copy prompt</button>`}
     <details class="ai-prompt" id="tPrompt"><summary>See the prompt</summary><div class="ap-box"><button type="button" class="ap-copy" data-act="targetCopy" aria-label="Copy prompt" title="Copy">${I.copy}</button><pre id="tPromptText"></pre></div></details>
     <div class="field"><span class="lab">Then copy the reply’s last code block</span>
-      <textarea id="tReply" class="paste-box" rows="1" placeholder="Paste the reply" aria-label="The AI’s reply"></textarea></div>
+      <div class="ai-w"><textarea id="tReply" class="paste-box" rows="1" placeholder="Paste the reply" aria-label="The AI’s reply"></textarea>${clearBtn('tReply')}</div></div>
     <div id="tAIOut"></div>`;
   }
   if (m === 'manual') body = `<p class="muted sm t-lead">Already know your number, from a coach, a dietitian or your own maths? Put it in here.</p>

@@ -4,9 +4,8 @@ import { I } from '../../components/icons.js';
 import * as F from './model.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { esc, ui } from '../../app/state.js';
-import { servingsOf } from '../../lib/foods.js';
 import { MAC, foodDay, foodTabs, kc, logSub } from './food.js';
-import { loadFoods, myFood, openFoodList, openFoodPick } from './list.js';
+import { openAmountOf, openFoodList, openFoodPick } from './list.js';
 
 const newId = () => Math.random().toString(36).slice(2, 9);
 const plain = (x) => ({ name: x.name, g: x.g ?? null, kcal: x.kcal, p: x.p || 0, c: x.c || 0, f: x.f || 0, ...(x.fid ? { fid: x.fid } : {}) });
@@ -66,18 +65,17 @@ export function addSavedItem() {
   openFoodList();
 }
 
-// A food from the list opens on its amount, so the macros follow. Anything else opens as plain numbers.
+// Opens on the amount, so the calories and macros follow. "Edit by hand" there leads to the plain form.
 export async function openSavedItem(i) {
   const d = ui.savedDraft, x = d?.items[i]; if (!x) return;
-  if (x.fid) await loadFoods().catch(() => {});
-  if (ui.sheet !== 'savedEdit' || ui.savedDraft !== d) return; // closed while loading
-  const f = x.fid && myFood(x.fid), n = f && servingsOf(f, x);
+  const id = await openAmountOf(x); if (!id) return;
   ui.toMeal = true; d.at = i;
-  if (n) { ui.flPick = { id: f.id, n }; openFoodPick(f.id); } else openByHand();
+  openFoodPick(id);
 }
 
-export function openByHand() {
-  const d = ui.savedDraft, x = d.at != null ? d.items[d.at] : null;
+// now: the item as it stands on the amount screen, if that is where this was opened from.
+export function openByHand(now = null) {
+  const d = ui.savedDraft, x = d.at != null ? now || d.items[d.at] : null;
   ui.sheet = 'savedItem';
   const f = (name, label, suf) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${name}" inputmode="decimal" value="${x?.[name] ?? ''}"><span class="suf">${suf}</span></div></label>`;
   openSheet(`<form data-form="savedItem" autocomplete="off">${sheetHead(x ? 'Edit food' : 'Enter manually', `${x ? 'In' : 'To'} ${esc(d.name) || 'your saved meal'}`)}
