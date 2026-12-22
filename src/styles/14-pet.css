@@ -1,10 +1,10 @@
 /* The blob. It sits inside #app, under the tab bar and the chart tooltip, and only its own body can be tapped. */
 :root { --pet-line: #0a0a0a; }
 [data-theme="dark"] { --pet-line: var(--volt); }
-#app { overflow-x: clip; } /* climbing the page edge must not make the page wider */
+#app { overflow-x: clip; } /* nothing the blob does may make the page wider */
 #pet { position: absolute; z-index: 2; left: 0; top: 0; width: 36px; height: 36px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 #pet[hidden] { display: none; }
-#pet.walk, #pet.run, #pet.climb, #pet.clip { pointer-events: none; }
+#pet.walk, #pet.run, #pet.clip { pointer-events: none; }
 /* Behind a card. The box is widened for the cape: Safari shows nothing outside it here, whatever the inset says. */
 #pet.peek, #pet.clip { box-sizing: content-box; padding: 8px 24px 0; margin: -8px 0 0 -24px; clip-path: inset(0); }
 #pet.peek { pointer-events: none; } #pet.peek:not(.clip) .pet-b { pointer-events: auto; }
@@ -47,9 +47,7 @@
 /* getting about */
 #pet.walk .pet-b { animation: pet-walk .34s ease-in-out infinite; }
 #pet.run .pet-b { animation: pet-walk .2s ease-in-out infinite; }
-#pet.climb .pet-b { animation: pet-climb .46s ease-in-out infinite; }
 @keyframes pet-walk { 0%, 100% { transform: rotate(-7deg); } 25%, 75% { transform: translateY(-3px); } 50% { transform: rotate(7deg); } }
-@keyframes pet-climb { 0%, 100% { transform: rotate(-9deg) scale(.86, .92); } 50% { transform: rotate(9deg) scale(.8, 1.02); } }
 
 /* one-off moves */
 .do-hop { animation: pet-hop .7s cubic-bezier(.3, 0, .5, 1); }

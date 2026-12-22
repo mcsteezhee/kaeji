@@ -64,7 +64,7 @@ export const MOODS = {
   grip: ['shut', 'wavy', 'grip'], hoist: ['shut', 'grin', 'bar'], puff: ['open', 'o', 'down'],
   idle: ['idle', 'smirk', 'down'], look: ['open', 'smirk', 'down'], happy: ['arcs', 'grin', 'up'], wave: ['arcs', 'grin', 'wave'], doze: ['shut', 'o', 'down', ZZ],
   chew: ['arcs', 'chew', 'down'], wink: ['wink', 'smirk', 'hip'], cool: ['shades', 'smirk', 'hip'], dizzy: ['dizzy', 'wavy', 'down'], wow: ['open', 'o', 'up'],
-  lift: ['shut', 'grin', 'bar', BAR], party: ['arcs', 'grin', 'up', HAT], climb: ['open', 'smirk', 'up'],
+  lift: ['shut', 'grin', 'bar', BAR], party: ['arcs', 'grin', 'up', HAT],
 };
 
 // The canvas is far bigger than the blob (0 0 100 98) and .pb in the stylesheet makes up for it. Safari cuts off whatever is
