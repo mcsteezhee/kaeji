@@ -3,16 +3,12 @@
 .stk-f { display: block; width: 21px; height: 25px; overflow: visible; transform-origin: 50% 90%; }
 .stk-f path { fill: var(--volt); stroke: #0a0a0a; stroke-width: 3.6; stroke-linejoin: round; }
 [data-theme="dark"] .stk-f path { stroke: var(--volt); }
-.stk.out { color: var(--mu); } .stk.out .stk-f path { fill: none; stroke: var(--mu); }
+.stk.out { color: var(--mu); } :is(.stk, .stk-t).out .stk-f path { fill: none; stroke: var(--mu); }
 .stk.flare .stk-f { animation: stk-flare .65s ease-out; } .stk.flare b { display: inline-block; animation: stk-num .32s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes stk-flare { 0% { transform: scale(.5); } 35% { transform: scale(1.45, 1.6); } 70% { transform: scale(.92, .95); } 100% { transform: none; } }
 @keyframes stk-num { from { transform: translateY(9px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-.stk-top { display: flex; align-items: center; gap: 12px; margin: 2px 0 10px; padding: 12px 14px; border-radius: 16px; background: #0a0a0a; color: #d4ff3a; border: 1px solid var(--line2); --pet-line: #d4ff3a; }
-.stk-top .stk-f { width: 38px; height: 45px; flex: none; } .stk-top .stk-f path { fill: #d4ff3a; stroke: #d4ff3a; } .stk-top.out .stk-f path { fill: none; }
-.stk-top > div:nth-child(2) { flex: 1; min-width: 0; font-weight: 700; } .stk-top b { font: 800 46px/1 var(--display); letter-spacing: -.03em; margin-right: 4px; }
-.stk-top p { margin: 4px 0 0; font-size: 12.5px; font-weight: 550; color: #a1a1aa; }
-.stk-pet { width: 58px; height: 58px; flex: none; }
+.stk-t { display: flex; align-items: center; gap: 9px; } .stk-t .stk-f { width: 27px; height: 32px; flex: none; }
 .stk-tot { grid-template-columns: repeat(3, 1fr); margin: 0 0 12px; }
 .stk-m { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; } .stk-m b { font-weight: 700; }
 .stk-m .icon-btn:disabled { opacity: .3; }
