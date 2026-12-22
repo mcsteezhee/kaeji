@@ -1,0 +1,30 @@
+// Android app only: the Back button and the colours of the system bars. Does nothing on the web or iOS.
+// Capacitor puts its plugins on window.Capacitor, so nothing is imported.
+import { needsSetup, theme } from './metrics.js';
+import { plusOpen } from './plus-menu.js';
+import { render } from './render.js';
+import { $, ui } from './state.js';
+
+// Back closes what is open, then goes to Today, then leaves the app.
+export function goBack(leave) {
+  if (plusOpen() || $('#sheets').classList.contains('on')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
+  if (ui.tab !== 'home' && !needsSetup()) { ui.tab = ui.tab === 'history' ? 'trends' : 'home'; render(); window.scrollTo(0, 0); return; }
+  leave();
+}
+
+export function initAndroid(cap = window.Capacitor) {
+  if (cap?.getPlatform?.() !== 'android') return;
+  const { App, SystemBars } = cap.Plugins;
+  App?.addListener('backButton', () => goBack(() => App.minimizeApp()));
+
+  // The status bar strip is always black (capacitor.config.json asks for white icons). The bar at the bottom follows the
+  // theme, except in older web views, where kaeji stops above it and the window behind is black.
+  const bars = () => {
+    const edge = parseFloat(getComputedStyle(document.body, '::after').height) > 0;
+    SystemBars?.setStyle({ bar: 'NavigationBar', style: edge && theme() === 'light' ? 'LIGHT' : 'DARK' });
+  };
+  bars();
+  window.addEventListener('resize', bars);
+  setTimeout(bars, 1000); // the safe areas arrive shortly after the first frame
+  new MutationObserver(bars).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+}

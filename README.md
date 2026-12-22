@@ -51,6 +51,7 @@ src/
     render.js           header band, current screen, bottom nav
     events.js           every tap / change / submit, through one actions table
     sheets.js           bottom sheets
+    android.js          Android app only: Back button, system bar colours
     metrics.js          the charted metrics, colours per theme, theme switch
     units.js            metric / imperial conversion and number formatting
   lib/                no UI: pure logic
@@ -100,6 +101,17 @@ Each food's id is HPB's own code (`hpb-F05060020`), so ids stay the same between
 1. Bump the version in **three** places: `APP_VERSION` in `src/app/state.js`, `VERSION` in `sw.js`, and `version` in `package.json`. A test fails if `sw.js` and the app disagree.
 2. Adding a file under `src/` or `assets/`? Add it to `ASSETS` in `sw.js`, or the installed app breaks offline. A test lists anything missing.
 3. Merge to `main`; Vercel deploys it. `.vercelignore` keeps tooling and tests out of the deployment.
+
+## iOS and Android apps
+
+Both wrap this same web code with Capacitor. `ios/` and `android/` hold only the native projects; the web files are copied in and git-ignored.
+
+```bash
+npm run ios      # copies the app in and opens Xcode
+npm run android  # the same for Android Studio
+```
+
+Run it again after changing the web code. (Xcode also copies it on every build; Android Studio doesn't.) CI compiles the Android app on every pull request. `src/app/android.js` handles Android's Back button and system bars. What is left before release is in [TODO.md](TODO.md).
 
 ## Towards the App Store
 
