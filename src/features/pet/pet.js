@@ -50,6 +50,7 @@ function taken() {
       return;
     }
     if (n.nodeType !== 1) return;
+    if (n.matches('.pb')) { add(n.parentNode.getBoundingClientRect()); return; } // its canvas is bigger than it looks
     const solid = !n.childNodes.length || n.matches('svg, canvas, button, a, input, select, textarea, label, summary, [data-act], [role="button"]');
     if (solid) { add(n.getBoundingClientRect()); if (n.nodeName === 'svg') return; }
     n.childNodes.forEach(walk);
@@ -363,7 +364,7 @@ function makeStage(place, n) {
     run: async (x, ms) => { at = { ...at, x, moving: true }; await step(x, at.y, ms, 'run'); if (!on()) throw STOP; put({ ...at, moving: false }); },
     number: () => s.box($('#app .stk b')),
     flare: () => { const c = $('#app .stk'); c.classList.remove('flare'); void c.offsetWidth; c.classList.add('flare'); },
-    visible: () => !!at && !el.hidden, here: () => ({ x: at.x, y: spotBox(at).y - (at.kind === 'peek' ? 7 : 0) }), screen: () => (at && !el.hidden ? el.getBoundingClientRect() : null),
+    visible: () => !!at && !el.hidden, here: () => ({ x: at.x, y: spotBox(at).y - (at.kind === 'peek' ? 7 : 0) }), screen: () => (at && !el.hidden ? body.getBoundingClientRect() : null),
     hide: () => { el.style.visibility = 'hidden'; },
     overlay: (html) => { const e = s.add(html, false, document.body); e.setAttribute('aria-hidden', 'true'); e.addEventListener('click', stopShow); over.push(e); return e; },
   };

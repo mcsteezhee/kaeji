@@ -5,11 +5,13 @@
 #pet { position: absolute; z-index: 2; left: 0; top: 0; width: 36px; height: 36px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 #pet[hidden] { display: none; }
 #pet.walk, #pet.run, #pet.climb, #pet.clip { pointer-events: none; }
-#pet.peek, #pet.clip { clip-path: inset(0 -5px); } /* the cape may reach past the sides */
+/* Behind a card. The box is widened for the cape: Safari shows nothing outside it here, whatever the inset says. */
+#pet.peek, #pet.clip { box-sizing: content-box; padding: 8px 24px 0; margin: -8px 0 0 -24px; clip-path: inset(0); }
+#pet.peek { pointer-events: none; } #pet.peek:not(.clip) .pet-b { pointer-events: auto; }
 .pet-b { width: 36px; height: 36px; transform-origin: 50% 96%; }
 #pet.peek .pet-b { margin-top: -7px; } /* skip the empty space above its head */
 #pet.peek[data-crown] .pet-b { margin-top: 0; }
-.pb { display: block; width: 100%; height: 100%; overflow: visible; }
+.pb { display: block; width: 240%; height: 240%; margin: -70%; max-width: none; overflow: visible; pointer-events: none; } /* see CANVAS in art.js */
 
 /* always a little alive */
 .pb-all { transform-origin: 50px 90px; animation: pb-breathe 3.2s ease-in-out infinite; }

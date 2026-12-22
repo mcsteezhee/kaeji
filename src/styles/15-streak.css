@@ -1,6 +1,7 @@
 /* The streak flame on Today's Food card, and its sheet. Files load in number order; later files may override earlier ones. */
 :root { --fire: #ff7a1a; --core: #ffe45c; }
 [data-heat="1"] { --fire: #8f45ff; --core: #f0d4ff; }
+[data-heat="3"] { --fire: #ff2d87; --core: #ffd9ea; }
 [data-heat="2"] { --fire: #1493ff; --core: #c4f6ff; } /* the pale core keeps it looking hot, not like water */
 .stk { position: relative; display: inline-flex; align-items: center; gap: 3px; margin: -12px 0; padding: 10px 8px; min-height: 44px; font: 800 15px/1 var(--display); color: var(--tx); }
 .stk-f { display: block; width: 14px; height: 16.5px; overflow: visible; transform-origin: 50% 90%; }

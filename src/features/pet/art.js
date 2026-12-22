@@ -66,6 +66,9 @@ export const MOODS = {
   lift: ['shut', 'grin', 'bar', BAR], party: ['arcs', 'grin', 'up', HAT], climb: ['open', 'smirk', 'up'],
 };
 
+// The canvas is far bigger than the blob (0 0 100 98) and .pb in the stylesheet makes up for it. Safari cuts off whatever is
+// drawn outside the canvas while it moves, such as a cape in the wind.
+export const CANVAS = '-70 -71 240 240';
 export const BODY = 'M50 24c22 0 33 15 33 35 0 19-10 29-33 29S17 78 17 59c0-20 11-35 33-35z';
 export const FACE = (cape) => `${EYES.shades}${MOUTH.smirk}${cape ? TIE : ''}`; // for the twirl
 
@@ -99,7 +102,7 @@ function blanket(up, own) {
 export function bed(k, wear = {}) {
   const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, lie = ease(k / 0.5), up = ease((k - 0.42) / 0.58);
   const limb = (x1, y1, x2, y2) => `M${x1} ${y1} ${mix(x2, x1, lie)} ${mix(y2, y1, lie)}`; // tucked in
-  return `<svg viewBox="0 0 100 98" class="pb pb-bed" aria-hidden="true">${lie > 0 ? `<g transform="translate(20 94) scale(${lie}) translate(-20 -94)">${PILLOW}</g>` : ''}<g class="pb-all">
+  return `<svg viewBox="${CANVAS}" class="pb pb-bed" aria-hidden="true">${lie > 0 ? `<g transform="translate(20 94) scale(${lie}) translate(-20 -94)">${PILLOW}</g>` : ''}<g class="pb-all">
     <g transform="translate(${mix(50, 47, lie)} ${mix(59, 64, lie)}) scale(${mix(1, 1.08, lie)} ${mix(1, 0.8, lie)}) rotate(${-42 * lie}) translate(-50 -59)">${wear.cape && up < 1 ? cape(0, 0, 1 - ease((k - 0.2) / 0.4)) : ''}${line(limb(38, 84, 38, 94) + limb(62, 84, 62, 94), 7, 'var(--pet-line)')}${line(limb(23, 62, 12, 73) + limb(77, 62, 88, 73), 6.5, 'var(--pet-line)')}
     <path d="${BODY}" fill="${V}" stroke="${K}" stroke-width="5"/><g class="pb-face">${NAP}${MOUTH.o}</g>${wear.cape && up < 0.5 ? TIE : ''}${wear.crown ? CROWN : ''}${wear.shades ? glasses(1, 'doze') : ''}</g>
     ${up > 0 ? blanket(up, wear.cape) : ''}</g>${k === 1 ? ZZ : ''}</svg>`;
@@ -109,7 +112,7 @@ export function bed(k, wear = {}) {
 export function blob(mood = 'idle', wear = {}, off = takesOff(mood) ? 1 : 0, pose = mood) {
   const [eyes, mouth, arms, extra = ''] = MOODS[mood] || MOODS.idle, hand = wear.shades && (off > 0 || takesOff(mood)), busy = hand && !(off === 1 && letsGo(pose));
   const limbs = arms === 'flex' ? flexArm() + flexArm(true) : line(busy ? ARMS[arms].slice(0, ARMS[arms].lastIndexOf('M')) || ARMS.down.slice(0, 11) : ARMS[arms], 6.5, 'var(--pet-line)');
-  return `<svg viewBox="0 0 100 98" class="pb pb-${mood}" aria-hidden="true">${wear.cape ? `<g class="pb-all"><g class="pb-cape">${cape()}</g></g>` : ''}<g class="pb-legs">${line('M38 86v8M62 86v8', 7, 'var(--pet-line)')}</g><g class="pb-all">
+  return `<svg viewBox="${CANVAS}" class="pb pb-${mood}" aria-hidden="true">${wear.cape ? `<g class="pb-all"><g class="pb-cape">${cape()}</g></g>` : ''}<g class="pb-legs">${line('M38 86v8M62 86v8', 7, 'var(--pet-line)')}</g><g class="pb-all">
     <g class="pb-arms">${limbs}</g>
     <path d="${BODY}" fill="${V}" stroke="${K}" stroke-width="5"/>
     <g class="pb-face"><g class="pb-eyes">${wear.shades && !hand ? EYES.shades : EYES[eyes]}</g>${MOUTH[mouth]}</g>${wear.cape ? TIE : ''}${wear.crown && mood !== 'party' ? CROWN : ''}${mood === 'doze' && hand && off < 1 ? '' : extra}${hand ? `<g class="pb-gl">${glasses(off, pose)}</g>` : ''}</g></svg>`;
