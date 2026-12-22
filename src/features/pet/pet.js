@@ -13,6 +13,7 @@ import { SHORTS, drawScene, keepOutfit, stageFor, streakInfo } from '../../lib/s
 import { plusOpen } from '../../app/plus-menu.js';
 import { $, D, P, ui } from '../../app/state.js';
 import { FLAME, blob } from './art.js';
+import { drawMood } from './motion.js';
 import { SCENES, evolve } from './scenes.js';
 
 const W = 36, H = 36, PEEK = 21; // px. Peeking shows only the top of the blob
@@ -20,7 +21,7 @@ const recent = []; // lines said lately
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = () => state.ui.pet || (state.ui.pet = {});
 export const petOn = () => !mem().off;
-const wears = (stage) => ({ band: stage > 0, shades: stage > 1, crown: stage > 2 });
+const wears = (stage) => ({ shades: stage > 0, cape: stage > 1, crown: stage > 2 });
 export const outfit = () => wears(mem().stage || 0); // kept until the streak ends, see keepOutfit()
 const streak = () => streakInfo(state, C.todayKey(), P().weekStart);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -29,6 +30,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let el = null, at = null; // the element, and its spot: { x, y, kind: 'stand' | 'peek', surface: index } or null when hidden
 let busy = false, run = 0, timer = 0, tab = null, mood = '', asleep = false, touched = Date.now(), arrived = Date.now(), pokes = [], bubble = null, bubbleT = 0;
+const lens = {}; // where its sunglasses are, see drawMood()
 let show = null; // the stage of the scene being played
 
 /* ---------- where it may go ---------- */
@@ -62,7 +64,8 @@ function surfaces() {
   const band = $('#app .band'); if (band) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40 }); }
   return out.map((s) => ({ ...s, ok: s.h >= 24 && s.w >= W - 6 }));
 }
-const spotBox = (s) => (s.kind === 'peek' ? { x: s.x, y: s.y - PEEK, w: W, h: PEEK - 0.5 } : { x: s.x, y: s.y - H, w: W, h: H - 0.5 });
+const wide = () => (outfit().cape ? 3 : 0); // the cape reaches past its sides
+const spotBox = (s, by = wide()) => (s.kind === 'peek' ? { x: s.x - by, y: s.y - PEEK, w: W + by * 2, h: PEEK - 0.5 } : { x: s.x - by, y: s.y - H, w: W + by * 2, h: H - 0.5 });
 const safeTop = () => parseFloat(getComputedStyle(document.body, '::after').height) || 0;
 function inView(s) {
   const b = spotBox(s), top = b.y + origin().top;
@@ -92,7 +95,7 @@ function look(m) {
   if (m === 'cool' && !wear.shades) m = 'flex'; // sunglasses are earned
   if (m === 'flex' && at && !show) { const b = spotBox(at); if (at.kind === 'peek' || !B.isFree({ ...b, x: b.x - 5, w: b.w + 10 }, taken())) m = 'happy'; } // flexing is wider
   if (m === mood) return;
-  mood = m; el.toggleAttribute('data-crown', wear.crown); el.firstElementChild.innerHTML = blob(m, wear);
+  mood = m; el.toggleAttribute('data-crown', wear.crown); drawMood(el.firstElementChild, m, wear, lens, calm() || el.hidden);
 }
 function play(name, ms = 700) { // a one-off move, from the stylesheet
   const b = el?.firstElementChild; if (!b || calm()) return;
@@ -140,7 +143,7 @@ function halt() {
 // A way there on foot: along the card, or down the page edge and along the other card. Null when anything is in the way.
 function route(a, b, block) {
   if (a.kind !== 'stand' || b.kind !== 'stand') return null;
-  const strip = (x1, x2, y) => B.isFree({ x: Math.min(x1, x2), y: y - H, w: Math.abs(x1 - x2) + W, h: H - 0.5 }, block);
+  const strip = (x1, x2, y) => B.isFree({ x: Math.min(x1, x2) - wide(), y: y - H, w: Math.abs(x1 - x2) + W + wide() * 2, h: H - 0.5 }, block);
   if (a.surface === b.surface) return strip(a.x, b.x, a.y) ? [[b.x, b.y, 'walk']] : null;
   const width = $('#app').clientWidth;
   for (const x of Math.abs(a.x) < width / 2 ? [-6, width - W + 6] : [width - W + 6, -6]) {
@@ -199,7 +202,7 @@ async function live() {
   if (asleep) { if (Math.random() < 0.15 && !night()) { asleep = false; look('look'); play('stretch'); } next(9000); return; }
   if (Date.now() - touched > (night() ? 15e3 : 60e3) && Math.random() < 0.5) { asleep = true; look('sleep'); next(20000); return; }
   if (Math.random() < 0.55) { await move(); next(); return; }
-  const [m, how, ms] = any([['look', 'glance', 1800], ['idle', 'stretch', 900], ['wave', 'wobble', 1100], ['idle', 'hop', 700], ['lift', 'press', 1700], ['wink', 'wobble', 1000], ['flex', 'squash', 2600], ['flex', 'hop', 2600]]);
+  const [m, how, ms] = any([['look', 'glance', 1800], ['idle', 'stretch', 900], ['wave', 'wobble', 1100], ['idle', 'hop', 700], ['lift', 'press', 1700], ['wink', 'wobble', 2200], ['flex', 'squash', 2600], ['flex', 'hop', 2600]]);
   const me = ++run;
   look(at.kind === 'peek' ? 'look' : m); play(at.kind === 'peek' ? 'glance' : how, ms);
   if (mood === 'flex' && Math.random() < 0.35) say(B.pickLine('flex', recent), 2400);
@@ -330,6 +333,10 @@ function makeStage(place, n) {
     go: (e, ...a) => (e ? s.to(e, ...a) : Promise.resolve()).catch(() => {}), // in the background
     every: (ms, f) => { timers.add(setInterval(() => (on() ? f() : s.quiet()), ms)); },
     quiet: () => { timers.forEach(clearInterval); timers.clear(); },
+    frames: (ms, draw) => new Promise((ok, no) => { // draw(ms so far) on every frame
+      const t0 = performance.now(), f = () => { if (!on()) { no(STOP); return; } const t = Math.min(ms, performance.now() - t0); draw(t); if (t < ms) requestAnimationFrame(f); else ok(); };
+      f();
+    }),
     still: (e = body) => e.getAnimations().forEach((a) => { if (!a.animationName) a.cancel(); }),
     add: (html, behind = false, into = fx) => {
       const t = document.createElement('template'); t.innerHTML = html.trim(); const e = t.content.firstChild;
@@ -456,7 +463,7 @@ function poke() {
   const line = B.pickLine(lots ? 'pokeLots' : was ? 'wake' : 'poke', recent);
   say(line);
   const me = run;
-  setTimeout(() => { if (me === run) look('idle'); }, 2200);
+  setTimeout(() => { if (me === run) look('idle'); }, 2600);
   next(4500);
 }
 
