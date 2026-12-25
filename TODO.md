@@ -28,12 +28,13 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - "Check for updates", its note about the home screen, and the refresh button at the top only reload the app. Hide them; the stores handle updates.
 - `appMeta()` reports "browser" in feedback emails; it should say it is the app.
 
-## Android display glitch on the food page (very likely the emulator; confirm on a phone)
+## Android display glitch (very likely the emulator; confirm on a phone)
 
-- **Seen:** on this Mac's Android 16 and 17 emulators, the background around the cards on the calorie page is black or shows pieces of other parts of the page.
-- **Cause:** the emulator loses what is already drawn when the web view smooths curves (MSAA). On Android 16, starting the web view with `--gpu-rasterization-msaa-sample-count=0` makes the page perfect; without it the glitch returns. kaeji's styles are not at fault.
+- **Seen:** on this Mac's Android 16 and 17 emulators, the background around the cards on the calorie page is black or shows pieces of other parts of the page. On Settings the header repeats or rows go missing, and Trends does the same at 320 wide.
+- **Cause:** the emulator loses what is already drawn when the web view smooths curves (MSAA). On Android 16, starting the web view with `--gpu-rasterization-msaa-sample-count=0` makes all of these pages perfect (checked at 411 and 320 wide on 1.45.7); without it the glitch returns. kaeji's styles are not at fault.
 - **To test on an emulator without it** (Google APIs image, not Google Play): `adb root`, then `adb shell "echo '_ --gpu-rasterization-msaa-sample-count=0' > /data/local/tmp/webview-command-line"`, and restart kaeji.
-- **Left to do:** look at the calorie page once on a real Android phone. If it does show there, `will-change: transform` on `.view` cleared it on the emulator.
+- **Left to do:** look at the calorie page, Settings and Trends once on a real Android phone.
+- **Tried and dropped:** `will-change` on `.view` leaves a stray strip between cards. On each card it clears the calorie page and Settings, but adds a glitch to Trends. It only moves the problem.
 - Also seen once: a black screen on the first launch right after the emulator started. Five cold starts after that were fine.
 
 ## Check with fresh eyes (decided 25 Dec 2026, before the release)
