@@ -150,10 +150,8 @@ a.btn { text-decoration: none; }
 .budget .over b { color: var(--bad); }
 .wk-line { position: relative; margin-top: 12px; }
 .wk-burn { position: absolute; top: -10px; right: -8px; display: flex; align-items: center; height: 42px; padding: 0 8px; }
-.wk-burn span { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 650; white-space: nowrap; }
-/* extra burn: black with a neon red edge, no glow. Hard shadows, as older Android draws a text stroke over the letters. */
-.wk-burn span, .fg.burn .fi-k { color: #000; letter-spacing: .035em; text-shadow: .7px 0 var(--burn), -.7px 0 var(--burn), 0 .7px var(--burn), 0 -.7px var(--burn), .5px .5px var(--burn), -.5px .5px var(--burn), .5px -.5px var(--burn), -.5px -.5px var(--burn); }
-.fg.burn .fi-k { padding-right: 1px; } /* room for the edge: the row clips */
+.wk-burn span { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 650; color: var(--tx); white-space: nowrap; }
+/* the bolt: black with a thin neon red edge, no glow */
 .wk-burn .ic { width: 14px; height: 14px; overflow: visible; fill: #000; stroke: var(--burn); stroke-width: 2.4; paint-order: stroke; }
 @media (max-width: 359px) { .wk-line .wk-bonus summary { gap: 5px; } .wk-line .wk-bonus b { padding: 2px 5px; font-size: 12px; } .wk-burn span { gap: 3px; font-size: 12px; } }
 .bn-n { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 12px 0 10px; }
