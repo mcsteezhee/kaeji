@@ -21,6 +21,7 @@ const recent = []; // lines said lately
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = () => state.ui.pet || (state.ui.pet = {});
 export const petOn = () => !mem().off;
+const mayRoam = () => petOn() && ui.tab !== 'settings'; // Settings only has its On/Off card
 const wears = (stage) => ({ shades: stage > 0, cape: stage > 1, crown: stage > 2 });
 export const outfit = () => wears(mem().stage || 0); // kept until the streak ends, see keepOutfit()
 const streak = () => streakInfo(state, C.todayKey(), P().weekStart);
@@ -479,7 +480,7 @@ function poke() {
 export function mountPet() {
   stopShow();
   if (keepOutfit(mem(), streak())) { save(); mood = ''; look('idle'); }
-  if (!petOn()) { hush(); run++; clearTimeout(timer); el?.remove(); el = null; at = null; return; }
+  if (!mayRoam()) { hush(); run++; clearTimeout(timer); el?.remove(); el = null; at = null; tab = ui.tab; return; }
   if (!el) {
     el = document.createElement('div'); el.id = 'pet'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
     el.innerHTML = '<div class="pet-b"></div>'; mood = ''; look('idle');

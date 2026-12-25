@@ -41,9 +41,10 @@
 
 .kt-set { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--tx2); }
 .kt-set .ic { width: 17px; height: 17px; color: var(--mu); }
-.kt-bar { display: block; height: 7px; margin-top: 10px; border-radius: 2px; background: var(--card2); overflow: hidden; }
-.kt-bar i { display: block; height: 100%; border-radius: 2px; background: var(--acc-fill); }
-.kt-bar i.over { background: var(--bad); }
+/* black with a volt glow; plain red once over the goal */
+.kt-bar { height: 12px; margin-top: 14px; border-radius: 6px; background: var(--card2); }
+.kt-bar i { display: block; height: 100%; min-width: 12px; border-radius: 6px; background: #000; box-shadow: 0 0 0 1.5px var(--volt), 0 0 14px 3px var(--volt); }
+.kt-bar i.over { background: var(--bad); box-shadow: none; }
 
 .ft-row { display: flex; align-items: center; gap: 18px; }
 .ring { flex: none; overflow: visible; }
@@ -300,3 +301,27 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .fg { border-top: 0; padding: 8px 0 4px; }
 .fg-h b { padding: 3px 8px; border: 1.5px solid var(--ink); border-radius: 7px; background: var(--volt); color: var(--ink); }
 [data-theme="dark"] .fg-h b { border-color: var(--volt); }
+
+/* the day a food is logged to, in the Log food sheet */
+.log-day { display: flex; align-items: center; margin: 0 0 4px; }
+.log-day .icon-btn { width: 36px; height: 36px; background: none; border: 0; }
+.log-day > .icon-btn:first-child { margin-left: -11px; }
+.log-pick { position: relative; min-width: 76px; padding: 8px 2px; text-align: center; }
+.log-pick b { font-size: 14px; color: var(--tx); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 4px; }
+.log-pick input { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; opacity: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
+/* copy a meal: the ••• on each meal, and the sheet with two wheels */
+.fg-more { width: 32px; height: 32px; margin: -2px -5px -2px -2px; display: grid; place-items: center; border-radius: 8px; color: var(--tx2); }
+.fg-more .ic { width: 18px; height: 18px; }
+.fg-more:active { background: var(--card2); }
+.whls { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 200px; margin: 10px 0 6px; }
+.whls::before { content: ""; position: absolute; left: 0; right: 0; top: 80px; height: 40px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); }
+.whl { position: relative; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; padding: 80px 0; scrollbar-width: none; -webkit-mask: linear-gradient(transparent, #000 40%, #000 60%, transparent); mask: linear-gradient(transparent, #000 40%, #000 60%, transparent); }
+.whl::-webkit-scrollbar { display: none; }
+.whl button { display: block; width: 100%; height: 40px; scroll-snap-align: center; font-size: 17px; font-weight: 500; color: var(--mu); white-space: nowrap; }
+.whl button[aria-pressed="true"] { font-weight: 750; color: var(--tx); }
+.cp-what { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 44px; margin-bottom: 10px; font-size: 14px; }
+.cp-what span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cp-what b { flex: none; font-size: 17px; }
+.cp-what small { font-size: 11px; font-weight: 500; color: var(--mu); }
+#copyGo { width: 100%; }
+#copyGo:disabled { opacity: .35; }

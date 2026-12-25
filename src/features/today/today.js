@@ -4,7 +4,7 @@ import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { M, dev, measIcon, wo } from '../../app/metrics.js';
 import { wordmark } from '../../app/render.js';
-import { D, P, esc, measured } from '../../app/state.js';
+import { D, P, esc, measured, ui } from '../../app/state.js';
 import { conv, delta, fmtK, mU, n1, nd, nk, rawW, toMass, unitOf } from '../../app/units.js';
 import { foodTodayHTML } from '../food/food.js';
 import { bfTipsCard } from '../learn/bf-tips.js';
@@ -119,12 +119,11 @@ export function bandHero() {
   return heroHTML(MW.at(-1), MW.at(-2), rangeBaseline(MW, MW.at(-1)));
 }
 
-// Logs today's weight, and on measurement day asks for the tape as well.
-function logTodayButton(today) {
-  const p = P(), e = D.byDate.get(today);
-  const due = !wo() && !e?.meas && (p.measureFreq === 'daily' || C.dow(today) === p.measureDay);
-  if (due) return `<button class="wk-log due" data-act="log" data-date="${today}" data-meas="1">${measIcon()} ${dev() ? 'Log body fat' : 'Measure today'}</button>`;
-  return `<button class="wk-log" data-act="log" data-date="${today}">${e?.w != null ? `${I.edit} Edit today` : `${I.plus} Log weight`}</button>`;
+// On measurement day: logs the weight and the tape. On other days, tapping today's step is enough.
+function measureButton(today) {
+  const p = P();
+  if (wo() || D.byDate.get(today)?.meas || !(p.measureFreq === 'daily' || C.dow(today) === p.measureDay)) return '';
+  return `<button class="wk-log due" data-act="log" data-date="${today}" data-meas="1">${measIcon()} ${dev() ? 'Log body fat' : 'Measure today'}</button>`;
 }
 
 export function heroHTML(cur, prev, first) {
@@ -167,7 +166,10 @@ export function heroHTML(cur, prev, first) {
 // Each day is a step as tall as its weight. The steps only compare days within the week, so small changes show.
 export function weekStripHTML(today) {
   const p = P();
-  const ws = C.weekStartOf(today, p.weekStart);
+  const now = C.weekStartOf(today, p.weekStart), oldest = C.weekStartOf(D.days[0]?.date || today, p.weekStart);
+  // ui.wkBack: how many weeks back the arrows went, no further than the first entry.
+  const back = ui.wkBack = Math.max(0, Math.min(ui.wkBack, C.daysBetween(oldest, now) / 7));
+  const ws = C.addDays(now, -7 * back);
   const wk = D.weeks.find((w) => w.start === ws);
   const lastWk = D.weeks.filter((w) => w.start < ws && w.w != null).at(-1);
   const days = [...Array(7)].map((_, i) => C.addDays(ws, i));
@@ -184,13 +186,14 @@ export function weekStripHTML(today) {
       <span class="dn">${C.toDate(d).getUTCDate()}</span></button>`;
   }).join('');
   const avg = wk?.w;
-  // Weight-only mode has the weekly average and its change in the header already.
-  const sum = wo() ? '' : `<div class="week-sum">
+  // Weight-only mode has this week's average and its change in the header already.
+  const sum = wo() && !back ? '' : `<div class="week-sum">
       <span><span class="eyebrow">Avg</span> <b>${avg != null ? `${nd(toMass(avg))} ${mU()}` : '—'}</b></span>
       <span class="wk-n"><span class="eyebrow">Days</span> <b>${wk?.n || 0}/7</b></span>
-      <span><span class="eyebrow">vs last wk</span> ${avg != null && lastWk ? delta('w', avg - lastWk.w) : '<b>—</b>'}</span></div>`;
+      <span><span class="eyebrow">${back ? 'vs wk before' : 'vs last wk'}</span> ${avg != null && lastWk ? delta('w', avg - lastWk.w) : '<b>—</b>'}</span></div>`;
   return `<section class="card week">
-    <div class="card-h"><h2>Weight this week</h2>${logTodayButton(today)}</div>
+    <div class="card-h"><button class="wk-go" data-act="stripShift" data-n="1" aria-label="Previous week" ${ws <= oldest ? 'disabled' : ''}>${I.chevL}</button>
+      <h2>${back > 1 ? C.fmtRange(ws, C.addDays(ws, 6)) : `<span class="wk-w">Weight </span>${back ? 'last' : 'this'} week`}</h2>${back ? `<button class="wk-go next" data-act="stripShift" data-n="-1" aria-label="Next week">${I.chev}</button>` : measureButton(today)}</div>
     <div class="days ${digits > 3 ? `d${Math.min(digits, 5)}` : ''}">${cells}</div>${sum}</section>`;
 }
 

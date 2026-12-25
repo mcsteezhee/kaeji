@@ -6,7 +6,7 @@ import * as F from './model.js';
 import { M } from '../../app/metrics.js';
 import { openSheet } from '../../app/sheets.js';
 import { P, esc, ui } from '../../app/state.js';
-import { eU, hU, imp, toEnergy } from '../../app/units.js';
+import { eName, eU, hU, imp, toEnergy } from '../../app/units.js';
 import { dayGoal, weekCardHTML, weekLine } from './week.js';
 import { streakChip } from '../streak/streak.js';
 
@@ -25,9 +25,9 @@ export function fadeName(el) {
 export const fadeNames = () => document.querySelectorAll('.fi-t').forEach(fadeName);
 // The sheet that logs food has four tabs: through your AI, by searching the food list, by hand, or a saved meal. The last one used is remembered.
 export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'Your AI'], ['list', I.search, 'Search'], ['manual', I.edit, 'Manually'], ['saved', I.list, 'Saved']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
-export const foodSub = (d) => (d === C.todayKey() ? 'For today' : `For ${C.fmtDate(d, { wd: true })}`);
-// Sheet subtitle: when opened from a meal's + button, say which meal.
-export const logSub = (d) => (ui.mealLocked ? `${F.MEALS.find((m) => m[0] === ui.draftMeal)[1]} · ${foodSub(d)}` : foodSub(d));
+export const foodSub = (d) => { const t = C.todayKey(); return d === t ? 'Today' : d === C.addDays(t, -1) ? 'Yesterday' : C.fmtDate(d, { wd: true }); };
+// Sheet subtitle: the day it logs to, with arrows to change it. Tapping the day opens the phone's calendar. When opened from a meal's + button, it says which meal too.
+export const logSub = (d) => `<span class="log-day">${ui.mealLocked ? `<span>${F.MEALS.find((m) => m[0] === ui.draftMeal)[1]} ·</span>` : ''}<button type="button" class="icon-btn sm" data-act="logDay" data-n="-1" aria-label="Previous day">${I.chevL}</button><label class="log-pick"><b id="logDay">${foodSub(d)}</b><input type="date" value="${d}" max="${C.todayKey()}" data-act-change="logPick" aria-label="Pick a day"></label><button type="button" class="icon-btn sm" data-act="logDay" data-n="1" aria-label="Next day" ${d >= C.todayKey() ? 'disabled' : ''}>${I.chev}</button></span>`;
 export const whole = (v) => Math.round(v).toLocaleString('en');
 // Energy (kcal) as text in the unit picked in Settings, without the unit: eU() is its name.
 export const kc = (kcal) => whole(toEnergy(kcal));
@@ -59,11 +59,11 @@ export function macroBars(t) {
 export function foodTodayHTML() {
   const t = F.totals(dayFood(C.todayKey())), g = dayGoal(), over = g && t.kcal > g;
   // The whole card opens Food; the flame on it opens the streak.
-  return `<section class="card kcal-today"><button class="kt-go" data-act="${g ? 'tab' : 'target'}" data-tab="food" aria-label="${g ? 'Open Food' : 'Set a calorie goal'}"></button>
-    <div class="kt-h"><h2 class="kt-t">Food</h2>${streakChip()}${g
+  return `<section class="card kcal-today"><button class="kt-go" data-act="${g ? 'tab' : 'target'}" data-tab="food" aria-label="${g ? 'Open the calorie calculator' : 'Set a calorie goal'}"></button>
+    <div class="kt-h"><h2 class="kt-t">${eName()}</h2>${streakChip()}${g
     ? `<span class="kt-s"><span>${kc(t.kcal)} of ${kc(g)}</span></span><span class="kt-n ${over ? 'over' : ''}">${kcLeft(g, t.kcal)}<small>${over ? 'over' : 'left'}</small></span>`
     : `<span class="kt-n">${kc(t.kcal)}<small>eaten</small></span>`}</div>
-    ${g ? `<div class="kt-bar"><i class="${over ? 'over' : ''}" style="width:${Math.min(100, (t.kcal / g) * 100)}%"></i></div>` : `<div class="kt-set">Set a calorie goal to see what’s left${I.chev}</div>`}</section>`;
+    ${g ? `<div class="kt-bar">${t.kcal ? `<i class="${over ? 'over' : ''}" style="width:${Math.min(100, (t.kcal / g) * 100)}%"></i>` : ''}</div>` : `<div class="kt-set">Set a calorie goal to see what’s left${I.chev}</div>`}</section>`;
 }
 
 // An empty meal can copy the same meal from the day before by swiping it right (see swipe.js).
@@ -84,6 +84,7 @@ export function foodHTML() {
     const rep = !its.length && prevMeal(d, m).length;
     return `<div class="fg ${rep ? 'fg-sw' : ''}" ${rep ? `data-date="${d}" data-meal="${m}"` : ''}>${rep ? `<div class="fg-rev" aria-hidden="true">${I.refresh}<span>Repeat ${d === today ? 'yesterday' : 'the day before'}<small>${kc(F.totals(prevMeal(d, m)).kcal)} ${eU()}</small></span></div>` : ''}<div class="fg-in"><div class="fg-h"><b>${label}</b><span>${its.length ? `${kc(F.totals(its).kcal)} ${eU()}` : ''}</span>
       ${its.length ? `<button class="fg-del" data-act="mealDel" data-date="${d}" data-meal="${m}" aria-label="Delete all of ${lc}">${I.trash}</button>` : ''}
+      <button class="fg-more" data-act="mealCopy" data-date="${d}" data-meal="${m}" aria-label="Copy a meal to ${lc}">${I.dots}</button>
       <button class="fg-add" data-act="mealAdd" data-date="${d}" data-meal="${m}" aria-label="Add to ${lc}">${I.plus}</button></div>
       ${its.map((x) => `<div class="fi-sw"><div class="fi-rev" aria-hidden="true">Delete${I.trash}</div><div class="fi" role="button" tabindex="0" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.name)}</span>${x.src === 'ai' ? `<i class="fi-ai" title="From your AI">AI</i>` : ''}</span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></div></div>`).join('')}
       ${its.length ? `<button class="fg-save" data-act="mealSave" data-date="${d}" data-meal="${m}">Save as meal</button>` : repeatRow(d, m, lc)}</div></div>`;

@@ -36,6 +36,11 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - **Left to do:** look at the calorie page once on a real Android phone. If it does show there, `will-change: transform` on `.view` cleared it on the emulator.
 - Also seen once: a black screen on the first launch right after the emulator started. Five cold starts after that were fine.
 
+## Check with fresh eyes (decided 25 Dec 2026, before the release)
+
+- Run kaeji at the largest text sizes on the iPhone simulator and the Android emulator, and list what breaks.
+- Try [mobile-agent-testers](https://github.com/pierridotite/mobile-agent-testers) once: AI testers that use the app like new users. Use a separate private repo and made-up data. Start with Android (iPhone runs use ten times the GitHub minutes). Its Android build uses Java 17 and kaeji needs 21, so give it a ready-made APK.
+
 ## Test on real phones
 
 - iPhone: Copy & open ChatGPT and coming back, the feedback email, an older iOS (15.4 is the minimum).

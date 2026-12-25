@@ -21,6 +21,8 @@ export const I = {
   calendar: ic('<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
   download: ic('<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/>'),
   upload: ic('<path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 19h16"/>'),
+  plate: ic('<path d="M1.6 3.5v4a2 2 0 0 0 4 0v-4M3.6 3.5v17" stroke-width="1.7"/><circle cx="15.4" cy="12" r="7.3"/><circle cx="15.4" cy="12" r="2.7" fill="currentColor" stroke="none"/>'),
+  dots: ic('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2" stroke-linecap="round"/>'),
   copy: ic('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
   table: ic('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>'),
   flame: ic('<path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8a7 7 0 0 0 7 7z"/>'),

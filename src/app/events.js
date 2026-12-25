@@ -11,7 +11,8 @@ import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
 import { LIMITS, eName, eU, fieldValue, lU, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
 import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
-import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
+import { copyPicked, openCopy, turnTo } from '../features/food/copy.js';
+import { dayFood, fadeName, fadeNames, foodDay, foodSub, kc, openFoodInfo } from '../features/food/food.js';
 import { openFoodItem } from '../features/food/item.js';
 import { drawFoodPick, drawFoodResults, foodById, openFoodEdit, openFoodList, openAmountOf, openFoodPick, pickedItem, syncFoodPick } from '../features/food/list.js';
 import { openCalendar } from '../features/food/calendar.js';
@@ -37,6 +38,7 @@ import { dataSpan, rangeStart } from '../features/trends/trends.js';
 // Closing a sheet by hand. While adding a food to a saved meal it goes back to the meal, so nothing added so far is lost.
 function dismiss() {
   if (ui.toMeal) { drawSavedEdit(); return; }
+  if (ui.tab !== 'food') ui.foodDate = null; // a day picked in the Log food sheet lasts as long as the sheet
   keepFeedback(); closeSheet();
 }
 const putBack = (date, before) => { restoreFood(date, before); commit('Restored'); petReact('undo'); };
@@ -64,6 +66,27 @@ function repeatMeal(date, meal) {
   petReact('food', { date, meal });
 }
 initMealSwipe(repeatMeal);
+
+// Adds the meal picked on the wheels (copy.js).
+function copyMeal() {
+  const c = copyPicked(); if (!c) return;
+  const { date, meal, items } = c, had = new Set(dayFood(date).map((x) => x.id));
+  addFood(date, items);
+  const added = dayFood(date).filter((x) => !had.has(x.id)).map((x) => x.id);
+  closeSheet();
+  commit(`Copied to ${F.MEALS.find((m) => m[0] === meal)[1].toLowerCase()} · ${kc(F.totals(items).kcal)} ${eU()}`, () => { added.forEach((id) => deleteFood(date, id)); commit('Undone'); petReact('undo'); });
+  petReact('food', { date, meal });
+}
+
+// The day in the Log food sheet. Only the day changes, so anything typed or pasted there stays.
+function setLogDay(day) {
+  const today = C.todayKey(), d = day > today ? today : day;
+  ui.foodDate = d === today ? null : d;
+  $('#logDay').textContent = foodSub(d); $('.log-pick input').value = d;
+  $('.log-day [data-n="1"]').disabled = d >= today;
+  const form = $('.sheet form[data-form="food"]'); if (form) form.dataset.date = d;
+  if (ui.tab === 'food') render();
+}
 
 function removeFood(date, id) {
   const before = dayFood(date), x = before.find((i) => i.id === id); if (!x) return;
@@ -97,7 +120,7 @@ function copyTargetPrompt(msg) {
 }
 
 export const actions = {
-  tab: (b) => { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
+  tab: (b) => { ui.tab = b.dataset.tab; ui.wkBack = 0; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
   // The + button. Away from the food screen it always means today, not the day last browsed there.
   foodLog: () => { if (ui.tab !== 'food') ui.foodDate = null; freeMeal(); openFoodLog(); },
@@ -146,6 +169,8 @@ export const actions = {
     if (e) openFoodItem(e.date, e.id, null, { ...now, meal: ui.draftMeal }); else openByHand(now);
   },
   foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
+  logDay: (b) => setLogDay(C.addDays(foodDay(), +b.dataset.n)),
+  stripShift: (b) => { ui.wkBack = Math.max(0, ui.wkBack + +b.dataset.n); render(); },
   foodToday: () => { ui.foodDate = null; ui.calMonth = null; closeSheet(); render(); },
   aiClear: (b) => {
     const id = b.dataset.for, el = $(`#${id}`); el.value = '';
@@ -217,6 +242,9 @@ export const actions = {
     if (d.id) deleteSaved(d.id);
     dropSavedDraft(); openSaved(); toast(d.id ? 'Deleted' : 'Discarded');
   },
+  mealCopy: (b) => openCopy(b.dataset.date, b.dataset.meal),
+  copyRow: (b) => turnTo(b),
+  copyUse: () => copyMeal(),
   mealRepeat: (b) => repeatMeal(b.dataset.date, b.dataset.meal),
   mealDel: (b) => {
     const { date, meal } = b.dataset, label = F.MEALS.find((m) => m[0] === meal)[1].toLowerCase();
@@ -325,6 +353,7 @@ document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); return; }
   const a = t.dataset.actChange;
+  if (a === 'logPick') setLogDay(t.value || C.todayKey());
   if (a === 'logDate' && t.value) openLog(t.value > C.todayKey() ? C.todayKey() : t.value);
   if (a === 'weekDate' && t.value) openWeek(t.value);
   if ((a === 'rangeFrom' || a === 'rangeTo') && t.value) {
@@ -395,6 +424,7 @@ document.addEventListener('submit', (e) => {
     const d = ui.logDate;
     const had = !!state.entries[d];
     setEntry(d, r);
+    ui.wkBack = C.daysBetween(C.weekStartOf(d, P().weekStart), C.weekStartOf(C.todayKey(), P().weekStart)) / 7; // Home shows the week it went into
     closeSheet();
     commit(state.entries[d] ? (had ? 'Updated' : 'Logged') : 'Entry cleared');
     if (state.entries[d]) petReact('weight', { date: d });
@@ -438,7 +468,8 @@ document.addEventListener('submit', (e) => {
     const r = readFoodForm(f); if (!r) return;
     const it = { ...r, meal: new FormData(f).get('meal') };
     if (f.dataset.id) updateFood(f.dataset.date, f.dataset.id, it); else addFood(f.dataset.date, [{ ...it, src: 'manual' }]);
-    closeSheet(); commit(f.dataset.id ? 'Updated' : 'Logged');
+    closeSheet(); if (!f.dataset.id) ui.tab = 'food'; // as from the other tabs: it shows the day it went to
+    commit(f.dataset.id ? 'Updated' : 'Logged');
     if (!f.dataset.id) petReact('food', { date: f.dataset.date, meal: it.meal });
     return;
   }

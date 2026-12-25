@@ -3,7 +3,7 @@ import { state, save } from '../lib/store.js';
 import * as C from '../lib/calc.js';
 import { render } from './render.js';
 
-export const APP_VERSION = '1.43.0';
+export const APP_VERSION = '1.44.0';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const P = () => state.profile;
@@ -16,7 +16,7 @@ export function commit(msg, undo) { save(); recompute(); render(); if (msg) toas
 
 /* ---------- ui state ---------- */
 export const rt = { disposeChart: null, updateReady: false, manualUpdate: false };
-export const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, histOpen: new Set(), importPreview: null, foodDate: null, draft: null, draftMeal: null };
+export const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, histOpen: new Set(), importPreview: null, foodDate: null, wkBack: 0, draft: null, draftMeal: null };
 
 /* ---------- toast ---------- */
 export let toastT;
