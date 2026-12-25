@@ -149,12 +149,14 @@ a.btn { text-decoration: none; }
 .budget .left b { background: var(--volt); color: var(--ink); padding: 0 6px; border-radius: 6px; justify-self: end; align-self: flex-end; }
 .budget .over b { color: var(--bad); }
 .wk-line { position: relative; margin-top: 12px; }
-.wk-burn { position: absolute; top: -10px; right: -8px; display: flex; align-items: center; height: 42px; padding: 0 8px; }
-/* a small outline pill; the button around it keeps a 42px tap area */
-.wk-burn span { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 9px; border: 1px solid var(--burn); border-radius: 99px; font-size: 12px; font-style: italic; font-weight: 650; color: var(--tx); white-space: nowrap; }
-.wk-burn .ic { width: 11px; height: 11px; color: var(--burn); stroke-width: 3; }
-.wk-burn:active span { background: var(--card2); }
-@media (max-width: 359px) { .wk-line .wk-bonus summary { gap: 5px; } .wk-line .wk-bonus b { padding: 2px 5px; font-size: 12px; } .wk-burn span { gap: 2px; padding: 2px 5px 2px 6px; font-size: 11px; } .wk-burn .ic { width: 10px; height: 10px; } }
+/* as quiet as the word Bonus: only the small square is orange, and it fills in once there is some burn. The button keeps a 42px tap area. */
+.wk-burn { position: absolute; top: -10px; right: -10px; display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 10px; }
+.wk-burn span { font-size: 12px; font-style: italic; font-weight: 500; color: var(--mu); white-space: nowrap; }
+.wk-burn i { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--burn); border-radius: 5px; color: var(--tx); }
+.wk-burn .ic { width: 10px; height: 10px; stroke-width: 2.5; }
+.wk-burn.on i { background: var(--burn); color: var(--ink); }
+.wk-burn:active span { color: var(--tx); }
+@media (max-width: 359px) { .wk-line .wk-bonus summary { gap: 5px; } .wk-line .wk-bonus b { padding: 2px 5px; font-size: 12px; } .wk-burn { gap: 5px; } .wk-burn span { font-size: 11px; } }
 .bn-n { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 12px 0 10px; }
 .bn-n label { width: 150px; text-align: center; }
 /* !important: on iOS every input is set to 16px so the page doesn't zoom in. This one is already bigger. */
