@@ -115,6 +115,18 @@ test('the weight steps fit five digits on the smallest iPhone, and open their da
   assert.equal(await page.locator('.sheet [name="date"]').inputValue(), key());
 });
 
+test('a fat gain is red, but grey for someone who chose to gain weight', async () => {
+  const data = demo();
+  data.entries[key()].waist = 90;
+  await open(data);
+  const fat = page.locator('.tile[data-k="fm"] .dl');
+  assert.match(await fat.getAttribute('class'), /bad/);
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); s.profile.rate = 0.25; localStorage.setItem('kaeji:v1', JSON.stringify(s)); });
+  await open();
+  assert.match(await fat.getAttribute('class'), /flat/);
+  assert.match(await page.locator('.tile[data-k="waist"] .dl').getAttribute('class'), /flat/);
+});
+
 test('searching the food list', async () => {
   await open(demo());
   await tab('food');

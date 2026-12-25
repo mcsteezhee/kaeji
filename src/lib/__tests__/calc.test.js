@@ -88,3 +88,12 @@ test('weight steps: tallest for the heaviest day, level for one weight, gaps kep
   near(a - b, 0.1 / 0.6);
   assert.deepEqual(C.stepHeights([null, null]), [null, null]);
 });
+
+test('change colours: more fat is grey, not bad, for someone gaining on purpose', () => {
+  assert.equal(C.changeTone('down', true), 'bad');
+  assert.equal(C.changeTone('down', true, true), 'flat');
+  assert.equal(C.changeTone('down', false, true), 'good');
+  assert.equal(C.changeTone('up', false, true), 'bad'); // losing lean mass
+  assert.equal(C.changeTone('up', true, true), 'good');
+  assert.equal(C.changeTone('none', true, true), 'flat');
+});

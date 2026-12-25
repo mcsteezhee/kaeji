@@ -33,6 +33,14 @@ export const fmtRange = (a, b) => {
   return `${A.getUTCDate()} ${MON[A.getUTCMonth()]} – ${B.getUTCDate()} ${MON[B.getUTCMonth()]}`;
 };
 
+// The colour of a change: 'good', 'bad' or 'flat' (grey). good: the direction that is good for this metric, 'up', 'down' or 'none'.
+// Someone gaining weight on purpose puts on some fat too, so that is grey for them, not bad.
+export function changeTone(good, up, gaining = false) {
+  if (good === 'none') return 'flat';
+  if (up === (good === 'up')) return 'good';
+  return gaining && good === 'down' ? 'flat' : 'bad';
+}
+
 // How tall each day's step is, 0 to 1 (null = no weight). A week that barely moves stays nearly level: the scale covers at least 0.6 kg.
 export function stepHeights(weights) {
   const got = weights.filter((w) => w != null);
