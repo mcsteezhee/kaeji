@@ -54,7 +54,7 @@ export function navHTML() {
   // The + opens a small menu: food or weight (tap, or press and slide; see plus-menu.js).
   const opt = (act, ic, label) => `<button class="pm-o" data-pm="${act}" role="menuitem" aria-label="Log ${label.toLowerCase()}">${ic}<span>${label}</span></button>`;
   return `<nav class="nav ${plusOpen() ? 'pm-on' : ''}"><div class="pm-scrim"></div>
-    <div class="pm" role="menu" aria-label="Log">${opt('foodLog', I.flame, 'Food')}${opt('log', I.scale, 'Weight')}</div>
+    <div class="pm" role="menu" aria-label="Log">${opt('foodLog', I.plate, 'Food')}${opt('log', I.scale, 'Weight')}</div>
     ${b('home', NAV.today, 'Today')}${b('food', NAV.food, 'Calorie calculator')}
     <button class="nav-fab" aria-label="Log food or weight" aria-haspopup="menu" aria-expanded="${plusOpen()}">${I.plus}</button>
     ${b('trends', NAV.trends, 'Trends')}${b('settings', NAV.settings, 'Settings')}</nav>`;

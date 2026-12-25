@@ -16,6 +16,16 @@ export const calWeekStart = (p) => p.kcalWeekStart ?? (p.trackMode !== 'weight' 
 
 export const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks']];
 
+// Where a copied meal most likely comes from, as { date, meal }, or null: the closest meal before it that day, else the
+// rest of that day, else the same meal on an earlier day. dates: that day, then the days before it.
+export function likelyCopy(food, dates, meal) {
+  const ids = MEALS.map((m) => m[0]), at = ids.indexOf(meal), has = (date, m) => food?.[date]?.some((x) => x.meal === m);
+  const m = [...ids.slice(0, at).reverse(), ...ids.slice(at + 1)].find((x) => has(dates[0], x));
+  if (m) return { date: dates[0], meal: m };
+  const date = dates.slice(1).find((d) => has(d, meal));
+  return date ? { date, meal } : null;
+}
+
 export function mealFor(date = new Date()) {
   const h = date.getHours();
   return h < 10.5 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack';

@@ -78,3 +78,13 @@ test('goal rates follow the units: kg as is, lb matching 3,500 kcal per lb', () 
   assert.equal(F.nearestRate(lb, -0.5), lb[2][0]); // 0.5 kg/week becomes 1 lb/week after switching units
   assert.equal(F.nearestRate(F.rates(false), lb[1][0]), -0.75);
 });
+
+test('the likeliest meal to copy: the closest that day, else the same meal on an earlier day', () => {
+  const day = (...meals) => meals.map((meal) => ({ meal })), days = ['d0', 'd1', 'd2'];
+  const from = (food, meal) => { const r = F.likelyCopy(food, days, meal); return r && `${r.date} ${r.meal}`; };
+  assert.equal(from({ d0: day('breakfast', 'lunch') }, 'dinner'), 'd0 lunch');
+  assert.equal(from({ d0: day('dinner'), d1: day('lunch') }, 'lunch'), 'd0 dinner');
+  assert.equal(from({ d0: day('lunch'), d1: day('dinner'), d2: day('lunch') }, 'lunch'), 'd2 lunch'); // never itself
+  assert.equal(from({ d1: day('dinner') }, 'lunch'), null);
+  assert.equal(from(undefined, 'lunch'), null);
+});

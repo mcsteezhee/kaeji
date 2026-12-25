@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { devices, webkit } from 'playwright';
 
-const PORT = 8799, URL_ = `http://localhost:${PORT}/`;
+const PORT = process.env.SCREENS_PORT || 8799, URL_ = `http://localhost:${PORT}/`;
 let server, browser, context, page, errors;
 
 const key = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -125,6 +125,81 @@ test('a fat gain is red, but grey for someone who chose to gain weight', async (
   await open();
   assert.match(await fat.getAttribute('class'), /flat/);
   assert.match(await page.locator('.tile[data-k="waist"] .dl').getAttribute('class'), /flat/);
+});
+
+test('the weight card goes back to earlier weeks, and forward to this one', async () => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(demo());
+  const title = page.locator('.week h2'), first = page.locator('.day').first(), now = await first.getAttribute('data-date');
+  await page.getByRole('button', { name: 'Previous week' }).click();
+  assert.equal(await title.textContent(), 'Weight last week');
+  assert.equal((new Date(now) - new Date(await first.getAttribute('data-date'))) / 864e5, 7);
+  assert.equal(await page.locator('.day.has').count(), 7);
+  assert.deepEqual(await tooWide(), []);
+  for (let i = 0; i < 9 && await page.getByRole('button', { name: 'Previous week' }).isEnabled(); i++) await page.getByRole('button', { name: 'Previous week' }).click();
+  assert.ok(await page.locator('.day.has').count() > 0, 'stops at the first week with an entry');
+  while (await page.getByRole('button', { name: 'Next week' }).count()) await page.getByRole('button', { name: 'Next week' }).click();
+  assert.equal(await title.textContent(), 'Weight this week');
+  await page.getByRole('button', { name: /^(Edit|Log) today’s weight$/ }).click(); // the pencil, or + before today's weight is in
+  await page.locator('.sheet [name="w"]').waitFor();
+});
+
+test('food can be logged to yesterday from the sheet, and what was typed stays', async () => {
+  await open(demo());
+  await page.locator('.nav-fab').click();
+  await page.locator('[data-pm="foodLog"]').click();
+  await page.locator('.food-tabs button', { hasText: 'Manually' }).click();
+  await page.locator('.sheet [name="name"]').fill('Oats');
+  assert.equal(await page.locator('#logDay').textContent(), 'Today');
+  assert.ok(await page.locator('.log-day').getByRole('button', { name: 'Next day' }).isDisabled());
+  await page.locator('.log-day').getByRole('button', { name: 'Previous day' }).click();
+  assert.equal(await page.locator('#logDay').textContent(), 'Yesterday');
+  assert.equal(await page.locator('.sheet [name="name"]').inputValue(), 'Oats');
+  await page.locator('.log-pick input').fill(key(3)); // the calendar
+  assert.notEqual(await page.locator('#logDay').textContent(), 'Yesterday');
+  await page.locator('.log-pick input').fill(key(1));
+  assert.equal(await page.locator('#logDay').textContent(), 'Yesterday');
+  await page.locator('.sheet [name="kcal"]').fill('300');
+  await page.locator('.sheet').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.locator('.logged').getByText('Oats').waitFor();
+  const { food } = await stored();
+  assert.equal(food[key(1)].at(-1).name, 'Oats');
+  assert.ok(!food[key()].some((x) => x.name === 'Oats'));
+});
+
+test('a meal can be copied from another meal or day, and undone', async () => {
+  const data = demo();
+  data.food[key(1)][0].name = 'Laksa'; data.food[key(1)][0].kcal = 590;
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(data);
+  await tab('food');
+  assert.deepEqual(await tooWide(), []);
+  const dinner = async () => (await stored()).food[key()].filter((x) => x.meal === 'dinner').map((x) => x.name);
+  const what = page.locator('#copyWhat'), go = page.locator('#copyGo'), row = (name) => page.locator('.whl').getByRole('button', { name, exact: true });
+  await page.getByRole('button', { name: 'Copy a meal to dinner' }).click();
+  await what.getByText('Chicken rice').waitFor(); // starts on today's lunch
+  await row('Dinner').click();
+  await what.getByText('the meal you are copying to').waitFor();
+  assert.ok(await go.isDisabled());
+  await row('Yesterday').click();
+  await what.getByText('Nothing logged').waitFor();
+  assert.ok(await go.isDisabled());
+  await page.locator('.whl[data-key="meal"]').evaluate((w) => { w.scrollTop = 0; }); // turned by hand, to breakfast
+  await what.getByText('Laksa').waitFor();
+  await go.click();
+  assert.deepEqual(await dinner(), ['Laksa']);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  assert.deepEqual(await dinner(), []);
+  assert.equal((await stored()).food[key()].length, 2);
+});
+
+test('the blob stays off Settings', async () => {
+  await open(demo());
+  await page.locator('#pet').waitFor({ state: 'attached' });
+  await tab('settings');
+  assert.equal(await page.locator('#pet').count(), 0);
+  await tab('food');
+  await page.locator('#pet').waitFor({ state: 'attached' });
 });
 
 test('searching the food list', async () => {
