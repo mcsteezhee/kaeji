@@ -99,6 +99,22 @@ test('logging food from an AI reply', async () => {
   assert.equal((await stored()).food[key()].at(-1).kcal, 590);
 });
 
+test('the weight steps fit five digits on the smallest iPhone, and open their day', async () => {
+  const data = demo();
+  data.profile.decimals = 2;
+  for (let i = 0; i < 35; i++) data.entries[key(i)].w = 100.23 + i * 0.05;
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(data);
+  assert.deepEqual(await tooWide(), []);
+  const over = await page.evaluate(() => [...document.querySelectorAll('.day.has .ds')].filter((e) => {
+    const r = document.createRange(); r.selectNodeContents(e);
+    return r.getBoundingClientRect().width > e.getBoundingClientRect().width - 2;
+  }).map((e) => e.textContent));
+  assert.deepEqual(over, []);
+  await page.locator('.day.today').click();
+  assert.equal(await page.locator('.sheet [name="date"]').inputValue(), key());
+});
+
 test('searching the food list', async () => {
   await open(demo());
   await tab('food');

@@ -80,3 +80,11 @@ test('switching method keeps past readings; the current method wins when both ex
   near(tape[0].bf, dev[0].bf); // the old tape week reads the same either way
   near(dev[2].bf, 18);
 });
+
+test('weight steps: tallest for the heaviest day, level for one weight, gaps kept', () => {
+  assert.deepEqual(C.stepHeights([80, null, 79, 78]), [1, null, 0.5, 0]);
+  assert.deepEqual(C.stepHeights([80, null]), [0.5, null]);
+  const [a, b] = C.stepHeights([80.1, 80]);
+  near(a - b, 0.1 / 0.6);
+  assert.deepEqual(C.stepHeights([null, null]), [null, null]);
+});

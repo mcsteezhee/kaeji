@@ -33,6 +33,13 @@ export const fmtRange = (a, b) => {
   return `${A.getUTCDate()} ${MON[A.getUTCMonth()]} – ${B.getUTCDate()} ${MON[B.getUTCMonth()]}`;
 };
 
+// How tall each day's step is, 0 to 1 (null = no weight). A week that barely moves stays nearly level: the scale covers at least 0.6 kg.
+export function stepHeights(weights) {
+  const got = weights.filter((w) => w != null);
+  const lo = Math.min(...got), span = Math.max(...got) - lo, scale = Math.max(span, 0.6);
+  return weights.map((w) => (w == null ? null : (w - lo + (scale - span) / 2) / scale));
+}
+
 /* Accepts 2025-12-07, 7/12/2025 (day first), 7-Dec-2025, 7 Dec 2025, Dec 7, 2025, and Google Sheets serial numbers. */
 export function parseDate(raw) {
   const s = String(raw ?? '').trim().replace(/^"|"$/g, '');

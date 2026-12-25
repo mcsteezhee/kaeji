@@ -1,24 +1,38 @@
 /* Week strip, tiles, progress and goal. Files load in number order; later files may override earlier ones. */
 /* ---------- week strip ---------- */
+.week .card-h { margin-bottom: 8px; }
 .week .card-h h2 { white-space: nowrap; font-size: clamp(15px, 5vw, 18px); }
 .wk-log { display: inline-flex; align-items: center; gap: 6px; margin: -5px 0; padding: 6px 11px; border-radius: 9px; font-size: 13px; font-weight: 650; background: var(--card2); border: 1px solid var(--line); }
 .wk-log .ic { width: 15px; height: 15px; }
 .wk-log.due { background: var(--volt); color: var(--ink); border-color: var(--ink); }
-.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-.day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 7px; border-radius: 11px; background: transparent; border: 1px dashed var(--line2); }
-.day .dw { font-size: 9px; color: var(--mu); }
-.day .dn { font-size: 21px; line-height: 1.05; }
-.day .dv { font-size: 11px; color: var(--mu); font-weight: 600; min-height: 15px; }
-.day.has { background: var(--card2); border: 1px solid var(--line); }
-.day.has .dv { color: var(--tx2); }
-.day.today { background: var(--hi); border: 1px solid var(--ink); box-shadow: 0 0 0 1px var(--ink); }
-[data-theme="dark"] .day.today { border-color: var(--volt); box-shadow: 0 0 0 1px var(--volt); }
-.day:disabled { opacity: .35; }
-.day .dm { position: absolute; top: -6px; right: -4px; width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: var(--card); border: 1px solid var(--line2); color: var(--mu); }
-.day .dm .ic { width: 11px; height: 11px; }
-.day .dm.done { background: var(--acc-fill); color: var(--acc-on); border-color: var(--acc-fill); }
-.week-sum, .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.stats3 > div, .week-sum > div { display: flex; flex-direction: column; min-width: 0; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 102px; }
+.day .ds { width: 100%; height: 28px; margin-bottom: 5px; padding-top: 5px; border-radius: 7px; border: 2px dashed var(--mu); color: var(--mu); text-align: center; white-space: nowrap; font-size: 16px; line-height: 17px; font-weight: 800; font-stretch: 74%; }
+.day:not(.has) .ds { padding-top: 3px; font-size: 18px; line-height: 18px; }
+.day.today .ds { border: 2px solid var(--acc); color: var(--acc); }
+.day.has .ds { border: 0; background: var(--ink); color: #fff; }
+[data-theme="dark"] .day.has .ds { background: #2b2b2b; }
+.day.has.today .ds, [data-theme="dark"] .day.has.today .ds { background: var(--volt); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+[data-theme="dark"] .day.has.today .ds { box-shadow: none; }
+.day:disabled .ds { height: 5px; padding: 0; border: 0; background: var(--line2); }
+/* long numbers: narrower digits first, then smaller ones on small phones */
+.days.d4 .ds { font-size: min(16px, calc(6.2vw - 5.7px)); }
+.days.d5 .ds { font-size: min(16px, calc(5.9vw - 7.3px)); font-stretch: 62%; }
+@media (max-width: 369px) { .days.d4 .ds { font-stretch: 62%; } }
+.days .day:not(.has) .ds { font-size: 18px; font-stretch: 74%; }
+.day .dw { position: relative; font-size: 11px; line-height: 14px; color: var(--mu); }
+.day .dn { font-size: 15px; line-height: 16px; color: var(--tx2); }
+.day.today .dw, .day.today .dn { color: var(--tx); }
+.day .dm { position: absolute; left: 100%; top: 1px; margin-left: 2px; color: var(--mu); }
+.day .dm .ic { display: block; width: 12px; height: 12px; }
+.day .dm.done { color: var(--tx); }
+.week-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+.week-sum b { font-size: 17px; font-weight: 800; font-stretch: 74%; }
+.week-sum .eyebrow { display: inline; }
+.week-sum .delta { margin: -4px 0; }
+@media (max-width: 379px) { .week-sum .wk-n { display: none; } }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.stats3 > div { display: flex; flex-direction: column; min-width: 0; }
 .stats3 .muted { margin-top: 3px; }
 
 /* ---------- tiles ---------- */
