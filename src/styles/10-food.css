@@ -91,7 +91,6 @@
 .fi-t.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .fi-t.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
 .fi-t.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
-.fi-ai { font-style: normal; font-family: var(--mono); font-size: 8.5px; font-weight: 700; margin-left: 6px; padding: 2px 4px; border-radius: 3px; background: var(--card2); color: var(--mu); flex: none; }
 .fi-g { color: var(--mu); font-size: 13px; }
 .fi-k { text-align: right; font-stretch: 74%; font-weight: 800; font-size: 17px; }
 .f-note { margin: 12px 0 0; }
