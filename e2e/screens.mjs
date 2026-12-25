@@ -354,3 +354,34 @@ test('the blob walks instead of only popping up', async () => {
   await tab('food');
   await page.waitForFunction(() => window.walks >= 3, null, { timeout: 40000 });
 });
+
+// Puts it to sleep, then redraws the page in several ways. It may never be seen awake, nor leave.
+test('the blob sleeps on when the day or the chart changes, or the page scrolls', async () => {
+  await page.addInitScript(() => {
+    let n = 7919; Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    const RealDate = Date, noon = new RealDate(); noon.setHours(12, 0, 0, 0);
+    window.skew = noon - RealDate.now(); // the clock starts at noon, and can be put forward
+    window.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + window.skew); } static now() { return RealDate.now() + window.skew; } };
+    const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => later(f, ms >= 3900 ? ms / 15 : ms, ...a);
+  });
+  await open(demo());
+  await tab('food');
+  await page.locator('#pet:not([hidden])').waitFor();
+  await page.evaluate(() => { window.skew += 70e3; }); // long enough without a tap to nod off
+  await page.locator('#pet:not([hidden]) :is(.pb-bed, .pb-doze)').waitFor();
+  await page.evaluate(() => {
+    window.skew += 130e3; window.woke = 0; window.left = 0; // now it sleeps until something wakes it
+    const look = () => { const e = document.querySelector('#pet:not([hidden])'); if (!e) window.left++; else if (!e.querySelector('.pb-bed, .pb-doze')) window.woke++; requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  });
+  for (const press of ['[data-act="foodShift"][data-n="-1"]', '[data-act="foodShift"][data-n="1"]', '.wk-bonus summary']) {
+    await page.locator(press).evaluate((b) => b.click());
+    await page.waitForTimeout(900);
+    assert.deepEqual(await page.evaluate(() => [window.woke, window.left]), [0, 0], `after ${press}`);
+  }
+  await page.evaluate(() => window.scrollBy(0, 900));
+  await page.waitForTimeout(1500);
+  assert.deepEqual(await page.evaluate(() => [window.woke, window.left]), [0, 0], 'after scrolling away');
+  await page.locator('#pet .pet-b').dispatchEvent('pointerup', { bubbles: true }); // a tap does wake it
+  await page.waitForFunction(() => window.woke > 0);
+});
