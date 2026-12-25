@@ -106,6 +106,12 @@
 .ai-steps .muted.sm { margin: 0; }
 .ai-pick { display: flex; }
 .ai-pick .chip { flex: 1; }
+/* the narrowest phones: the AI names and the two copy buttons fit beside each other */
+@media (max-width: 359px) {
+  .seg.ai-pick .chip { padding-left: 4px; padding-right: 4px; font-size: 13px; }
+  .ai-steps .copy-btns .btn { padding-left: 10px; padding-right: 10px; font-size: 14px; }
+  .ai-steps .copy-btns .ic { display: none; }
+}
 a.btn { text-decoration: none; }
 .ai-prompt summary { font-size: 13px; color: var(--mu); cursor: pointer; }
 .ai-prompt pre { white-space: pre-wrap; font-family: var(--mono); font-size: 10.5px; line-height: 1.6; padding: 10px 12px; margin: 8px 0 0; border-radius: 10px; background: var(--card2); color: var(--tx2); user-select: text; -webkit-user-select: text; }

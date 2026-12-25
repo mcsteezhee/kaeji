@@ -167,6 +167,23 @@ test('food can be logged to yesterday from the sheet, and what was typed stays',
   assert.ok(!food[key()].some((x) => x.name === 'Oats'));
 });
 
+test('the AI steps fit the narrowest phone, whichever AI is picked', async () => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const data = demo();
+  data.ui = { ...data.ui, pet: { off: true } }; // its level-up show would cover the sheet
+  await open(data);
+  await page.locator('.nav-fab').click();
+  await page.locator('[data-pm="foodLog"]').click();
+  await page.locator('.food-tabs button', { hasText: 'Your AI' }).click();
+  const ais = page.locator('.sheet .ai-pick .chip');
+  for (let i = 0; i < await ais.count(); i++) {
+    await ais.nth(i).click();
+    const over = await page.locator('.sheet').evaluate((s) => { const box = s.querySelector('.ai-steps').getBoundingClientRect();
+      return [...s.querySelectorAll('.ai-pick .chip, .ai-steps .btn')].filter((b) => b.getBoundingClientRect().right > box.right + 1 || b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent.trim()); });
+    assert.deepEqual(over, [], await ais.nth(i).textContent());
+  }
+});
+
 test('a meal can be copied from another meal or day, and undone', async () => {
   const data = demo();
   data.food[key(1)][0].name = 'Laksa'; data.food[key(1)][0].kcal = 590;
