@@ -16,6 +16,8 @@ export function initAndroid(cap = window.Capacitor) {
   if (cap?.getPlatform?.() !== 'android') return;
   const { App, SystemBars } = cap.Plugins;
   App?.addListener('backButton', () => goBack(() => App.minimizeApp()));
+  // Some Android web views count a finger tap on + as a key press (detail 0), which closed its menu as soon as it opened.
+  document.addEventListener('click', (e) => { if (e.detail === 0 && e.pointerType === 'touch' && e.target.closest('.nav-fab')) e.stopPropagation(); }, true);
 
   // The status bar strip is always black (capacitor.config.json asks for white icons). The bar at the bottom follows the
   // theme, except in older web views, where kaeji stops above it and the window behind is black.
