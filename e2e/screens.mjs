@@ -307,6 +307,7 @@ test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', 
   assert.deepEqual(await tooWide(), []);
   await page.locator('[data-act="mealAdd"][data-meal="dinner"]').click();
   await page.locator('.food-tabs button', { hasText: 'Manually' }).click();
+  await page.locator('.sheet [name="name"]:focus').waitFor(); // autofocus lands a moment after the sheet opens, and would pull the 500 into the name
   await page.locator('.sheet [name="name"]').fill('Oats');
   await page.locator('.sheet [name="kcal"]').fill('500');
   await page.locator('.sheet').getByRole('button', { name: 'Add', exact: true }).click();
