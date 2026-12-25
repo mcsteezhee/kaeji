@@ -164,29 +164,34 @@ export function heroHTML(cur, prev, first) {
   </section>`;
 }
 
+// Each day is a step as tall as its weight. The steps only compare days within the week, so small changes show.
 export function weekStripHTML(today) {
   const p = P();
   const ws = C.weekStartOf(today, p.weekStart);
   const wk = D.weeks.find((w) => w.start === ws);
   const lastWk = D.weeks.filter((w) => w.start < ws && w.w != null).at(-1);
-  let cells = '';
-  for (let i = 0; i < 7; i++) {
-    const d = C.addDays(ws, i), e = D.byDate.get(d), fut = d > today;
-    const mday = p.measureFreq === 'weekly' && C.dow(d) === p.measureDay;
-    cells += `<button class="day ${e?.w != null ? 'has' : ''} ${d === today ? 'today' : ''} ${e?.meas ? 'meas' : ''}" ${fut ? 'disabled' : ''} data-act="log" data-date="${d}">
-      <span class="dw">${C.DOW[C.dow(d)][0]}</span><span class="dn">${C.toDate(d).getUTCDate()}</span>
-      <span class="dv">${e?.w != null ? rawW(e.w) : fut ? '' : '+'}</span>
-      ${mday || e?.meas ? `<span class="dm ${e?.meas ? 'done' : ''}" title="Measurement day">${e?.src === 'device' || (!e?.meas && dev()) ? I.bolt : I.tape}</span>` : ''}</button>`;
-  }
+  const days = [...Array(7)].map((_, i) => C.addDays(ws, i));
+  const weights = days.map((d) => D.byDate.get(d)?.w ?? null);
+  const steps = C.stepHeights(weights);
+  const digits = Math.max(...weights.map((w) => rawW(w).replace(/\D/g, '').length)); // 100.23 has five: the numbers get narrower to fit
+  const cells = days.map((d, i) => {
+    const e = D.byDate.get(d), has = weights[i] != null, fut = d > today;
+    const mday = !wo() && p.measureFreq === 'weekly' && C.dow(d) === p.measureDay;
+    const label = `${C.DOW[C.dow(d)]} ${C.fmtDate(d)}: ${has ? `${rawW(weights[i])} ${mU()}` : fut ? 'not yet' : 'add weight'}${e?.meas ? ', measured' : mday ? ', measurement day' : ''}`;
+    return `<button class="day ${has ? 'has' : ''} ${d === today ? 'today' : ''}" ${fut ? 'disabled' : ''} data-act="log" data-date="${d}" aria-label="${label}">
+      <span class="ds" ${has ? `style="height:${Math.round(27 + steps[i] * 39)}px"` : ''}>${has ? rawW(weights[i]) : fut ? '' : '+'}</span>
+      <span class="dw">${C.DOW[C.dow(d)][0]}${mday || e?.meas ? `<span class="dm ${e?.meas ? 'done' : ''}">${e?.src === 'device' || (!e?.meas && dev()) ? I.bolt : I.tape}</span>` : ''}</span>
+      <span class="dn">${C.toDate(d).getUTCDate()}</span></button>`;
+  }).join('');
   const avg = wk?.w;
+  // Weight-only mode has the weekly average and its change in the header already.
+  const sum = wo() ? '' : `<div class="week-sum">
+      <span><span class="eyebrow">Avg</span> <b>${avg != null ? `${nd(toMass(avg))} ${mU()}` : '—'}</b></span>
+      <span class="wk-n"><span class="eyebrow">Days</span> <b>${wk?.n || 0}/7</b></span>
+      <span><span class="eyebrow">vs last wk</span> ${avg != null && lastWk ? delta('w', avg - lastWk.w) : '<b>—</b>'}</span></div>`;
   return `<section class="card week">
     <div class="card-h"><h2>Weight this week</h2>${logTodayButton(today)}</div>
-    <div class="days">${cells}</div>
-    <div class="week-sum">
-      <div><span class="eyebrow">Avg so far</span><b class="mid">${avg != null ? `${nd(toMass(avg))} <small>${mU()}</small>` : '—'}</b></div>
-      <div><span class="eyebrow">Weigh-ins</span><b class="mid">${wk?.n || 0}<small>/7</small></b></div>
-      <div><span class="eyebrow">vs last week</span><b class="mid">${avg != null && lastWk ? delta('w', avg - lastWk.w) : '—'}</b></div>
-    </div></section>`;
+    <div class="days ${digits > 3 ? `d${Math.min(digits, 5)}` : ''}">${cells}</div>${sum}</section>`;
 }
 
 export function tilesHTML(cur, prev) {

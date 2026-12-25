@@ -80,3 +80,20 @@ test('switching method keeps past readings; the current method wins when both ex
   near(tape[0].bf, dev[0].bf); // the old tape week reads the same either way
   near(dev[2].bf, 18);
 });
+
+test('weight steps: tallest for the heaviest day, level for one weight, gaps kept', () => {
+  assert.deepEqual(C.stepHeights([80, null, 79, 78]), [1, null, 0.5, 0]);
+  assert.deepEqual(C.stepHeights([80, null]), [0.5, null]);
+  const [a, b] = C.stepHeights([80.1, 80]);
+  near(a - b, 0.1 / 0.6);
+  assert.deepEqual(C.stepHeights([null, null]), [null, null]);
+});
+
+test('change colours: more fat is grey, not bad, for someone gaining on purpose', () => {
+  assert.equal(C.changeTone('down', true), 'bad');
+  assert.equal(C.changeTone('down', true, true), 'flat');
+  assert.equal(C.changeTone('down', false, true), 'good');
+  assert.equal(C.changeTone('up', false, true), 'bad'); // losing lean mass
+  assert.equal(C.changeTone('up', true, true), 'good');
+  assert.equal(C.changeTone('none', true, true), 'flat');
+});

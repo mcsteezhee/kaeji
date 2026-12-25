@@ -1,7 +1,8 @@
 // Unit conversion and number formatting. Which unit is used where is worked out in src/lib/units.js.
 import { I } from '../components/icons.js';
 import { CM_IN, KG_LB, feetInches, fromUnit, otherUnit, switchHeight, toUnit, unitsOf } from '../lib/units.js';
-import { parseNum } from '../lib/calc.js';
+import { changeTone, parseNum } from '../lib/calc.js';
+import { goalDirection } from '../lib/pet.js';
 import { M } from './metrics.js';
 import { P } from './state.js';
 
@@ -46,8 +47,7 @@ export function delta(k, d, { unit = true, sign = false } = {}) {
   const r = +v.toFixed(d0);
   const u = unit ? (unitOf(k) === '%' ? (sign ? ' pts' : '%') : ' ' + unitOf(k)) : '';
   if (r === 0) return `<span class="dl flat">±0${u}</span>`;
-  const up = r > 0, g = M[k].good;
-  const cls = g === 'none' ? 'flat' : (up && g === 'up') || (!up && g === 'down') ? 'good' : 'bad';
+  const up = r > 0, cls = changeTone(M[k].good, up, goalDirection(P()) > 0); // gaining: picked in the calorie calculator
   return `<span class="dl ${cls}"><span class="ar">${up ? '▲' : '▼'}</span>${Math.abs(r).toFixed(d0)}${u}</span>`;
 }
 
