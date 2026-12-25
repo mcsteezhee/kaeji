@@ -150,10 +150,11 @@ a.btn { text-decoration: none; }
 .budget .over b { color: var(--bad); }
 .wk-line { position: relative; margin-top: 12px; }
 .wk-burn { position: absolute; top: -10px; right: -8px; display: flex; align-items: center; height: 42px; padding: 0 8px; }
-.wk-burn span { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 650; color: var(--tx); white-space: nowrap; }
-/* the bolt: black with a thin neon red edge, no glow */
-.wk-burn .ic { width: 14px; height: 14px; overflow: visible; fill: #000; stroke: var(--burn); stroke-width: 2.4; paint-order: stroke; }
-@media (max-width: 359px) { .wk-line .wk-bonus summary { gap: 5px; } .wk-line .wk-bonus b { padding: 2px 5px; font-size: 12px; } .wk-burn span { gap: 3px; font-size: 12px; } }
+/* a small outline pill; the button around it keeps a 42px tap area */
+.wk-burn span { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 9px; border: 1px solid var(--burn); border-radius: 99px; font-size: 12px; font-style: italic; font-weight: 650; color: var(--tx); white-space: nowrap; }
+.wk-burn .ic { width: 11px; height: 11px; color: var(--burn); stroke-width: 3; }
+.wk-burn:active span { background: var(--card2); }
+@media (max-width: 359px) { .wk-line .wk-bonus summary { gap: 5px; } .wk-line .wk-bonus b { padding: 2px 5px; font-size: 12px; } .wk-burn span { gap: 2px; padding: 2px 5px 2px 6px; font-size: 11px; } .wk-burn .ic { width: 10px; height: 10px; } }
 .bn-n { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 12px 0 10px; }
 .bn-n label { width: 150px; text-align: center; }
 /* !important: on iOS every input is set to 16px so the page doesn't zoom in. This one is already bigger. */
