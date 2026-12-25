@@ -97,6 +97,16 @@ test('logging food from an AI reply', async () => {
   await page.locator('[data-act="draftSave"]').click();
   await page.locator('.logged').getByText('Laksa').waitFor();
   assert.equal((await stored()).food[key()].at(-1).kcal, 590);
+  // the list doesn't call it AI, as it isn't kaeji's; tapping the food says where the numbers came from
+  const from = page.locator('.sheet').getByText('From your AI’s reply');
+  assert.doesNotMatch(await page.locator('.logged .fi', { hasText: 'Laksa' }).innerText(), /\bAI\b/);
+  await page.locator('.logged .fi', { hasText: 'Laksa' }).click();
+  await from.waitFor();
+  await page.locator('.sheet').getByRole('button', { name: 'Close' }).click();
+  await page.locator('#sheets:not(.on)').waitFor({ state: 'attached' });
+  await page.locator('.logged .fi', { hasText: 'Chicken rice' }).click(); // typed in by hand
+  await page.locator('.sheet').getByText('Chicken rice').first().waitFor();
+  assert.equal(await from.count(), 0);
 });
 
 test('the weight steps fit five digits on the smallest iPhone, and open their day', async () => {

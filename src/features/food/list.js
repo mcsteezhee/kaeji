@@ -104,6 +104,7 @@ export function drawFoodPick() {
       <span class="muted sm">${esc(unitOf(f.serving))}</span>
       ${f.g ? `<label class="inp sm fl-g"><input id="flGrams" inputmode="decimal" value="${v.flGrams}" placeholder="0" autocomplete="off" aria-label="Or ${f.u === 'ml' ? 'millilitres' : 'grams'}"><span class="suf">${f.u || 'g'}</span></label>` : ''}</div></div>
     <div class="fl-tot"><label><small>${eName()}</small>${f.kcal ? `<input id="flKcal" inputmode="decimal" value="${v.flKcal}" placeholder="0" autocomplete="off">` : '<b>0</b>'}</label>${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}</div>
+    ${f.src === 'ai' ? '<p class="muted sm fl-from">From your AI’s reply. Adjust it if it looks off.</p>' : ''}
     <div class="row-btns fl-btns">${s.edit ? `<button class="btn danger ghost" data-act="foodDel" data-date="${s.edit.date}" data-id="${s.edit.id}" aria-label="Delete">${I.trash}</button>` : `<button class="btn ghost" data-act="flBack" aria-label="Back">${I.chevL}</button>`}<button class="btn primary grow" data-act="flAdd">${changing ? 'Save' : ui.toMeal ? 'Add to meal' : 'Add'}</button></div>`, 'food-ai');
 }
 // Servings, two decimals; tiny amounts keep two figures so they never read as 0.
