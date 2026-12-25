@@ -77,7 +77,7 @@ export function weekLine(d) {
     : `So far this week you’ve ${from}. ${n > 0 ? `You can use the ${kc(n)} ${u} on any day this week if you want to.` : n < 0 ? 'Eating a little under on another day evens it out.' : 'That evens out.'}`;
   const gap = wk.unlogged ? ` Days with no meals logged aren’t counted.` : '';
   return `<div class="wk-line"><details class="wk-bonus ${n < 0 ? 'over' : n ? '' : 'zero'}"><summary>${n < 0 ? 'Over' : 'Bonus'} <b>${n > 0 ? '+' : ''}${kc(Math.abs(n))} ${u}</b><span class="wk-q" aria-hidden="true">?</span></summary><p>${why} Your daily goal stays ${kc(wk.g)}. Today’s meals count from tomorrow.${gap}</p><p><b class="wk-eb">Extra burn</b> is calories you burned on top of your usual week, like a long run. It adds to your bonus.</p></details>
-    <button class="wk-burn" data-act="burn" data-date="${d}" aria-label="Add extra burn${burn ? `. ${kc(burn)} ${u} this week` : ''}"><span>${I.bolt}Extra burn</span></button></div>${burn ? splitBar(food, burn) : ''}`;
+    <button class="wk-burn" data-act="burn" data-date="${d}" aria-label="Add extra burn${burn ? `. ${kc(burn)} ${u} this week` : ''}"><span>Extra burn${I.plus}</span></button></div>${burn ? splitBar(food, burn) : ''}`;
 }
 
 export function weekCardHTML() {
