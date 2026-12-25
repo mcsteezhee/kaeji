@@ -68,3 +68,14 @@ test('leaves text typed for the AI out of a backup', () => {
   assert.deepEqual(buildBackup(s, ['profile']).ui, { theme: 'dark' });
   assert.equal(s.ui.aiWeights, 'rice 100g');
 });
+
+test('extra burn is saved and restored with the food, and older files leave it alone', () => {
+  const s = { ...mk(), burn: { '2026-12-01': [{ id: 'b', kcal: 300, note: 'Run' }] } };
+  const file = JSON.parse(JSON.stringify(buildBackup(s, ['food'])));
+  assert.equal(file.burn['2026-12-01'][0].kcal, 300); assert.equal(buildBackup(s, ['entries']).burn, undefined);
+  const other = mk(); applyBackup(other, file, ['food'], 'merge'); assert.equal(other.burn['2026-12-01'][0].note, 'Run');
+  applyBackup(s, { food: {}, burn: { '2026-12-01': [{ id: 'c', kcal: 1 }], '2026-12-02': [{ id: 'd', kcal: 2 }] } }, ['food'], 'merge');
+  assert.deepEqual(Object.values(s.burn).map((d) => d[0].kcal), [300, 2]);
+  applyBackup(s, { food: {} }, ['food'], 'replace'); assert.equal(s.burn['2026-12-01'][0].kcal, 300);
+  applyBackup(s, { food: {}, burn: {} }, ['food'], 'replace'); assert.deepEqual(s.burn, {});
+});

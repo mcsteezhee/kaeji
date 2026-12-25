@@ -30,7 +30,7 @@ export function describeBackup(j) {
 export function buildBackup(state, parts) {
   const out = { app: 'kaeji', v: 1, exported: new Date().toISOString(), parts };
   if (parts.includes('entries')) out.entries = state.entries;
-  if (parts.includes('food')) out.food = state.food;
+  if (parts.includes('food')) { out.food = state.food; out.burn = state.burn || {}; } // extra burn goes with the food
   if (parts.includes('meals')) out.meals = state.meals || [];
   if (parts.includes('foodEdits')) out.foodEdits = state.foodEdits || {};
   if (parts.includes('profile')) { out.profile = state.profile; out.ui = { ...state.ui }; delete out.ui.aiWeights; delete out.ui.aiReply; } // not the half-typed AI text
@@ -49,6 +49,10 @@ export function applyBackup(state, j, parts, mode) {
   if (parts.includes('food') && isObj(j.food)) {
     if (mode === 'replace') state.food = { ...j.food };
     else for (const [d, items] of Object.entries(j.food)) if (Array.isArray(items) && !(state.food[d] || []).length) state.food[d] = items;
+    if (isObj(j.burn)) {
+      if (mode === 'replace') state.burn = { ...j.burn };
+      else for (const [d, b] of Object.entries(j.burn)) if (Array.isArray(b) && !state.burn?.[d]?.length) state.burn = { ...state.burn, [d]: b };
+    }
     done.push('food logs');
   }
   if (parts.includes('meals') && Array.isArray(j.meals)) {

@@ -88,3 +88,9 @@ test('the likeliest meal to copy: the closest that day, else the same meal on an
   assert.equal(from({ d1: day('dinner') }, 'lunch'), null);
   assert.equal(from(undefined, 'lunch'), null);
 });
+
+test('the week’s balance: past logged days against the goal, plus extra burn on any day', () => {
+  const days = [{ past: true, logged: true, kcal: 1800 }, { past: true, logged: true, kcal: 2500, burn: 300 }, { past: true, logged: false, kcal: 0, burn: 200 }, { past: false, logged: true, kcal: 900, burn: 100 }];
+  assert.deepEqual(F.weekBalance(days, 2000), { food: -300, burn: 600, total: 300 });
+  assert.deepEqual(F.weekBalance([], 2000), { food: 0, burn: 0, total: 0 });
+});

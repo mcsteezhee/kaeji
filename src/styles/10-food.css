@@ -148,14 +148,38 @@ a.btn { text-decoration: none; }
 .budget i { font-style: normal; color: var(--mu); font-size: 18px; padding-bottom: 3px; }
 .budget .left b { background: var(--volt); color: var(--ink); padding: 0 6px; border-radius: 6px; justify-self: end; align-self: flex-end; }
 .budget .over b { color: var(--bad); }
-.wk-bonus { margin: 12px 0 0; font-size: 14px; color: var(--mu); }
+.wk-line { position: relative; margin-top: 12px; }
+.wk-burn { position: absolute; top: -10px; right: -8px; display: flex; align-items: center; height: 42px; padding: 0 8px; }
+.wk-burn span { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 650; color: var(--tx); white-space: nowrap; }
+.wk-burn .ic { width: 14px; height: 14px; fill: currentColor; stroke-width: 1; }
+[data-theme="dark"] .wk-burn .ic { color: var(--volt); }
+@media (max-width: 359px) { .wk-line .wk-bonus summary { gap: 5px; } .wk-line .wk-bonus b { padding: 2px 5px; font-size: 12px; } .wk-burn span { gap: 3px; font-size: 12px; } }
+.bn-n { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 12px 0 10px; }
+.bn-n label { width: 150px; text-align: center; }
+/* !important: on iOS every input is set to 16px so the page doesn't zoom in. This one is already bigger. */
+.bn-n input { display: block; width: 100%; height: 54px; padding: 0; border: 0; border-bottom: 2px solid var(--line2); border-radius: 0; background: none; text-align: center; font-size: 46px !important; line-height: 1; font-weight: 800; font-stretch: 74%; color: var(--tx); }
+.bn-n input:focus { outline: 0; box-shadow: none; border-bottom-color: var(--acc); }
+.bn-n small { display: block; margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--mu); }
+.bn-s { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--card2); }
+.bn-s:active { background: var(--line2); }
+.bn-h { margin: 10px 0 14px; }
+.wk-split { margin-top: 11px; }
+.wk-split div { display: flex; gap: 3px; height: 8px; }
+.wk-split i { min-width: 6px; border-radius: 3px; background: var(--volt); box-shadow: inset 0 0 0 1px var(--ink); }
+.wk-split i.over { background: var(--tx); }
+.wk-split i.burn { background: var(--burn); }
+[data-theme="dark"] .wk-split i { box-shadow: none; }
+.wk-split p { display: flex; justify-content: space-between; margin: 5px 0 0; font-family: var(--mono); font-size: 10.5px; color: var(--mu); }
+.wk-bonus.zero b { background: var(--card2); color: var(--tx); }
+.wk-bonus { font-size: 14px; color: var(--mu); }
 .wk-bonus summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
 .wk-bonus summary::-webkit-details-marker { display: none; }
 .wk-bonus b { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--ink); background: var(--volt); padding: 2px 8px; border-radius: 6px; }
 .wk-q { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--mu); }
 .wk-bonus[open] .wk-q { background: var(--tx); color: var(--card); border-color: var(--tx); }
 .wk-bonus p { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--tx); }
-.wk-bonus.over b { background: none; color: var(--bad); padding: 2px 0; }
+.wk-bonus .wk-eb { padding: 0; background: none; color: inherit; font: inherit; font-weight: 700; }
+.wk-bonus.over summary b { background: none; color: var(--bad); padding: 2px 0; }
 
 /* calorie target sheet */
 .t-hint { margin: -6px 0 0; }
@@ -307,6 +331,8 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .fg { border-top: 0; padding: 8px 0 4px; }
 .fg-h b { padding: 3px 8px; border: 1.5px solid var(--ink); border-radius: 7px; background: var(--volt); color: var(--ink); }
 [data-theme="dark"] .fg-h b { border-color: var(--volt); }
+.fg.burn .fg-h b { background: var(--burn); }
+[data-theme="dark"] .fg.burn .fg-h b { border-color: var(--burn); }
 
 /* the day a food is logged to, in the Log food sheet */
 .log-day { display: flex; align-items: center; margin: 0 0 4px; }

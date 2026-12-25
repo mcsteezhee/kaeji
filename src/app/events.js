@@ -1,5 +1,5 @@
 // Every tap, change and form submit, routed through one actions table.
-import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, deleteFood, restoreFood, setFoodEdit } from '../lib/store.js';
+import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, deleteFood, restoreFood, setFoodEdit, setBurn, deleteBurn } from '../lib/store.js';
 import { cleanEdit, stepServings } from '../lib/foods.js';
 import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
@@ -11,6 +11,7 @@ import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
 import { LIMITS, eName, eU, fieldValue, lU, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
 import { drawDraft, openFoodAI, readReply, syncDraft } from '../features/food/ai-flow.js';
+import { dayBurn, openBurn, stepBurn } from '../features/food/burn.js';
 import { copyPicked, openCopy, turnTo } from '../features/food/copy.js';
 import { dayFood, fadeName, fadeNames, foodDay, foodSub, kc, openFoodInfo } from '../features/food/food.js';
 import { openFoodItem } from '../features/food/item.js';
@@ -78,18 +79,22 @@ function copyMeal() {
   petReact('food', { date, meal });
 }
 
-// The day in the Log food sheet. Only the day changes, so anything typed or pasted there stays.
+// The day in the Log food and Extra burn sheets. Only the day changes, so anything typed or pasted there stays.
 function setLogDay(day) {
   const today = C.todayKey(), d = day > today ? today : day;
   ui.foodDate = d === today ? null : d;
   $('#logDay').textContent = foodSub(d); $('.log-pick input').value = d;
   $('.log-day [data-n="1"]').disabled = d >= today;
-  const form = $('.sheet form[data-form="food"]'); if (form) form.dataset.date = d;
+  const form = $('.sheet form[data-date]'); if (form) form.dataset.date = d;
   if (ui.tab === 'food') render();
 }
 
+function removeBurn(date, id) {
+  const x = dayBurn(date).find((i) => i.id === id); if (!x) return;
+  deleteBurn(date, id); commit('Removed extra burn', () => { setBurn(date, x); commit('Restored'); });
+}
 function removeFood(date, id) {
-  const before = dayFood(date), x = before.find((i) => i.id === id); if (!x) return;
+  const before = dayFood(date), x = before.find((i) => i.id === id); if (!x) { removeBurn(date, id); return; } // its rows swipe the same way
   deleteFood(date, id); commit(`Removed ${x.name || 'food'}`, () => putBack(date, before));
 }
 initFoodSwipe(removeFood);
@@ -245,6 +250,9 @@ export const actions = {
   mealCopy: (b) => openCopy(b.dataset.date, b.dataset.meal),
   copyRow: (b) => turnTo(b),
   copyUse: () => copyMeal(),
+  burn: (b) => { freeMeal(); openBurn(b.dataset.date, b.dataset.id); },
+  burnStep: (b) => stepBurn(+b.dataset.n),
+  burnDel: (b) => { closeSheet(); removeBurn(b.dataset.date, b.dataset.id); },
   mealRepeat: (b) => repeatMeal(b.dataset.date, b.dataset.meal),
   mealDel: (b) => {
     const { date, meal } = b.dataset, label = F.MEALS.find((m) => m[0] === meal)[1].toLowerCase();
@@ -343,6 +351,7 @@ export const actions = {
 initPlusMenu((act) => actions[act]?.({ dataset: {} }));
 
 document.addEventListener('click', (e) => {
+  if (e.target.matches('.bn-n input')) { e.target.setSelectionRange(0, e.target.value.length); return; } // a tap picks the whole number, so typing replaces it
   const b = e.target.closest('[data-act]');
   if (!b || b.tagName === 'INPUT') return;
   const fn = actions[b.dataset.act];
@@ -471,6 +480,13 @@ document.addEventListener('submit', (e) => {
     closeSheet(); if (!f.dataset.id) ui.tab = 'food'; // as from the other tabs: it shows the day it went to
     commit(f.dataset.id ? 'Updated' : 'Logged');
     if (!f.dataset.id) petReact('food', { date: f.dataset.date, meal: it.meal });
+    return;
+  }
+  if (kind === 'burn') {
+    const kcal = readEnergy(f.kcal, parseNum(f.kcal.value)), { date, id } = f.dataset;
+    if (!(kcal > 0 && kcal <= 10000)) { toast(`Enter the ${eName().toLowerCase()} you burned`); return; }
+    setBurn(date, { ...(id && { id }), kcal, note: f.note.value.trim().slice(0, 40) });
+    closeSheet(); commit(id ? 'Updated' : `Bonus +${kc(kcal)} ${eU()}`);
     return;
   }
   if (kind === 'savedItem') { const it = readFoodForm(f); if (it) putSavedItem(it); return; }
