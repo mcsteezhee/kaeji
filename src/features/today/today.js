@@ -119,13 +119,11 @@ export function bandHero() {
   return heroHTML(MW.at(-1), MW.at(-2), rangeBaseline(MW, MW.at(-1)));
 }
 
-// Logs today's weight, and on measurement day asks for the tape as well.
-function logTodayButton(today) {
-  const p = P(), e = D.byDate.get(today);
-  const due = !wo() && !e?.meas && (p.measureFreq === 'daily' || C.dow(today) === p.measureDay);
-  if (due) return `<button class="wk-log due" data-act="log" data-date="${today}" data-meas="1">${measIcon()} ${dev() ? 'Log body fat' : 'Measure today'}</button>`;
-  const logged = e?.w != null;
-  return `<button class="wk-edit" data-act="log" data-date="${today}" aria-label="${logged ? 'Edit today’s weight' : 'Log today’s weight'}">${logged ? I.edit : I.plus}</button>`;
+// On measurement day: logs the weight and the tape. On other days, tapping today's step is enough.
+function measureButton(today) {
+  const p = P();
+  if (wo() || D.byDate.get(today)?.meas || !(p.measureFreq === 'daily' || C.dow(today) === p.measureDay)) return '';
+  return `<button class="wk-log due" data-act="log" data-date="${today}" data-meas="1">${measIcon()} ${dev() ? 'Log body fat' : 'Measure today'}</button>`;
 }
 
 export function heroHTML(cur, prev, first) {
@@ -195,7 +193,7 @@ export function weekStripHTML(today) {
       <span><span class="eyebrow">${back ? 'vs wk before' : 'vs last wk'}</span> ${avg != null && lastWk ? delta('w', avg - lastWk.w) : '<b>—</b>'}</span></div>`;
   return `<section class="card week">
     <div class="card-h"><button class="wk-go" data-act="stripShift" data-n="1" aria-label="Previous week" ${ws <= oldest ? 'disabled' : ''}>${I.chevL}</button>
-      <h2>${back > 1 ? C.fmtRange(ws, C.addDays(ws, 6)) : `<span class="wk-w">Weight </span>${back ? 'last' : 'this'} week`}</h2>${back ? `<button class="wk-go next" data-act="stripShift" data-n="-1" aria-label="Next week">${I.chev}</button>` : logTodayButton(today)}</div>
+      <h2>${back > 1 ? C.fmtRange(ws, C.addDays(ws, 6)) : `<span class="wk-w">Weight </span>${back ? 'last' : 'this'} week`}</h2>${back ? `<button class="wk-go next" data-act="stripShift" data-n="-1" aria-label="Next week">${I.chev}</button>` : measureButton(today)}</div>
     <div class="days ${digits > 3 ? `d${Math.min(digits, 5)}` : ''}">${cells}</div>${sum}</section>`;
 }
 

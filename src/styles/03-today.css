@@ -8,9 +8,6 @@
 .wk-go:disabled { opacity: .25; }
 @media (max-width: 359px) { .wk-log.due .ic, .card-h:has(.due) .wk-w { display: none; } .week .card-h h2::first-letter { text-transform: uppercase; } }
 .week .card-h h2 { white-space: nowrap; font-size: clamp(15px, 5vw, 18px); }
-.wk-edit { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -11px -12px -11px 0; border-radius: 12px; color: var(--tx2); }
-.wk-edit .ic { width: 20px; height: 20px; }
-.wk-edit:active { background: var(--card2); }
 .wk-log { display: inline-flex; align-items: center; gap: 6px; margin: -5px 0; padding: 6px 11px; border-radius: 9px; font-size: 13px; font-weight: 650; background: var(--card2); border: 1px solid var(--line); }
 .wk-log .ic { width: 15px; height: 15px; }
 .wk-log.due { background: var(--volt); color: var(--ink); border-color: var(--ink); }

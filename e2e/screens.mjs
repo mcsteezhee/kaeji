@@ -140,7 +140,7 @@ test('the weight card goes back to earlier weeks, and forward to this one', asyn
   assert.ok(await page.locator('.day.has').count() > 0, 'stops at the first week with an entry');
   while (await page.getByRole('button', { name: 'Next week' }).count()) await page.getByRole('button', { name: 'Next week' }).click();
   assert.equal(await title.textContent(), 'Weight this week');
-  await page.getByRole('button', { name: /^(Edit|Log) today’s weight$/ }).click(); // the pencil, or + before today's weight is in
+  await page.locator('.day.today').click(); // today's step opens it, logged or not
   await page.locator('.sheet [name="w"]').waitFor();
 });
 
