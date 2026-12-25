@@ -62,7 +62,7 @@ export function dayGoal() {
   return P().kcalGoal || null;
 }
 
-// Where the bonus comes from, once there is extra burn: food (black when it is over the goal, as burn is red) and burn, which add up to it.
+// Where the bonus comes from, once there is extra burn: food (black when it is over the goal, as burn is orange) and burn, which add up to it.
 const splitBar = (food, burn) => `<div class="wk-split" aria-hidden="true"><div>${food ? `<i class="${food < 0 ? 'over' : ''}" style="flex:${Math.abs(food)}"></i>` : ''}<i class="burn" style="flex:${burn}"></i></div>
     <p><span>Food ${food > 0 ? '+' : food < 0 ? '−' : ''}${kc(Math.abs(food))}</span><span>Burn +${kc(burn)}</span></p></div>`;
 
