@@ -7,6 +7,7 @@ import { M } from '../../app/metrics.js';
 import { openSheet } from '../../app/sheets.js';
 import { P, esc, ui } from '../../app/state.js';
 import { eName, eU, hU, imp, toEnergy } from '../../app/units.js';
+import { burnRows } from './burn.js';
 import { dayGoal, weekCardHTML, weekLine } from './week.js';
 import { streakChip } from '../streak/streak.js';
 
@@ -105,7 +106,7 @@ export function foodHTML() {
     </section>
     <section class="card logged">
       <div class="card-h"><h2>Logged</h2><span class="muted sm">${items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span></div>
-      ${groups}
+      ${groups}${burnRows(d)}
       <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap any item to adjust it, or swipe it left to delete it.</p>
     </section>
     ${weekCardHTML()}`;
@@ -130,7 +131,8 @@ export function openFoodInfo() {
     ${sec('03', 'Deficit', 'Turning a weekly goal into a daily number', `<p>${imp() ? `About <b>${kc(F.KCAL_PER_LB)} ${eU()}</b> of deficit ≈ 1 lb of body weight. Losing 1 lb a week ≈ ${kc(F.KCAL_PER_LB)} ÷ 7 ≈ <b>${kc(500)} ${eU()} a day</b> below maintenance.` : `About <b>${kc(F.KCAL_PER_KG)} ${eU()}</b> of deficit ≈ 1 kg of body weight. Losing 0.5 kg a week ≈ 0.5 × ${kc(F.KCAL_PER_KG)} ÷ 7 ≈ <b>${kc(550)} ${eU()} a day</b> below maintenance.`}</p>
       <p class="muted sm">Real loss is often a little slower than this rule predicts, because the body adapts as you lose.</p>`)}
     ${sec('04', 'Weekly budget', 'It’s not a daily game', `<p>Your daily goal stays the same every day. Your week’s budget is that goal × 7, and the This week card shows how you’re tracking against it.</p>
-      <p>Eat under on one day and kaeji shows it as a bonus you can use later in the week if you want. Eat over and it tells you, so you can even it out. Days you didn’t log are left out.</p>`)}
+      <p>Eat under on one day and kaeji shows it as a bonus you can use later in the week if you want. Eat over and it tells you, so you can even it out. Days you didn’t log are left out.</p>
+      <p>Did more than your usual training? Add it as <b>extra burn</b> beside your bonus. Leave out workouts your goal already counts, or you’d count them twice.</p>`)}
     ${sec('05', 'Reality check', 'Trust the scale over the formula', `<p>After about 3 weeks of logging food and weighing in, kaeji compares what you ate with what your weight trend actually did, and shows your real maintenance on the calorie goal screen. If it differs from the formula, trust the real number.</p>
       <p class="muted sm">Logged calories are estimates too, especially from photos. Look at weekly trends, not single days.</p>`)}
     <div class="ln-cta"><button class="btn primary big" data-act="target">${I.target} ${p.kcalGoal ? 'Change my goal' : 'Set my goal'}</button></div>

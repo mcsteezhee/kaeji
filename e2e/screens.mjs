@@ -210,6 +210,59 @@ test('a meal can be copied from another meal or day, and undone', async () => {
   assert.equal((await stored()).food[key()].length, 2);
 });
 
+test('extra burn adds to the bonus, not the daily goal, and can be edited, moved and undone', async () => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(demo());
+  await tab('food');
+  const num = async (sel) => +(await page.locator(sel).first().textContent()).replace(/[^\d]/g, '') * ((await page.locator('.wk-bonus.over').count()) && sel.startsWith('.wk') ? -1 : 1);
+  const before = await num('.wk-bonus b'), left = await page.locator('.ring').first().textContent();
+  const add = page.locator('.wk-burn');
+  assert.equal(await add.innerText(), 'Extra burn');
+  assert.equal(await page.locator('.logged').getByText('Extra burn').count(), 0); // only once there is some
+  assert.equal(await page.locator('.wk-split').count(), 0);
+  await add.click();
+  await page.getByRole('button', { name: 'Add to bonus' }).click();
+  await page.locator('#toast').getByText('Enter the calories').waitFor(); // empty
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  assert.equal(await page.locator('.sheet [name="kcal"]').inputValue(), '50');
+  await page.locator('.sheet [name="kcal"]').click(); // picks the 50, so typing replaces it
+  await page.keyboard.type('320');
+  assert.equal(await page.locator('.sheet [name="kcal"]').inputValue(), '320');
+  assert.equal(await page.locator('.sheet [name="kcal"]').evaluate((el) => getComputedStyle(el).fontSize), '46px');
+  await page.getByRole('button', { name: 'Less', exact: true }).click(); // to the next 50
+  await page.locator('.sheet [name="note"]').fill('Long run');
+  await page.getByRole('button', { name: 'Add to bonus' }).click();
+  await page.locator('.logged').getByText('Long run').waitFor();
+  assert.equal(await num('.wk-bonus b'), before + 300);
+  assert.equal(await page.locator('.ring').first().textContent(), left);
+  await page.locator('.wk-bonus summary').click();
+  await page.getByText('burned 300 kcal extra').waitFor();
+  await page.getByText('on top of your usual week, like a long run').waitFor(); // the ? says what extra burn is
+  assert.equal(await add.innerText(), 'Extra burn');
+  const [q, eb] = await Promise.all(['.wk-q', '.wk-burn span'].map((x) => page.locator(x).boundingBox()));
+  assert.ok(q.x + q.width < eb.x, 'the ? and Extra burn overlap');
+  const parts = (await page.locator('.wk-split span').allTextContents()).map((t) => +t.replace('−', '-').replace(/[^\d-]/g, ''));
+  assert.equal(parts[1], 300);
+  assert.equal(parts[0] + parts[1], await num('.wk-bonus b')); // food and burn add up to the bonus
+  assert.deepEqual(await tooWide(), []);
+  await page.locator('.logged').getByText('Long run').click();
+  await page.locator('.sheet [name="kcal"]').fill('450');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  assert.equal(await num('.wk-bonus b'), before + 450);
+  await page.locator('.logged').getByText('Long run').click();
+  await page.locator('.sheet').getByRole('button', { name: 'Delete' }).click();
+  assert.equal(await num('.wk-bonus b'), before);
+  assert.equal(await add.innerText(), 'Extra burn');
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  assert.equal(await num('.wk-bonus b'), before + 450);
+  await add.click(); // another day, from the same sheet
+  await page.locator('.sheet [name="kcal"]').fill('100');
+  await page.locator('.log-day').getByRole('button', { name: 'Previous day' }).click();
+  assert.equal(await page.locator('.sheet [name="kcal"]').inputValue(), '100');
+  await page.getByRole('button', { name: 'Add to bonus' }).click();
+  assert.equal((await stored()).burn[key(1)][0].kcal, 100);
+});
+
 test('the blob stays off Settings', async () => {
   await open(demo());
   await page.locator('#pet').waitFor({ state: 'attached' });
@@ -263,6 +316,30 @@ test('dark mode stays on after a restart', async () => {
 
 // The blob picks its moves at random, so this uses the same random numbers every time, and only asks that it takes a
 // few walks. The clock stands still at noon, or the blob would fall asleep. Its rests are shorter; its moves run at normal speed.
+test('the blob leaves when a note opens where it stands', async () => {
+  await page.setViewportSize({ width: 390, height: 844 }); // tall enough for it to stand under the note
+  await open({ ...demo(), burn: { [key(0)]: [{ id: 'b1', kcal: 300 }] } }); // it stands between the two labels of the split bar
+  await page.addStyleTag({ content: '#app .band { display: none } main :not(.logged) { background: none !important; border-color: transparent !important }' }); // no other edge to stand on
+  await tab('food');
+  // The moment it stands where the note will open, the note is opened. Then nothing may overlap, now or once it is back.
+  const over = await page.evaluate(() => new Promise((done, fail) => {
+    setTimeout(() => fail(new Error('the blob never stood under the bonus')), 20000);
+    const box = (n) => n.getBoundingClientRect(), note = document.querySelector('.wk-bonus');
+    const wait = setInterval(() => {
+      const pet = document.querySelector('#pet:not([hidden])'), top = box(note).bottom; if (!pet) return;
+      const b = box(pet); if (b.top < top || b.top > top + 60) return;
+      clearInterval(wait); note.open = true;
+      let hits = 0, n = 0; const t0 = performance.now();
+      const look = () => {
+        const q = document.querySelector('#pet:not([hidden])');
+        if (n++ > 2 && q) { const c = box(q); hits += [...note.querySelectorAll('p')].some((x) => c.left < box(x).right && c.right > box(x).left && c.top < box(x).bottom - 1 && c.bottom > box(x).top + 1); }
+        if (performance.now() - t0 < 2500) requestAnimationFrame(look); else done(hits);
+      }; requestAnimationFrame(look);
+    }, 30);
+  }));
+  assert.equal(over, 0);
+});
+
 test('the blob walks instead of only popping up', async () => {
   const noon = new Date(); noon.setHours(12, 0, 0, 0);
   await page.clock.setFixedTime(noon);

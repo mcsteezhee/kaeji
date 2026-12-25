@@ -26,6 +26,14 @@ export function likelyCopy(food, dates, meal) {
   return date ? { date, meal } : null;
 }
 
+// The week's balance: what was eaten under (+) or over (−) the goal on past days with food logged, plus all the extra burn.
+// days: [{ past, logged, kcal, burn }], g: the daily goal.
+export function weekBalance(days, g) {
+  const food = days.filter((x) => x.past && x.logged).reduce((a, x) => a + (g - x.kcal), 0);
+  const burn = days.reduce((a, x) => a + (x.burn || 0), 0);
+  return { food, burn, total: food + burn };
+}
+
 export function mealFor(date = new Date()) {
   const h = date.getHours();
   return h < 10.5 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack';

@@ -61,6 +61,7 @@ function taken() {
       if (broad && r.height < 56 && !hasEdge(n)) rows.push(box(r, o)); else add(r, (broad && r.height >= 56) || !!n.closest('.icon-btn'));
       if (n.nodeName === 'svg') return;
     }
+    if (n.matches('details:not([open])')) { walk(n.querySelector('summary')); return; } // some browsers give what is folded away a place too
     n.childNodes.forEach(walk);
   };
   rows = []; app.childNodes.forEach(walk);
@@ -484,7 +485,8 @@ export function mountPet() {
   if (!el) {
     el = document.createElement('div'); el.id = 'pet'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
     el.innerHTML = '<div class="pet-b"></div>'; mood = ''; look('idle');
-    el.addEventListener('click', () => { if (at && !at.moving) poke(); });
+    // Not 'click': iOS drops a tap on any button if something with a click listener appears at that moment, as the blob does.
+    el.addEventListener('pointerup', () => { if (at && !at.moving) poke(); });
   }
   run++; hush(); halt(); el.className = '';
   $('#app').append(el);
@@ -515,6 +517,13 @@ export function togglePet(on) { mem().off = !on; save(); }
 export const petCard = () => `<section class="card pet-set"><div class="pet-set-b">${petOn() ? blob('happy', outfit()) : bed(1, outfit())}</div>
   <div><h2>The blob</h2><p class="muted sm">Hangs around the app and cheers when you log. It keeps clear of your numbers and buttons.</p></div>
   <div class="seg sm" role="group" aria-label="The blob">${[['1', 'On'], ['', 'Off']].map(([v, l]) => `<button class="chip ${petOn() === !!v ? 'on' : ''}" data-act="pet" data-v="${v}" aria-pressed="${petOn() === !!v}">${l}</button>`).join('')}</div></section>`;
+
+// Something on the page opened or closed, such as the ? beside the bonus: if that put text where it stands, it leaves at once.
+document.addEventListener('toggle', () => {
+  if (!at || !el || (!at.moving && stillGood(at))) return;
+  if (show) stopShow();
+  run++; hush(); halt(); el.className = ''; el.hidden = true; at = null; next(700);
+}, true);
 
 let scrollT = 0;
 addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => {

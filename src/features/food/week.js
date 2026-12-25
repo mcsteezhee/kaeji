@@ -6,6 +6,8 @@ import * as F from './model.js';
 import { theme } from '../../app/metrics.js';
 import { $, P, rt } from '../../app/state.js';
 import { eU, toEnergy } from '../../app/units.js';
+import { I } from '../../components/icons.js';
+import { dayBurn } from './burn.js';
 import { MAC, dayFood, foodDay, kc, macColor, whole } from './food.js';
 
 /* ---------- the week: total against the weekly budget, plus a quiet chart ---------- */
@@ -14,13 +16,12 @@ export function weekFood(d) {
   const ws = C.weekStartOf(d, F.calWeekStart(p));
   const days = [...Array(7)].map((_, i) => {
     const day = C.addDays(ws, i), its = dayFood(day);
-    return { day, t: F.totals(its), logged: its.length > 0, past: day < today, today: day === today, fut: day > today };
+    return { day, t: F.totals(its), logged: its.length > 0, burn: dayBurn(day).reduce((a, x) => a + x.kcal, 0), past: day < today, today: day === today, fut: day > today };
   });
   if (!g) return { ws, days };
-  const budget = g * 7;
-  const carry = days.filter((x) => x.past && x.logged).reduce((a, x) => a + (g - x.t.kcal), 0); // + under, − over
+  const bal = F.weekBalance(days.map((x) => ({ ...x, kcal: x.t.kcal })), g);
   const eaten = days.reduce((a, x) => a + x.t.kcal, 0); // only what was actually logged
-  return { ws, days, g, budget, eaten, carry, unlogged: days.filter((x) => x.past && !x.logged).length };
+  return { ws, days, g, bal, budget: g * 7 + bal.burn, eaten, unlogged: days.filter((x) => x.past && !x.logged).length };
 }
 
 // Rounded-top bar anchored to the baseline.
@@ -61,19 +62,22 @@ export function dayGoal() {
   return P().kcalGoal || null;
 }
 
+// Where the bonus comes from, once there is extra burn: food (black when it is over the goal, as burn is red) and burn, which add up to it.
+const splitBar = (food, burn) => `<div class="wk-split" aria-hidden="true"><div>${food ? `<i class="${food < 0 ? 'over' : ''}" style="flex:${Math.abs(food)}"></i>` : ''}<i class="burn" style="flex:${burn}"></i></div>
+    <p><span>Food ${food > 0 ? '+' : food < 0 ? '−' : ''}${kc(Math.abs(food))}</span><span>Burn +${kc(burn)}</span></p></div>`;
+
 // One short line under the day's numbers: the week's balance so far, on every day of the current week.
-// Tap it to see what it means.
+// Tap it to see where it comes from. Beside it, extra burn can be added.
 export function weekLine(d) {
   const wk = weekFood(d);
   if (!wk.g || !wk.days.some((x) => x.today)) return '';
-  const n = Math.round(wk.carry);
-  if (n === 0) return '';
-  const under = n > 0, v = kc(Math.abs(n)), g = kc(wk.g);
-  const why = under
-    ? `So far this week you’ve eaten ${v} ${eU()} less than your goal. You can use it on any day this week if you want to. Your daily goal stays ${g}.`
-    : `So far this week you’ve eaten ${v} ${eU()} more than your goal. Eating a little under on another day evens it out. Your daily goal stays ${g}.`;
+  const food = Math.round(wk.bal.food), burn = Math.round(wk.bal.burn), n = food + burn, u = eU();
+  const from = [food && `eaten ${kc(Math.abs(food))} ${u} ${food > 0 ? 'less' : 'more'} than your goal`, burn && `burned ${kc(burn)} ${u} extra`].filter(Boolean).join(' and ');
+  const why = !from ? 'Eat under your goal, or add extra burn, and it shows here as a bonus for any day this week.'
+    : `So far this week you’ve ${from}. ${n > 0 ? `You can use the ${kc(n)} ${u} on any day this week if you want to.` : n < 0 ? 'Eating a little under on another day evens it out.' : 'That evens out.'}`;
   const gap = wk.unlogged ? ` Days with no meals logged aren’t counted.` : '';
-  return `<details class="wk-bonus ${under ? '' : 'over'}"><summary>${under ? 'Bonus' : 'Over'} <b>${under ? '+' : ''}${v} ${eU()}</b><span class="wk-q" aria-hidden="true">?</span></summary><p>${why} Today’s meals count from tomorrow.${gap}</p></details>`;
+  return `<div class="wk-line"><details class="wk-bonus ${n < 0 ? 'over' : n ? '' : 'zero'}"><summary>${n < 0 ? 'Over' : 'Bonus'} <b>${n > 0 ? '+' : ''}${kc(Math.abs(n))} ${u}</b><span class="wk-q" aria-hidden="true">?</span></summary><p>${why} Your daily goal stays ${kc(wk.g)}. Today’s meals count from tomorrow.${gap}</p><p><b class="wk-eb">Extra burn</b> is calories you burned on top of your usual week, like a long run. It adds to your bonus.</p></details>
+    <button class="wk-burn" data-act="burn" data-date="${d}" aria-label="Add extra burn${burn ? `. ${kc(burn)} ${u} this week` : ''}"><span>${I.bolt}Extra burn</span></button></div>${burn ? splitBar(food, burn) : ''}`;
 }
 
 export function weekCardHTML() {

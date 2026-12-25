@@ -35,7 +35,7 @@ export const DEFAULT_PROFILE = {
 const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false, from: null, to: null, theme: 'light' };
 
 function fresh() {
-  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, meals: [], foodEdits: {}, ui: { ...DEFAULT_UI } };
+  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, burn: {}, meals: [], foodEdits: {}, ui: { ...DEFAULT_UI } };
 }
 
 function load() {
@@ -57,6 +57,7 @@ export function replaceAll(next) {
   state.profile = { ...f.profile, ...(next.profile || {}) };
   state.entries = next.entries || {};
   state.food = next.food || {};
+  state.burn = next.burn || {};
   state.meals = next.meals || [];
   state.foodEdits = next.foodEdits || {};
   state.ui = { ...f.ui, ...(next.ui || {}) };
@@ -106,4 +107,14 @@ export function restoreFood(date, before) {
 export function deleteFood(date, id) {
   state.food[date] = (state.food[date] || []).filter((x) => x.id !== id);
   if (!state.food[date].length) delete state.food[date];
+}
+
+/* Extra burn: { 'YYYY-MM-DD': [{ id, kcal, note }] }. With an id it changes that one, or puts it back after a delete. */
+export function setBurn(date, x) {
+  const day = state.burn[date] || (state.burn[date] = []), i = day.findIndex((b) => b.id === x.id);
+  if (i < 0) day.push({ id: Math.random().toString(36).slice(2, 9), ...x }); else day[i] = { ...day[i], ...x };
+}
+export function deleteBurn(date, id) {
+  state.burn[date] = (state.burn[date] || []).filter((x) => x.id !== id);
+  if (!state.burn[date].length) delete state.burn[date];
 }
