@@ -29,7 +29,8 @@
 .week-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); white-space: nowrap; }
 .week-sum b { font-size: 17px; font-weight: 800; font-stretch: 74%; }
 .week-sum .eyebrow { display: inline; }
-.week-sum .delta { margin: -4px 0; }
+.week-sum .dl { padding: 0; background: none; color: var(--tx); font-size: 17px; font-weight: 800; font-stretch: 74%; }
+.week-sum .dl .ar { font-size: 11px; }
 @media (max-width: 379px) { .week-sum .wk-n { display: none; } }
 .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .stats3 > div { display: flex; flex-direction: column; min-width: 0; }
