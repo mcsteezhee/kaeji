@@ -4,6 +4,9 @@
 // It must never be in the way. Before it goes anywhere it checks that the spot, and the way there, is clear of every
 // text, button, bar and chart on screen (see taken()). With no clear spot it stays hidden. It scrolls with the page.
 //
+// The page being redrawn is no reason for it to react: it carries on with what it was doing, asleep or awake, for as long
+// as its edge is still there (see settle()). Only a tap on it, a log or another tab wakes it.
+//
 // Around the streak it now and then puts on a show (scenes.js), and at 10, 30 and 100 days it gets a new outfit. The
 // outfits are a surprise, so nothing in the app may mention them beforehand.
 import { state, save } from '../../lib/store.js';
@@ -31,6 +34,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let el = null, at = null; // the element, and its spot: { x, y, kind: 'stand' | 'peek', surface: index } or null when hidden
 let busy = false, run = 0, timer = 0, tab = null, mood = '', asleep = false, touched = Date.now(), arrived = Date.now(), pokes = [], bubble = null, bubbleT = 0;
+let trip = null, away = 0; // the walk under way: { x0, x1, t0, ms }, and since when it has slept out of view
 const lens = {}; // where its sunglasses are, see drawMood()
 let show = null; // the stage of the scene being played
 
@@ -75,9 +79,11 @@ function hasEdge(n) {
   const c = getComputedStyle(n);
   return (parseFloat(c.borderTopWidth) > 0 && c.borderTopStyle !== 'none' && seen(c.borderTopColor)) || (seen(c.backgroundColor) && c.backgroundColor !== getComputedStyle(document.body).backgroundColor);
 }
+// What an edge is, whatever day or range it shows, to find it again once the page was redrawn.
+const nameOf = (n) => { const { act, meal, n: by, v, k } = n.dataset; return [n.nodeName, n.classList[0], n.classList[1] === 'on' ? '' : n.classList[1], act, meal, by, v, k].join(); };
 function surfaces() {
-  const o = origin(), out = [...document.querySelectorAll('#app main > *, #app main :is(button, select, .seg, .inp)')].map((n) => ({ ...box(n.getBoundingClientRect(), o), edge: !n.disabled && hasEdge(n) }));
-  const band = $('#app .band'); if (band) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40, edge: true }); }
+  const o = origin(), out = [...document.querySelectorAll('#app main > *, #app main :is(button, select, .seg, .inp)')].map((n) => ({ ...box(n.getBoundingClientRect(), o), edge: !n.disabled && hasEdge(n), name: nameOf(n) }));
+  const band = $('#app .band'); if (band) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40, edge: true, name: 'band' }); }
   return out.map((s) => ({ ...s, ok: s.edge && s.h >= 24 && s.w >= W - 6 }));
 }
 const wide = () => (outfit().cape ? 3 : 0); // the cape reaches past its sides
@@ -95,7 +101,7 @@ function spots(block = taken()) {
     const small = c.w < W + 34, edge = small ? (c.w - W) / 2 : 10;
     for (let x = c.x + edge; x <= c.x + c.w - W - edge + 0.5; x += 14) {
       for (const kind of ['stand', 'peek']) {
-        const s = { x, y: c.y, kind, surface };
+        const s = { x, y: c.y, kind, surface, name: c.name };
         if (inView(s) && B.isFree(spotBox(s), block)) { out.push(s); break; }
       }
     }
@@ -103,6 +109,19 @@ function spots(block = taken()) {
   return out;
 }
 const stillGood = (s) => { const c = surfaces()[s.surface]; return c?.ok && s.x >= c.x - 8 && s.x + W <= c.x + c.w + 8 && Math.abs(c.y - s.y) < 1 && B.isFree(spotBox(s), taken()); };
+
+// The same spot after the page changed: on the edge it was on, wherever that is now, or on another one at the same height.
+// When something is a little in the way there ("Yesterday" is wider than "Today"), it shuffles aside. Null when there is no room.
+function refind(s) {
+  const block = taken(), near = surfaces().map((c, surface) => ({ ...c, surface, far: Math.abs(c.y - s.y) }))
+    .filter((c) => c.ok && s.x >= c.x - 8 && s.x + W <= c.x + c.w + 8 && (c.name === s.name || c.far < 1)).sort((a, b) => a.far - b.far);
+  const c = near.find((n) => n.name === s.name) || near[0]; if (!c) return null;
+  for (let by = 0; by <= 40; by += 2) for (const x of by ? [s.x - by, s.x + by] : [s.x]) {
+    const to = { ...s, x, y: c.y, surface: c.surface, name: c.name };
+    if ((!by || (x >= c.x + 4 && x + W <= c.x + c.w - 4)) && B.isFree(spotBox(to), block)) return to;
+  }
+  return null;
+}
 
 /* ---------- drawing ---------- */
 function look(m) {
@@ -145,17 +164,40 @@ async function duck() { // drops down behind the card
 /* ---------- getting around ---------- */
 async function step(x, y, ms, cls) {
   const to = `translate(${x}px, ${y - H}px)`;
+  trip = { x0: +el.style.transform.match(/translate\((-?[\d.]+)px/)[1], x1: x, t0: performance.now(), ms };
   el.classList.add(cls); flow(el.firstElementChild);
   const there = await el.animate([{ transform: el.style.transform }, { transform: to }], { duration: ms, easing: 'linear' }).finished.then(() => true, () => false);
   if (!el) return;
   if (there) el.style.transform = to;
   el.classList.remove(cls);
 }
-// Stops a walk where it is.
+// Stops a walk where it is. Worked out from the time, as a page that was just redrawn no longer has the blob in it.
 function halt() {
   const moving = el?.getAnimations({ subtree: true }).filter((a) => !a.animationName) || [];
-  if (at?.moving) el.style.transform = getComputedStyle(el).transform;
+  if (at?.moving) {
+    const x = trip.x0 + (trip.x1 - trip.x0) * Math.min(1, (performance.now() - trip.t0) / trip.ms);
+    at = { ...at, x, moving: false }; el.style.transform = `translate(${x}px, ${at.y - H}px)`;
+  }
   moving.forEach((a) => a.cancel());
+}
+async function walkTo(s, me) {
+  look('look'); at = { ...at, x: s.x, moving: true };
+  const [, px] = el.style.transform.match(/translate\((-?[\d.]+)px/).map(Number);
+  await step(s.x, s.y, Math.abs(s.x - px) * 20, 'walk');
+  if (me !== run || !el) return;
+  put(s); went(s); look('idle'); play('land');
+}
+
+// The page changed around it: it stays on its edge and carries on, or leaves at once when it would be in the way there.
+function settle() {
+  const to = at.moving ? at.x : null, me = ++run;
+  hush(); halt(); el.className = '';
+  const goal = to != null && refind({ ...at, x: to }), here = refind(at);
+  if (goal && walkable({ ...goal, x: at.x }, goal, taken())) {
+    const x = at.x; put({ ...goal, x });
+    at = { ...at, x: goal.x, moving: true }; trip = { x0: x, x1: x, t0: 0, ms: 1 }; // it stands still until the walk that was stopped has ended
+    setTimeout(() => { if (me === run && el) walkTo(goal, me); }, 30);
+  } else if (here) { put(here); look(pose()); } else { el.hidden = true; at = null; }
 }
 
 // Whether it can walk from one spot to the other: along the same edge, with nothing in the way.
@@ -173,14 +215,10 @@ async function move() {
   hush();
   // Mostly it walks along the edge it is on. After two walks in a row, or with no room to walk, it ducks and pops up on
   // another edge. When it had no room to walk, that is one where it does, or it would keep popping up.
-  const near = at && !calm() && walks < 2 && Math.random() < 0.85 ? list.filter((c) => walkable(at, c, block)) : [];
+  const near = at && !asleep && !calm() && walks < 2 && Math.random() < 0.85 ? list.filter((c) => walkable(at, c, block)) : [];
   if (near.length) {
     const s = B.pickSpot(near, been);
-    walks++; look('look'); at = { ...at, x: s.x, moving: true };
-    const [, px] = el.style.transform.match(/translate\((-?[\d.]+)px/).map(Number);
-    await step(s.x, s.y, Math.abs(s.x - px) * 20, 'walk');
-    if (me !== run || !el) return;
-    put(s); went(s); look('idle'); play('land');
+    walks++; await walkTo(s, me);
     return;
   }
   const stuck = !walks; walks = 0;
@@ -193,12 +231,13 @@ async function move() {
   if (me !== run || !el || !free()) return;
   const now = spots(); if (!now.length) return;
   const to = stillGood(s) && inView(s) ? s : B.pickSpot(now, been);
-  went(to); look('look'); await rise(to); look('idle');
+  went(to); look(asleep ? 'doze' : 'look'); await rise(to); if (me === run) look(pose());
 }
 
 /* ---------- its day ---------- */
 // The pillow and the blanket reach a little past its sides.
 const roomToLie = () => { const c = surfaces()[at.surface]; return at.kind === 'stand' && at.x - 3 >= c.x && at.x + W + 3 <= c.x + c.w && B.isFree(spotBox(at, 3), taken()); };
+const pose = () => (!asleep ? 'idle' : roomToLie() ? 'sleep' : 'doze'); // when it isn't doing anything
 const free = () => petOn() && el && !document.hidden && !$('#sheets').classList.contains('on') && !plusOpen();
 const night = () => { const h = new Date().getHours(); return h >= 23 || h < 6; };
 
@@ -211,11 +250,18 @@ async function tick() {
 }
 async function live() {
   if (Date.now() - arrived > 800 && showDue()) { perform(); return; }
-  if (!at || !inView(at) || !stillGood(at)) { asleep = false; await move(); next(); return; }
-  if (Date.now() - arrived > 6000 && praise()) return;
+  if (at && !stillGood(at)) settle();
+  if (asleep && at && !inView(at)) { // scrolled away: it sleeps on, and only gets up to come along once nobody has seen it for a while
+    away = away || Date.now();
+    if (Date.now() - away < 30e3) { next(6000); return; }
+    asleep = false;
+  }
+  away = 0;
+  if (!at || !inView(at)) { await move(); next(); return; }
+  if (!asleep && Date.now() - arrived > 6000 && praise()) return;
   if (calm()) { look('idle'); next(20000); return; }
   if (asleep) { if (Date.now() - touched > 120e3) { el.classList.add('rest'); next(60000); return; } if (Math.random() < 0.15 && !night()) { asleep = false; look('look'); play('stretch'); } next(9000); return; }
-  if (Date.now() - touched > (night() ? 15e3 : 60e3) && Math.random() < 0.5) { asleep = true; look(roomToLie() ? 'sleep' : 'doze'); next(20000); return; }
+  if (Date.now() - touched > (night() ? 15e3 : 60e3) && Math.random() < 0.5) { asleep = true; look(pose()); next(20000); return; }
   if (Math.random() < 0.55) { await move(); next(); return; }
   const [m, how, ms] = any([['look', 'glance', 1800], ['idle', 'stretch', 900], ['wave', 'wobble', 1100], ['idle', 'hop', 700], ['lift', 'press', 1700], ['wink', 'wobble', 2200], ['flex', 'squash', 2600], ['flex', 'hop', 2600]]);
   const me = ++run;
@@ -291,7 +337,7 @@ async function cheer(line, m, bits) {
     if (!at || at.moving || !fits(at)) {
       const all = spots(block), good = all.filter(fits), stand = good.filter((s) => s.kind === 'stand');
       const to = any(stand.length ? stand : good.length ? good : all);
-      if (!to) { hush(); return; }
+      if (!to) { hush(); if (at) look('idle'); return; }
       if (at) { const b = bubble; bubble = null; await duck(); bubble = b; }
       if (!mine()) return;
       look('look'); await rise(to);
@@ -480,7 +526,7 @@ function poke() {
 // After every render: the screen was redrawn, so put the blob back, or move it if its spot is gone.
 export function mountPet() {
   stopShow();
-  if (keepOutfit(mem(), streak())) { save(); mood = ''; look('idle'); }
+  if (keepOutfit(mem(), streak())) { save(); mood = ''; }
   if (!mayRoam()) { hush(); run++; clearTimeout(timer); el?.remove(); el = null; at = null; tab = ui.tab; return; }
   if (!el) {
     el = document.createElement('div'); el.id = 'pet'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
@@ -488,12 +534,12 @@ export function mountPet() {
     // Not 'click': iOS drops a tap on any button if something with a click listener appears at that moment, as the blob does.
     el.addEventListener('pointerup', () => { if (at && !at.moving) poke(); });
   }
-  run++; hush(); halt(); el.className = '';
   $('#app').append(el);
-  if (at && (tab !== ui.tab || at.moving || !stillGood(at))) { at = null; el.hidden = true; }
-  if (tab !== ui.tab) { touched = arrived = Date.now(); been = []; }
+  if (tab !== ui.tab) { // another screen: it starts afresh there
+    run++; hush(); halt(); el.className = ''; el.hidden = true; at = null; asleep = false;
+    touched = arrived = Date.now(); been = [];
+  } else if (at) settle(); else { run++; hush(); }
   tab = ui.tab;
-  if (at) put(at);
   next(at ? undefined : 900);
 }
 
@@ -504,7 +550,7 @@ export function greet() {
   const away = m.visit ? C.daysBetween(m.visit, today) : 0;
   m.visit = today; save();
   const hello = (tries) => {
-    if (!free() || !at || at.moving) { if (tries) setTimeout(() => hello(tries - 1), 1500); return; }
+    if (!free() || !at || at.moving || asleep) { if (tries) setTimeout(() => hello(tries - 1), 1500); return; }
     look('wave'); play('wobble', 1100); say(B.pickLine(B.greetingKey(new Date().getHours(), away), recent));
     setTimeout(() => { if (mood === 'wave') look('idle'); }, 2400);
   };
@@ -518,12 +564,14 @@ export const petCard = () => `<section class="card pet-set"><div class="pet-set-
   <div><h2>The blob</h2><p class="muted sm">Hangs around the app and cheers when you log. It keeps clear of your numbers and buttons.</p></div>
   <div class="seg sm" role="group" aria-label="The blob">${[['1', 'On'], ['', 'Off']].map(([v, l]) => `<button class="chip ${petOn() === !!v ? 'on' : ''}" data-act="pet" data-v="${v}" aria-pressed="${petOn() === !!v}">${l}</button>`).join('')}</div></section>`;
 
-// Something on the page opened or closed, such as the ? beside the bonus: if that put text where it stands, it leaves at once.
-document.addEventListener('toggle', () => {
+// Something on the page opened or closed, such as the ? beside the bonus, or the phone was turned.
+function shifted() {
   if (!at || !el || (!at.moving && stillGood(at))) return;
-  if (show) stopShow();
-  run++; hush(); halt(); el.className = ''; el.hidden = true; at = null; next(700);
-}, true);
+  stopShow(); settle(); next(at ? undefined : 700);
+}
+document.addEventListener('toggle', shifted, true);
+let width = innerWidth;
+addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; shifted(); } }); // not when only Safari's toolbar comes or goes
 
 let scrollT = 0;
 addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => {
