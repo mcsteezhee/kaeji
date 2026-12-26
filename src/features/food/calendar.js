@@ -1,4 +1,4 @@
-// Pick a day on the Calorie calculator from a plain month grid. Days with food logged get a dot.
+// Pick a day on the Food page from a plain month grid. Days with food logged get a dot.
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';

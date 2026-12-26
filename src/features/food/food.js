@@ -1,4 +1,4 @@
-// The Calorie calculator screen: countdown ring, macros, logged meals.
+// The Food page: countdown ring, macros, logged meals.
 import { state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
@@ -6,7 +6,7 @@ import * as F from './model.js';
 import { M } from '../../app/metrics.js';
 import { openSheet } from '../../app/sheets.js';
 import { P, esc, ui } from '../../app/state.js';
-import { eName, eU, hU, imp, toEnergy } from '../../app/units.js';
+import { eU, hU, imp, toEnergy } from '../../app/units.js';
 import { burnRows } from './burn.js';
 import { dayGoal, weekCardHTML, weekLine } from './week.js';
 import { streakChip } from '../streak/streak.js';
@@ -56,15 +56,15 @@ export function macroBars(t) {
   }).join('')}</div>`;
 }
 
-// Today's calories in one slim card on the Today screen. Tap it for the food screen, or to set a goal if there is none.
+// Today's calories in one slim card on Home. It is the way to the Food page, so it opens it with or without a goal.
 export function foodTodayHTML() {
   const t = F.totals(dayFood(C.todayKey())), g = dayGoal(), over = g && t.kcal > g;
   // The whole card opens Food; the flame on it opens the streak.
-  return `<section class="card kcal-today"><button class="kt-go" data-act="${g ? 'tab' : 'target'}" data-tab="food" aria-label="${g ? 'Open the calorie calculator' : 'Set a calorie goal'}"></button>
-    <div class="kt-h"><h2 class="kt-t">${eName()}</h2>${streakChip()}${g
-    ? `<span class="kt-s"><span>${kc(t.kcal)} of ${kc(g)}</span></span><span class="kt-n ${over ? 'over' : ''}">${kcLeft(g, t.kcal)}<small>${over ? 'over' : 'left'}</small></span>`
-    : `<span class="kt-n">${kc(t.kcal)}<small>eaten</small></span>`}</div>
-    ${g ? `<div class="kt-bar">${t.kcal ? `<i class="${over ? 'over' : ''}" style="width:${Math.min(100, (t.kcal / g) * 100)}%"></i>` : ''}</div>` : `<div class="kt-set">Set a calorie goal to see what’s left${I.chev}</div>`}</section>`;
+  return `<section class="card kcal-today"><button class="kt-go" data-act="tab" data-tab="food" aria-label="Open Food"></button>
+    <div class="kt-h"><h2 class="kt-t">Food</h2>${streakChip()}${g
+    ? `<span class="kt-s"><span>${kc(t.kcal)} of ${kc(g)}</span></span><span class="kt-n ${over ? 'over' : ''}">${kcLeft(g, t.kcal)}<small>${eU()} ${over ? 'over' : 'left'}</small></span>`
+    : `<span class="kt-n">${kc(t.kcal)}<small>${eU()} eaten</small></span>`}${I.chev}</div>
+    ${g ? `<div class="kt-bar">${t.kcal ? `<i class="${over ? 'over' : ''}" style="width:${Math.min(100, (t.kcal / g) * 100)}%"></i>` : ''}</div>` : `<div class="kt-set">Set a calorie goal to see what’s left</div>`}</section>`;
 }
 
 // An empty meal can copy the same meal from the day before by swiping it right (see swipe.js).

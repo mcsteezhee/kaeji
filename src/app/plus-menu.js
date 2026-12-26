@@ -1,5 +1,6 @@
 // The + button opens a small menu: log food or log weight. Tap + and then an option, or press +, slide your
 // thumb onto an option and let go. Letting go anywhere else closes the menu.
+// The "Coming soon" options are disabled: they can't be lit or chosen.
 let open = false, dragging = false, slid = false, wasOpen = false, sx = 0, sy = 0, hot = null, run = () => {};
 
 export const plusOpen = () => open;
@@ -18,7 +19,7 @@ function setOpen(v) {
   if (!v) setHot(null);
 }
 
-const optionAt = (x, y) => document.elementFromPoint(x, y)?.closest('.pm-o') || null;
+const optionAt = (x, y) => document.elementFromPoint(x, y)?.closest('.pm-o:enabled') || null;
 
 function choose(el) {
   setOpen(false);
@@ -52,7 +53,7 @@ export function initPlusMenu(go) {
   document.addEventListener('pointercancel', () => { if (dragging) { dragging = false; setOpen(false); } });
   document.addEventListener('click', (e) => {
     const o = e.target.closest('.pm-o');
-    if (o) { e.preventDefault(); choose(o); return; }
+    if (o) { e.preventDefault(); if (!o.disabled) choose(o); return; }
     if (e.target.closest('.pm-scrim')) { setOpen(false); return; }
     if (e.target.closest('.nav-fab') && e.detail === 0) setOpen(!open); // keyboard: Enter or Space
   });

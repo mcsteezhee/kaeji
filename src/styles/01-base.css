@@ -19,6 +19,8 @@
   --r: 18px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  --nav-b: max(24px, calc(var(--safe-b) + 4px)); /* the floating buttons: how far up they sit, and their height */
+  --nav-h: 64px;
 
   /* light (default) */
   --bg: #ffffff;
@@ -30,6 +32,8 @@
   --tx: #0a0a0a;
   --tx2: #3f3f46;
   --mu: #71717a;
+  --float: #ffffff;         /* the Home and Trends group, and its lit tab */
+  --float-on: #ebebed;
   --acc: #0a0a0a;           /* icons, links, active marks on cards */
   --acc-fill: #0a0a0a;      /* bars and fills */
   --acc-on: #d4ff3a;        /* text on --acc-fill */
@@ -61,6 +65,8 @@
   --tx: #fafafa;
   --tx2: #a3a3a3;
   --mu: #737373;
+  --float: #1f1f1f;
+  --float-on: #3a3a3a;
   --acc: #d4ff3a;
   --acc-fill: #d4ff3a;
   --acc-on: #0a0a0a;
@@ -109,4 +115,4 @@ h1, h2, h3 { margin: 0; font-family: var(--display); letter-spacing: -.03em; fon
   font-stretch: 74%; font-weight: 800; letter-spacing: -.01em;
 }
 
-#app { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 0 14px calc(100px + var(--safe-b)); }
+#app { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 0 14px calc(var(--nav-b) + var(--nav-h) + 32px); }

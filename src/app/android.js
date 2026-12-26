@@ -5,7 +5,7 @@ import { plusOpen } from './plus-menu.js';
 import { render } from './render.js';
 import { $, ui } from './state.js';
 
-// Back closes what is open, then goes to Today, then leaves the app.
+// Back closes what is open, then goes to Home (from History, to Trends), then leaves the app.
 export function goBack(leave) {
   if (plusOpen() || $('#sheets').classList.contains('on')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
   if (ui.tab !== 'home' && !needsSetup()) { ui.tab = ui.tab === 'history' ? 'trends' : 'home'; render(); window.scrollTo(0, 0); return; }
