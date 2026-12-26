@@ -11,7 +11,10 @@
 @keyframes stk-num { from { transform: translateY(9px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .stk-t { display: flex; align-items: center; gap: 9px; } .stk-t .stk-f { width: 27px; height: 32px; flex: none; }
-.stk-tot { grid-template-columns: repeat(3, 1fr); margin: 0 0 12px; }
+.stk-tot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); }
+.stk-tot span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.stk-tot small { font-size: 11px; color: var(--mu); font-weight: 600; }
+.stk-tot b { font-family: var(--display); font-weight: 800; font-size: 17px; }
 .stk-m { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; } .stk-m b { font-weight: 700; }
 .stk-m .icon-btn:disabled { opacity: .3; }
 .stk-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }

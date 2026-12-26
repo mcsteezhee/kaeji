@@ -32,6 +32,27 @@ test('puts the name that starts with the search first', () => {
   assert.deepEqual(ids, ['usda-4', 'usda-5']);
 });
 
+test('every search word has to be in the same name of a food', () => {
+  const list = [
+    { ...LIST[0], id: 'a', name: 'Economic beehoon with chicken wing', aka: ['mixed rice'] },
+    { ...LIST[0], id: 'b', name: 'Roasted chicken with rice', aka: [] },
+    { ...LIST[0], id: 'c', name: 'Hainanese set', aka: ['chicken rice'] },
+  ];
+  assert.deepEqual(L.searchFoods(list, 'chicken rice').map((f) => f.id).sort(), ['b', 'c']);
+});
+
+test('a search word starts a word in the name, or ends one when it is longer than three letters', () => {
+  const list = ['Teh O', 'Babi pongteh', 'Cheeseburger', 'Hamburger bun'].map((name, i) => ({ ...LIST[0], id: name, name, aka: [], g: i + 1 }));
+  assert.deepEqual(L.searchFoods(list, 'teh').map((f) => f.id), ['Teh O']);
+  assert.deepEqual(L.searchFoods(list, 'burger').map((f) => f.id).sort(), ['Cheeseburger', 'Hamburger bun']);
+  assert.deepEqual(L.searchFoods(list, 'urge'), []);
+  assert.deepEqual(L.searchFoods(list, 'hambur').map((f) => f.id), ['Hamburger bun']);
+});
+
+test('says more than one of a unit that takes an s', () => {
+  assert.deepEqual([L.unitFor('plate', 1), L.unitFor('plate', 1.5), L.unitFor('rice bowl', 2), L.unitFor('100 g', 2), L.unitFor('plate', 0.5)], ['plate', 'plates', 'rice bowls', '100 g', 'plate']);
+});
+
 test('returns nothing for an empty search or no match', () => {
   assert.deepEqual(L.searchFoods(LIST, '   '), []);
   assert.deepEqual(L.searchFoods(LIST, 'pizza'), []);
