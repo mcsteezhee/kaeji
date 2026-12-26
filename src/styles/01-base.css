@@ -108,10 +108,10 @@ b { font-weight: 650; }
 h1, h2, h3 { margin: 0; font-family: var(--display); letter-spacing: -.03em; font-weight: 800; }
 
 /* the two type voices */
-.eyebrow, .lab, .cpanel-h, .hw-s small, .pv-grid small, .cr-pill small, .tbl th small, .day .dw, .gseg span, .gbar-l, .chart .yl, .chart .xl, .sp-tag {
+.eyebrow, .lab, .cpanel-h, .hw-s small, .cr-pill small, .tbl th small, .day .dw, .gseg span, .gbar-l, .chart .yl, .chart .xl, .sp-tag {
   font-family: var(--mono); font-weight: 500; text-transform: uppercase; letter-spacing: .04em;
 }
-.big:not(.btn), .mid, .tv, .hw-s > span, .pv-grid b, .inp.xl input, .day .dn, .chart .el-v {
+.big:not(.btn), .mid, .tv, .hw-s > span, .inp.xl input, .day .dn, .chart .el-v {
   font-stretch: 74%; font-weight: 800; letter-spacing: -.01em;
 }
 

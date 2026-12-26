@@ -13,26 +13,14 @@
 .sheet-h h2 { font-size: 24px; letter-spacing: -.035em; }
 .sheet-h p { margin: 3px 0 0; }
 .date-row { display: flex; align-items: center; gap: 8px; }
-.date-row input[type=date] { flex: 1; text-align: center; font-weight: 650; }
 .wk-t { flex: 1; position: relative; text-align: center; padding: 11px; border-radius: 11px; background: var(--card2); border: 1px solid var(--line2); }
 .wk-t input { position: absolute; inset: 0; opacity: 0; width: 100%; }
 .meas { border-radius: 14px; background: var(--card); border: 1px solid var(--line); padding: 2px 14px; }
-.meas[open], .meas.static { padding-bottom: 14px; }
-.meas summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 0; cursor: pointer; }
-.meas summary::-webkit-details-marker { display: none; }
-.meas summary > span { display: flex; flex-direction: column; }
-.meas summary .ic, .meas-h .ic { color: var(--acc); }
+.meas.static { padding-bottom: 14px; }
 .meas .grid2 { margin-bottom: 10px; }
 .meas-h { display: flex; align-items: center; gap: 10px; padding: 12px 0; }
 .meas-h b { flex: 1; }
 .meas-h select { width: auto; font-size: 14px; padding: 7px 28px 7px 10px; }
-.preview:empty { display: none; }
-.preview { padding: 12px; border-radius: 14px; background: var(--hi); border: 1px solid var(--hi-line); }
-.preview p { margin: 8px 0 0; }
-.pv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.pv-grid > div { display: flex; flex-direction: column; border-left: 3px solid var(--c); padding-left: 9px; }
-.pv-grid small { color: var(--mu); font-size: 9px; }
-.pv-grid b { font-size: 26px; line-height: 1.1; }
 .wrows { display: flex; flex-direction: column; }
 .wrow { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .wrow.fut { opacity: .35; }

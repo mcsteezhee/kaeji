@@ -173,6 +173,92 @@ test('logging a weight', async () => {
   assert.ok(Object.values((await stored()).entries).some((e) => e.w === 76.4));
 });
 
+// The weight sheet: its form, and the tape measurements in it whatever day the tests run on.
+const openWeight = async () => { await page.locator('.nav-fab').click(); await page.locator('[data-pm="log"]').click(); return page.locator('form[data-form="log"]'); };
+const openTape = async (form) => { const b = form.getByRole('button', { name: 'Add tape measurements' }); if (await b.isVisible()) await b.click(); else await form.locator('.ws-open[data-k="neck"]').click(); };
+// Slides the scale by dx px. flick: lets go while still moving.
+const slide = async (dx, flick) => {
+  const r = await page.locator('.ws-scale').boundingBox(), y = r.y + 50, x = r.x + r.width / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + Math.sign(dx) * 4, y);
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(x + Math.sign(dx) * 4 + dx * i / 8, y); if (flick) await page.waitForTimeout(8); }
+  if (!flick) await page.waitForTimeout(120);
+  await page.mouse.up();
+};
+
+test('the weight slides 0.1 a line, or 0.01 with two decimals, and stops on a line', async () => {
+  for (const [decimals, gap, want] of [[1, 13, '78.3'], [2, 11, '78.03']]) {
+    const data = demo(); data.profile.decimals = decimals; data.ui = { pet: { off: true } }; data.entries[key()].w = 78;
+    await page.goto(URL_); await page.evaluate((s) => localStorage.setItem('kaeji:v1', s), JSON.stringify(data)); await open();
+    const w = (await openWeight()).locator('[name="w"]');
+    await slide(-gap * 3); await page.waitForTimeout(500);
+    assert.equal(await w.inputValue(), want);
+    await slide(-60, true); await page.waitForTimeout(2200);
+    const after = await w.inputValue();
+    assert.ok(+after > +want + 60 / gap / 10 ** decimals, `a flick glides on: ${after}`);
+    assert.match(after, decimals === 1 ? /^\d+\.\d$/ : /^\d+\.\d\d$/);
+    await w.fill('77.94'); // typing isn't tied to the lines
+    await page.locator('#wsGo').click(); await page.locator('#sheets:not(.on)').waitFor({ state: 'attached' });
+    assert.equal((await stored()).entries[key()].w, 77.94);
+  }
+});
+
+test('measurement day: one scale for weight, neck and waist, and a grey number counts once it is tapped', async () => {
+  const data = demo(); data.ui = { pet: { off: true } }; data.profile.measureFreq = 'daily'; delete data.entries[key()];
+  await open(data);
+  const form = await openWeight(), val = (n) => form.locator(`[name="${n}"]`).inputValue();
+  assert.equal(await page.locator('#wsGo').isDisabled(), true);
+  assert.deepEqual([await val('w'), await val('neck')], ['', '']);
+  await slide(-13); await page.waitForTimeout(400);
+  assert.equal(await page.locator('.ws-scale').count(), 1);
+  await form.locator('.ws-open[data-k="neck"]').click();
+  await form.locator('[name="neck"]').click(); // last time's number, kept
+  assert.equal(await val('neck'), '38.0');
+  await form.locator('.ws-open[data-k="waist"]').click();
+  await slide(13 * 5); await page.waitForTimeout(400);
+  await page.locator('#preview mark').waitFor();
+  // a unit is switched: what was slid is converted, not read as inches
+  const cm = +await val('waist');
+  await form.locator('.ws-row.on .ubtn').click();
+  assert.ok(Math.abs(+await val('waist') - cm / 2.54) < 0.06);
+  await form.getByPlaceholder('Add a note (optional)').fill('Late dinner');
+  await page.locator('#wsGo').click(); await page.locator('#sheets:not(.on)').waitFor({ state: 'attached' });
+  const e = (await stored()).entries[key()];
+  assert.deepEqual([e.neck, e.waist, e.note], [38, cm, 'Late dinner']); assert.ok(e.w > 77 && e.w < 80);
+});
+
+test('the weight sheet fits the smallest phones, in pounds with two decimals', async () => {
+  const data = demo(); data.ui = { pet: { off: true } }; data.profile = { ...data.profile, sex: 'female', units: 'imperial', decimals: 2, measureFreq: 'daily' };
+  for (const e of Object.values(data.entries)) { e.w = 102.33; if (e.neck) e.hip = 98; }
+  await page.setViewportSize({ width: 320, height: 568 }); await open(data);
+  const form = await openWeight(); await page.waitForTimeout(400); // it slides in
+  for (const k of ['w', 'neck', 'waist', 'hip']) {
+    if (k !== 'w') await form.locator(`.ws-open[data-k="${k}"]`).click();
+    assert.deepEqual(await misfits(), [], k);
+    assert.equal(await form.locator(`[name="${k}"]`).evaluate((e) => e.scrollWidth > e.clientWidth + 1), false, `${k} is cut off`);
+  }
+  await form.getByRole('button', { name: 'Change' }).click();
+  assert.deepEqual(await misfits(), [], 'height');
+});
+
+test('closing How to measure goes back to the weight, with what was typed', async () => {
+  const data = demo(); data.ui = { pet: { off: true } }; // its level-up show would cover the sheet
+  await open(data);
+  await page.locator('.nav-fab').click(); await page.locator('[data-pm="log"]').click();
+  const form = page.locator('form[data-form="log"]');
+  await form.locator('[name="w"]').fill('77.4');
+  await openTape(form);
+  await form.locator('[name="neck"]').fill('37.5');
+  for (const close of [() => page.locator('.sheet').getByRole('button', { name: 'Close' }).click(), () => page.keyboard.press('Escape'), () => page.getByRole('button', { name: 'Log measurements' }).click()]) {
+    await form.getByRole('button', { name: 'How to measure' }).click();
+    await page.locator('.sheet').getByText('The cheapest way to estimate body fat').waitFor();
+    await close();
+    assert.equal(await form.locator('[name="w"]').inputValue(), '77.4');
+    assert.equal(await form.locator('[name="neck"]').inputValue(), '37.5');
+  }
+  await page.locator('.sheet').getByRole('button', { name: 'Close' }).click(); // from the weight itself it closes
+  await page.locator('#sheets:not(.on)').waitFor({ state: 'attached' });
+});
+
 test('logging food from an AI reply', async () => {
   await open(demo());
   await tab('food');

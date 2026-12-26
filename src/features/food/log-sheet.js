@@ -32,7 +32,7 @@ const mealName = () => F.MEALS.find((m) => m[0] === ui.draftMeal)[1];
 export const mealWord = () => mealName().toLowerCase();
 // The day inside a sentence: "today", "yesterday", "on Thu, 24 Dec".
 export const dayWord = (d) => { const s = foodSub(d); return /^(Today|Yesterday)$/.test(s) ? s.toLowerCase() : `on ${s}`; };
-const dayFull = (d) => { const s = foodSub(d), date = C.fmtDate(d, { wd: true }); return s === date ? s : `${s}, ${date.replace(',', '')}`; };
+export const dayFull = (d) => { const s = foodSub(d), date = C.fmtDate(d, { wd: true }); return s === date ? s : `${s}, ${date.replace(',', '')}`; };
 const was = () => (ui.draftMeal === 'snack' ? 'were' : 'was');
 
 // The meal's name with an invisible native picker over it, or just the name when the sheet was opened from that meal's own +.
@@ -67,7 +67,7 @@ export function drawLog(tab, { body, foot, cls = '' }) {
     const same = now.dataset.page === page, at = $('.lf-body').scrollTop;
     now.className = `sheet lf ${cls}`; now.innerHTML = html;
     if (same) $('.lf-body').scrollTop = at;
-  } else { if (!$('#sheets.on')) pageAt = scrollY; openSheet(html, `lf ${cls}`, edit ? 'Edit food' : meal ? 'Saved meal' : 'Log food'); }
+  } else { if (!$('#sheets.on')) keepPage(); openSheet(html, `lf ${cls}`, edit ? 'Edit food' : meal ? 'Saved meal' : 'Log food'); }
   $('.sheet.lf').dataset.page = page;
   syncLog(); fitKeyboard();
 }
@@ -116,6 +116,7 @@ export const rowHTML = ({ act, id, name, kcal, on, times, open, sub, off, cls = 
 const BAR = 64, iOS = CSS.supports('-webkit-touch-callout', 'none');
 // How far the page behind was scrolled when the sheet opened. iOS moves it to make room for the keyboard, so it is put back.
 let pageAt = null;
+export const keepPage = () => { pageAt = scrollY; };
 export const pageTop = () => { pageAt = null; scrollTo(0, 0); };
 const tall = {}; // the tallest the page has been, for each width: less than that is the keyboard
 const typing = () => document.activeElement?.matches?.('.lf :is(input:not([type="date"]), textarea)');

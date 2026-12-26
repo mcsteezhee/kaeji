@@ -1,0 +1,82 @@
+/* The weight sheet: one number is open, big, with the scale under it; the others are lines. Its frame is the Log food sheet's (16). */
+.ws { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ws-head { flex: none; display: flex; justify-content: space-between; align-items: flex-start; padding: 4px 8px 0 20px; }
+.ws .lf-body { display: flex; flex-direction: column; padding-top: 4px; overflow-x: hidden; font-family: var(--display); letter-spacing: -.02em; }
+.ws .lf-body > * { flex: none; }
+.ws button { font-family: var(--display); letter-spacing: -.02em; }
+.ws input { padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* a number */
+.ws-row { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+.ws:not(.tape) .ws-row:not([data-k="w"]), .ws-row:not(.on) :is(.ws-tip, .ws-l button, .ubtn .ic), .ws-row.on .ws-open { display: none; }
+.ws-open { position: absolute; inset: 0 -20px; }
+.ws-l b { font-size: 17px; font-weight: 700; letter-spacing: -.025em; }
+.ws-n { --size: 28px; display: flex; align-items: baseline; gap: 5px; }
+.ws-n input { width: calc(var(--em, 2) * 1em + 6px); height: 1.3em; font-family: var(--sans); font-stretch: 74%; font-variant-numeric: tabular-nums; font-size: var(--size) !important; font-weight: 800; letter-spacing: 0; line-height: 1; text-align: right; color: var(--tx); }
+.ws-n input::placeholder { color: var(--mu); opacity: .62; }
+[data-theme="dark"] .ws-n input::placeholder { opacity: .95; }
+.ws .suf { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 0; font-family: var(--display); font-size: 15px; font-weight: 600; color: var(--tx2); }
+.ws .suf .ic { width: 12px; height: 12px; color: var(--mu); }
+
+/* the open one */
+.ws-row.on { display: block; padding-bottom: 8px; }
+.ws-row.on .ws-l { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.ws-row.on .ws-l button { height: 44px; font-size: 14px; font-weight: 650; }
+.ws-row.on .ws-n { --size: min(88px, calc((100vw - 130px) / var(--em, 2))); justify-content: center; align-items: flex-end; gap: 6px; padding-left: 30px; }
+.ws-row.on input { height: .9em; text-align: center; letter-spacing: -.01em; }
+.ws-row.on .suf { padding-bottom: 8px; font-size: 20px; font-weight: 650; letter-spacing: -.03em; }
+.ws-row.on .ubtn::before { content: ""; position: absolute; inset: -14px -12px -10px -6px; }
+.ws-tip { margin: 0; padding: 12px 0 14px; min-height: 46px; text-align: center; font-size: 15px; font-weight: 550; color: var(--tx2); }
+.ws-tip b { font-weight: 700; color: var(--tx); }
+
+/* the scale. Up and down still scrolls the sheet */
+.ws-scale { position: relative; height: 104px; margin: 0 -20px; color: var(--tx); outline: none; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; animation: fadein .25s; }
+.ws-scale:active { cursor: grabbing; }
+.ws-scale canvas { position: absolute; left: 0; top: 24px; width: 100%; height: 48px; }
+.ws-scale span { position: absolute; left: 0; top: 76px; width: 60px; text-align: center; font-family: var(--sans); font-stretch: 74%; font-size: 18px; font-weight: 750; letter-spacing: 0; line-height: 24px; will-change: transform; }
+.ws-scale svg { position: absolute; left: 50%; top: 4px; width: 24px; height: 17px; margin-left: -12px; fill: var(--tx); stroke: var(--tx); stroke-width: 2.4; stroke-linejoin: round; }
+[data-theme="dark"] .ws-scale svg { fill: var(--volt); stroke: var(--volt); }
+.ws-scale:focus-visible svg { fill: var(--cur); }
+
+/* most days: only the weight, in the middle */
+.ws:not(.tape) .ws-row { margin-top: auto; padding-bottom: 0; }
+.ws:not(.tape) .ws-row .ws-l, .ws.tape :is(.ws-hint, .ws-add), .ws:not(.tape) .ws-h { display: none; }
+.ws:not(.tape) .ws-n { --size: min(112px, calc((100vw - 130px) / var(--em, 2))); }
+.ws:not(.tape) .ws-tip { padding: 14px 0 22px; }
+.ws-hint { margin: 6px 0 18px; text-align: center; font-size: 13px; font-weight: 500; letter-spacing: -.01em; color: var(--mu); }
+.ws-add { align-self: center; margin-top: auto; min-height: 44px; padding: 0 12px; font-size: 14px; font-weight: 650; }
+
+/* the note and the height */
+.ws-note { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--tx2); cursor: text; }
+.ws-note .ic { width: 17px; height: 17px; }
+.ws-note input { flex: 1; min-width: 0; height: 44px; font-family: var(--display); font-size: 16px; font-weight: 550; letter-spacing: -.02em; color: var(--tx); }
+.ws-note input::placeholder { color: var(--mu); }
+.ws:not(.tape) .ws-note { align-self: center; max-width: 100%; }
+.ws:not(.tape) .ws-note input { flex: 0 1 auto; width: var(--w, 172px); }
+.ws-h > button { min-height: 44px; font-size: 14px; font-weight: 550; color: var(--tx2); }
+.ws-h > button b { margin-left: 4px; font-weight: 700; color: var(--tx); }
+.ws-h.open > button, .ws-h:not(.open) .ws-hf { display: none; }
+.ws-hf { display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-size: 17px; font-weight: 700; letter-spacing: -.025em; }
+.ws-hf .inp { gap: 6px; }
+.ws .ws-hf input { width: 78px; padding: 0; font-family: var(--sans); font-stretch: 74%; font-size: 28px !important; font-weight: 800; text-align: right; }
+.ws .ws-hf .hpt input { width: 44px; padding: 0; }
+.ws .ws-hf .hpt { flex: none; align-items: baseline; gap: 3px; }
+.ws .ws-hf .hpt .suf { right: auto; }
+.ws .ws-hf .ubtn { right: auto; min-height: 44px; }
+
+/* the bottom: body fat, and Save with the weight in it */
+.ws-fat { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 9px; min-height: 40px; margin: 0 0 4px; font-family: var(--display); letter-spacing: -.02em; }
+.ws-fat > b { font-size: 16px; font-weight: 700; }
+.ws-fat mark { padding: 1px 7px; border-radius: 6px; background: var(--volt); color: var(--ink); font-family: var(--sans); font-stretch: 74%; font-size: 24px; font-weight: 800; letter-spacing: 0; }
+.ws-fat small { font-size: 13px; font-weight: 500; letter-spacing: -.01em; color: var(--tx2); }
+.ws-fat small b { font-weight: 700; color: var(--tx); }
+.ws-btns { display: flex; align-items: center; gap: 8px; }
+#wsSum { font-size: 14px; font-weight: 650; }
+#wsGo:disabled { opacity: .4; }
+
+/* with the keyboard up the number is typed, so the scale makes room */
+.lf.kb .ws :is(.ws-scale, .ws-hint, .ws-add), .lf.kb.tight .ws-fat { display: none; }
+.lf.kb.tight .ws-row.on[data-k="w"] .ws-l { display: none; }
+.lf.kb .ws:not(.tape) .ws-tip { padding-bottom: 10px; }
+/* a short phone gets the whole height */
+@media (max-height: 720px) { .sheet.lf:has(:where(.ws)) { top: calc(var(--safe-t) + 12px); } }
