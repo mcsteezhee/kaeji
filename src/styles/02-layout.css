@@ -1,5 +1,5 @@
-/* Header band, Today hero, bottom nav, cards, call-to-action. Files load in number order; later files may override earlier ones. */
-/* ---------- band: header (and on Today the body-fat headline) ---------- */
+/* Header band, Home hero, floating buttons, cards, call-to-action. Files load in number order; later files may override earlier ones. */
+/* ---------- band: header (and on Home the body-fat headline) ---------- */
 .band { position: relative; margin: var(--safe-t) -14px 14px; padding: 4px 18px 16px; background: var(--band); color: var(--band-tx); }
 .band::after { /* tape-measure edge */
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 9px; pointer-events: none; opacity: .5;
@@ -36,10 +36,12 @@ a.btn { text-decoration: none; }
 .icon-btn.sm { width: 34px; height: 34px; border-radius: 10px; }
 .icon-btn.on { color: var(--acc-on); background: var(--acc-fill); border-color: var(--acc-fill); }
 .icon-btn:disabled { opacity: .3; }
-.icon-btn.spin .ic { animation: spin .9s linear infinite; }
 .band .icon-btn { width: 36px; height: 36px; background: var(--band-3); border-color: transparent; color: var(--band-tx); }
 .band .icon-btn .ic { width: 18px; height: 18px; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.brand.inner { align-items: center; margin: -4px 0 -4px -6px; }
+.brand h1 { font-size: 24px; line-height: 1.1; }
+.band .top-back { flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--band-on); color: var(--band-on-tx); }
+.band .top-back .ic { width: 22px; height: 22px; }
 
 .update-bar { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% + 28px); margin: var(--safe-t) -14px 0; padding: 10px;
   background: var(--ink); color: var(--volt); font-weight: 650; }
@@ -100,46 +102,53 @@ button.gauge { width: 100%; text-align: left; padding: 0; }
 .cf { background: var(--fat); }
 .cl { background: var(--lean); }
 
-/* ---------- bottom nav ---------- */
-.nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0;
-  display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; align-items: center; gap: 2px;
-  padding: 4px max(10px, calc((100% - 480px) / 2)) calc(4px + var(--safe-b));
-  background: var(--card); border-top: 1px solid var(--line); }
-.nav-b { position: relative; display: flex; align-items: center; justify-content: center; padding: 10px 0; color: var(--mu); }
-.nav-b .nv { width: 52px; height: 40px; padding: 6px 12px; border-radius: 12px; transition: background .15s; }
-.nav-b .nv .hl { fill: var(--card); }
-.nav-b.on { color: var(--ink); }
-.nav-b.on .nv { background: var(--volt); }
-.nav-b.on .nv .hl { fill: var(--ink); }
-.nav-b.on .nv path[stroke="none"].hl { fill: var(--ink); opacity: .18; }
-.nav-fab { width: 56px; height: 50px; margin: -30px 8px 0; border-radius: 16px; display: grid; place-items: center;
-  background: var(--volt); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); transition: transform .1s, box-shadow .1s; }
+/* ---------- floating buttons: Home and Trends on the left, + on the right ---------- */
+/* .nav is only a see-through strip that lets taps by. Never give it a transform, filter or backdrop-filter: that would trap .pm-scrim. */
+.nav { --nav-x: max(16px, calc((100% - 728px) / 2)); position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; pointer-events: none;
+  display: flex; align-items: flex-end; justify-content: space-between; padding: 0 var(--nav-x) var(--nav-b); }
+.nav::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: calc(var(--nav-b) + var(--nav-h) + 24px);
+  background: linear-gradient(to top, var(--bg) 25%, transparent); } /* the page fades out behind them */
+.nav-g { display: flex; gap: 2px; height: var(--nav-h); padding: 4px; border-radius: 22px; background: var(--float); border: 1px solid var(--line2);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .12); pointer-events: auto; }
+.nav-b { width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 17px;
+  color: var(--tx2); font-size: 12px; font-weight: 650; line-height: 1.2; transition: background .15s; }
+.nav-b .nv { width: 27px; height: 27px; }
+.nav-b .nv .hl { fill: transparent; }
+.nav-b.on { background: var(--float-on); color: var(--tx); }
+.nav-b.on .nv .hl { fill: currentColor; }
+.nav-b.on .nv path[stroke="none"].hl { opacity: .18; }
+.nav-fab { position: relative; z-index: 2; width: 72px; height: var(--nav-h); border-radius: 22px; display: grid; place-items: center; pointer-events: auto;
+  background: var(--volt); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); transition: transform .1s, box-shadow .1s;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 [data-theme="dark"] .nav-fab { border-color: var(--volt); box-shadow: 0 0 0 4px #000; }
-.nav-fab .ic { width: 26px; height: 26px; stroke-width: 2.6; }
+.nav-fab .ic { width: 30px; height: 30px; stroke-width: 2.6; transition: transform .2s; }
 .nav-fab:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
-/* + menu: tap, or press and slide onto an option */
-.nav-fab { position: relative; z-index: 2; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.nav-fab .ic { transition: transform .2s; }
 .nav.pm-on .nav-fab .ic { transform: rotate(45deg); }
-.pm-scrim { position: fixed; inset: 0; z-index: 1; background: rgba(10, 10, 10, .32); opacity: 0; pointer-events: none; transition: opacity .15s; }
+/* + menu: tap, or press and slide onto an option */
+.pm-scrim { position: fixed; inset: 0; z-index: 1; background: rgba(10, 10, 10, .45); opacity: 0; pointer-events: none; transition: opacity .15s; }
+[data-theme="dark"] .pm-scrim { background: rgba(0, 0, 0, .7); }
 .nav.pm-on .pm-scrim { opacity: 1; pointer-events: auto; }
-.pm { position: absolute; z-index: 2; left: 50%; bottom: calc(100% + 26px); width: 0; height: 0; }
-.pm-o { position: absolute; bottom: 0; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 14px 8px 12px;
-  border-radius: 20px; background: var(--card); color: var(--tx); border: 2px solid var(--ink);
-  opacity: 0; pointer-events: none; transform: translate(0, 40px) scale(.5);
-  transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), opacity .12s, background .1s; -webkit-user-select: none; user-select: none; }
-.pm-o .ic { width: 26px; height: 26px; }
-/* the word is a volt tag, like the meal names; it flips to black while its card is lit */
-.pm-o span { padding: 3px 10px; border: 1.5px solid var(--ink); border-radius: 8px; background: var(--volt); color: #0a0a0a;
-  font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; transition: background .1s, color .1s; }
-[data-theme="dark"] .pm-o span { border-color: var(--volt); }
-.nav.pm-on .pm-o.hot span { background: #0a0a0a; color: var(--volt); border-color: #0a0a0a; }
-.pm-o[data-pm="foodLog"] { left: -116px; }
-.pm-o[data-pm="log"] { left: 12px; transition-delay: .03s; }
+.pm { position: absolute; z-index: 2; right: var(--nav-x); bottom: calc(var(--nav-b) + var(--nav-h) + 16px); width: 248px;
+  display: flex; flex-direction: column-reverse; gap: 10px; visibility: hidden; transition: visibility .15s; }
+.nav.pm-on .pm { visibility: visible; transition: none; }
+.pm-o { display: flex; align-items: center; gap: 14px; min-height: 66px; padding: 10px 16px; text-align: left; border-radius: 20px;
+  background: var(--card); color: var(--tx); border: 2px solid var(--ink); opacity: 0; transform: translateY(24px) scale(.92); transform-origin: 100% 100%;
+  transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), opacity .12s, background .1s; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .nav.pm-on .pm-o { opacity: 1; pointer-events: auto; transform: none; }
-.nav.pm-on .pm-o.hot { background: var(--volt); color: #0a0a0a; transform: scale(1.1); }
-[data-theme="dark"] .pm-o { border-color: var(--line2); }
+.pm-ic { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 11px; background: var(--volt); color: #0a0a0a; border: 1.5px solid #0a0a0a; }
+.pm-ic .ic { width: 23px; height: 23px; }
+.pm-t { display: flex; flex-direction: column; min-width: 0; }
+.pm-t b { font-family: var(--display); font-size: 17px; font-weight: 800; letter-spacing: -.03em; line-height: 1.25; }
+.pm-t small { font-size: 13px; line-height: 1.3; color: var(--tx2); }
+.nav.pm-on .pm-o.hot { background: var(--volt); color: #0a0a0a; transform: scale(1.03); }
+.pm-o.hot .pm-ic { background: #0a0a0a; color: var(--volt); }
+[data-theme="dark"] .pm-o { background: var(--card2); border-color: var(--line2); }
 [data-theme="dark"] .nav.pm-on .pm-o.hot { border-color: var(--volt); }
+.pm-o:disabled { cursor: default; border-style: dashed; border-color: var(--line2); color: var(--mu); }
+.pm-o:disabled .pm-ic { background: var(--card2); color: var(--mu); border-color: transparent; }
+:is(.pm-o.hot, .pm-o:disabled) small { color: inherit; }
+[data-theme="dark"] .pm-o:disabled { background: var(--card); color: #8a8a8a; }
+@media (max-height: 440px) { .pm { gap: 6px; } .pm-o { min-height: 52px; padding: 4px 14px; } } /* a phone on its side */
 
 /* ---------- cards ---------- */
 .view { display: flex; flex-direction: column; gap: 12px; animation: fade .22s ease; }

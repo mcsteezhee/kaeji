@@ -22,10 +22,14 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - **Ask for the details:** age is only asked in the calorie goal, and sex only for body fat (it is male/female for the formulas, not gender). Offer "Prefer not to say".
 - **Change before it ships:** "Your data stays on this device" (`brandFoot()` in `today.js`), "your data stays on your device" in `index.html`, the onboarding wording, the README, a privacy policy, the App Store privacy label and Google Play's Data safety form.
 
+## Gym and Period in the + menu
+
+- The menu lists both as "Coming soon" (`navHTML()` in `src/app/render.js`). Before the App Store release, build them or hide those two lines: Apple can reject apps that show unfinished features.
+
 ## Settings wording in the store apps
 
 - "Kept only in this browser on this device" should not say browser.
-- "Check for updates", its note about the home screen, and the refresh button at the top only reload the app. Hide them; the stores handle updates.
+- "Check for updates" and its note about the home screen only reload the app. Hide them; the stores handle updates.
 - `appMeta()` reports "browser" in feedback emails; it should say it is the app.
 
 ## Android display glitch (very likely the emulator; confirm on a phone)

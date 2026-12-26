@@ -91,7 +91,7 @@ const spotBox = (s, by = wide()) => (s.kind === 'peek' ? { x: s.x - by, y: s.y -
 const safeTop = () => parseFloat(getComputedStyle(document.body, '::after').height) || 0;
 function inView(s) {
   const b = spotBox(s), top = b.y + origin().top;
-  return top > safeTop() + 2 && top + b.h < innerHeight - 120; // clear of the status bar, and of the tab bar with its + button
+  return top > safeTop() + 2 && top + b.h < innerHeight - 120; // clear of the status bar, and of Home, Trends and + at the bottom
 }
 
 function spots(block = taken()) {

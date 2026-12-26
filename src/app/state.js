@@ -3,7 +3,7 @@ import { state, save } from '../lib/store.js';
 import * as C from '../lib/calc.js';
 import { render } from './render.js';
 
-export const APP_VERSION = '1.45.7';
+export const APP_VERSION = '1.46.0';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const P = () => state.profile;
@@ -37,9 +37,8 @@ export function toast(msg, undo) {
 export async function checkUpdate(manual) {
   const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
   if (!reg) { if (manual) location.reload(); return; }
-  if (manual) { rt.manualUpdate = true; toast('Checking for updates…'); spin(true); }
-  try { await reg.update(); } catch { if (manual) { rt.manualUpdate = false; spin(false); toast('Couldn’t check. Are you online?'); } return; }
+  if (manual) { rt.manualUpdate = true; toast('Checking for updates…'); }
+  try { await reg.update(); } catch { if (manual) { rt.manualUpdate = false; toast('Couldn’t check. Are you online?'); } return; }
   if (reg.installing || reg.waiting) { if (manual) toast('Downloading the new version…'); return; }
-  if (manual) { rt.manualUpdate = false; spin(false); toast(`You’re on the latest version (v${APP_VERSION})`); }
+  if (manual) { rt.manualUpdate = false; toast(`You’re on the latest version (v${APP_VERSION})`); }
 }
-export const spin = (on) => document.querySelectorAll('[data-act="refresh"]').forEach((b) => b.classList.toggle('spin', on));

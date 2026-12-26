@@ -23,7 +23,12 @@ function demo() {
 }
 
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('kaeji:v1')));
-const tab = (t) => page.locator(`.nav [data-tab="${t}"]`).click();
+// Home and Trends are at the bottom, Settings is the gear at the top, and Food opens from its card on Home.
+const tab = async (t) => {
+  if (t === 'settings') { await page.locator('header').getByRole('button', { name: 'Settings' }).click(); return; }
+  await page.locator(`.nav [data-tab="${t === 'food' ? 'home' : t}"]`).click();
+  if (t === 'food') await page.getByRole('button', { name: 'Open Food' }).click();
+};
 // #app clips whatever sticks out, so the page itself never gets wider: measure the content. Parts that scroll sideways are fine.
 const tooWide = () => page.evaluate(() => [...document.querySelectorAll('.view *')].filter((e) => {
   if (e.getBoundingClientRect().right <= innerWidth + 1) return false;
@@ -66,6 +71,73 @@ test('every tab opens and fits the screen', async () => {
     await page.locator('#app').getByText(text).first().waitFor();
     assert.deepEqual(await tooWide(), [], `${t} is wider than the screen`);
   }
+});
+
+test('Food opens from its card on Home without a calorie goal too, and the arrow goes back', async () => {
+  const data = demo();
+  delete data.profile.kcalGoal;
+  await open(data);
+  await page.locator('.kcal-today').click();
+  await page.getByRole('heading', { name: 'Food', exact: true, level: 1 }).waitFor();
+  await page.locator('.set-target').getByText('Set a calorie goal').waitFor();
+  assert.equal(await page.locator('#sheets.on').count(), 0);
+  assert.equal(await page.locator('.nav-b.on').innerText(), 'Home'); // Food belongs to Home
+  await page.getByRole('button', { name: 'Back to Home' }).click();
+  await page.locator('.view-home').waitFor();
+});
+
+test('the gear opens Settings from every page, and the arrow goes back to Home', async () => {
+  await open(demo());
+  for (const from of ['home', 'trends', 'food']) {
+    await tab(from);
+    await tab('settings');
+    await page.locator('.view-settings').waitFor();
+    assert.equal(await page.locator('.nav-b.on').count(), 0);
+    await page.getByRole('button', { name: 'Back to Home' }).click();
+    await page.locator('.view-home').waitFor();
+  }
+});
+
+test('Gym and Period are coming soon: tapping them or sliding onto them does nothing', async () => {
+  await open(demo());
+  const fab = page.locator('.nav-fab'), menu = page.locator('.nav.pm-on'), mid = async (l) => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const nothing = async (why) => { assert.equal(await page.locator('#sheets.on').count(), 0, why); assert.equal(await page.locator('.view-home').count(), 1, why); };
+  for (const name of ['Gym', 'Period']) {
+    const o = page.locator('.pm-o', { hasText: name });
+    await fab.click();
+    await menu.waitFor();
+    assert.match(await o.innerText(), /Coming soon/);
+    assert.ok(await o.isDisabled());
+    await page.waitForTimeout(300); // the menu has stopped moving
+    const at = await mid(o);
+    await page.mouse.click(...at);
+    await nothing(`tapped ${name}`);
+    assert.equal(await menu.count(), 1, 'a tap on it leaves the menu open');
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.count(), 0);
+    await page.mouse.move(...await mid(fab));
+    await page.mouse.down();
+    await page.mouse.move(...await mid(page.locator('.pm-o', { hasText: 'Weight' })), { steps: 4 });
+    assert.equal(await page.locator('.pm-o.hot').count(), 1); // sliding works, on the ones that do
+    await page.mouse.move(...at, { steps: 4 });
+    assert.equal(await page.locator('.pm-o.hot').count(), 0, `${name} lit up`);
+    await page.mouse.up();
+    await nothing(`slid onto ${name}`);
+    assert.equal(await menu.count(), 0);
+  }
+});
+
+test('the floating buttons do not overlap, and the open + menu fits the smallest phone', async () => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(demo());
+  const box = (s) => page.locator(s).boundingBox(), group = await box('.nav-g'), fab = await box('.nav-fab');
+  assert.ok(group.x >= 0 && group.x + group.width + 8 <= fab.x, 'Home and Trends touch the +');
+  assert.ok(fab.x + fab.width <= 320 && fab.y + fab.height <= 568);
+  await page.locator('.nav-fab').click();
+  await page.waitForTimeout(300);
+  const all = await page.locator('.pm-o').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { name: e.innerText.split('\n')[0], x: r.left, y: r.top, right: r.right, bottom: r.bottom, cut: e.scrollWidth > e.clientWidth }; }));
+  assert.deepEqual([...all].sort((a, b) => b.y - a.y).map((o) => o.name), ['Food', 'Weight', 'Gym', 'Period']); // from the bottom up
+  for (const o of all) assert.ok(o.x >= 0 && o.y >= 0 && o.right <= 320 && o.bottom <= fab.y && !o.cut, `${o.name} does not fit`);
 });
 
 test('the fields are big enough that iOS does not zoom in', async () => {

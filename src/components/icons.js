@@ -15,6 +15,9 @@ export const I = {
   trash: ic('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>'),
   chev: ic('<path d="m9 18 6-6-6-6"/>'),
   chevL: ic('<path d="m15 18-6-6 6-6"/>'),
+  back: ic('<path d="M20 12H4"/><path d="m11 5-7 7 7 7"/>'),
+  gym: ic('<path d="M9 12h6"/><path d="M6.5 6.5v11M17.5 6.5v11" stroke-width="3"/><path d="M3 9.5v5M21 9.5v5"/>'),
+  drop: ic('<path d="M12 3c3.5 4.2 6 7.4 6 10.8a6 6 0 0 1-12 0C6 10.4 8.5 7.2 12 3z"/>'),
   info: ic('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>'),
   target: ic('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
   scale: ic('<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8.5 9.5a5 5 0 0 1 7 0"/><path d="m12 11 1.5-2"/>'),
@@ -39,15 +42,13 @@ export const I = {
 };
 
 // Nav icons: ink line art in the tape-measure language (square ends, ruler ticks), with one
-// part (.hl) that fills volt when the tab is active. Drawn on a 28-unit grid.
+// part (.hl) that fills when the tab is active. Drawn on a 28-unit grid.
 const nv = (d) => `<svg class="ic nv" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const NAV = {
-  // Today: a tape-measure case with its tape pulled out
-  today: nv('<circle cx="10.5" cy="11.5" r="8"/><circle cx="10.5" cy="11.5" r="2.5"/><rect class="hl" x="10.5" y="19.5" width="15" height="4.5" rx=".6"/><path d="M15 19.5v2M18.5 19.5v2M22 19.5v2" stroke-width="1.5" stroke-linecap="butt"/>'),
+  // Home: a house whose door fills
+  home: nv('<path d="M3.5 13.5 14 4l10.5 9.5"/><path d="M6.5 11.5v13h15v-13"/><rect class="hl" x="11" y="16.5" width="6" height="8"/>'),
   // Trends: a line over a ruler; the area under it fills
   trends: nv('<path class="hl" d="M4 17.5 9 12l4 3 8-9v14H4z" stroke="none"/><path d="M4 17.5 9 12l4 3 8-9"/><path d="M3 23.5h22"/><path d="M7 23.5v-2.5M12 23.5v-2.5M17 23.5v-2.5M22 23.5v-2.5" stroke-width="1.5" stroke-linecap="butt"/>'),
-  // Calorie calculator: a calculator whose display fills
+  // Food, on the welcome screen: a calculator whose display fills
   food: nv('<rect x="5.5" y="2.5" width="17" height="23" rx="3.5"/><rect class="hl" x="9" y="6" width="10" height="4.5" rx="1"/><rect x="9.2" y="14.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="12.7" y="14.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="16.2" y="14.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="9.2" y="18.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="12.7" y="18.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><rect x="16.2" y="18.2" width="2.6" height="2.6" rx=".5" fill="currentColor" stroke="none"/><path d="M9.2 22.5h9.6" stroke-width="2.4"/>'),
-  // Settings: two sliders on a ruler, knobs fill
-  settings: nv('<path d="M3 9h22M3 19h22"/><rect class="hl" x="6.5" y="5.5" width="5" height="7" rx="1.5"/><rect class="hl" x="16.5" y="15.5" width="5" height="7" rx="1.5"/>'),
 };

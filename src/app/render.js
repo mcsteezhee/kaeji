@@ -1,4 +1,4 @@
-// Renders the current screen, the header band and the bottom nav.
+// Renders the current screen, the header band and the floating buttons at the bottom.
 import { I, NAV } from '../components/icons.js';
 import * as C from '../lib/calc.js';
 import { needsSetup, theme } from './metrics.js';
@@ -22,15 +22,20 @@ export function render() {
   heatFlames();
   if (needsSetup()) { app.innerHTML = onboardingHTML(); return; }
   const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, food: foodHTML, settings: () => settingsHTML() + petCard() }[ui.tab]();
-  const titles = { home: '', trends: 'Trends', history: 'History', food: 'Calorie calculator', settings: 'Settings' };
+  const titles = { home: '', trends: 'Trends', history: 'History', food: 'Food', settings: 'Settings' };
+  // Food and Settings have no tab of their own, so they get a way back to Home instead of the wordmark.
+  const inner = ui.tab === 'food' || ui.tab === 'settings';
+  const brand = inner
+    ? `<button class="icon-btn top-back" data-act="tab" data-tab="home" aria-label="Back to Home">${I.back}</button><h1>${titles[ui.tab]}</h1>`
+    : `${wordmark()}${titles[ui.tab] ? `<span class="crumb">${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}`;
   app.innerHTML = `
     ${rt.updateReady ? `<button class="update-bar" data-act="applyUpdate">${I.refresh} New version ready · tap to refresh</button>` : ''}
     <div class="band ${ui.tab === 'home' ? 'band-home' : ''}">
       <header class="top">
-        <div class="brand">${wordmark()}${titles[ui.tab] ? `<span class="crumb">${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}</div>
+        <div class="brand ${inner ? 'inner' : ''}">${brand}</div>
         <div class="top-r">
           <button class="icon-btn" data-act="theme" aria-label="${theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}">${theme() === 'dark' ? I.sun : I.moon}</button>
-          <button class="icon-btn" data-act="refresh" aria-label="Refresh and check for updates">${I.refresh}</button>
+          <button class="icon-btn" data-act="tab" data-tab="settings" aria-label="Settings" ${ui.tab === 'settings' ? 'aria-current="page"' : ''}>${I.settings}</button>
         </div>
       </header>
       ${ui.tab === 'home' ? bandHero() : ''}
@@ -48,14 +53,13 @@ export const logo = (inv) => `<svg class="logo ${inv ? 'inv' : ''}" viewBox="0 0
 export const wordmark = (cls = '') => `<span class="wm ${cls}">kaeji<sup class="tm">kg</sup></span>`;
 
 export function navHTML() {
-  // History lives under Trends now, so Trends stays lit on both.
-  const on = (t) => ui.tab === t || (t === 'trends' && ui.tab === 'history');
-  const b = (t, ic, label) => `<button class="nav-b ${on(t) ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-label="${label}" aria-current="${on(t) ? 'page' : 'false'}" title="${label}">${ic}</button>`;
-  // The + opens a small menu: food or weight (tap, or press and slide; see plus-menu.js).
-  const opt = (act, ic, label) => `<button class="pm-o" data-pm="${act}" role="menuitem" aria-label="Log ${label.toLowerCase()}">${ic}<span>${label}</span></button>`;
+  // Pages without a tab light the one they belong to: History is under Trends, Food opens from Home. Settings lights none.
+  const tab = { history: 'trends', food: 'home' }[ui.tab] || ui.tab;
+  const b = (t, ic, label) => `<button class="nav-b ${tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}" aria-current="${ui.tab === t ? 'page' : tab === t}">${ic}<span>${label}</span></button>`;
+  // The + opens a small menu (tap, or press and slide; see plus-menu.js), listed from the bottom up: the most used is nearest the thumb.
+  const opt = (act, ic, label, sub) => `<button class="pm-o" ${act ? `data-pm="${act}"` : 'disabled'} role="menuitem"><span class="pm-ic">${ic}</span><span class="pm-t"><b>${label}</b><small>${sub}</small></span></button>`;
   return `<nav class="nav ${plusOpen() ? 'pm-on' : ''}"><div class="pm-scrim"></div>
-    <div class="pm" role="menu" aria-label="Log">${opt('foodLog', I.plate, 'Food')}${opt('log', I.scale, 'Weight')}</div>
-    ${b('home', NAV.today, 'Today')}${b('food', NAV.food, 'Calorie calculator')}
-    <button class="nav-fab" aria-label="Log food or weight" aria-haspopup="menu" aria-expanded="${plusOpen()}">${I.plus}</button>
-    ${b('trends', NAV.trends, 'Trends')}${b('settings', NAV.settings, 'Settings')}</nav>`;
+    <div class="nav-g">${b('home', NAV.home, 'Home')}${b('trends', NAV.trends, 'Trends')}</div>
+    <div class="pm" role="menu" aria-label="Log">${opt('foodLog', I.plate, 'Food', 'Add what you ate')}${opt('log', I.scale, 'Weight', 'Add today’s weigh-in')}${opt('', I.gym, 'Gym', 'Coming soon')}${opt('', I.drop, 'Period', 'Coming soon')}</div>
+    <button class="nav-fab" aria-label="Log food or weight" aria-haspopup="menu" aria-expanded="${plusOpen()}">${I.plus}</button></nav>`;
 }
