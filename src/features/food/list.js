@@ -1,15 +1,14 @@
 // The Search tab of the Log food sheet: search the starter food list, tick what was eaten and say how much, and correct a food's numbers.
-// The same search and an amount screen also add foods to a saved meal, and change a logged food, one at a time.
+// The same page also fills a saved meal (ui.toMeal, saved.js), and the same amounts change a logged food.
 // The list (src/data/foods.js) is loaded the first time the tab opens, so it never slows down app start.
 import { state } from '../../lib/store.js';
 import * as L from '../../lib/foods.js';
 import { I } from '../../components/icons.js';
-import * as F from './model.js';
-import { openSheet, sheetHead } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
 import { eDp, eName, eU, fromEnergy, parseNum, toEnergy, unitAttrs } from '../../app/units.js';
 import { kc } from './food.js';
 import { drawLog, rowHTML, syncLog, tickFoot, tickOf, ticks } from './log-sheet.js';
+import { mealFoot } from './saved.js';
 
 let FOODS = null;
 export async function loadFoods() {
@@ -29,21 +28,19 @@ function recent() {
   return list;
 }
 
-// Opens the amount screen on an item logged or saved earlier, so its calories and macros follow the amount.
+// Opens the amount screen on an item logged earlier, so its calories and macros follow the amount.
 // A food from the list keeps its servings; anything else, or one changed by hand, scales from its own numbers.
-// extra: { edit: { date, id } } when the item is in the day's log.
-export async function openAmountOf(x, extra = {}) {
-  const sheet = ui.sheet, draft = ui.savedDraft;
+// edit: { date, id } of the item in the day's log.
+export async function openAmountOf(x, edit) {
+  const sheet = ui.sheet;
   if (x.fid) await loadFoods().catch(() => {});
-  if (ui.sheet !== sheet || ui.savedDraft !== draft) return false; // something else was opened while loading
+  if (ui.sheet !== sheet) return; // something else was opened while loading
   let f = x.fid && myFood(x.fid), n = f && L.servingsOf(f, x);
   if (!n) { f = { ...L.loggedAsFood(x), id: 'log:#edit' }; past.set(f.id, f); n = 1; }
-  ui.flPick = { id: f.id, n, ...extra };
-  return f.id;
+  ui.mealLocked = false; ui.draftMeal = x.meal;
+  ui.flPick = { id: f.id, n, edit };
+  drawFoodPick();
 }
-
-// "1 plate · 480 g", or just "100 g" when the serving already is a weight.
-const servingText = (f) => esc(/\d\s*g$/.test(f.serving) || !f.g ? f.serving : `${f.serving} · ${f.g} ${f.u || 'g'}`);
 
 /* ---------- search ---------- */
 // Ticks a food. raw: one that isn't on the list, written in or from an AI, as it will be logged.
@@ -57,68 +54,57 @@ export function addTick(id, raw = null) {
 // New numbers for a ticked food that isn't on the list.
 export function setTickRaw(t, raw) {
   const src = foodById(t.id)?.src || 'manual', note = t.raw?.note;
-  t.id = `log:#${++made}`; t.n = 1; t.raw = { ...raw, ...(note && { note }), src };
+  t.id = `log:#${++made}`; t.n = t.at = 1; t.raw = { ...raw, ...(note && { note }), src };
   past.set(t.id, { ...L.loggedAsFood(t.raw), id: t.id });
 }
 
-const LOADING = '<p class="muted sm">Loading the food list…</p>', FAILED = '<p class="muted sm">Couldn’t load the food list. Check for updates in Settings, then try again.</p>';
+const LOADING = '<p class="lf-note">Loading the food list…</p>', FAILED = '<p class="lf-note">Couldn’t load the food list. Check for updates in Settings, then try again.</p>';
 export async function openFoodList() {
   ui.sheet = 'foodList';
-  if (ui.toMeal) { await openMealSearch(); return; }
   if (!ticks().includes(ui.flPick)) ui.flPick = null;
-  drawLog('list', { foot: tickFoot(), body: `<div class="lf-find"><div class="lf-q"><input id="flQ" type="search" aria-label="Search foods" value="${esc(ui.flQ || '')}" placeholder="Search here" autocomplete="off" autocapitalize="off" enterkeyhint="search"><button type="button" data-act="lfClear" aria-label="Clear the search">${I.x}</button></div>
-      <button type="button" class="lf-add" data-act="lfWrite">${I.edit}<span id="flByHand"></span></button></div>
+  const meal = ui.toMeal, find = meal ? 'Add a food' : 'Search foods';
+  drawLog('list', { foot: meal ? mealFoot() : tickFoot(), body: `<div class="lf-find"><div class="lf-q">${I.search}<input id="flQ" type="search" aria-label="${find}" value="${esc(ui.flQ || '')}" placeholder="${find}" autocomplete="off" autocapitalize="off" enterkeyhint="search"><button type="button" data-act="lfClear" aria-label="Clear the search">${I.x}</button></div>
+      <div class="lf-lab"><span id="lfLab" role="status"></span><button type="button" data-act="lfWrite">Enter manually</button></div></div>
     <div id="flRes">${FOODS ? '' : LOADING}</div>` });
-  drawByHand((ui.flQ || '').trim());
   if (!FOODS) {
     await loadFoods().catch(() => {});
-    if (ui.sheet !== 'foodList' || ui.toMeal) return; // closed or switched tab while loading
+    if (ui.sheet !== 'foodList' || ui.toMeal !== meal) return; // closed or switched tab while loading
   }
   drawFoodResults(); syncLog(); showOpen();
 }
-// The way to a food that isn't on the list. It stays under the search box, and says what was typed, as that becomes the name.
-function drawByHand(q) {
-  const el = $('#flByHand');
-  el.innerHTML = q ? `Enter “<i>${esc(q)}</i>” manually` : 'Enter manually';
-  el.parentElement.setAttribute('aria-label', q ? `Enter “${q}” manually` : 'Enter manually'); // the parts would be read with gaps
-}
-
-// Searching for a food to put in a saved meal (ui.toMeal, saved.js): one at a time, nothing to tick.
-async function openMealSearch() {
-  const head = sheetHead('Add food', `To ${esc(ui.savedDraft.name) || 'your saved meal'}`);
-  if (!FOODS) {
-    openSheet(`${head}${LOADING}`, 'food-ai');
-    try { await loadFoods(); } catch { openSheet(`${head}${FAILED}`, 'food-ai'); return; }
-    if (ui.sheet !== 'foodList') return;
-  }
-  openSheet(`${head}
-    <label class="field fl-q"><input id="flQ" type="search" aria-label="Search foods" value="${esc(ui.flQ || '')}" placeholder="e.g. chicken rice, kopi, prata" autocomplete="off" enterkeyhint="search"></label>
-    <div id="flRes" class="sv-list fl-res"></div>
-    <p class="fl-hand"><button class="link" data-act="savedByHand">Enter manually</button></p>`, 'food-ai');
-  drawFoodResults();
-  if (!ui.flQ) $('#flQ')?.focus({ preventScroll: true });
+const pickedLabel = () => (ui.toMeal ? 'In this meal' : 'Ticked');
+// What the list under the search box shows. It stays in view while the list scrolls, so it follows along: "Ticked", then the rest.
+export function syncLabel() {
+  const lab = $('#lfLab'), more = $('.lf-more'); if (!lab) return;
+  const text = more && more.getBoundingClientRect().top > $('.lf-find').getBoundingClientRect().bottom - 8 ? pickedLabel() : more?.textContent || $('#flRes').firstElementChild?.dataset.label || '';
+  if (lab.textContent !== text) lab.textContent = text;
 }
 
 // Redraws only the results, so the search box keeps focus while typing.
 export function drawFoodResults() {
   const box = $('#flRes'); if (!box) return;
   const q = (ui.flQ || '').trim(), found = q && FOODS ? L.searchFoods(FOODS, q).map((f) => L.withEdit(f, state.foodEdits)) : null;
-  if (!ui.toMeal) { drawByHand(q); box.innerHTML = sheetRows(found); return; }
-  const list = found || recent();
-  const row = (f) => `<div class="sv"><button class="sv-use" data-act="flPick" data-id="${esc(f.id)}"><span class="sv-n"><b>${esc(f.name)}</b><small>${servingText(f)}${f.edited ? ' · <i class="fl-ed">your numbers</i>' : ''}</small></span><span class="sv-k">${kc(f.kcal)}<small>${eU()}</small></span></button></div>`;
-  box.innerHTML = list.length
-    ? `${q ? '' : '<p class="lab fl-h">Recent</p>'}${list.map(row).join('')}`
-    : q ? `<p class="muted sm">Nothing found for “${esc(q)}”. Try another spelling, or enter it manually.</p>` : `<p class="muted sm">${HINT}</p>`;
+  box.innerHTML = sheetRows(found); syncLabel();
+  $('[data-act="lfWrite"]').setAttribute('aria-label', q ? `Enter “${q}” manually` : 'Enter manually'); // what was typed becomes the name
 }
 const HINT = 'Type a food or drink. Hawker dishes, kopi and teh, snacks and basics are all here.';
 
-// The rows to tick: what was found, or before typing the ticked foods and the recent ones.
+// The rows: the ticked foods first, the last one ticked on top, whatever is being searched for. What a saved meal already had
+// (`had`) keeps its order below them. Then what was found, or before
+// typing the recent ones.
 function sheetRows(found) {
-  if (found) return found.map(foodRow).join('') || '<p class="lf-note">Not on the list. Try another spelling, or enter it manually.</p>';
-  const late = FOODS ? recent() : [], has = new Set(late.map((f) => f.id));
-  const first = ticks().filter((t) => t.id && !has.has(t.id)).map((t) => pickedFood(t)).filter(Boolean);
-  const list = [...first, ...late];
-  return `${list.map(foodRow).join('')}${FOODS ? (list.length ? '' : `<p class="lf-note">${HINT}</p>`) : FAILED}`;
+  const all = ticks().filter((t) => t.id), first = [...all.filter((t) => !t.had).reverse(), ...all.filter((t) => t.had)].map((t) => pickedFood(t)).filter(Boolean);
+  const has = new Set(first.map((f) => f.id)), names = new Set(first.map((f) => L.norm(f.name))); // one written in isn't offered again as a recent one
+  const rest = (found || (FOODS ? recent().filter((f) => !names.has(L.norm(f.name))) : [])).filter((f) => !has.has(f.id)), n = rest.length;
+  const label = !found ? (n ? 'Recent' : '') : !n ? '' : found.length < L.LIMIT ? `${n} ${first.length ? 'more ' : ''}${n === 1 ? 'match' : 'matches'}` : first.length ? 'More matches' : `${n}+ matches`;
+  const none = !FOODS ? FAILED : n ? '' : found ? (found.length ? '' : '<p class="lf-note">Not on the list. Try another spelling, or enter it manually.</p>') : first.length ? '' : `<p class="lf-note">${HINT}</p>`;
+  return `${first.length ? `<div data-label="${pickedLabel()}">${first.map(foodRow).join('')}</div>${label ? `<p class="lf-more">${label}</p>` : ''}` : ''}<div data-label="${first.length ? '' : label}">${rest.map(foodRow).join('')}${none}</div>`;
+}
+// While typing on the phone's keyboard there is little room, so what was found is moved up, past the ticked foods.
+export function showFound() {
+  const body = $('.lf.kb .lf-body'), more = $('.lf-more'); if (!body) return;
+  body.scrollTop = 0;
+  if (more && ui.flQ.trim()) body.scrollTop = more.getBoundingClientRect().bottom - $('.lf-find').getBoundingClientRect().bottom;
 }
 function foodRow(f) {
   const t = tickOf(f.id), open = !!t && t === ui.flPick;
@@ -131,30 +117,27 @@ const boxMark = (n) => (n > 0 ? I.check : '–');
 // The servings beside the name of a closed row, unless it is just one.
 const timesText = (n) => (n > 0 && fmtN(n) !== '1' ? fmtN(n) : '');
 // A ticked food with its amount open: servings, calories and grams can each be typed, and the others follow (syncFoodPick).
+// A logged food being changed (t.edit) has no box: it is deleted at the bottom instead.
 function openRow(f, t) {
   const it = L.portion(f, t.n), v = fieldText(f, t.n), mac = (k, label) => `<span>${label} <b data-tot="${k}">${Math.round(it[k])} g</b></span>`;
-  const field = (id, label) => `<input id="${id}" inputmode="decimal" value="${v[id]}" placeholder="0" autocomplete="off" aria-label="${label}">`;
-  return `<div class="lf-line">${rowHTML({ act: 'lfTick', id: f.id, name: f.name, on: boxMark(t.n), open: true, off: 'lfOff' })}${f.kcal ? field('flKcal', eName()) : '<span class="lf-k">0</span>'}</div>
-    <div class="lf-amt" role="group" aria-label="How much?"><button type="button" class="lf-step" data-act="lfStep" data-d="-1" aria-label="${t.n > 0.5 ? 'Less' : 'Take it off'}">${I.minus}</button>
-      <label class="lf-n1">${field('flN', 'Servings')}<span>${esc(unitOf(f.serving))}</span></label><button type="button" class="lf-step" data-act="lfStep" data-d="1" aria-label="More">${I.plus}</button>
+  const field = (id, label) => `<input id="${id}" inputmode="decimal" value="${v[id]}" placeholder="0" autocomplete="off" aria-label="${label}" style="${widthOf(v[id])}">`;
+  const name = t.edit ? `<b class="lf-one">${esc(f.name)}</b>` : rowHTML({ act: 'lfTick', id: f.id, name: f.name, on: boxMark(t.n), open: true, off: 'lfOff' });
+  return `<div class="lf-line">${name}${f.kcal ? field('flKcal', eName()) : '<span class="lf-k">0</span>'}</div>
+    <div class="lf-amt" role="group" aria-label="How much?"><label class="lf-n1">${field('flN', 'Servings')}<i class="lf-cur"></i><span id="flUnit">${esc(L.unitFor(unitOf(f.serving), t.n))}</span></label>
+      <button type="button" class="lf-step" data-act="lfStep" data-d="-1" aria-label="${t.n > 0.5 || t.edit ? 'Less' : 'Take it off'}">${I.minus}</button><button type="button" class="lf-step" data-act="lfStep" data-d="1" aria-label="More">${I.plus}</button>
       ${f.g ? `<label class="lf-g">${field('flGrams', f.u === 'ml' ? 'Millilitres' : 'Grams')}<span>${f.u || 'g'}</span></label>` : ''}</div>
     <div class="lf-mac">${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}<button type="button" data-act="lfFix">Numbers off?</button></div>${f.edited ? `<p class="lf-note">${t.over ? 'Your numbers, for this entry.' : 'Your own numbers.'}</p>` : ''}${f.src === 'ai' ? '<p class="lf-note">From your AI’s reply. Adjust it if it looks off.</p>' : ''}`;
 }
+// A number in the list is as wide as what it says, so its unit sits right beside it.
+const widthOf = (s) => `--w: ${Math.max(1, [...String(s)].reduce((a, c) => a + (/\d/.test(c) ? 1 : 0.5), 0))}`;
 // Whether a food comes from the list, so its numbers can be corrected for next time.
 export const onList = (id) => !past.has(id);
 // Keeps the row that was just opened in view.
 export const showOpen = () => $('.lf-row.open')?.scrollIntoView({ block: 'nearest' });
 
-/* ---------- one food: how much, which meal ---------- */
-const mealPick = () => (ui.toMeal ? '' : `<div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="flPickMeal" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>`);
-// ui.flPick: the ticked food whose amount is open on the sheet, or for the amount screen { id, edit?: { date, id } of the logged item being changed, n: servings (exact, never rounded), over?: { kcal, p, c, f } per serving, for this entry only }
-export function openFoodPick(id) {
-  const f = myFood(id); if (!f) return;
-  ui.sheet = 'foodPick';
-  if (ui.flPick?.id !== id) ui.flPick = { id, n: 1 };
-  drawFoodPick();
-}
-
+/* ---------- a logged food: how much, which meal ---------- */
+// ui.flPick: the ticked food whose amount is open on the sheet, or the logged one being changed: { id, n: servings (exact, never
+// rounded), edit?: { date, id } of the logged item, over?: { kcal, p, c, f } per serving, for this entry only }
 // The picked food, with the numbers corrected for this entry if there are any, else the user's remembered ones.
 function pickedFood(s = ui.flPick) {
   const base = s && foodById(s.id); if (!base) return null;
@@ -162,21 +145,10 @@ function pickedFood(s = ui.flPick) {
 }
 
 export function drawFoodPick() {
-  const s = ui.flPick, f = pickedFood(); if (!f) return;
+  const t = ui.flPick, f = pickedFood(); if (!f) return;
   ui.sheet = 'foodPick';
-  const it = L.portion(f, s.n), v = fieldText(f, s.n);
-  const changing = s.edit || (ui.toMeal && ui.savedDraft.at != null);
-  const link = changing ? ['flByHand', 'Edit by hand'] : past.has(f.id) ? null : ['flEdit', 'Correct nutrition'];
-  const mac = (k, label) => `<span><small>${label}</small><b data-tot="${k}">${Math.round(it[k])} g</b></span>`;
-  openSheet(`${sheetHead(esc(f.name), `${servingText(f)} · ${kc(f.kcal)} ${eU()}${f.edited ? (s.over ? ' (this entry)' : ' (your numbers)') : ''}${link ? ` · <button class="link fl-edit" data-act="${link[0]}">${link[1]}</button>` : ''}`)}
-    ${mealPick()}
-    <div class="fl-how" role="group" aria-label="How much?">
-      <div class="fl-amt"><div class="fl-step"><button class="icon-btn" data-act="flStep" data-d="-1" aria-label="Less">−</button><input id="flN" inputmode="decimal" value="${v.flN}" placeholder="0" autocomplete="off" aria-label="Servings"><button class="icon-btn" data-act="flStep" data-d="1" aria-label="More">${I.plus}</button></div>
-      <span class="muted sm">${esc(unitOf(f.serving))}</span>
-      ${f.g ? `<label class="inp sm fl-g"><input id="flGrams" inputmode="decimal" value="${v.flGrams}" placeholder="0" autocomplete="off" aria-label="Or ${f.u === 'ml' ? 'millilitres' : 'grams'}"><span class="suf">${f.u || 'g'}</span></label>` : ''}</div></div>
-    <div class="fl-tot"><label><small>${eName()}</small>${f.kcal ? `<input id="flKcal" inputmode="decimal" value="${v.flKcal}" placeholder="0" autocomplete="off">` : '<b>0</b>'}</label>${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}</div>
-    ${f.src === 'ai' ? '<p class="muted sm fl-from">From your AI’s reply. Adjust it if it looks off.</p>' : ''}
-    <div class="row-btns fl-btns">${s.edit ? `<button class="btn danger ghost" data-act="foodDel" data-date="${s.edit.date}" data-id="${s.edit.id}" aria-label="Delete">${I.trash}</button>` : `<button class="btn ghost" data-act="flBack" aria-label="Back">${I.chevL}</button>`}<button class="btn primary grow" data-act="flAdd">${changing ? 'Save' : ui.toMeal ? 'Add to meal' : 'Add'}</button></div>`, 'food-ai');
+  drawLog('edit', { body: `<div class="lf-row on open one">${openRow(f, t)}</div>`,
+    foot: `<div class="lf-btns"><button type="button" class="lf-del stays" data-act="foodDel" data-date="${t.edit.date}" data-id="${t.edit.id}">Delete</button>${tickFoot('flAdd')}</div>` });
 }
 // Servings, two decimals; tiny amounts keep two figures so they never read as 0.
 const fmtN = (n) => String(n < 0.1 ? +n.toPrecision(2) : Math.round(n * 100) / 100);
@@ -198,16 +170,19 @@ export function syncFoodPick(el) {
   const it = L.portion(f, s.n);
   for (const [id, text] of Object.entries(fieldText(f, s.n))) { const box = $(`#${id}`); if (box && box !== el) box.value = text; }
   document.querySelectorAll('[data-tot]').forEach((b) => { b.textContent = `${Math.round(it[b.dataset.tot])} g`; });
-  const tick = $('.lf-row.open .lf-box'); if (tick) { tick.innerHTML = boxMark(s.n); syncLog(); }
+  const tick = $('.lf-row.open .lf-box'); if (tick) tick.innerHTML = boxMark(s.n);
+  $('#flUnit').textContent = L.unitFor(unitOf(f.serving), s.n);
+  for (const i of ['flN', 'flGrams', 'flKcal']) { const box = $(`#${i}`); if (box) box.style.cssText = widthOf(box.value); }
+  syncLog();
 }
 
-// The log item for what's on the amount screen, or null.
+// The log item for the food whose amount is open, or null.
 export const pickedItem = () => itemOf(ui.flPick);
 // The same for a ticked food. One that was written in or came from an AI is logged as it is, until its amount changes.
 export function itemOf(s) {
   const f = s && pickedFood(s);
   if (!f || !(s.n > 0)) return null;
-  if (s.raw && s.n === 1) return { ...s.raw };
+  if (s.raw && s.n === (s.at || 1) && !s.over) return { ...s.raw };
   const { fid, ...it } = L.portion(f, s.n, eDp());
   return past.has(fid) ? { ...it, src: f.src } : { ...it, fid, src: 'list' }; // an AI estimate logged again is still an AI estimate
 }
@@ -218,11 +193,14 @@ export function openFoodEdit() {
   const s = ui.flPick, base = s && foodById(s.id); if (!base) return;
   ui.sheet = 'foodEdit';
   const f = pickedFood();
-  const fld = (k, label, suf) => `<label class="field"><span class="lab">${label}</span><div class="inp"><input name="${k}" ${k === 'kcal' ? unitAttrs('energy', f.kcal) : `inputmode="decimal" value="${f[k] ?? ''}"`}><span class="suf">${suf}</span></div>${f.edited ? `<small class="muted fl-def">List: ${k === 'kcal' ? kc(base.kcal) : Math.round(base[k] * 10) / 10} ${suf}</small>` : ''}</label>`;
-  openSheet(`<form data-form="foodEdit" autocomplete="off">${sheetHead('Correct nutrition', `${esc(base.name)} · per ${esc(base.serving)}`)}
-    <p class="muted sm">For when the listed numbers are wrong. If you ate more or less, go back and change the amount instead.</p>
-    <div class="grid2">${fld('kcal', eName(), eU())}${fld('p', 'Protein', 'g')}</div>
-    <div class="grid2">${fld('c', 'Carbs', 'g')}${fld('f', 'Fat', 'g')}</div>
-    <label class="fl-keep"><input type="checkbox" name="keep"><span>Remember for next time<small class="muted">Off: used for this entry only. Days already logged don’t change.</small></span></label>
-    <div class="row-btns fl-btns"><button type="button" class="btn ghost" data-act="flEditBack" aria-label="Back">${I.chevL}</button>${f.edited ? '<button type="button" class="btn" data-act="flReset">Reset</button>' : ''}<button class="btn primary grow" type="submit">Save</button></div></form>`, 'food-ai');
+  const fld = (k, label, suf) => numField(k, label, suf, k === 'kcal' ? unitAttrs('energy', f.kcal) : `inputmode="decimal" value="${f[k] ?? ''}"`, f.edited ? `List: ${k === 'kcal' ? kc(base.kcal) : Math.round(base[k] * 10) / 10}` : '');
+  drawLog('list', { cls: 'write-in',
+    body: `<form data-form="foodEdit" id="foodEdit" autocomplete="off"><h3 class="wi-title">${esc(base.name)}</h3>
+      <p class="lf-note">What’s in ${esc(base.serving)}. If you ate more or less, go back and change the amount instead.</p>
+      <div class="wi-kcal">${fld('kcal', eName(), eU())}</div>
+      <div class="wi-grid three">${fld('p', 'Protein', 'g')}${fld('c', 'Carbs', 'g')}${fld('f', 'Fat', 'g')}</div>
+      <label class="wi-keep"><input type="checkbox" name="keep"><span class="lf-box">${I.check}</span><span>Remember for next time<small>Off: used for this entry only. Days already logged don’t change.</small></span></label></form>`,
+    foot: `<div class="lf-btns"><button type="button" class="lf-back" data-act="lfList" aria-label="Back">${I.chevL}</button>${f.edited ? '<button type="button" class="lf-copy" data-act="flReset">Reset</button>' : ''}<button class="lf-go" type="submit" form="foodEdit">Save</button></div>` });
 }
+// One number of a food, on a line to write on. more: a small line beneath it.
+export const numField = (k, label, suf, attrs, more = '') => `<label class="wi-f"><span>${label}</span><span class="wi-i"><input name="${k}" ${attrs} autocomplete="off"><small>${suf}</small></span>${more ? `<small class="wi-more">${more}</small>` : ''}</label>`;

@@ -10,16 +10,16 @@ import { closeSheet } from './sheets.js';
 import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
 import { LIMITS, eName, eU, fieldValue, lU, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
-import { drawDraft, growText, openFoodAI, promptText, readReply, syncDraft, wipeWords } from '../features/food/ai-flow.js';
+import { drawDraft, openFoodAI, promptText, readReply, sizeText, syncDraft, wipeWords } from '../features/food/ai-flow.js';
 import { dayBurn, openBurn, stepBurn } from '../features/food/burn.js';
 import { copyPicked, openCopy, turnTo } from '../features/food/copy.js';
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
-import { openFoodItem, openWriteIn } from '../features/food/item.js';
-import { addTick, drawFoodPick, drawFoodResults, foodById, onList, openFoodEdit, openFoodList, openAmountOf, openFoodPick, pickedItem, setTickRaw, showOpen, syncFoodPick } from '../features/food/list.js';
+import { openWriteIn } from '../features/food/item.js';
+import { addTick, drawFoodPick, drawFoodResults, foodById, onList, openFoodEdit, openFoodList, openAmountOf, pickedItem, setTickRaw, showFound, showOpen, syncFoodPick, syncLabel } from '../features/food/list.js';
 import { dayLabel, loggedMessage, mealTick, pageTop, syncLog, tickOf, tickedItems, ticks, untick } from '../features/food/log-sheet.js';
 import { openCalendar } from '../features/food/calendar.js';
 import { initMealSwipe, initFoodSwipe } from '../features/food/swipe.js';
-import { addSavedItem, commitSavedEdit, deleteSaved, drawSavedEdit, openByHand, openNewSaved, openSaved, openSavedEdit, openSavedItem, putSavedItem } from '../features/food/saved.js';
+import { commitSavedEdit, deleteSaved, leaveMeal, mealChanged, nameSize, openNewSaved, openSaved, openSavedEdit } from '../features/food/saved.js';
 import { petReact, togglePet } from '../features/pet/pet.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, rateOptions, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
 import { openBfTips } from '../features/learn/bf-tips.js';
@@ -37,15 +37,17 @@ import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
 
-// Closing a sheet by hand. While adding a food to a saved meal it goes back to the meal, so nothing added so far is lost.
+// Leaving a saved meal that was changed asks first. A new one is kept as it is (saved.js).
+const mayLeave = () => !ui.toMeal || !mealChanged() || confirm('Leave without saving this meal?');
+// Closing a sheet by hand. From a food being written into a saved meal it goes back to the meal.
 function dismiss() {
-  if (ui.toMeal) { drawSavedEdit(); return; }
+  if (ui.toMeal && ui.sheet !== 'foodList') { openFoodList(); return; }
+  if (!mayLeave()) return;
+  leaveMeal();
   if (ui.tab !== 'food') ui.foodDate = null; // a day picked in the Log food sheet lasts as long as the sheet
   keepFeedback(); closeSheet();
 }
 const putBack = (date, before) => { restoreFood(date, before); commit('Restored'); petReact('undo'); };
-// The amount of a ticked food is on the Search tab. That of a logged food, or of one for a saved meal, has its own screen.
-const backToAmount = () => { if (ticks().includes(ui.flPick)) openFoodList(); else drawFoodPick(); };
 const setSearch = (q) => { ui.flQ = q; $('#flQ').value = q; };
 // Done with the AI's reply.
 function dropReply() { ui.draft = null; ui.draftOpen = null; ui.aiView = null; state.ui.aiPendingAt = null; state.ui.aiReply = ''; save(); }
@@ -54,7 +56,12 @@ function draftReady() {
   const i = ui.draft.findIndex((x) => !x.name || x.kcal == null); if (i < 0) return true;
   toast(ui.draft[i].name ? `Add the ${eName().toLowerCase()}` : 'Give it a name'); ui.draftOpen = i; drawDraft(); return false;
 }
-const dropSavedDraft = () => { if (ui.savedDraft === ui.newMeal) ui.newMeal = null; ui.savedDraft = null; };
+// Opens the food whose amount was emptied, if there is one.
+function lacksAmount() {
+  const none = ticks().find((t) => t.id && !(t.n > 0)); if (!none) return false;
+  toast('Choose how much'); ui.flPick = none; if (!ui.toMeal) { state.ui.foodMode = 'list'; save(); }
+  openFoodList(); return true;
+}
 
 // The add/edit food form as an item, or null (with a message) when something is missing.
 function readFoodForm(f) {
@@ -190,15 +197,9 @@ export const actions = {
     if (!p.height) p.height = r.cm;
     closeSheet(); commit(`Calorie goal set to ${kc(r.kcal)} ${eU()}`); petReact('goalSet');
   },
-  foodEdit: async (b) => {
-    const { date, id } = b.dataset, x = dayFood(date).find((i) => i.id === id); if (!x) return;
-    const pick = await openAmountOf(x, { edit: { date, id } }); if (!pick) return;
-    ui.mealLocked = false; ui.draftMeal = x.meal;
-    openFoodPick(pick);
-  },
-  flByHand: () => {
-    const e = ui.flPick.edit, now = pickedItem();
-    if (e) openFoodItem(e.date, e.id, { ...now, meal: ui.draftMeal }); else openByHand(now);
+  foodEdit: (b) => {
+    const { date, id } = b.dataset, x = dayFood(date).find((i) => i.id === id);
+    if (x) openAmountOf(x, { date, id });
   },
   foodShift: (b) => { const n = C.addDays(foodDay(), +b.dataset.n); if (n <= C.todayKey()) { ui.foodDate = n; render(); } },
   logDay: (b) => setLogDay(C.addDays(foodDay(), +b.dataset.n)),
@@ -220,10 +221,11 @@ export const actions = {
   aiHow: () => { ui.aiView = 'how'; openFoodAI(); },
   aiBack: () => { ui.aiView = null; openFoodAI(); },
   aiHave: () => { ui.aiView = 'paste'; openFoodAI(); },
+  aiRedo: () => { const el = $('#aiReply'); el.value = state.ui.aiReply = ''; save(); readReply(''); },
   aiAgain: () => { dropReply(); openFoodAI(); },
   // Reads the clipboard in the tap itself, or iOS refuses. When it can't be read, the cursor goes in the box to paste by hand.
   aiPaste: () => {
-    const box = $('#aiReply'), byHand = () => box.focus();
+    const box = $('#aiReply'), byHand = () => { $('.ai-any').hidden = true; box.focus(); }; // from here a tap is for typing
     if (!navigator.clipboard?.readText) { byHand(); return; }
     navigator.clipboard.readText().then((text) => {
       if (!box.isConnected) return;
@@ -245,42 +247,36 @@ export const actions = {
     dropReply(); state.ui.aiWeights = ''; logFood(items);
   },
   foodDel: (b) => { closeSheet(); removeFood(b.dataset.date, b.dataset.id); },
-  // The order sheet: tick a food, or open and close the amount of a ticked one. Its box unticks it. Ticking ends the search.
+  // The order sheet: tick a food, or open and close the amount of a ticked one. Its box unticks it. The search stays, so more can be ticked from it.
   lfOff: (b) => { untick(tickOf(b.dataset.id)); document.activeElement?.blur(); drawFoodResults(); syncLog(); },
   lfTick: (b) => {
     const t = tickOf(b.dataset.id);
     ui.flPick = !t ? addTick(b.dataset.id) : ui.flPick === t ? null : t;
-    document.activeElement?.blur(); setSearch(''); drawFoodResults(); syncLog(); showOpen();
+    document.activeElement?.blur(); drawFoodResults(); syncLog(); showOpen();
   },
   lfStep: (b) => {
     const t = ui.flPick, d = +b.dataset.d;
+    if (t.edit) { t.n = stepServings(t.n, d); drawFoodPick(); return; }
     if (d < 0 && t.n <= 0.5) untick(t); else t.n = stepServings(t.n, d);
     drawFoodResults(); syncLog();
   },
   lfClear: () => { setSearch(''); drawFoodResults(); $('#flQ').focus(); },
   lfList: () => openFoodList(),
   lfWrite: () => openWriteIn(),
-  lfFix: () => { if (onList(ui.flPick.id)) openFoodEdit(); else openWriteIn(ui.flPick); },
+  lfFix: () => { if (onList(ui.flPick.id) && !ui.flPick.edit) openFoodEdit(); else openWriteIn(ui.flPick); },
   lfLog: () => {
-    const none = ticks().find((t) => t.id && !(t.n > 0)); // its amount was emptied
-    if (none) { toast('Choose how much'); ui.flPick = none; state.ui.foodMode = 'list'; save(); openFoodList(); return; }
+    if (lacksAmount()) return;
     const items = tickedItems(); if (!items.length) return;
     ui.ticks = []; ui.flPick = null; ui.flQ = ''; logFood(items);
   },
-  flPick: (b) => { ui.flPick = null; openFoodPick(b.dataset.id); },
-  flPickMeal: (b) => { ui.draftMeal = b.dataset.v; drawFoodPick(); },
-  flStep: (b) => { ui.flPick.n = stepServings(ui.flPick.n, +b.dataset.d); drawFoodPick(); },
-  flBack: () => { if (ui.toMeal && ui.savedDraft.at != null) drawSavedEdit(); else { ui.flPick = null; openFoodList(); } },
+  flBack: () => drawFoodPick(),
   flAdd: () => {
     const it = pickedItem(); if (!it) { toast('Choose how much'); return; }
-    if (ui.toMeal) { putSavedItem(it); return; }
     const { date, id } = ui.flPick.edit, src = dayFood(date).find((x) => x.id === id)?.src;
     updateFood(date, id, { ...it, src, meal: ui.draftMeal }); // where it came from stays as logged
     ui.flPick = null; closeSheet(); commit('Updated');
   },
-  flEdit: () => openFoodEdit(),
-  flEditBack: () => backToAmount(),
-  flReset: () => { delete ui.flPick.over; setFoodEdit(ui.flPick.id, null); save(); toast('Back to the list’s numbers'); backToAmount(); },
+  flReset: () => { delete ui.flPick.over; delete ui.flPick.raw; setFoodEdit(ui.flPick.id, null); save(); toast('Back to the list’s numbers'); openFoodList(); },
   savedUse: (b) => {
     const { id } = b.dataset, t = mealTick(id);
     if (t) untick(t); else ticks().push({ meal: id });
@@ -289,20 +285,18 @@ export const actions = {
   savedNew: () => openNewSaved(),
   savedEdit: (b) => openSavedEdit({ id: b.dataset.id, back: true }),
   mealSave: (b) => openSavedEdit({ items: dayFood(b.dataset.date).filter((x) => x.meal === b.dataset.meal), name: F.MEALS.find((m) => m[0] === b.dataset.meal)[1], back: false }),
-  savedAddItem: () => addSavedItem(),
-  savedItem: (b) => openSavedItem(+b.dataset.i),
-  savedByHand: () => openByHand(),
-  savedDelItem: (b) => { ui.savedDraft.items.splice(+b.dataset.i, 1); drawSavedEdit(); },
+  savedBack: () => { if (mayLeave()) openSaved(); },
   savedSave: () => {
-    const err = commitSavedEdit(); if (err) { toast(err); return; }
-    const back = ui.savedDraft.back; dropSavedDraft();
-    if (back) { openSaved(); toast('Saved'); } else { closeSheet(); toast('Saved. Find it under Saved when you log food'); }
+    if (lacksAmount()) return;
+    const err = commitSavedEdit(); if (err) { toast(err); if (!ui.toMeal.name.trim()) $('#svName').focus(); return; }
+    const { back } = ui.toMeal; if (ui.toMeal === ui.newMeal) ui.newMeal = null;
+    if (back) { openSaved(); toast('Saved'); } else { leaveMeal(); closeSheet(); toast('Saved. Find it under Saved when you log food'); }
     petReact('savedMeal');
   },
   savedDelete: () => {
-    const d = ui.savedDraft; if (!d || !confirm(`${d.id ? 'Delete' : 'Discard'} “${d.name || 'this meal'}”?`)) return;
-    if (d.id) deleteSaved(d.id);
-    dropSavedDraft(); openSaved(); toast(d.id ? 'Deleted' : 'Discarded');
+    const { id, name } = ui.toMeal; if (!confirm(`${id ? 'Delete' : 'Discard'} “${name || 'this meal'}”?`)) return;
+    if (id) deleteSaved(id); else ui.newMeal = null;
+    openSaved(); toast(id ? 'Deleted' : 'Discarded');
   },
   mealCopy: (b) => openCopy(b.dataset.date, b.dataset.meal),
   copyRow: (b) => turnTo(b),
@@ -460,14 +454,32 @@ document.addEventListener('input', (e) => {
   if (e.target.closest('form[data-form="log"]')) updatePreview();
   if (['aiWeights', 'aiReply'].includes(e.target.id)) { state.ui[e.target.id] = e.target.value; save(); }
   if (e.target.id === 'aiReply') readReply(e.target.value);
-  if (e.target.matches('textarea.ai-say')) growText(e.target);
+  if (e.target.id === 'aiWeights') sizeText(e.target);
   if (e.target.id === 'tReply') readTargetReply(e.target.value);
   else if (e.target.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); }
   if (e.target.closest('.ai-fix')) syncDraft();
-  if (e.target.id === 'svName') ui.savedDraft.name = e.target.value.slice(0, 40);
-  if (e.target.id === 'flQ') { ui.flQ = e.target.value; drawFoodResults(); }
+  if (e.target.id === 'svName') { ui.toMeal.name = e.target.value.slice(0, 40); e.target.dataset.size = nameSize(ui.toMeal.name); }
+  if (e.target.id === 'flQ') { ui.flQ = e.target.value; drawFoodResults(); showFound(); }
   if (['flN', 'flGrams', 'flKcal'].includes(e.target.id)) syncFoodPick(e.target);
 });
+
+// A tap on an amount selects all of it, so typing replaces it instead of landing in the middle of the number.
+const AMOUNTS = '#flN, #flGrams, #flKcal, .lf input[inputmode]';
+let tapped = null; // the amount tapped last and what it said, until it is typed in
+const selectAll = () => {
+  const { el, was } = tapped || {};
+  if (el && el === document.activeElement && el.value === was && el.selectionStart === el.selectionEnd) el.setSelectionRange(0, was.length);
+};
+for (const e of ['touchstart', 'touchend', 'click', 'focusin']) document.addEventListener(e, ({ target: el }) => {
+  if (!el.matches?.(AMOUNTS)) return;
+  const mine = tapped = { el, was: el.value };
+  // iOS places the cursor some time after the tap, and doesn't always report its end. So this starts early and holds on for a moment.
+  for (const ms of [0, 60, 200, 400, 700]) setTimeout(selectAll, ms);
+  setTimeout(() => { if (tapped === mine) tapped = null; }, 900);
+});
+document.addEventListener('selectionchange', selectAll);
+document.addEventListener('beforeinput', () => { tapped = null; });
+document.addEventListener('scroll', (e) => { if (e.target.matches?.('.lf-body')) syncLabel(); }, true);
 
 document.addEventListener('submit', (e) => {
   const f = e.target;
@@ -534,15 +546,13 @@ document.addEventListener('submit', (e) => {
     if (!(kg >= LIMITS.w[0] && kg <= LIMITS.w[1])) { toast('Enter a realistic goal weight'); return; }
     P().goalW = Math.round(kg * 1000) / 1000; closeSheet(); commit('Goal saved'); petReact('goalSet');
   }
-  if (kind === 'food') {
-    const r = readFoodForm(f); if (!r) return;
-    const it = { ...r, meal: new FormData(f).get('meal') };
-    updateFood(f.dataset.date, f.dataset.id, it);
-    closeSheet(); commit('Updated');
-    return;
-  }
   if (kind === 'writeIn') {
     const it = readFoodForm(f); if (!it) return;
+    if (ui.writeIn?.edit) {
+      const { date, id } = ui.writeIn.edit;
+      updateFood(date, id, { ...it, meal: ui.draftMeal }); ui.flPick = null; closeSheet(); commit('Updated');
+      return;
+    }
     if (ui.writeIn) setTickRaw(ui.writeIn, it); else { addTick(null, { ...it, src: 'manual' }); ui.flQ = ''; }
     document.activeElement?.blur(); openFoodList();
     return;
@@ -554,15 +564,15 @@ document.addEventListener('submit', (e) => {
     closeSheet(); commit(id ? 'Updated' : `Bonus +${kc(kcal)} ${eU()}`);
     return;
   }
-  if (kind === 'savedItem') { const it = readFoodForm(f); if (it) putSavedItem(it); return; }
   if (kind === 'foodEdit') {
     const base = foodById(ui.flPick?.id); if (!base) return;
     const fd = new FormData(f), raw = Object.fromEntries(['kcal', 'p', 'c', 'f'].map((k) => [k, parseNum(fd.get(k))]));
     raw.kcal = readEnergy(f.kcal, raw.kcal);
     if (!(raw.kcal >= 0)) { toast(`Add the ${eName().toLowerCase()}`); return; }
+    delete ui.flPick.raw; // its numbers as they were saved
     if (fd.get('keep')) { delete ui.flPick.over; setFoodEdit(base.id, cleanEdit(base, raw)); save(); toast('Saved. Used whenever you log this food'); }
     else { ui.flPick.over = raw; toast('Changed for this entry only'); }
-    backToAmount();
+    openFoodList();
     return;
   }
   if (kind === 'goal') {
@@ -577,6 +587,13 @@ document.addEventListener('scroll', (e) => { if (e.target.classList?.contains('f
 window.addEventListener('resize', fadeNames);
 document.addEventListener('keydown', (e) => { // a row that is a div acts like a button
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.fi[role="button"]')) { e.preventDefault(); e.target.click(); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'svName') e.target.blur(); });
+// The first tap on a saved meal's name left iOS's cursor in front of it. It belongs behind, where the name goes on.
+document.addEventListener('focusin', ({ target: el }) => {
+  if (el.id !== 'svName') return;
+  const was = el.value;
+  for (const ms of [60, 300]) setTimeout(() => { if (el === document.activeElement && el.value === was && !el.selectionEnd) el.setSelectionRange(was.length, was.length); }, ms);
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet !== undefined && $('#sheets').classList.contains('on')) dismiss(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { recompute(); if (!$('#sheets').classList.contains('on')) render(); checkUpdate(false); } });

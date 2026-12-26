@@ -41,7 +41,7 @@ export function openStreak() {
   const rest = s.restUsed ? `Used ${C.DOW[C.dow(s.restUsed)].slice(0, 3)}` : '1 left';
   const title = `<span class="stk-t ${s.done ? '' : 'out'}">${flame}${s.n === 1 ? 'Day 1' : `${s.n} days in a row`}</span>`;
   openSheet(`${sheetHead(title, s.done ? 'Any food you log counts' : 'Log any food today to add to it')}
-    <div class="fl-tot stk-tot"><span><small>Best streak</small><b>${days(s.best)}</b></span><span><small>Total logged</small><b>${days(s.total)}</b></span><span><small>Rest day</small><b>${rest}</b></span></div>
+    <div class="stk-tot"><span><small>Best streak</small><b>${days(s.best)}</b></span><span><small>Total logged</small><b>${days(s.total)}</b></span><span><small>Rest day</small><b>${rest}</b></span></div>
     <div id="stkMonth">${monthHTML(s)}</div>
     <p class="muted sm stk-key"><span><i></i>Logged</span><span><i class="rest"></i>Rest day, streak kept</span></p>
     <p class="muted sm">You get one rest day a week. If you miss a day, it’s used for you.</p>`);

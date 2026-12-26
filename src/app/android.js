@@ -18,6 +18,15 @@ export function initAndroid(cap = window.Capacitor) {
   App?.addListener('backButton', () => goBack(() => App.minimizeApp()));
   // Some Android web views count a finger tap on + as a key press (detail 0), which closed its menu as soon as it opened.
   document.addEventListener('click', (e) => { if (e.detail === 0 && e.pointerType === 'touch' && e.target.closest('.nav-fab')) e.stopPropagation(); }, true);
+  // Once its keyboard is up, Android scrolls a number to the middle, which hid the food's name behind the search box.
+  document.addEventListener('focusin', (e) => {
+    const row = e.target.matches('input') && e.target.closest('.lf-row'); if (!row) return;
+    const show = () => {
+      const under = row.contains(document.activeElement) && ($('.lf-find') || $('.lf-body')).getBoundingClientRect()[$('.lf-find') ? 'bottom' : 'top'] - row.getBoundingClientRect().top;
+      if (under > 0) $('.lf-body').scrollTop -= under;
+    };
+    for (const ms of [300, 700]) setTimeout(show, ms);
+  });
 
   // The status bar strip is always black (capacitor.config.json asks for white icons). The bar at the bottom follows the
   // theme, except in older web views, where kaeji stops above it and the window behind is black.

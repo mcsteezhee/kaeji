@@ -12,29 +12,34 @@ const MAC = ['kcal', 'p', 'c', 'f'];
 export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[^a-z0-9]+/g, ' ').trim();
 
+// How well one search word matches one name. It has to start a word, so "teh" doesn't find "pongteh", or end one when it is
+// long enough to mean something, so "burger" does find "cheeseburger".
+function wordScore(n, w) {
+  if (n === w) return 6;
+  if (n.startsWith(w)) return 5;
+  if (n.includes(` ${w}`)) return 4;
+  return w.length > 3 && `${n} `.includes(`${w} `) ? 2 : 0;
+}
+
 // How well one food matches the search words. 0 means no match; higher is better.
+// Every word has to be in the same name: "Economic beehoon with chicken wing", also known as "mixed rice", is no chicken rice.
 function score(food, words, phrase) {
   const name = norm(food.name), names = [name, ...(food.aka || []).map(norm)];
   let s = 0;
-  for (const w of words) {
-    let best = 0;
-    for (const n of names) {
-      if (n === w) best = Math.max(best, 6);
-      else if (n.startsWith(w)) best = Math.max(best, 5);
-      else if (n.includes(` ${w}`)) best = Math.max(best, 4);
-      else if (n.includes(w)) best = Math.max(best, 2);
-    }
-    if (!best) return 0; // every word has to appear somewhere
-    s += best;
+  for (const n of names) {
+    const each = words.map((w) => wordScore(n, w));
+    if (each.every(Boolean)) s = Math.max(s, each.reduce((a, b) => a + b, 0));
   }
+  if (!s) return 0;
   if (names.includes(phrase)) s += 20;
   else if (names.some((n) => n.startsWith(phrase))) s += 10;
   else if (names.some((n) => n.includes(phrase))) s += 5;
   return s - name.length / 100; // shorter names first on a tie: "Rice, white" before "Rice, white, with ..."
 }
 
+export const LIMIT = 40; // no more than this many matches
 // The best matches for what the user typed, best first.
-export function searchFoods(list, query, limit = 40) {
+export function searchFoods(list, query, limit = LIMIT) {
   const phrase = norm(query);
   if (!phrase) return [];
   const words = phrase.split(' ');
@@ -76,6 +81,9 @@ export function portion(food, servings, dp = 0) {
 export const servingsFor = (food, grams) => (food.g && num(grams) ? num(grams) / food.g : null);
 // Servings that come to a calorie total. The macros follow, since they scale with the amount.
 export const servingsForKcal = (food, kcal) => (food.kcal && num(kcal) ? num(kcal) / food.kcal : null);
+
+// "plate" → "plates" for more than one. Only units that simply take an s; any other stays as it is.
+export const unitFor = (unit, n) => (n > 1 && /(^|\s)(plate|bowl|cup|mug|piece|set|slice|tub|stick|tablespoon|teaspoon|can|bottle|packet|portion|serving)$/.test(unit) ? `${unit}s` : unit);
 
 // Servings behind an item that was picked from the list earlier, so its amount can be changed and the rest follows.
 // Null when the item no longer matches the food (renamed, or its numbers were typed by hand).
