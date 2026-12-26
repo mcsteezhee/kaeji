@@ -6,7 +6,7 @@ import * as F from '../features/food/model.js';
 import { M, ORDER, PRESETS, applyTheme, metricKeys, needsSetup, theme, wo } from './metrics.js';
 import { render } from './render.js';
 import { initPlusMenu } from './plus-menu.js';
-import { closeSheet } from './sheets.js';
+import { backUnder, closeSheet, openOver } from './sheets.js';
 import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
 import { LIMITS, eName, eU, fieldValue, lU, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
@@ -26,7 +26,7 @@ import { openBfTips } from '../features/learn/bf-tips.js';
 import { openGuide } from '../features/learn/navy-guide.js';
 import { formMode, modeClass } from '../features/onboarding/onboarding.js';
 import { importPreview, openImport } from '../features/log/import.js';
-import { openLog, readLogForm, updatePreview } from '../features/log/log.js';
+import { openHeight, openLog, openRow, openTape, readLogForm, updatePreview } from '../features/log/log.js';
 import { openWeek, weekMeasKey } from '../features/log/week-entry.js';
 import { applyBackup, buildBackup, foodCsv } from '../lib/backup.js';
 import { csvText, download, openBackup } from '../features/settings/export.js';
@@ -39,8 +39,9 @@ import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
 // Leaving a saved meal that was changed asks first. A new one is kept as it is (saved.js).
 const mayLeave = () => !ui.toMeal || !mealChanged() || confirm('Leave without saving this meal?');
-// Closing a sheet by hand. From a food being written into a saved meal it goes back to the meal.
+// Closing a sheet by hand. From How to measure it goes back to the sheet it was opened from, and from a food being written into a saved meal it goes back to the meal.
 function dismiss() {
+  if (backUnder()) return;
   if (ui.toMeal && ui.sheet !== 'foodList') { openFoodList(); return; }
   if (!mayLeave()) return;
   leaveMeal();
@@ -161,6 +162,11 @@ function copyTargetPrompt(msg) {
 export const actions = {
   tab: (b) => { ui.tab = b.dataset.tab; ui.wkBack = 0; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
+  // "Log measurements" at the end of How to measure: back to the weight it was opened from, or a new one.
+  guideLog: () => { if (backUnder()) openTape(); else openLog(null, true); },
+  wsOpen: (b) => openRow(b.dataset.k),
+  wsTape: () => openTape(),
+  wsHeight: () => openHeight(),
   // The + button. Away from the food screen it always means today, not the day last browsed there.
   foodLog: () => { if (ui.tab !== 'food') ui.foodDate = null; freeMeal(); startLog(); },
   mealAdd: (b) => { ui.draftMeal = b.dataset.meal; ui.mealLocked = true; if (b.dataset.date) ui.foodDate = b.dataset.date === C.todayKey() ? null : b.dataset.date; startLog(); }, // the + button: whichever tab was used last
@@ -338,7 +344,6 @@ export const actions = {
   },
   pet: (b) => { togglePet(!!b.dataset.v); render(); if (b.dataset.v) toast('The blob is back'); },
   applyUpdate: () => location.reload(),
-  logShift: (b) => { const n = C.addDays(ui.logDate, +b.dataset.n); if (n <= C.todayKey()) openLog(n); },
   weekShift: (b) => openWeek(C.addDays(ui.weekDate, +b.dataset.n)),
   delEntry: () => { if (confirm(`Delete everything logged on ${C.fmtDate(ui.logDate, { year: true })}?`)) { deleteEntry(ui.logDate); closeSheet(); commit('Entry deleted'); } },
   view: (b) => { state.ui.view = b.dataset.v; save(); render(); },
@@ -366,8 +371,8 @@ export const actions = {
   bfScale: () => openScale(),
   clearGoalW: () => { P().goalW = null; closeSheet(); commit('Goal removed'); },
   clearGoal: () => { P().goalBF = null; closeSheet(); commit('Goal removed'); },
-  guide: () => openGuide(),
-  bfTips: () => openBfTips(),
+  guide: () => openOver(openGuide),
+  bfTips: () => openOver(openBfTips),
   enableBF: () => {
     const p = P(); p.trackMode = 'full'; state.ui.metrics = ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
     closeSheet(); commit(p.sex && p.height ? 'Body fat tracking on' : 'Add your sex and height to calculate body fat');

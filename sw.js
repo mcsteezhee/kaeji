@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION on every deploy so installed apps download the new files.
-const VERSION = 'kaeji-v1.48.0';
+const VERSION = 'kaeji-v1.49.0';
 // Every file the app needs offline. tests/sw-assets.test.js fails if a file is missing here.
 const ASSETS = [
   '/',
@@ -30,6 +30,7 @@ const ASSETS = [
   '/src/lib/feedback.js',
   '/src/lib/foods.js',
   '/src/lib/pet.js',
+  '/src/lib/scale.js',
   '/src/lib/units.js',
   '/src/lib/streak.js',
   '/src/lib/store.js',
@@ -48,6 +49,7 @@ const ASSETS = [
   '/src/styles/14-pet.css',
   '/src/styles/15-streak.css',
   '/src/styles/16-log-sheet.css',
+  '/src/styles/17-weight-sheet.css',
   '/src/features/food/ai-flow.js',
   '/src/features/food/burn.js',
   '/src/features/food/calendar.js',
@@ -65,6 +67,7 @@ const ASSETS = [
   '/src/features/learn/navy-guide.js',
   '/src/features/log/import.js',
   '/src/features/log/log.js',
+  '/src/features/log/scale.js',
   '/src/features/log/week-entry.js',
   '/src/features/onboarding/onboarding.js',
   '/src/features/pet/art.js',

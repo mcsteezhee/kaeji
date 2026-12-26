@@ -45,7 +45,7 @@ export function openGuide() {
   ];
   const cta = !p.sex || !p.height ? `<button class="btn primary big" data-act="closeSheet">Got it</button>` : wo()
     ? `<button class="btn primary big" data-act="enableBF">${I.tape} Turn on body-fat tracking</button>`
-    : `<button class="btn primary big" data-act="log" data-meas="1">${I.tape} Log measurements</button>`;
+    : `<button class="btn primary big" data-act="guideLog">${I.tape} Log measurements</button>`;
   openSheet(`<div class="learn">
     <div class="ln-hero">
       <button class="icon-btn ln-x" data-act="closeSheet" aria-label="Close">${I.x}</button>
