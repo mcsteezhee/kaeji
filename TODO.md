@@ -56,3 +56,9 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - Signing key: create an upload key, keep it out of git and backed up.
 - `versionCode` / `versionName` in `android/app/build.gradle`, and the iOS version, are still 1 / 1.0.
 - Personal developer accounts made after 13 Nov 2023 need 12 testers for 14 days in a row before release.
+
+## If users dislike the new Log food flow
+
+- It came in with #71 (1.47.0). The version before is 1.46.0.
+- To undo: on a new branch, `git revert` that pull request's merge commit (`git log --oneline --grep "(#71)"`). Then set the version to the next new number, never back to 1.46.0, or phones may keep the old files. Logged food is not affected.
+- Remove this note once the flow has settled.

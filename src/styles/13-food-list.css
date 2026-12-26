@@ -1,5 +1,4 @@
-/* The Search tab: search the starter list, pick a portion, change a food's calories. */
-.food-tabs .chip { padding-left: 6px; padding-right: 6px; gap: 5px; font-size: 13.5px; }
+/* Searching for a saved meal's food, the amount screen, and correcting a food's numbers. */
 .fl-q { margin-bottom: 4px; }
 .fl-res { max-height: min(46vh, 420px); overflow-y: auto; margin-bottom: 8px; }
 .fl-h { margin: 2px 0 -2px; }
@@ -27,8 +26,6 @@
 .fl-btns .btn.ghost { flex: 0 0 48px; padding: 0; }
 .link.fl-edit { font-size: 12.5px; padding: 6px 0; margin: -6px 0; }
 .fl-def { display: block; margin-top: 4px; font-size: 11.5px; }
-/* Four tabs on a phone: drop the icons so every label fits. */
-@media (max-width: 440px) { .food-tabs .ic { display: none; } .food-tabs .chip { min-width: 0; } }
 
 /* making a saved meal */
 .sv-edit { margin: 10px 0 0; }

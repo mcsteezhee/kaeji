@@ -57,9 +57,25 @@ test('calorie week follows the measurement day unless chosen', () => {
   assert.equal(F.calWeekStart({ ...p, trackMode: 'weight' }), 1); // weight-only → weight week
 });
 
-test('buildPrompt appends weights the user weighed', () => {
-  assert.equal(F.buildPrompt(''), F.PROMPT);
-  assert.match(F.buildPrompt('chicken 100g with bone'), /chicken 100g with bone/);
+test('buildPrompt adds what was typed as what they ate, and only stated weights are exact', () => {
+  assert.equal(F.buildPrompt(' ', 'Lunch today was'), F.PROMPT);
+  const p = F.buildPrompt('chicken rice, egg 50g and kopi', 'Lunch today was');
+  assert.ok(p.startsWith(F.PROMPT));
+  assert.match(p, /Lunch today was chicken rice, egg 50g and kopi\n/);
+  assert.match(p, /Only weights I state here are exact/);
+  assert.doesNotMatch(p, /I weighed this myself/);
+});
+
+test('the message after logging', () => {
+  const say = (o) => { const { head, rest } = F.loggedText({ meal: 'lunch', total: '721', left: '959', eaten: '1,141', day: 'today', ...o }); return `${head} ${rest}`; };
+  assert.equal(say(), 'Lunch was 721. 959 left today.');
+  assert.equal(say({ had: true, total: '799' }), 'Lunch is now 799. 959 left today.');
+  assert.equal(say({ meal: 'snack', total: '150' }), 'Snacks were 150. 959 left today.');
+  assert.equal(say({ meal: 'snack', had: true, total: '230' }), 'Snacks are now 230. 959 left today.');
+  assert.equal(say({ day: 'yesterday', left: '1,360' }), 'Lunch was 721. 1,360 left yesterday.');
+  assert.equal(say({ day: 'on Thu, 24 Dec', left: '1,360' }), 'Lunch was 721. 1,360 left on Thu, 24 Dec.');
+  assert.equal(say({ over: true, left: '240' }), 'Lunch was 721. 240 over today.');
+  assert.equal(say({ left: null }), 'Lunch was 721. 1,141 eaten today.');
 });
 
 test('parseReply keeps an optional note', () => {

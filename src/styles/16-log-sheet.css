@@ -1,0 +1,190 @@
+/* The Log food sheet: Search, Your AI and Saved, and writing a food in. Files load in number order; later files may override earlier ones. */
+/* Sizes marked !important: on iOS every input is set to 16px so the page doesn't zoom in. These are that size or bigger. */
+.sheet.lf { --rule: var(--tx); top: calc(var(--safe-t) + 68px); max-height: none; display: flex; flex-direction: column; overflow: hidden; padding: 8px 0 0; }
+[data-theme="dark"] .sheet.lf { --rule: var(--line2); }
+.sheet.lf::before { flex: none; margin-bottom: 4px; }
+.lf input, .lf textarea { border-radius: 0; }
+.lf-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 12px; }
+.lf-foot { flex: none; padding: 0 20px var(--nav-b); }
+
+/* tabs: plain words, a line under the open one */
+.lf-top { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 8px 0 20px; }
+.lf-tabs { display: flex; gap: 22px; }
+.lf-tabs button { position: relative; height: 48px; font-family: var(--display); font-size: 14px; font-weight: 600; letter-spacing: -.02em; color: var(--mu); }
+.lf-tabs button::before { content: ""; position: absolute; inset: 0 -11px; }
+.lf-tabs button[aria-selected="true"] { color: var(--tx); font-weight: 700; box-shadow: inset 0 -3px var(--tx); }
+.lf-x { width: 44px; height: 44px; display: grid; place-items: center; }
+.lf-x .ic { width: 22px; height: 22px; }
+
+/* the meal, the day and what is left */
+.lf-head { flex: none; padding: 8px 20px 0; }
+.lf-pick { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+.lf-pick select { position: absolute; inset: -6px -10px; width: calc(100% + 20px); height: calc(100% + 12px); min-height: 44px; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.lf-meal { font-family: var(--sans); font-stretch: 74%; font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.lf-meal .ic { width: 18px; height: 18px; stroke-width: 2.6; margin-top: 4px; }
+.lf-when { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
+.lf .log-day { margin: 0; min-width: 0; }
+.lf .log-day .icon-btn { position: relative; flex: none; width: 32px; height: 44px; }
+.lf .log-day .icon-btn::before { content: ""; position: absolute; inset: 0 -6px; }
+.lf .log-day .icon-btn .ic { width: 16px; height: 16px; stroke-width: 2.4; }
+.lf .log-day > .icon-btn:first-child { margin-left: -8px; }
+.lf .log-day .icon-btn:disabled { display: none; }
+.lf .log-pick { min-width: 0; padding: 14px 4px; }
+.lf .log-pick b { font-size: inherit; font-weight: inherit; text-decoration: none; }
+#lfLeft.over { color: var(--bad); }
+
+/* the search box stays at the top of the list */
+.lf-q { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; background: var(--sheet); border-bottom: 2px solid var(--rule); }
+.lf-q input { flex: 1; height: 48px; padding: 0; border: 0; background: none; font-family: var(--mono); font-size: 16px; font-weight: 500; letter-spacing: -.02em; }
+.lf-q input:focus { box-shadow: none; }
+.lf-q input::-webkit-search-cancel-button { display: none; }
+.lf-q button { width: 44px; height: 44px; margin-right: -11px; display: grid; place-items: center; }
+.lf-q button .ic { width: 18px; height: 18px; stroke-width: 2.4; }
+.lf-q input:placeholder-shown + button { display: none; }
+
+/* rows */
+.lf-row { border-bottom: 1px solid var(--rule); scroll-margin: 50px 0 0; }
+.lf-tap { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 44px; padding: 4px 0; text-align: left; }
+.lf-box { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--tx); border-radius: 4px; font-family: var(--mono); font-size: 12px; font-weight: 700; }
+.lf-box i { font-family: var(--sans); font-stretch: 62%; font-style: normal; font-size: 11px; letter-spacing: -.02em; }
+.lf-box .ic { width: 17px; height: 17px; stroke-width: 3.2; }
+.lf-row.on .lf-box { background: var(--volt); color: var(--ink); }
+[data-theme="dark"] .lf-box { border-color: var(--mu); }
+[data-theme="dark"] .lf-row.on .lf-box { border-color: var(--volt); }
+.lf-n { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lf-n small { font-family: var(--display); font-size: 12px; letter-spacing: -.02em; color: var(--tx2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-l { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.lf-l b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 13px; font-weight: 450; letter-spacing: -.02em; line-height: 1.5; }
+.lf-row.on .lf-l b, .sv-row .lf-l b { font-weight: 700; }
+.lf-dots { flex: 1 0 14px; height: 3px; background: radial-gradient(circle, currentColor .8px, transparent 1.1px) 0 0 / 5px 3px repeat-x; }
+.lf-k { flex: none; min-width: 26px; text-align: right; font-stretch: 74%; font-size: 17px; font-weight: 750; }
+.lf-add { display: flex; align-items: center; gap: 12px; min-height: 48px; text-align: left; }
+.lf-add .ic { width: 16px; height: 16px; margin: 0 4px; flex: none; }
+.lf-add span { font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: -.02em; border-bottom: 1.5px solid currentColor; }
+.lf-note { margin: 12px 0; font-size: 13px; line-height: 1.45; color: var(--tx2); font-family: var(--display); letter-spacing: -.01em; }
+
+/* a ticked food with its amount open */
+.lf-row.open .lf-l b { white-space: normal; overflow-wrap: anywhere; }
+.lf-line { display: flex; align-items: center; gap: 12px; }
+.lf-off { position: relative; flex: none; }
+.lf-off::before { content: ""; position: absolute; inset: -10px -6px -10px -20px; } /* a bigger area to tap */
+.lf-line .lf-tap { flex: 1; }
+#flKcal { flex: none; width: 54px; height: 44px; padding: 0; border: 0; background: linear-gradient(var(--mu), var(--mu)) right bottom 8px / 38px 1.5px no-repeat; text-align: right; font-stretch: 74%; font-size: 17px !important; font-weight: 750; }
+.lf-amt { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.lf-step { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 2px solid var(--tx); border-radius: 4px; }
+.lf-step:active { background: var(--volt); color: var(--ink); }
+.lf-step .ic { width: 18px; height: 18px; stroke-width: 2.6; }
+.lf-n1, .lf-g { display: flex; align-items: center; gap: 6px; min-width: 0; font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: -.02em; }
+.lf-n1 span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25; }
+.lf-n1 input, .lf-g input { flex: none; height: 44px; padding: 0; border: 0; background: linear-gradient(var(--tx), var(--tx)) center bottom 6px / 100% 1.5px no-repeat; font-family: var(--sans); font-stretch: 74%; font-size: 17px !important; font-weight: 750; }
+.lf-n1 input { width: 34px; text-align: center; }
+.lf-g { margin-left: auto; } .lf-g input { width: 48px; text-align: right; }
+.lf :is(#flKcal, .lf-n1 input, .lf-g input):focus { box-shadow: none; background-color: var(--hi); }
+.lf-mac { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; font-family: var(--display); font-size: 12px; letter-spacing: -.02em; color: var(--tx2); }
+.lf-mac b { color: var(--tx); }
+.lf-mac button { position: relative; margin-left: auto; height: 40px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.lf-mac button::before { content: ""; position: absolute; inset: -2px -10px; }
+.lf-row.open .lf-note { margin: -4px 0 10px; font-size: 12px; }
+
+/* the total, the tear line and the main button */
+.lf-total { display: flex; align-items: center; gap: 10px; min-height: 46px; border-top: 2px solid var(--rule); font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: -.02em; }
+.lf-total small { flex: 1; font-size: 11px; font-weight: 450; color: var(--mu); }
+.lf-total b { font-family: var(--sans); font-stretch: 74%; font-size: 28px; font-weight: 800; }
+.lf-zig { display: block; height: 9px; margin: 0 -20px 13px; background: var(--rule); -webkit-mask: var(--zig) 0 0 / 14px 9px repeat-x; mask: var(--zig) 0 0 / 14px 9px repeat-x;
+  --zig: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9'%3E%3Cpath d='M-1 8.3 7 1l8 7.3' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E"); }
+.lf-rule { display: block; border-top: 2px solid var(--rule); }
+.lf-go { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 20px; border-radius: 12px; border: 2px solid var(--volt); background: var(--volt); color: var(--ink); font-family: var(--display); font-size: 16px; font-weight: 750; letter-spacing: -.025em; text-decoration: none; }
+.lf-go:active { transform: scale(.98); }
+.lf-go:disabled { background: none; border-color: var(--line2); color: var(--mu); }
+.lf-go.split { justify-content: space-between; }
+.lf-go b { font-family: var(--sans); font-stretch: 74%; font-size: 26px; font-weight: 800; letter-spacing: 0; }
+.lf-go .ic { width: 20px; height: 20px; stroke-width: 2.6; }
+.lf-btns { display: flex; gap: 8px; }
+.lf-back { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 2px solid var(--tx); border-radius: 12px; }
+.lf-back .ic { width: 18px; height: 18px; stroke-width: 2.6; }
+.lf-copy { flex: none; height: 48px; padding: 0 16px; border: 2px solid var(--tx); border-radius: 12px; font-family: var(--display); font-size: 16px; font-weight: 750; letter-spacing: -.025em; }
+.lf-copy + .lf-go { padding: 0 16px; white-space: nowrap; }
+[data-theme="dark"] :is(.lf-back, .lf-step, .lf-copy) { border-color: var(--mu); }
+
+/* saved meals */
+.sv-row { display: flex; align-items: center; }
+.sv-row .lf-tap { flex: 1; align-items: flex-start; padding: 10px 0; }
+.sv-pen { flex: none; width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; }
+.sv-pen .ic { width: 16px; height: 16px; }
+
+/* writing a food in */
+.write-in form { gap: 0; }
+.write-in input { height: 48px; padding: 0; border: 0; background: none; }
+.write-in input:focus { box-shadow: none; }
+.write-in .wi-name { border-bottom: 2px solid var(--rule); font-family: var(--mono); font-weight: 700; letter-spacing: -.02em; }
+.wi-f { display: block; min-width: 0; padding-top: 12px; font-family: var(--display); font-size: 12.5px; font-weight: 600; letter-spacing: -.02em; }
+.wi-i { display: flex; align-items: center; gap: 8px; border-bottom: 2px solid var(--rule); }
+.wi-i small { font-family: var(--mono); font-size: 13px; font-weight: 700; }
+.wi-i input { font-family: var(--sans); height: 44px; font-stretch: 74%; font-size: 20px !important; font-weight: 750; }
+.wi-kcal .wi-i input { height: 50px; font-size: 36px !important; font-weight: 800; }
+.wi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.write-in :is(.wi-i, .wi-name):focus-within { border-color: var(--acc); }
+
+/* Your AI: one sentence */
+.ai-say { display: block; width: 100%; margin: 0; padding: 0; font-family: var(--display); font-size: 26px; font-weight: 750; letter-spacing: -.045em; line-height: 1.15; }
+h2.ai-say { padding-top: 16px; }
+.ai-say.sm { font-size: 23px; line-height: 1.4; }
+textarea.ai-say { border: 0; background: none; resize: none; overflow: hidden; font-size: 26px !important; min-height: 44px; padding-bottom: 8px; }
+#aiReply { max-height: 4.6em; padding-bottom: 0; overflow-y: auto; } /* what is wrong with it stays in view below */
+.ai-fix input { scroll-margin: 20px 0 8px; }
+textarea.ai-say:focus { box-shadow: none; }
+.ai-say ::placeholder, .ai-say::placeholder { color: var(--mu); opacity: 1; }
+.ai-say .lf-pick, .ai-say .log-pick { position: relative; display: inline-block; min-width: 0; padding: 0; }
+.ai-say .lf-pick.can span, .ai-say .log-pick b { font-size: inherit; font-weight: inherit; color: inherit; text-decoration: underline; text-decoration-color: var(--tx); text-decoration-thickness: 2.5px; text-underline-offset: 4px; }
+.ai-say .log-pick input { inset: -7px 0; height: calc(100% + 14px); }
+.ai-dim { color: var(--mu); }
+.ai-who { margin: 14px 0 2px; font-family: var(--display); font-size: 13px; font-weight: 500; letter-spacing: -.02em; color: var(--tx2); }
+.ai-names { display: flex; gap: 16px; }
+.ai-names button { min-height: 44px; font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: -.04em; color: var(--mu); }
+.ai-names span { display: block; padding: 4px 0 5px; border-bottom: 8px solid transparent; }
+.ai-names [aria-pressed="true"] { color: var(--tx); }
+.ai-names [aria-pressed="true"] span { border-color: var(--volt); }
+.lf-foot .lf-note { margin: 8px 0 2px; font-size: 12.5px; }
+.ai-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin-bottom: 6px; }
+.ai-links button, .ai-fix-h button { min-height: 44px; font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: -.02em; color: var(--tx2); text-decoration: underline; text-underline-offset: 4px; }
+.ai-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 11px; line-height: 1.65; color: var(--tx2); user-select: text; -webkit-user-select: text; }
+
+/* the reply: each food with its calories, and the one being fixed */
+.ai-food { display: inline; padding: 6px 0; font: inherit; letter-spacing: inherit; text-align: left; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ai-food span { text-decoration: underline; text-decoration-color: var(--volt); text-decoration-thickness: 3px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
+.ai-food[aria-expanded="true"] span { background: var(--volt); color: var(--ink); }
+.ai-food b { display: inline-block; position: relative; top: -7px; padding: 0 5px; border-radius: 4px; background: var(--ink); color: #fff; font-family: var(--sans); font-stretch: 80%; font-size: 12.5px; font-weight: 750; letter-spacing: 0; line-height: 1.45; }
+[data-theme="dark"] .ai-food b { background: var(--tx); color: var(--ink); }
+.ai-fix { margin-top: 14px; border-top: 2px solid var(--rule); }
+.ai-fix input { height: 44px; padding: 0; border: 0; background: none; }
+.ai-fix input:focus { box-shadow: none; }
+.ai-fix-h { display: flex; align-items: center; gap: 12px; margin: 6px 0 2px; }
+.ai-fix-h input { flex: 1; font-family: var(--display); font-weight: 700; letter-spacing: -.03em; text-overflow: ellipsis; }
+.ai-fix-h button { flex: none; }
+.ai-nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.ai-nums label { min-width: 0; font-family: var(--display); font-size: 12px; letter-spacing: -.03em; color: var(--tx2); }
+.ai-nums input { font-family: var(--sans); border-bottom: 2px solid var(--rule); font-stretch: 74%; font-size: 17px !important; font-weight: 750; }
+.ai-nums input:focus { border-color: var(--acc); background: var(--hi); }
+
+/* with the phone's keyboard up: the sheet ends above it and only keeps what is needed (fitKeyboard) */
+.sheet.lf.kb { box-shadow: 0 160px 0 var(--sheet), 0 320px 0 var(--sheet); top: calc(var(--safe-t) + 68px + var(--pan, 0px)); bottom: var(--kb, 0px); animation: none; }
+.sheet.lf.kb.tight { top: calc(var(--safe-t) + 6px + var(--pan, 0px)); }
+.lf.kb .lf-foot { padding-bottom: 10px; }
+.lf.kb .lf-foot:has(#lfGo), .lf.kb :is(.ai-more, .ai-links, .lf-foot .lf-note), .lf.kb.tight .lf-head { display: none; }
+.lf.kb .lf-foot .lf-rule { margin-bottom: 10px; }
+.lf.kb.tight .lf-zig { margin-bottom: 6px; }
+
+/* with only the bar of a Mac's or Bluetooth keyboard: it just ends above it */
+.sheet.lf.bar { bottom: var(--kb, 0px); box-shadow: 0 160px 0 var(--sheet); }
+.lf.bar .lf-foot { padding-bottom: 10px; }
+
+/* the narrowest phones */
+@media (max-width: 359px) {
+  .lf-when { font-size: 12px; letter-spacing: -.03em; }
+  .lf .log-day .icon-btn { width: 24px; }
+  .lf-amt { gap: 8px; }
+  .lf-copy { padding: 0 11px; font-size: 14px; } .lf-copy + .lf-go { padding: 0 11px; gap: 4px; font-size: 14px; } .lf-copy + .lf-go .ic { width: 16px; height: 16px; }
+  .lf-add { gap: 8px; } .lf-add span { font-size: 12px; letter-spacing: -.04em; }
+  .ai-nums { gap: 8px; } .ai-nums label { font-size: 11px; }
+  .lf-mac { gap: 0 8px; font-size: 11.5px; }
+}

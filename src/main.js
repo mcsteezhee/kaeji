@@ -12,7 +12,7 @@ render();
 // Came back from the AI app (or iOS restarted kaeji meanwhile)? Pick up at the paste step.
 export const resumeAI = () => {
   const at = state.ui.aiPendingAt;
-  if (at && Date.now() - at < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openFoodAI(); return; }
+  if (at && Date.now() - at < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.aiView = null; openFoodAI(); return; }
   const tt = state.ui.tPendingAt;
   if (tt && Date.now() - tt < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openTarget('ai'); }
 };

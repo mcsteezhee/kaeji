@@ -3,7 +3,7 @@ import { state, save } from '../lib/store.js';
 import * as C from '../lib/calc.js';
 import { render } from './render.js';
 
-export const APP_VERSION = '1.46.0';
+export const APP_VERSION = '1.47.0';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const P = () => state.profile;
@@ -16,14 +16,20 @@ export function commit(msg, undo) { save(); recompute(); render(); if (msg) toas
 
 /* ---------- ui state ---------- */
 export const rt = { disposeChart: null, updateReady: false, manualUpdate: false };
-export const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, histOpen: new Set(), importPreview: null, foodDate: null, wkBack: 0, draft: null, draftMeal: null };
+export const ui = { tab: 'home', sheet: null, logDate: null, weekDate: null, histOpen: new Set(), importPreview: null, foodDate: null, wkBack: 0, draft: null, draftMeal: null, ticks: [] };
 
 /* ---------- toast ---------- */
 export let toastT;
 // undo: a function that takes the change back. The message then has an Undo button and stays longer.
+// msg: text, or { head, rest } to make its first sentence stand out.
 export function toast(msg, undo) {
   const t = $('#toast');
-  t.textContent = msg;
+  t.textContent = '';
+  if (msg.head) {
+    const p = document.createElement('span'), b = document.createElement('b');
+    b.textContent = msg.head; p.append(b, ` ${msg.rest}`); t.append(p);
+  } else t.textContent = msg;
+  t.classList.toggle('two', !!msg.head);
   if (undo) {
     const b = document.createElement('button');
     b.textContent = 'Undo'; b.onclick = () => { t.classList.remove('on'); undo(); };

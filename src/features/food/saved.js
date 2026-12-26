@@ -5,24 +5,23 @@ import * as F from './model.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { esc, ui } from '../../app/state.js';
 import { eName, eU, unitAttrs } from '../../app/units.js';
-import { MAC, foodDay, foodTabs, kc, logSub } from './food.js';
+import { MAC, kc } from './food.js';
 import { openAmountOf, openFoodList, openFoodPick } from './list.js';
+import { drawLog, mealTick, rowHTML, tickFoot } from './log-sheet.js';
 
 const newId = () => Math.random().toString(36).slice(2, 9);
 const plain = (x) => ({ name: x.name, g: x.g ?? null, kcal: x.kcal, p: x.p || 0, c: x.c || 0, f: x.f || 0, ...(x.fid ? { fid: x.fid } : {}) });
 export const savedMeals = () => state.meals || (state.meals = []);
 
 /* ---------- the Saved tab of the Log food sheet ---------- */
+// One tick adds the whole meal.
 export function openSaved() {
-  ui.sheet = 'saved';
-  if (!ui.draftMeal) ui.draftMeal = F.mealFor();
-  const list = savedMeals(), date = foodDay();
-  openSheet(`${sheetHead('Log food', logSub(date))}${foodTabs('saved')}
-    ${ui.mealLocked ? '' : `<div class="field meal-f"><span class="lab">Which meal?</span><div class="meal-pick">${F.MEALS.map(([m, l]) => `<button class="mp ${ui.draftMeal === m ? 'on' : ''}" data-act="savedMeal" data-v="${m}" aria-pressed="${ui.draftMeal === m}">${l}</button>`).join('')}</div></div>`}
-    <div class="sv-list">${list.length ? list.map((s) => `<div class="sv">
-      <button class="sv-use" data-act="savedUse" data-id="${s.id}"><span class="sv-n"><b>${esc(s.name)}</b><small>${s.items.length} item${s.items.length > 1 ? 's' : ''} · ${s.items.map((x) => esc(x.name)).join(', ')}</small></span><span class="sv-k">${kc(F.totals(s.items).kcal)}<small>${eU()}</small></span></button>
-      <button class="icon-btn sm" data-act="savedEdit" data-id="${s.id}" aria-label="Edit ${esc(s.name)}">${I.edit}</button></div>`).join('') : `<p class="muted sm">No saved meals yet. Save one from any meal with <b>Save as meal</b>, or make a new one below.</p>`}</div>
-    <button class="btn big" data-act="savedNew">${I.plus} New saved meal</button>`, 'food-ai');
+  ui.sheet = 'saved'; ui.flPick = null;
+  const list = savedMeals();
+  const row = (s) => { const on = mealTick(s.id); return `<div class="lf-row sv-row ${on ? 'on' : ''}">${rowHTML({ act: 'savedUse', id: s.id, name: s.name, kcal: F.totals(s.items).kcal, on: on && I.check, sub: s.items.map((x) => x.name).join(', ') })}
+      <button type="button" class="sv-pen" data-act="savedEdit" data-id="${s.id}" aria-label="Edit ${esc(s.name)}">${I.edit}</button></div>`; };
+  drawLog('saved', { foot: tickFoot(), body: `${list.map(row).join('') || '<p class="lf-note">No saved meals yet. Save one from any meal with <b>Save as meal</b>, or make a new one below.</p>'}
+    <button type="button" class="lf-add" data-act="savedNew">${I.plus}<span>New saved meal</span></button>` });
 }
 
 /* ---------- create or edit one ---------- */

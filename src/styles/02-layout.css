@@ -128,6 +128,7 @@ button.gauge { width: 100%; text-align: left; padding: 0; }
 .pm-scrim { position: fixed; inset: 0; z-index: 1; background: rgba(10, 10, 10, .45); opacity: 0; pointer-events: none; transition: opacity .15s; }
 [data-theme="dark"] .pm-scrim { background: rgba(0, 0, 0, .7); }
 .nav.pm-on .pm-scrim { opacity: 1; pointer-events: auto; }
+#app:has(.pm-on) { z-index: 61; } /* over a message (#toast) that is still showing, or it would cover Food */
 .pm { position: absolute; z-index: 2; right: var(--nav-x); bottom: calc(var(--nav-b) + var(--nav-h) + 16px); width: 248px;
   display: flex; flex-direction: column-reverse; gap: 10px; visibility: hidden; transition: visibility .15s; }
 .nav.pm-on .pm { visibility: visible; transition: none; }
