@@ -1,9 +1,9 @@
 // The Your AI tab of the Log food sheet: finish the sentence, copy it with Kaeji's instructions into the user's own AI, paste the
 // reply, check it and log it.
-import { state } from '../../lib/store.js';
+import { save, state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as F from './model.js';
-import { $, P, esc, ui } from '../../app/state.js';
+import { $, P, esc, toast, ui } from '../../app/state.js';
 import { eName, eU, parseNum, readEnergy, unitAttrs } from '../../app/units.js';
 import { kc } from './food.js';
 import { drawLog, mealWord, sentence, sentenceHead } from './log-sheet.js';
@@ -26,7 +26,7 @@ export function openFoodAI() {
 function drawAsk() {
   const ai = myAI(), to = ai.url ? ai.name : 'any chat';
   drawLog('ai', { head: false, cls: 'say',
-    body: `<h2 class="ai-say">${sentenceHead()}</h2><textarea id="aiWeights" class="ai-say" rows="3" aria-label="What was it?" placeholder="on this photo. Or type it, with any weights you know">${esc(state.ui.aiWeights || '')}</textarea>`,
+    body: `<h2 class="ai-say">${sentenceHead()}</h2><textarea id="aiWeights" class="ai-say" rows="3" aria-label="What was it?" placeholder="on this photo. Or type it, with any weights you know">${esc(state.ui.aiWeights || '')}</textarea><button type="button" class="ai-wipe" data-act="aiWipe" aria-label="Clear what you typed">Clear</button>`,
     foot: `<div class="ai-more"><i class="lf-rule"></i><p class="ai-who">Who do you want to ask?</p>
       <div class="ai-names" role="group" aria-label="Your AI">${F.AIS.map((a) => `<button type="button" data-act="aiPick" data-v="${a.id}" aria-pressed="${a.id === ai.id}"><span>${a.chip || a.name}</span></button>`).join('')}</div>
       <p class="lf-note">Your words and Kaeji’s instructions get copied. Paste them into ${to}, add your photo, send.</p>
@@ -36,6 +36,16 @@ function drawAsk() {
 }
 // A text box in the sentence is as tall as its text.
 export function growText(el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
+
+// Empties what was typed. Undo puts it back, before anything typed since.
+export function wipeWords() {
+  const was = state.ui.aiWeights, set = (text) => {
+    state.ui.aiWeights = text; save();
+    const el = $('#aiWeights'); if (el) { el.value = text; growText(el); }
+  };
+  set(''); $('#aiWeights').focus();
+  toast('Cleared', () => set([was, state.ui.aiWeights].filter(Boolean).join('\n')));
+}
 
 function drawHow() {
   const ai = myAI();

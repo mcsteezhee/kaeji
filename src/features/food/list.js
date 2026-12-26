@@ -66,13 +66,21 @@ export async function openFoodList() {
   ui.sheet = 'foodList';
   if (ui.toMeal) { await openMealSearch(); return; }
   if (!ticks().includes(ui.flPick)) ui.flPick = null;
-  drawLog('list', { foot: tickFoot(), body: `<div class="lf-q"><input id="flQ" type="search" aria-label="Search foods" value="${esc(ui.flQ || '')}" placeholder="Write it here" autocomplete="off" autocapitalize="off" enterkeyhint="search"><button type="button" data-act="lfClear" aria-label="Clear the search">${I.x}</button></div>
+  drawLog('list', { foot: tickFoot(), body: `<div class="lf-find"><div class="lf-q"><input id="flQ" type="search" aria-label="Search foods" value="${esc(ui.flQ || '')}" placeholder="Search here" autocomplete="off" autocapitalize="off" enterkeyhint="search"><button type="button" data-act="lfClear" aria-label="Clear the search">${I.x}</button></div>
+      <button type="button" class="lf-add" data-act="lfWrite">${I.edit}<span id="flByHand"></span></button></div>
     <div id="flRes">${FOODS ? '' : LOADING}</div>` });
+  drawByHand((ui.flQ || '').trim());
   if (!FOODS) {
     await loadFoods().catch(() => {});
     if (ui.sheet !== 'foodList' || ui.toMeal) return; // closed or switched tab while loading
   }
   drawFoodResults(); syncLog(); showOpen();
+}
+// The way to a food that isn't on the list. It stays under the search box, and says what was typed, as that becomes the name.
+function drawByHand(q) {
+  const el = $('#flByHand');
+  el.innerHTML = q ? `Enter “<i>${esc(q)}</i>” manually` : 'Enter manually';
+  el.parentElement.setAttribute('aria-label', q ? `Enter “${q}” manually` : 'Enter manually'); // the parts would be read with gaps
 }
 
 // Searching for a food to put in a saved meal (ui.toMeal, saved.js): one at a time, nothing to tick.
@@ -95,7 +103,7 @@ async function openMealSearch() {
 export function drawFoodResults() {
   const box = $('#flRes'); if (!box) return;
   const q = (ui.flQ || '').trim(), found = q && FOODS ? L.searchFoods(FOODS, q).map((f) => L.withEdit(f, state.foodEdits)) : null;
-  if (!ui.toMeal) { box.innerHTML = sheetRows(q, found); return; }
+  if (!ui.toMeal) { drawByHand(q); box.innerHTML = sheetRows(found); return; }
   const list = found || recent();
   const row = (f) => `<div class="sv"><button class="sv-use" data-act="flPick" data-id="${esc(f.id)}"><span class="sv-n"><b>${esc(f.name)}</b><small>${servingText(f)}${f.edited ? ' · <i class="fl-ed">your numbers</i>' : ''}</small></span><span class="sv-k">${kc(f.kcal)}<small>${eU()}</small></span></button></div>`;
   box.innerHTML = list.length
@@ -105,13 +113,12 @@ export function drawFoodResults() {
 const HINT = 'Type a food or drink. Hawker dishes, kopi and teh, snacks and basics are all here.';
 
 // The rows to tick: what was found, or before typing the ticked foods and the recent ones.
-function sheetRows(q, found) {
-  const writeIn = (text) => `<button type="button" class="lf-add" data-act="lfWrite">${I.edit}<span>${text}</span></button>`;
-  if (found) return found.map(foodRow).join('') + writeIn(found.length ? 'Not here? Write it in' : 'Not on the list. Write it in');
+function sheetRows(found) {
+  if (found) return found.map(foodRow).join('') || '<p class="lf-note">Not on the list. Try another spelling, or enter it manually.</p>';
   const late = FOODS ? recent() : [], has = new Set(late.map((f) => f.id));
   const first = ticks().filter((t) => t.id && !has.has(t.id)).map((t) => pickedFood(t)).filter(Boolean);
   const list = [...first, ...late];
-  return `${list.map(foodRow).join('')}${FOODS ? (list.length ? '' : `<p class="lf-note">${HINT}</p>`) : FAILED}${writeIn('Not here? Write it in')}`;
+  return `${list.map(foodRow).join('')}${FOODS ? (list.length ? '' : `<p class="lf-note">${HINT}</p>`) : FAILED}`;
 }
 function foodRow(f) {
   const t = tickOf(f.id), open = !!t && t === ui.flPick;
