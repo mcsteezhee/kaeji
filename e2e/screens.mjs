@@ -243,7 +243,8 @@ test('the weight card goes back to earlier weeks, and forward to this one', asyn
 });
 
 test('food can be logged to yesterday from the sheet, and what was typed stays', async () => {
-  await open(demo());
+  const data = demo(); data.ui = { ...data.ui, pet: { off: true } }; // its level-up show would cover the sheet
+  await open(data);
   await tab('food');
   await openLogFood('Search');
   await page.getByRole('button', { name: 'Write it in' }).click();
@@ -389,7 +390,8 @@ test('searching the food list', async () => {
 });
 
 test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', async () => {
-  await open(demo());
+  const data = demo(); data.ui = { ...data.ui, pet: { off: true } }; // its level-up show would cover the sheet
+  await open(data);
   await tab('settings');
   await page.locator('[data-act="unit"][data-v="kJ"]').click();
   assert.equal((await stored()).profile.kcalGoal, 2100); // switching changes nothing that was saved
@@ -459,7 +461,8 @@ test('two foods from Search are logged together, and Undo takes back only those'
 });
 
 test('a food comes off the sheet with its box, or below half a serving', async () => {
-  await open(demo());
+  const data = demo(); data.ui = { ...data.ui, pet: { off: true } }; // its level-up show would cover the sheet
+  await open(data);
   await openLogFood('Search');
   await tick('Laksa');
   await page.locator('.lf-row.open').waitFor();
@@ -515,7 +518,7 @@ test('a food that is not on the list is written in and logged, with the blob off
 });
 
 test('a saved meal and a searched food are logged together', async () => {
-  const data = demo(); data.profile.kcalGoal = null;
+  const data = demo(); data.profile.kcalGoal = null; data.ui = { pet: { off: true } }; // its level-up show would cover the sheet
   data.meals = [{ id: 'm1', name: 'Usual', items: [{ name: 'Toast', g: 60, kcal: 200, p: 5, c: 30, f: 6 }, { name: 'Egg', g: 50, kcal: 70, p: 6, c: 0, f: 5 }] }];
   await open(data);
   await openLogFood('Saved');
@@ -540,7 +543,8 @@ test('a new user starts on Search, with a hint', async () => {
 });
 
 test('the AI’s foods can be fixed, taken off, and added to from Search', async () => {
-  await open(demo());
+  const data = demo(); data.ui = { ...data.ui, pet: { off: true } }; // its level-up show would cover the sheet
+  await open(data);
   await openLogFood('Your AI');
   await page.locator('[data-act-change="lfMeal"]').selectOption('dinner');
   await page.locator('#aiWeights').fill('laksa and a drink');
