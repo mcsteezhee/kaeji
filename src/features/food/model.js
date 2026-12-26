@@ -51,10 +51,18 @@ KAEJI {"items":[{"name":"Chicken breast","g":120,"kcal":198,"p":37,"c":0,"f":4}]
 
 g is the edible portion in grams; if I weighed something with bone, skin or shell, work out the edible part and put it in g, with a short "note" such as "100g with bone, about 70g edible". kcal is the calories for that portion; p, c and f are grams of protein, carbs and fat. Use plain numbers. Put every food in "items".`;
 
-// The prompt, plus anything the user weighed themselves.
-export function buildPrompt(weights) {
-  const w = String(weights || '').trim();
-  return w ? `${PROMPT}\n\nI weighed this myself (treat these weights as exact, and say if each is raw or cooked, with or without bone): ${w}` : PROMPT;
+// The prompt, plus what the user typed about the meal, as the sentence they saw. when: "Lunch today was".
+export function buildPrompt(words, when = 'I ate') {
+  const w = String(words || '').trim();
+  return w ? `${PROMPT}\n\n${when} ${w}\n\nOnly weights I state here are exact (say if you take each as raw or cooked, with or without bone). Estimate the portion of anything I gave no weight for.` : PROMPT;
+}
+
+// What to say once food is logged, in two parts. had: the meal had food before. total, left and eaten: numbers ready to show, left is
+// null without a goal. day: "today", "yesterday" or "on Thu, 24 Dec".
+export function loggedText({ meal, had, total, left, over, eaten, day }) {
+  const name = MEALS.find((m) => m[0] === meal)[1], many = meal === 'snack';
+  return { head: `${name} ${had ? (many ? 'are now' : 'is now') : many ? 'were' : 'was'} ${total}.`,
+    rest: left == null ? `${eaten} eaten ${day}.` : `${left} ${over ? 'over' : 'left'} ${day}.` };
 }
 
 // Find the KAEJI line (or any {"items":[…]} object) anywhere in a pasted reply.

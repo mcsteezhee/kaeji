@@ -24,11 +24,9 @@ export function fadeName(el) {
   el.classList.toggle('fade-l', room > 1 && el.scrollLeft > 1);
 }
 export const fadeNames = () => document.querySelectorAll('.fi-t').forEach(fadeName);
-// The sheet that logs food has four tabs: through your AI, by searching the food list, by hand, or a saved meal. The last one used is remembered.
-export const foodTabs = (active) => `<div class="seg sm food-tabs" role="tablist" aria-label="How to log">${[['ai', I.camera, 'Your AI'], ['list', I.search, 'Search'], ['manual', I.edit, 'Manually'], ['saved', I.list, 'Saved']].map(([v, ic, l]) => `<button type="button" role="tab" aria-selected="${active === v}" class="chip ${active === v ? 'on' : ''}" data-act="foodMode" data-v="${v}">${ic}${l}</button>`).join('')}</div>`;
 export const foodSub = (d) => { const t = C.todayKey(); return d === t ? 'Today' : d === C.addDays(t, -1) ? 'Yesterday' : C.fmtDate(d, { wd: true }); };
-// Sheet subtitle: the day it logs to, with arrows to change it. Tapping the day opens the phone's calendar. When opened from a meal's + button, it says which meal too.
-export const logSub = (d) => `<span class="log-day">${ui.mealLocked ? `<span>${F.MEALS.find((m) => m[0] === ui.draftMeal)[1]} ·</span>` : ''}<button type="button" class="icon-btn sm" data-act="logDay" data-n="-1" aria-label="Previous day">${I.chevL}</button><label class="log-pick"><b id="logDay">${foodSub(d)}</b><input type="date" value="${d}" max="${C.todayKey()}" data-act-change="logPick" aria-label="Pick a day"></label><button type="button" class="icon-btn sm" data-act="logDay" data-n="1" aria-label="Next day" ${d >= C.todayKey() ? 'disabled' : ''}>${I.chev}</button></span>`;
+// Sheet subtitle: the day it logs to, with arrows to change it. Tapping the day opens the phone's calendar.
+export const logSub = (d) => `<span class="log-day"><button type="button" class="icon-btn sm" data-act="logDay" data-n="-1" aria-label="Previous day">${I.chevL}</button><label class="log-pick"><b id="logDay">${foodSub(d)}</b><input type="date" value="${d}" max="${C.todayKey()}" data-act-change="logPick" aria-label="Pick a day"></label><button type="button" class="icon-btn sm" data-act="logDay" data-n="1" aria-label="Next day" ${d >= C.todayKey() ? 'disabled' : ''}>${I.chev}</button></span>`;
 export const whole = (v) => Math.round(v).toLocaleString('en');
 // Energy (kcal) as text in the unit picked in Settings, without the unit: eU() is its name.
 export const kc = (kcal) => whole(toEnergy(kcal));

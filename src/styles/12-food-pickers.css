@@ -10,8 +10,6 @@
 [data-theme="dark"] .mp:not(.on):not(:has(input:checked)) { border-color: var(--line2); }
 .meal-f .lab { color: var(--tx); font-weight: 700; }
 
-.as-sub { margin: -4px 0 8px; }
-
 .ap-box { position: relative; }
 .ap-copy { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px;
   background: var(--card); border: 1px solid var(--line2); color: var(--tx2); }

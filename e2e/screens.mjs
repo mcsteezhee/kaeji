@@ -29,6 +29,19 @@ const tab = async (t) => {
   await page.locator(`.nav [data-tab="${t === 'food' ? 'home' : t}"]`).click();
   if (t === 'food') await page.getByRole('button', { name: 'Open Food' }).click();
 };
+// The Log food sheet, from the + button or from a meal's own + on the Food page, on one of its tabs.
+const logTab = (t) => page.getByRole('tab', { name: t }).click();
+const openLogFood = async (t) => { await page.locator('.nav-fab').click(); await page.locator('[data-pm="foodLog"]').click(); if (t) await logTab(t); };
+const tick = async (name, q = name) => { await page.locator('#flQ').fill(q); await page.locator('.lf-tap', { hasText: name }).first().click(); await page.locator('.lf-row.open', { hasText: name }).waitFor(); };
+const said = (text) => page.locator('#toast.on', { hasText: text }).waitFor();
+const no = (s) => +s.replace(/\D/g, '');
+const total = async () => no(await page.locator('#lfTotal').textContent());
+const goLog = () => page.locator('#lfGo').click();
+const kcalOf = (list) => list.reduce((a, x) => a + x.kcal, 0);
+// What sticks out of the Log food sheet, is cut off, or is too low for a thumb.
+const misfits = () => page.locator('.sheet.lf').evaluate((s) => [...s.querySelectorAll('button, a, input:not([type="date"]), textarea, .lf-when > *')].filter((e) => {
+  const r = e.getBoundingClientRect(); return r.width && (r.left < -14 || r.right > innerWidth + 1 || (e.matches('button, a') && e.scrollWidth > e.clientWidth + 1 && !e.querySelector('.lf-l') && getComputedStyle(e, '::before').content === 'none'));
+}).map((e) => e.id || e.className || e.dataset.act).concat(s.scrollWidth > s.clientWidth + 1 ? ['the sheet'] : [], s.querySelector('.lf-foot').getBoundingClientRect().bottom > innerHeight + 1 ? ['the bottom'] : []));
 // #app clips whatever sticks out, so the page itself never gets wider: measure the content. Parts that scroll sideways are fine.
 const tooWide = () => page.evaluate(() => [...document.querySelectorAll('.view *')].filter((e) => {
   if (e.getBoundingClientRect().right <= innerWidth + 1) return false;
@@ -164,9 +177,12 @@ test('logging food from an AI reply', async () => {
   await open(demo());
   await tab('food');
   await page.locator('[data-act="mealAdd"][data-meal="dinner"]').click();
-  await page.getByRole('tab', { name: 'Your AI' }).or(page.locator('.food-tabs button', { hasText: 'Your AI' })).first().click();
+  await logTab('Your AI');
+  await page.getByRole('button', { name: 'I already have a reply' }).click();
   await page.locator('#aiReply').fill('KAEJI {"items":[{"name":"Laksa","g":500,"kcal":590,"p":25,"c":60,"f":28}]}');
+  await page.locator('.ai-food', { hasText: 'Laksa' }).getByText('590').waitFor();
   await page.locator('[data-act="draftSave"]').click();
+  await said('Dinner was 590. 490 left today.');
   await page.locator('.logged').getByText('Laksa').waitFor();
   assert.equal((await stored()).food[key()].at(-1).kcal, 590);
   // the list doesn't call it AI, as it isn't kaeji's; tapping the food says where the numbers came from
@@ -228,22 +244,25 @@ test('the weight card goes back to earlier weeks, and forward to this one', asyn
 
 test('food can be logged to yesterday from the sheet, and what was typed stays', async () => {
   await open(demo());
-  await page.locator('.nav-fab').click();
-  await page.locator('[data-pm="foodLog"]').click();
-  await page.locator('.food-tabs button', { hasText: 'Manually' }).click();
+  await tab('food');
+  await openLogFood('Search');
+  await page.getByRole('button', { name: 'Write it in' }).click();
   await page.locator('.sheet [name="name"]').fill('Oats');
-  assert.equal(await page.locator('#logDay').textContent(), 'Today');
-  assert.ok(await page.locator('.log-day').getByRole('button', { name: 'Next day' }).isDisabled());
+  const day = async () => (await page.locator('#logDay').textContent()).split(',')[0];
+  assert.equal(await day(), 'Today');
+  assert.ok(await page.locator('.log-day [aria-label="Next day"]').isDisabled());
   await page.locator('.log-day').getByRole('button', { name: 'Previous day' }).click();
-  assert.equal(await page.locator('#logDay').textContent(), 'Yesterday');
+  assert.equal(await day(), 'Yesterday');
   assert.equal(await page.locator('.sheet [name="name"]').inputValue(), 'Oats');
   await page.locator('.log-pick input').fill(key(3)); // the calendar
-  assert.notEqual(await page.locator('#logDay').textContent(), 'Yesterday');
+  assert.notEqual(await day(), 'Yesterday');
   await page.locator('.log-pick input').fill(key(1));
-  assert.equal(await page.locator('#logDay').textContent(), 'Yesterday');
+  assert.equal(await day(), 'Yesterday');
   await page.locator('.sheet [name="kcal"]').fill('300');
-  await page.locator('.sheet').getByRole('button', { name: 'Add', exact: true }).click();
-  await page.locator('.logged').getByText('Oats').waitFor();
+  await page.locator('.sheet').getByRole('button', { name: /^Add to/ }).click();
+  await goLog();
+  await said('left yesterday.');
+  await page.locator('.logged').getByText('Oats').waitFor(); // from the Food page it stays there, on the same day
   const { food } = await stored();
   assert.equal(food[key(1)].at(-1).name, 'Oats');
   assert.ok(!food[key()].some((x) => x.name === 'Oats'));
@@ -254,16 +273,21 @@ test('the AI steps fit the narrowest phone, whichever AI is picked', async () =>
   const data = demo();
   data.ui = { ...data.ui, pet: { off: true } }; // its level-up show would cover the sheet
   await open(data);
-  await page.locator('.nav-fab').click();
-  await page.locator('[data-pm="foodLog"]').click();
-  await page.locator('.food-tabs button', { hasText: 'Your AI' }).click();
-  const ais = page.locator('.sheet .ai-pick .chip');
+  await openLogFood('Your AI');
+  const ais = page.locator('.sheet .ai-names button');
   for (let i = 0; i < await ais.count(); i++) {
     await ais.nth(i).click();
-    const over = await page.locator('.sheet').evaluate((s) => { const box = s.querySelector('.ai-steps').getBoundingClientRect();
-      return [...s.querySelectorAll('.ai-pick .chip, .ai-steps .btn')].filter((b) => b.getBoundingClientRect().right > box.right + 1 || b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent.trim()); });
-    assert.deepEqual(over, [], await ais.nth(i).textContent());
+    assert.deepEqual(await misfits(), [], await ais.nth(i).textContent());
+    assert.equal(await page.locator('.sheet').getByRole('button', { name: 'Copy', exact: true }).count(), 1); // for a chat they already have
   }
+  // Copy alone stays in kaeji and waits for the reply
+  await ais.first().click();
+  await page.locator('#aiWeights').fill('eggs');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } } }));
+  await page.locator('.sheet').getByRole('button', { name: 'Copy', exact: true }).click();
+  await said('Copied. Paste it into any chat');
+  assert.match(await page.evaluate(() => window.copied), / was eggs\n/);
+  await page.getByRole('heading', { name: 'ChatGPT said' }).waitFor();
 });
 
 test('a meal can be copied from another meal or day, and undone', async () => {
@@ -358,9 +382,10 @@ test('searching the food list', async () => {
   await open(demo());
   await tab('food');
   await page.locator('[data-act="mealAdd"]').first().click();
-  await page.locator('.food-tabs button', { hasText: 'Search' }).click();
+  await logTab('Search');
+  assert.equal(await page.locator('#flQ:focus').count(), 0); // the keyboard waits for a tap
   await page.locator('#flQ').fill('laksa');
-  await page.locator('.fl-res').getByText('Laksa', { exact: true }).first().waitFor();
+  await page.locator('#flRes').getByText('Laksa', { exact: true }).first().waitFor();
 });
 
 test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', async () => {
@@ -378,15 +403,192 @@ test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', 
   assert.deepEqual([g, eaten, left], [8700, 4268, 8700 - 4268]);
   assert.deepEqual(await tooWide(), []);
   await page.locator('[data-act="mealAdd"][data-meal="dinner"]').click();
-  await page.locator('.food-tabs button', { hasText: 'Manually' }).click();
-  await page.locator('.sheet [name="name"]:focus').waitFor(); // autofocus lands a moment after the sheet opens, and would pull the 500 into the name
+  await logTab('Search');
+  assert.match(await page.locator('#lfLeft').textContent(), /^4,432 kJ left$/);
+  await page.getByRole('button', { name: 'Write it in' }).click();
   await page.locator('.sheet [name="name"]').fill('Oats');
   await page.locator('.sheet [name="kcal"]').fill('500');
-  await page.locator('.sheet').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.locator('.sheet').getByRole('button', { name: 'Add to dinner' }).click();
+  assert.equal(await total(), 500);
+  await goLog();
+  await said('Dinner was 500. 3,932 left today.');
   await page.locator('.logged .fi', { hasText: 'Oats' }).getByText('500', { exact: true }).waitFor();
   assert.equal((await stored()).food[key()].at(-1).kcal, 119.5);
   assert.equal(await page.locator('#app').getByText('kcal').count(), 0);
   await page.locator('#wkChart').getByText('Energy').first().waitFor();
+});
+
+test('two foods from Search are logged together, and Undo takes back only those', async () => {
+  const data = demo(); data.ui = { pet: { off: true } }; // its level-up show would cover the sheet
+  await open(data);
+  await openLogFood('Search');
+  await page.locator('[data-act-change="lfMeal"]').selectOption('lunch');
+  await tick('Laksa');
+  assert.equal(await page.locator('#flQ').inputValue(), ''); // ticking ends the search
+  const one = await total();
+  await tick('Kopi O');
+  assert.equal(await page.locator('.lf-row.open').count(), 1);
+  // servings, grams and calories follow each other
+  await page.locator('[data-act="lfStep"][data-d="1"]').click();
+  assert.equal(await page.locator('#flN').inputValue(), '1.5');
+  await page.locator('#flN').fill('2');
+  const grams = no(await page.locator('#flGrams').inputValue()), kcal = no(await page.locator('#flKcal').inputValue());
+  assert.equal(await total(), one + kcal);
+  await page.locator('#flGrams').fill(String(grams / 2));
+  assert.equal(await page.locator('#flN').inputValue(), '1');
+  await page.locator('#flKcal').fill(String(kcal));
+  assert.equal(await page.locator('#flN').inputValue(), '2');
+  const sum = await total();
+  assert.equal(await page.locator('#lfLeft').textContent(), sum > 1080 ? `${(sum - 1080).toLocaleString('en')} kcal over` : `${(1080 - sum).toLocaleString('en')} kcal left`);
+  // closing and switching tabs keep the ticks
+  await page.locator('.sheet').getByRole('button', { name: 'Close' }).click();
+  assert.equal((await stored()).food[key()].length, 2);
+  await openLogFood('Saved'); await logTab('Search');
+  assert.equal(await page.locator('.lf-row.on').count(), 2);
+  await page.locator('[data-act-change="lfMeal"]').selectOption('lunch');
+  await goLog();
+  await said(`Lunch is now ${(600 + sum).toLocaleString('en')}.`);
+  await page.locator('.nav [data-tab="home"].on').waitFor(); // started on Home, so it ends there
+  const food = (await stored()).food[key()];
+  assert.deepEqual(food.slice(2).map((x) => [x.name, x.meal, x.src, !!x.fid]), [['Laksa', 'lunch', 'list', true], ['Kopi O', 'lunch', 'list', true]]);
+  assert.match(await page.locator('section', { has: page.getByRole('button', { name: 'Open Food' }) }).last().innerText(), new RegExp(`${Math.abs(2100 - kcalOf(food)).toLocaleString('en')}\\s*kcal ${kcalOf(food) > 2100 ? 'over' : 'left'}`));
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  assert.deepEqual((await stored()).food[key()].map((x) => x.id), ['a0', 'b0']);
+  await openLogFood();
+  assert.equal(await page.locator('.lf-row.on').count(), 0);
+});
+
+test('a food comes off the sheet with its box, or below half a serving', async () => {
+  await open(demo());
+  await openLogFood('Search');
+  await tick('Laksa');
+  await page.locator('.lf-row.open').waitFor();
+  // so does tapping its box, with its amount open or closed. Tapping the name only opens and closes the amount
+  const laksa = page.locator('.lf-tap', { hasText: 'Laksa' }).first(), off = page.getByRole('button', { name: 'Take off Laksa' });
+  await off.click();
+  assert.equal(await page.locator('.lf-row.on').count(), 0);
+  assert.equal(await total(), 0);
+  await tick('Laksa'); await laksa.click();
+  assert.deepEqual([await page.locator('.lf-row.on').count(), await page.locator('.lf-row.open').count()], [1, 0]);
+  await off.click();
+  assert.equal(await page.locator('.lf-row.on').count(), 0);
+  await tick('Laksa');
+  // an emptied amount is asked for, from the Saved tab too
+  await tick('Kopi O');
+  await page.locator('#flN').fill('');
+  await logTab('Saved'); await goLog();
+  await said('Choose how much');
+  await page.getByRole('tab', { name: 'Search', selected: true }).waitFor();
+  await page.locator('#flN').fill('1');
+  await page.locator('[data-act="lfStep"][data-d="-1"]').click();
+  await page.getByRole('button', { name: 'Take it off' }).click();
+  await page.locator('.lf-tap', { hasText: 'Laksa' }).click();
+  await page.locator('[data-act="lfStep"][data-d="-1"]').click();
+  assert.equal(await page.locator('#flN').inputValue(), '0.5');
+  await page.getByRole('button', { name: 'Take it off' }).click();
+  assert.equal(await page.locator('.lf-row.on').count(), 0);
+  assert.ok(await page.getByRole('button', { name: 'Tick what you ate' }).isDisabled());
+});
+
+test('a food that is not on the list is written in and logged, with the blob off too', async () => {
+  const data = demo(); data.ui = { pet: { off: true }, foodMode: 'manual' }; // Manually is gone: it opens Search
+  await open(data);
+  await openLogFood();
+  await page.getByRole('tab', { name: 'Search', selected: true }).waitFor();
+  assert.equal((await stored()).ui.foodMode, 'list');
+  await page.locator('[data-act-change="lfMeal"]').selectOption('snack');
+  await page.locator('#flQ').fill('mum’s zzcurry');
+  await page.getByRole('button', { name: 'Not on the list. Write it in' }).click();
+  assert.equal(await page.locator('.sheet [name="name"]').inputValue(), 'Mum’s zzcurry');
+  await page.getByRole('button', { name: 'Add to snacks' }).click();
+  await said('Add the calories');
+  await page.locator('.sheet [name="kcal"]').fill('320');
+  await page.getByRole('button', { name: 'Add to snacks' }).click();
+  assert.equal(await total(), 320);
+  await goLog();
+  await said('Snacks were 320. 760 left today.');
+  const last = (await stored()).food[key()].at(-1);
+  assert.deepEqual({ ...last, id: '' }, { id: '', name: 'Mum’s zzcurry', g: null, kcal: 320, p: 0, c: 0, f: 0, meal: 'snack', src: 'manual' });
+  assert.equal(await page.locator('#pet').count(), 0);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  assert.equal((await stored()).food[key()].length, 2);
+});
+
+test('a saved meal and a searched food are logged together', async () => {
+  const data = demo(); data.profile.kcalGoal = null;
+  data.meals = [{ id: 'm1', name: 'Usual', items: [{ name: 'Toast', g: 60, kcal: 200, p: 5, c: 30, f: 6 }, { name: 'Egg', g: 50, kcal: 70, p: 6, c: 0, f: 5 }] }];
+  await open(data);
+  await openLogFood('Saved');
+  await page.locator('[data-act-change="lfMeal"]').selectOption('dinner');
+  await page.locator('.lf-tap', { hasText: 'Usual' }).click();
+  assert.equal(await total(), 270);
+  assert.equal(await page.locator('#lfLeft').textContent(), ''); // no goal
+  await logTab('Search');
+  await tick('Laksa');
+  const sum = await total();
+  assert.ok(sum > 270);
+  await goLog();
+  await said(`Dinner was ${sum.toLocaleString('en')}. ${(1020 + sum).toLocaleString('en')} eaten today.`);
+  assert.deepEqual((await stored()).food[key()].slice(2).map((x) => [x.name, x.src]), [['Toast', 'saved'], ['Egg', 'saved'], ['Laksa', 'list']]);
+});
+
+test('a new user starts on Search, with a hint', async () => {
+  await open({ ...demo(), entries: { [key()]: { w: 78 } }, food: {} });
+  await openLogFood();
+  await page.getByRole('tab', { name: 'Search', selected: true }).waitFor();
+  await page.locator('.sheet').getByText('Type a food or drink.').waitFor();
+});
+
+test('the AI’s foods can be fixed, taken off, and added to from Search', async () => {
+  await open(demo());
+  await openLogFood('Your AI');
+  await page.locator('[data-act-change="lfMeal"]').selectOption('dinner');
+  await page.locator('#aiWeights').fill('laksa and a drink');
+  await page.getByRole('button', { name: 'See the instructions' }).click();
+  await page.locator('.ai-pre').getByText('Dinner today was laksa and a drink').waitFor();
+  await page.locator('.sheet').getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'I already have a reply' }).click();
+  const instructions = await page.evaluate(async () => (await import('/src/features/food/model.js')).PROMPT);
+  await page.locator('#aiReply').fill(instructions); // still on the clipboard when nothing else was copied
+  await page.getByText('Those are Kaeji’s instructions').waitFor();
+  await page.locator('#aiReply').fill('KAEJI {"items":[{"name":"Laksa","g":500,"kcal":590,"p":25,"c":60,"f":28,"note":"with coconut milk"},{"name":"Milo","g":250,"kcal":180,"p":5,"c":30,"f":4},{"name":"Cake","g":80,"kcal":300,"p":3,"c":40,"f":14}]}');
+  await page.locator('.ai-food', { hasText: 'Cake' }).click();
+  await page.getByRole('button', { name: 'Not mine' }).click();
+  await page.locator('.ai-food', { hasText: 'Laksa' }).click();
+  await page.getByText('with coconut milk').waitFor();
+  await page.locator('.ai-nums [data-k="kcal"]').fill('600');
+  assert.equal(await page.locator('#aiTotal').textContent(), '780');
+  await page.getByRole('button', { name: 'I had something else too' }).click();
+  await page.locator('.lf-row.on').nth(1).waitFor(); // the food list loads the first time
+  assert.equal(await page.locator('.lf-row.on').count(), 2);
+  assert.equal(await total(), 780);
+  await tick('Banana');
+  await goLog();
+  await said('Dinner was');
+  const { food, ui } = await stored();
+  assert.deepEqual(food[key()].slice(2).map((x) => [x.name, x.kcal, x.src, x.note]), [['Laksa', 600, 'ai', 'with coconut milk'], ['Milo', 180, 'ai', undefined], ['Banana', food[key()].at(-1).kcal, 'list', undefined]]);
+  assert.deepEqual([ui.aiReply, ui.aiWeights, ui.aiPendingAt], ['', '', null]);
+});
+
+test('the Log food sheet fits the narrowest phone', async () => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const data = demo(); data.ui = { pet: { off: true } };
+  await open(data);
+  await openLogFood('Search');
+  await page.locator('.log-day').getByRole('button', { name: 'Previous day' }).click(); // the longest day, with both arrows
+  assert.deepEqual(await misfits(), []);
+  await tick('Economic beehoon (other vegetables, luncheon meat, fried egg)'); // the longest name on the list
+  await page.locator('.lf-amt').waitFor();
+  assert.deepEqual(await misfits(), []);
+  await page.locator('#flN').fill('12.75');
+  assert.deepEqual(await misfits(), []);
+  await logTab('Your AI');
+  await page.getByRole('button', { name: 'I already have a reply' }).click();
+  await page.locator('#aiReply').fill('KAEJI {"items":[{"name":"Roasted chicken rice with extra chilli","g":363,"kcal":1643,"p":129.7,"c":184.1,"f":120.9},{"name":"Kopi O","g":250,"kcal":78,"p":1,"c":18,"f":0}]}');
+  await page.locator('.ai-food').first().click();
+  await page.getByRole('button', { name: 'Not mine' }).waitFor();
+  assert.deepEqual(await misfits(), []);
+  assert.deepEqual(await page.locator('.ai-nums input').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.dataset.k)), []);
 });
 
 test('dark mode stays on after a restart', async () => {

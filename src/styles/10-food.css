@@ -95,42 +95,16 @@
 .fi-k { text-align: right; font-stretch: 74%; font-weight: 800; font-size: 17px; }
 .f-note { margin: 12px 0 0; }
 
-/* AI sheet */
-.ai-steps { list-style: none; counter-reset: a; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
-.ai-steps li { counter-increment: a; position: relative; padding-left: 40px; display: flex; flex-direction: column; gap: 10px; }
-.ai-steps li::before { content: counter(a); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
-  font-family: var(--mono); font-size: 12px; font-weight: 700; background: var(--card2); color: var(--tx2); border: 1px solid var(--line); }
-.ai-steps li.now::before { background: var(--volt); color: var(--ink); border: 1.5px solid var(--ink); }
-.as-h b { font-size: 15.5px; }
-.ai-steps .muted.sm { margin: 0; }
+/* asking your AI for a calorie goal */
 .ai-pick { display: flex; }
 .ai-pick .chip { flex: 1; }
-/* the narrowest phones: the AI names and the two copy buttons fit beside each other */
+/* the narrowest phones: the AI names fit beside each other */
 @media (max-width: 359px) {
   .seg.ai-pick .chip { padding-left: 4px; padding-right: 4px; font-size: 13px; }
-  .ai-steps .copy-btns .btn { padding-left: 10px; padding-right: 10px; font-size: 14px; }
-  .ai-steps .copy-btns .ic { display: none; }
 }
 a.btn { text-decoration: none; }
 .ai-prompt summary { font-size: 13px; color: var(--mu); cursor: pointer; }
 .ai-prompt pre { white-space: pre-wrap; font-family: var(--mono); font-size: 10.5px; line-height: 1.6; padding: 10px 12px; margin: 8px 0 0; border-radius: 10px; background: var(--card2); color: var(--tx2); user-select: text; -webkit-user-select: text; }
-#aiReply { font-size: 13px; }
-.draft { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: var(--hi); border: 1px solid var(--hi-line); }
-.d-tot { display: flex; flex-direction: column; }
-.d-tot b { font-stretch: 74%; font-weight: 800; font-size: 40px; line-height: 1.05; }
-.d-tot b small { font-family: var(--sans); font-stretch: 100%; font-size: 14px; color: var(--mu); font-weight: 600; }
-.d-mac { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--tx2); }
-.d-mac span { display: inline-flex; align-items: center; gap: 5px; }
-.d-mac i { width: 8px; height: 8px; border-radius: 2px; }
-.fd-rows { display: flex; flex-direction: column; gap: 8px; }
-.fd-item { padding: 8px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-.fd-top { display: flex; gap: 4px; align-items: center; }
-.fd-top input { flex: 1; padding: 7px 8px; font-size: 14.5px; font-weight: 650; border: 0; background: transparent; }
-.fd-top input:focus { background: var(--card2); box-shadow: none; }
-.fd-nums { display: grid; grid-template-columns: 1fr 1.25fr 1fr 1fr 1fr; gap: 4px; }
-.fd-nums label { display: flex; flex-direction: column; gap: 2px; }
-.fd-nums small { font-family: var(--mono); font-size: 8.5px; text-transform: uppercase; color: var(--mu); text-align: center; }
-.fd-nums input { padding: 7px 2px; font-size: 13.5px; border-radius: 7px; text-align: center; font-weight: 600; }
 .fd-x { width: 30px; height: 30px; flex: none; display: grid; place-items: center; color: var(--mu); }
 .fd-x .ic { width: 15px; height: 15px; }
 .meal-pick { display: flex; }
@@ -280,10 +254,6 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .wk-sum span { font-family: var(--mono); font-size: 10.5px; color: var(--tx2); }
 .wk .wc-macs { margin-top: 6px; }
 
-/* Log-food sheet: AI / Manually tabs under the title, same place on both */
-.food-tabs { display: flex; margin: 2px 0 16px; }
-.food-tabs .chip { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; padding: 8px 11px; }
-.food-tabs .ic { width: 16px; height: 16px; }
 
 /* saved meals + repeat */
 .fg-save { margin-top: 2px; padding: 4px 0; font-size: 12.5px; font-weight: 600; color: var(--tx2); text-decoration: underline; text-underline-offset: 3px; }

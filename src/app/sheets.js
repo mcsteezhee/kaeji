@@ -4,9 +4,10 @@ import { $, ui } from './state.js';
 
 /* ============================== sheets ============================== */
 
-export function openSheet(html, cls = '') {
+// label: its name for screen readers, for a sheet without a title.
+export function openSheet(html, cls = '', label = '') {
   const root = $('#sheets');
-  root.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+  root.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${cls}" role="dialog" aria-modal="true" ${label ? `aria-label="${label}"` : ''}>${html}</div>`;
   root.classList.add('on');
   document.body.classList.add('noscroll');
 }
