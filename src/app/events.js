@@ -10,7 +10,7 @@ import { closeSheet } from './sheets.js';
 import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
 import { LIMITS, eName, eU, fieldValue, lU, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
-import { drawDraft, growText, openFoodAI, promptText, readReply, syncDraft } from '../features/food/ai-flow.js';
+import { drawDraft, growText, openFoodAI, promptText, readReply, syncDraft, wipeWords } from '../features/food/ai-flow.js';
 import { dayBurn, openBurn, stepBurn } from '../features/food/burn.js';
 import { copyPicked, openCopy, turnTo } from '../features/food/copy.js';
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
@@ -216,6 +216,7 @@ export const actions = {
   // For a chat the user already has, or any other AI: copies, and waits at the paste step.
   aiCopyGo: () => { copyFoodPrompt('Copied. Paste it into any chat, add your photo, send.'); openFoodAI(); },
   aiCopy: () => copyFoodPrompt('Copied. Paste it into any chat, add your photo, send.'),
+  aiWipe: () => wipeWords(),
   aiHow: () => { ui.aiView = 'how'; openFoodAI(); },
   aiBack: () => { ui.aiView = null; openFoodAI(); },
   aiHave: () => { ui.aiView = 'paste'; openFoodAI(); },

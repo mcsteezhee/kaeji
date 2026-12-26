@@ -33,8 +33,12 @@
 .lf .log-pick b { font-size: inherit; font-weight: inherit; text-decoration: none; }
 #lfLeft.over { color: var(--bad); }
 
-/* the search box stays at the top of the list */
-.lf-q { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; background: var(--sheet); border-bottom: 2px solid var(--rule); }
+/* the search box, and the way to enter a food manually, stay at the top of the list */
+.lf-find { position: sticky; z-index: 1; top: 0; background: var(--sheet); }
+.lf-find .lf-add { width: 100%; border-bottom: 1px solid var(--rule); }
+#flByHand { display: flex; min-width: 0; white-space: pre; }
+#flByHand i { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+.lf-q { display: flex; align-items: center; border-bottom: 2px solid var(--rule); }
 .lf-q input { flex: 1; height: 48px; padding: 0; border: 0; background: none; font-family: var(--mono); font-size: 16px; font-weight: 500; letter-spacing: -.02em; }
 .lf-q input:focus { box-shadow: none; }
 .lf-q input::-webkit-search-cancel-button { display: none; }
@@ -43,7 +47,7 @@
 .lf-q input:placeholder-shown + button { display: none; }
 
 /* rows */
-.lf-row { border-bottom: 1px solid var(--rule); scroll-margin: 50px 0 0; }
+.lf-row { border-bottom: 1px solid var(--rule); scroll-margin: 99px 0 0; }
 .lf-tap { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 44px; padding: 4px 0; text-align: left; }
 .lf-box { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--tx); border-radius: 4px; font-family: var(--mono); font-size: 12px; font-weight: 700; }
 .lf-box .ic { width: 17px; height: 17px; stroke-width: 3.2; }
@@ -146,7 +150,8 @@ textarea.ai-say:focus { box-shadow: none; }
 .ai-names [aria-pressed="true"] span { border-color: var(--volt); }
 .lf-foot .lf-note { margin: 8px 0 2px; font-size: 12.5px; }
 .ai-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin-bottom: 6px; }
-.ai-links button, .ai-fix-h button { min-height: 44px; font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: -.02em; color: var(--tx2); text-decoration: underline; text-underline-offset: 4px; }
+.ai-links button, .ai-fix-h button, .ai-wipe { min-height: 44px; font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: -.02em; color: var(--tx2); text-decoration: underline; text-underline-offset: 4px; }
+#aiWeights:placeholder-shown + .ai-wipe { display: none; }
 .ai-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 11px; line-height: 1.65; color: var(--tx2); user-select: text; -webkit-user-select: text; }
 
 /* the reply: each food with its calories, and the one being fixed */

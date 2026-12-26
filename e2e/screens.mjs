@@ -247,7 +247,7 @@ test('food can be logged to yesterday from the sheet, and what was typed stays',
   await open(data);
   await tab('food');
   await openLogFood('Search');
-  await page.getByRole('button', { name: 'Write it in' }).click();
+  await page.getByRole('button', { name: 'Enter manually' }).click();
   await page.locator('.sheet [name="name"]').fill('Oats');
   const day = async () => (await page.locator('#logDay').textContent()).split(',')[0];
   assert.equal(await day(), 'Today');
@@ -407,7 +407,7 @@ test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', 
   await page.locator('[data-act="mealAdd"][data-meal="dinner"]').click();
   await logTab('Search');
   assert.match(await page.locator('#lfLeft').textContent(), /^4,432 kJ left$/);
-  await page.getByRole('button', { name: 'Write it in' }).click();
+  await page.getByRole('button', { name: 'Enter manually' }).click();
   await page.locator('.sheet [name="name"]').fill('Oats');
   await page.locator('.sheet [name="kcal"]').fill('500');
   await page.locator('.sheet').getByRole('button', { name: 'Add to dinner' }).click();
@@ -511,7 +511,7 @@ test('a food that is not on the list is written in and logged, with the blob off
   assert.equal((await stored()).ui.foodMode, 'list');
   await page.locator('[data-act-change="lfMeal"]').selectOption('snack');
   await page.locator('#flQ').fill('mum’s zzcurry');
-  await page.getByRole('button', { name: 'Not on the list. Write it in' }).click();
+  await page.getByRole('button', { name: 'Enter “mum’s zzcurry” manually' }).click();
   assert.equal(await page.locator('.sheet [name="name"]').inputValue(), 'Mum’s zzcurry');
   await page.getByRole('button', { name: 'Add to snacks' }).click();
   await said('Add the calories');
@@ -557,6 +557,14 @@ test('the AI’s foods can be fixed, taken off, and added to from Search', async
   await open(data);
   await openLogFood('Your AI');
   await page.locator('[data-act-change="lfMeal"]').selectOption('dinner');
+  // Clear is there once something was typed, and can be undone
+  const words = page.locator('#aiWeights'), clear = page.getByRole('button', { name: 'Clear what you typed' });
+  assert.equal(await clear.isVisible(), false);
+  await words.fill('laksa'); await clear.click();
+  assert.deepEqual([await words.inputValue(), (await stored()).ui.aiWeights, await clear.isVisible()], ['', '', false]);
+  assert.ok(await words.evaluate((e) => e === document.activeElement));
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  assert.deepEqual([await words.inputValue(), (await stored()).ui.aiWeights], ['laksa', 'laksa']);
   await page.locator('#aiWeights').fill('laksa and a drink');
   await page.getByRole('button', { name: 'See the instructions' }).click();
   await page.locator('.ai-pre').getByText('Dinner today was laksa and a drink').waitFor();
@@ -591,6 +599,15 @@ test('the Log food sheet fits the narrowest phone', async () => {
   await openLogFood('Search');
   await page.locator('.log-day').getByRole('button', { name: 'Previous day' }).click(); // the longest day, with both arrows
   assert.deepEqual(await misfits(), []);
+  // entering a food manually stays in reach below the search box, however long the list or the name
+  const byHand = page.locator('[data-act="lfWrite"]');
+  for (const q of ['a', 'a very long name for a home cooked dish that is not here']) {
+    await page.locator('#flQ').fill(q);
+    await page.locator('.lf-body').evaluate((b) => { b.scrollTop = b.scrollHeight; });
+    await byHand.click({ trial: true });
+    assert.ok(await byHand.evaluate((b) => b.getBoundingClientRect().height < 52 && b.scrollWidth <= b.clientWidth + 1));
+    assert.deepEqual(await misfits(), []);
+  }
   await tick('Economic beehoon (other vegetables, luncheon meat, fried egg)'); // the longest name on the list
   await page.locator('.lf-amt').waitFor();
   assert.deepEqual(await misfits(), []);
