@@ -117,15 +117,17 @@ function foodRow(f) {
   const t = tickOf(f.id), open = !!t && t === ui.flPick;
   if (!t) return `<div class="lf-row">${rowHTML({ act: 'lfTick', id: f.id, name: f.name, kcal: f.kcal })}</div>`;
   const now = pickedFood(t);
-  return `<div class="lf-row on ${open ? 'open' : ''}">${open ? openRow(now, t) : `<div class="lf-line">${rowHTML({ act: 'lfTick', id: f.id, name: now.name, kcal: L.portion(now, t.n, eDp()).kcal, on: boxText(t.n), open: false, off: 'lfOff' })}</div>`}</div>`;
+  return `<div class="lf-row on ${open ? 'open' : ''}">${open ? openRow(now, t) : `<div class="lf-line">${rowHTML({ act: 'lfTick', id: f.id, name: now.name, kcal: L.portion(now, t.n, eDp()).kcal, on: boxMark(t.n), times: timesText(t.n), open: false, off: 'lfOff' })}</div>`}</div>`;
 }
-// Number of servings in the tick box.
-const boxText = (n) => { const s = n > 0 ? fmtN(n) : '–'; return s.length > 2 ? `<i>${s}</i>` : s; };
+// What is in the tick box: a dash while there is no amount, as the food can't be logged yet.
+const boxMark = (n) => (n > 0 ? I.check : '–');
+// The servings beside the name of a closed row, unless it is just one.
+const timesText = (n) => (n > 0 && fmtN(n) !== '1' ? fmtN(n) : '');
 // A ticked food with its amount open: servings, calories and grams can each be typed, and the others follow (syncFoodPick).
 function openRow(f, t) {
   const it = L.portion(f, t.n), v = fieldText(f, t.n), mac = (k, label) => `<span>${label} <b data-tot="${k}">${Math.round(it[k])} g</b></span>`;
   const field = (id, label) => `<input id="${id}" inputmode="decimal" value="${v[id]}" placeholder="0" autocomplete="off" aria-label="${label}">`;
-  return `<div class="lf-line">${rowHTML({ act: 'lfTick', id: f.id, name: f.name, on: boxText(t.n), open: true, off: 'lfOff' })}${f.kcal ? field('flKcal', eName()) : '<span class="lf-k">0</span>'}</div>
+  return `<div class="lf-line">${rowHTML({ act: 'lfTick', id: f.id, name: f.name, on: boxMark(t.n), open: true, off: 'lfOff' })}${f.kcal ? field('flKcal', eName()) : '<span class="lf-k">0</span>'}</div>
     <div class="lf-amt" role="group" aria-label="How much?"><button type="button" class="lf-step" data-act="lfStep" data-d="-1" aria-label="${t.n > 0.5 ? 'Less' : 'Take it off'}">${I.minus}</button>
       <label class="lf-n1">${field('flN', 'Servings')}<span>${esc(unitOf(f.serving))}</span></label><button type="button" class="lf-step" data-act="lfStep" data-d="1" aria-label="More">${I.plus}</button>
       ${f.g ? `<label class="lf-g">${field('flGrams', f.u === 'ml' ? 'Millilitres' : 'Grams')}<span>${f.u || 'g'}</span></label>` : ''}</div>
@@ -189,7 +191,7 @@ export function syncFoodPick(el) {
   const it = L.portion(f, s.n);
   for (const [id, text] of Object.entries(fieldText(f, s.n))) { const box = $(`#${id}`); if (box && box !== el) box.value = text; }
   document.querySelectorAll('[data-tot]').forEach((b) => { b.textContent = `${Math.round(it[b.dataset.tot])} g`; });
-  const tick = $('.lf-row.open .lf-box'); if (tick) { tick.innerHTML = boxText(s.n); syncLog(); }
+  const tick = $('.lf-row.open .lf-box'); if (tick) { tick.innerHTML = boxMark(s.n); syncLog(); }
 }
 
 // The log item for what's on the amount screen, or null.

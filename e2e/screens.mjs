@@ -471,7 +471,17 @@ test('a food comes off the sheet with its box, or below half a serving', async (
   await off.click();
   assert.equal(await page.locator('.lf-row.on').count(), 0);
   assert.equal(await total(), 0);
-  await tick('Laksa'); await laksa.click();
+  await tick('Laksa');
+  // the box has a tick at any amount, and a dash without one. A closed row says how many, unless it is one
+  const ticked = off.locator('svg'), row = page.locator('.lf-row.on');
+  await page.locator('#flN').fill('');
+  assert.deepEqual([await ticked.count(), await off.innerText()], [0, '–']);
+  await page.locator('#flN').fill('0.75');
+  assert.deepEqual([await ticked.count(), await row.locator('.lf-times').count()], [1, 0]);
+  await laksa.click();
+  assert.deepEqual([await ticked.count(), await row.locator('.lf-times').innerText()], [1, '× 0.75']);
+  await laksa.click(); await page.locator('#flN').fill('1'); await laksa.click();
+  assert.deepEqual([await ticked.count(), await row.locator('.lf-times').count()], [1, 0]);
   assert.deepEqual([await page.locator('.lf-row.on').count(), await page.locator('.lf-row.open').count()], [1, 0]);
   await off.click();
   assert.equal(await page.locator('.lf-row.on').count(), 0);
@@ -586,6 +596,9 @@ test('the Log food sheet fits the narrowest phone', async () => {
   assert.deepEqual(await misfits(), []);
   await page.locator('#flN').fill('12.75');
   assert.deepEqual(await misfits(), []);
+  await page.locator('.lf-row.open .lf-tap').click(); // closed, the long name is cut off but not how many
+  assert.equal(await page.locator('.lf-row.on .lf-times').innerText(), '× 12.75');
+  assert.ok(await page.locator('.lf-row.on .lf-l').evaluate((l) => l.scrollWidth <= l.clientWidth + 1 && l.clientHeight < 30 && l.querySelector('b').clientWidth > 60));
   await logTab('Your AI');
   await page.getByRole('button', { name: 'I already have a reply' }).click();
   await page.locator('#aiReply').fill('KAEJI {"items":[{"name":"Roasted chicken rice with extra chilli","g":363,"kcal":1643,"p":129.7,"c":184.1,"f":120.9},{"name":"Kopi O","g":250,"kcal":78,"p":1,"c":18,"f":0}]}');

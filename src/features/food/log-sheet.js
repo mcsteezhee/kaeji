@@ -96,9 +96,10 @@ export function loggedMessage(date, meal, had) {
 
 /* ---------- rows ---------- */
 // One line of the order sheet: a box, the name, dots and the calories. `on`: what is in the box when ticked.
+// times: how many servings, said after the name.
 // off: the action of the box itself, for a row where tapping the name does something else than untick.
-export const rowHTML = ({ act, id, name, kcal, on, open, sub, off, cls = '' }) => `${off ? `<button type="button" class="lf-off" data-act="${off}" data-id="${esc(id)}" aria-label="Take off ${esc(name)}"><span class="lf-box">${on}</span></button>` : ''}<button type="button" class="lf-tap ${cls}" data-act="${act}" data-id="${esc(id)}" ${off ? '' : `aria-pressed="${on != null}"`} ${open != null ? `aria-expanded="${open}"` : ''}>
-    ${off ? '' : `<span class="lf-box">${on ?? ''}</span>`}<span class="lf-n"><span class="lf-l"><b>${esc(name)}</b><i class="lf-dots"></i>${kcal != null ? `<span class="lf-k">${kc(kcal)}</span>` : ''}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+export const rowHTML = ({ act, id, name, kcal, on, times, open, sub, off, cls = '' }) => `${off ? `<button type="button" class="lf-off" data-act="${off}" data-id="${esc(id)}" aria-label="Take off ${esc(name)}"><span class="lf-box">${on}</span></button>` : ''}<button type="button" class="lf-tap ${cls}" data-act="${act}" data-id="${esc(id)}" ${off ? '' : `aria-pressed="${on != null}"`} ${open != null ? `aria-expanded="${open}"` : ''}>
+    ${off ? '' : `<span class="lf-box">${on ?? ''}</span>`}<span class="lf-n"><span class="lf-l"><b>${esc(name)}</b>${times ? `<span class="lf-times">× ${times}</span>` : ''}<i class="lf-dots"></i>${kcal != null ? `<span class="lf-k">${kc(kcal)}</span>` : ''}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
 
 /* ---------- the keyboard ---------- */
 // The phone's keyboard lies over the page, so the sheet is fitted into what is left above it. `kb` hides what would be in the way,
