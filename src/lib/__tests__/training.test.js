@@ -158,3 +158,16 @@ test('sets are counted between two days', () => {
   const st = mk({ workouts: { '2026-01-01': [did(LAT, s([50, 8], [50, 8]))], '2026-01-05': [did(LAT, s([50, 8])), did(ROW, s([40, 8], [40, 8]))] } });
   assert.equal(T.setsIn(st, '2026-01-02', '2026-01-09'), 3);
 });
+
+test('swapping keeps ticked sets with the exercise they were done on, and remembers what the routine asked for', () => {
+  const e = (id) => ({ id, name: id.toUpperCase() }), routine = { exs: [{ ex: 'a' }] }, live = () => ({ id: 'w', routine: 'r', name: 'Day', note: '', start: 0, pausedAt: null, pausedMs: 0, open: 0, exs: [T.liveExercise(e('a'), { sets: 3, rest: 90 })] });
+  let L = live(); T.swapExercise(L, 0, e('b'), routine);
+  assert.deepEqual([L.exs.length, L.exs[0].ex, L.exs[0].sets.length, L.exs[0].rest, L.exs[0].instead], [1, 'b', 3, 90, { ex: 'a', name: 'A' }]);
+  T.swapExercise(L, 0, e('c'), routine); assert.equal(L.exs[0].instead.ex, 'a'); // still in the place of the first
+  T.swapExercise(L, 0, e('a'), routine); assert.equal(L.exs[0].instead, undefined); // back to the plan
+  L = live(); Object.assign(L.exs[0].sets[0], { w: 50, r: 8, done: true }); T.swapExercise(L, 0, e('b'), routine);
+  assert.deepEqual([L.exs.map((x) => [x.ex, x.sets.length]), L.open], [[['a', 1], ['b', 2]], 1]);
+  Object.assign(L.exs[1].sets[0], { w: 20, r: 10, done: true });
+  assert.deepEqual(T.finishWorkout(L, 1000).exs.map((x) => x.instead?.ex), [undefined, 'a']);
+  L = live(); T.swapExercise(L, 0, e('b'), { exs: [] }); assert.equal(L.exs[0].instead, undefined); // it wasn't in the routine
+});

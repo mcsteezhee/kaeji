@@ -4,7 +4,7 @@ import { figure } from '../../components/figure.js';
 import { exerciseOf, finishWorkout, isBest, partsIn, sessionsOf, setsAll, setsDone, topSet, amount, volume } from '../../lib/training.js';
 import { esc } from '../../app/state.js';
 import { mU, toMass } from '../../app/units.js';
-import { count, head, setText, whole } from './pages.js';
+import { count, head, insteadOf, setText, whole } from './pages.js';
 import { lastOf } from './workout.js';
 
 // "Up 2.5 kg", "Down 1 rep", "Same". b is null the first time.
@@ -28,7 +28,7 @@ export function finishPage() {
     <h2 class="tr-h2">Best set, against last time</h2>
     ${w.exs.map((e) => {
     const x = exerciseOf(e.ex, state, e.name), top = topSet(e.sets), [text, cls] = against(top, lastOf(x) && topSet(lastOf(x).sets));
-    return `<div class="tr-row tr-fr"><span class="tr-n">${esc(x.name)}${isBest(e, sessionsOf(state, e.ex)) ? '<span class="tr-best"><i></i>New best</span>' : ''}</span><b>${setText(top)}</b><span class="tr-s ${cls}">${text}</span></div>`;
+    return `<div class="tr-row tr-fr"><span class="tr-n">${esc(x.name)}${isBest(e, sessionsOf(state, e.ex)) ? '<span class="tr-best"><i></i>New best</span>' : ''}${insteadOf(e)}</span><b>${setText(top)}</b><span class="tr-s ${cls}">${text}</span></div>`;
   }).join('')}
     <textarea id="trHow" class="tr-in" rows="1" aria-label="How did it go?" placeholder="How did it go?">${esc(L.note)}</textarea>
     <button class="tr-btn" data-act="trSave">Save workout</button>
