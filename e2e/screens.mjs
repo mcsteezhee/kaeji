@@ -1205,6 +1205,16 @@ test('the logbook puts sessions side by side, and a name opens the lift', async 
   assert.equal(text.trim().split('\n').length, 1 + 2 + 4 + 3 + 2);
 });
 
+test('the dates under a lift stay apart, also for workouts of last year', async () => {
+  const data = trained(); data.workouts = {};
+  for (let i = 0; i < 6; i++) data.workouts[key(400 - i * 7)] = [{ id: `o${i}`, routine: 'r1', name: 'Back day', gym: null, secs: 0, note: '', exs: [{ ex: LAT, name: 'Lat pulldown', note: '', sets: sets(50 + i, 8) }] }];
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(data); await openTraining(); await act('trTab', '[data-p="book"]').click(); await act('trLift').first().click();
+  const at = await page.locator('.tr-chart .xl').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
+  assert.equal(at.length, 6);
+  at.forEach(([left], i) => assert.ok(!i || left > at[i - 1][1], `label ${i + 1} runs into the one before it`));
+});
+
 test('a saved workout can be changed and deleted, and undone', async () => {
   await open(trained());
   await openTraining(); await act('trTab', '[data-p="book"]').click();

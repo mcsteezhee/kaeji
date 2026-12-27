@@ -1,6 +1,7 @@
 // One exercise over time: the heaviest weight, an estimate for one rep, or everything lifted that day.
 import { state } from '../../lib/store.js';
 import { mountChart } from '../../components/chart.js';
+import * as C from '../../lib/calc.js';
 import { amount, exerciseOf, oneRepMax, sessionsOf, topSet, volume, withBests } from '../../lib/training.js';
 import { $, esc, rt } from '../../app/state.js';
 import { mU, toMass } from '../../app/units.js';
@@ -34,8 +35,9 @@ export function liftPage() {
 export function mountLift() {
   const el = $('#trChart'); if (!el) return;
   const l = lift(), n = l.list.length, every = Math.ceil(n / 6), xTicks = l.list.map((_, i) => i).filter((i) => (n - 1 - i) % every === 0);
+  // Without the year, or the labels run into each other. The number above the chart and the list have the full date.
   rt.disposeChart = mountChart(el, {
-    t0: -0.35, t1: n - 0.65, ml: 40, mr: 8, xTicks, fmtX: (i) => shortDay(l.list[i].date), at: n - 1, pick: (i) => { $('#trNow').innerHTML = now(l, i); },
+    t0: -0.35, t1: n - 0.65, ml: 40, mr: 8, xTicks, fmtX: (i) => C.fmtDate(l.list[i].date), at: n - 1, pick: (i) => { $('#trNow').innerHTML = now(l, i); },
     panels: [{ title: '', label: `${l.way[0]}, ${l.x.name}`, height: 180, floor: 0, fmt: String, series: [{ key: 'v', color: 'var(--tx)', pts: l.list.map((s, i) => ({ t: i, v: l.way[1](s.sets) })) }] }],
   });
 }
