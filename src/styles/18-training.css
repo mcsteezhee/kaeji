@@ -147,6 +147,7 @@
 .tr-lab { display: block; margin: 20px 0 8px; font-family: var(--sans); font-size: 15px; font-weight: 600 !important; letter-spacing: 0 !important; color: var(--tx); }
 .tr-b > .tr-lab:first-child { margin-top: 0; }
 .tr-tip { margin: -6px 0 10px; }
+.tr-from { margin-bottom: 16px; }
 .tr-in { min-height: 48px; padding: 0 14px; }
 .tr-parts { margin: 12px 0 0; padding: 0; border: 0; }
 .tr-parts legend { padding: 0; margin-bottom: 6px; }
@@ -166,10 +167,6 @@
 .tr-clock.off span { color: var(--mu); }
 .tr-prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--tx); transition: width .2s; }
 .tr-log { padding-top: 4px; padding-bottom: 76px; }
-.tr-gym { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13.5px; color: var(--mu); text-align: left; }
-.tr-gym span { overflow-wrap: anywhere; }
-.tr-gym b { font-weight: 600; color: var(--tx); }
-.tr-gym .ic { width: 16px; height: 16px; }
 .tr-ex { border-top: 1px solid var(--line); scroll-margin: calc(var(--safe-t) + 86px) 0 100px; }
 .tr-log > .tr-ex:first-child { border-top: 0; }
 .tr-eh { position: relative; display: flex; align-items: center; gap: 12px; min-height: 68px; }
@@ -197,7 +194,6 @@
 .tr-acts { display: flex; align-items: center; gap: 24px; padding-bottom: 6px; }
 .tr-acts .tr-ib { margin-left: auto; width: 44px; }
 .tr-end { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--line); }
-.tr-quiet { font-size: 13.5px; font-weight: 500; color: var(--mu); }
 .tr-bar { position: fixed; z-index: 4; left: 50%; bottom: max(20px, calc(var(--safe-b) + 6px)); transform: translateX(-50%); width: min(728px, calc(100% - 32px)); height: 60px; display: flex; align-items: center;
   padding: 0 8px 0 20px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 18px; background: #161719; color: #fff; }
 .tr-bar-l { font-size: 14px; color: #b9bbc0; margin-right: 10px; }
@@ -222,13 +218,13 @@ body:has(.tr-bar) #toast { bottom: calc(max(20px, calc(var(--safe-b) + 6px)) + 7
 .th-n b { min-width: 0; font-size: 15.5px; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .th-n .ic { flex: none; width: 15px; height: 15px; stroke-width: 2.4; color: var(--mu); }
 .th-row .th-go { flex: none; width: auto; padding: 0 18px; }
-.th-num { flex: none; display: flex; align-items: baseline; gap: 4px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 12px; font-size: 20px; line-height: 22px; }
+.th-num { flex: none; display: flex; align-items: baseline; gap: 4px; min-height: 44px; padding: 11px 0 11px 12px; font-size: 20px; line-height: 22px; }
 .th-num, .th-clock, .th-rest b, .tr-own-t b { font-weight: 800; font-stretch: 74%; font-variant-numeric: tabular-nums; }
 .th-num small { font-size: 13px; font-weight: 500; font-stretch: 100%; color: var(--mu); }
 .th-h { display: flex; align-items: center; gap: 10px; }
 .th-live .th-top { flex: 1; width: auto; min-width: 0; gap: 4px; }
 .th-live .th-top h2 { flex: 0 1 auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.th-clock { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 98px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 12px; font-size: 20px; }
+.th-clock { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 88px; min-height: 44px; padding-left: 12px; font-size: 20px; }
 .th-clock .ic { width: 15px; height: 15px; }
 .th-clock.off { color: var(--mu); }
 .th-prog { display: flex; gap: 3px; margin: 10px 0; }
@@ -265,8 +261,6 @@ body:has(.tr-bar) #toast { bottom: calc(max(20px, calc(var(--safe-b) + 6px)) + 7
 .tr-old p { display: flex; gap: 12px; margin: 4px 0 0; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
 .tr-old p > :first-child { flex: none; width: 54px; }
 .tr-old p > :last-child { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
-.tr-sheet .tr-gf { display: flex; flex-direction: row; gap: 10px; padding: 8px 0; }
-.tr-gf .tr-btn { width: auto; min-height: 48px; }
 .tr-ask { margin: -6px 0 18px; color: var(--tx2); }
 .tr-stack { display: flex; flex-direction: column; gap: 10px; }
 .tr-stack .tr-btn2 { width: 100%; }

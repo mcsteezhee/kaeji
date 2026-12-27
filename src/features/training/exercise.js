@@ -22,6 +22,7 @@ export function editPage() {
   return `${head(id ? 'Edit exercise' : 'Your own exercise', { right: '<button class="tr-btn tr-hb" data-act="trSaveEx">Save</button>' })}<div class="tr-b">
     <label class="tr-lab" for="trEx">Name</label><input id="trEx" class="tr-in" value="${esc(d.name)}" maxlength="60" autocomplete="off" enterkeyhint="done">
     <h2 class="tr-lab">Muscles</h2><p class="tr-s tr-tip">Tap once for main, twice for helping.</p>
+    <button class="tr-btn2 tr-wide tr-from" data-act="trCopyFrom">Copy from another exercise</button>
     ${figureMap(118, of, 'trTapPart', ', to pick muscles. They are also listed below')}${figureKey()}
     <p class="tr-sum">${d.main.length ? `${partNames(d.main, 4)}.` : 'No main muscle yet.'}${d.help.length ? ` Helped by ${helped(d.help)}.` : ''}</p>
     ${partsByGroup().map(([g, list]) => `<fieldset class="tr-parts"><legend class="tr-s">${g}</legend><div class="tr-chips tr-wrap">${list.map((m) => `<button data-act="trTapPart" data-id="${m.id}" class="${of(m.id)}" aria-label="${m.name}, ${{ main: 'main', help: 'helping' }[of(m.id)] || 'not used'}"><i></i>${m.name}</button>`).join('')}</div></fieldset>`).join('')}

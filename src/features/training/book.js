@@ -28,7 +28,7 @@ function change(a, b) {
 }
 // One exercise: its name over the row of what was done each time.
 function row(ex, name, cols, all) {
-  const x = exerciseOf(ex, state, name), past = withBests(sessionsOf(state, ex), x), at = cols.map((c) => past.find((s) => s.id === c.w.id)), did = at.filter(Boolean);
+  const x = exerciseOf(ex, state, name), past = withBests(sessionsOf(state, ex)), at = cols.map((c) => past.find((s) => s.id === c.w.id)), did = at.filter(Boolean);
   const first = all.findLastIndex((c) => c.w.exs.some((e) => e.ex === ex)); // before that it wasn't part of this day
   const cell = (s, c) => {
     if (!s) return `<td><b>–</b>${all.indexOf(c) < first ? '<span class="tr-s">skipped</span>' : ''}</td>`;

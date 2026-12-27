@@ -18,7 +18,6 @@ export const I = {
   chevD: ic('<path d="m6 9 6 6 6-6"/>'),
   chevU: ic('<path d="m6 15 6-6 6 6"/>'),
   pen: ic('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'),
-  pin: ic('<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
   pause: ic('<path d="M5 4h4.5v16H5zM14.5 4H19v16h-4.5z" fill="currentColor" stroke="none"/>'),
   play: ic('<path d="M6 3.5v17l14-8.5z" fill="currentColor" stroke="none"/>'),
   del: ic('<path d="M8 5h13v14H8l-6-7z"/><path d="m11.5 9 6 6M17.5 9l-6 6"/>'),

@@ -65,22 +65,11 @@ test('without weight the most reps count, and the longest hold', () => {
   assert.equal(T.isBest({ sets: [{ w: 0, t: 30 }] }, [{ sets: s([0, 12]) }]), false); // counted another way until now
 });
 
-test('machines are compared within one gym, everything else anywhere', () => {
-  const st = mk({ gyms: [{ id: 'g1', name: 'Office' }, { id: 'g2', name: 'Home' }], workouts: {
-    '2026-12-01': [did(ROW, s([50, 10]), { gym: 'g1' }), did(LAT, s([45, 10]), { gym: 'g1' })],
-    '2026-12-05': [did(ROW, s([70, 10]), { gym: 'g2' }), did(LAT, s([50, 10]), { gym: 'g2' })],
-    '2026-12-08': [did(ROW, s([55, 10]), { gym: 'g1' })] } });
-  const row = T.exerciseOf(ROW, st), lat = T.exerciseOf(LAT, st);
-  assert.equal(T.lastTime(st, row, 'g1').sets[0].w, 55); assert.equal(T.lastTime(st, row, 'g2').sets[0].w, 70);
-  assert.equal(T.lastTime(st, row, 'g3'), null); assert.equal(T.lastTime(st, lat, 'g1').sets[0].w, 50);
-  assert.deepEqual(T.withBests(T.sessionsOf(st, ROW), row).map((x) => x.best), [false, false, true]);
-});
-
-test('workouts from before a gym was named belong to the first one', () => {
-  const st = mk({ workouts: { '2026-12-01': [did(ROW, s([50, 10]))] } }), row = T.exerciseOf(ROW, st);
-  assert.ok(T.lastTime(st, row, T.gymOf(null, st)));
-  st.gyms = [{ id: 'g1', name: 'Office' }, { id: 'g2', name: 'Home' }];
-  assert.ok(T.lastTime(st, row, 'g1')); assert.equal(T.lastTime(st, row, 'g2'), null);
+test('last time and bests look at every workout, whatever gym an older one names', () => {
+  const st = mk({ gyms: [{ id: 'g1', name: 'Office' }], workouts: {
+    '2026-12-01': [did(ROW, s([50, 10]), { gym: 'g1' })], '2026-12-05': [did(ROW, s([70, 10]), { gym: 'g2' })], '2026-12-08': [did(ROW, s([55, 10]))] } });
+  assert.equal(T.lastTime(st, T.exerciseOf(ROW, st)).sets[0].w, 55); assert.equal(T.lastTime(st, T.exerciseOf(LAT, st)), null);
+  assert.deepEqual(T.withBests(T.sessionsOf(st, ROW)).map((x) => x.best), [false, true, false]);
 });
 
 test('a set counts one for its main muscles and a half for the ones helping', () => {
@@ -145,9 +134,9 @@ test('pounds come back as they were typed', () => {
 
 test('the spreadsheet has a row per set, and survives commas, quotes and new lines in a note', () => {
   const w = did(LAT, s([50, 8], [47.5, 9])); w.exs[0].note = 'Slow, "full" stretch\nthen drop'; w.exs[0].name = 'Lat pulldown';
-  const csv = T.trainingCsv(mk({ workouts: { '2026-12-01': [w], '2026-12-02': [did(PLANK, [{ w: 0, t: 45 }])] }, gyms: [{ id: 'g', name: 'Office' }] }));
-  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,gym,note\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,Office,"Slow, ""full"" stretch\nthen drop"\n2026-12-01,'));
-  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,Office,'));
+  const csv = T.trainingCsv(mk({ workouts: { '2026-12-01': [w], '2026-12-02': [did(PLANK, [{ w: 0, t: 45 }])] } }));
+  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,note\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,"Slow, ""full"" stretch\nthen drop"\n2026-12-01,'));
+  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,'));
 });
 
 test('another rest time changes the rest that is running, and only that one', () => {

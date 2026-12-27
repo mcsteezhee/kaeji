@@ -86,22 +86,18 @@ export const topSet = (sets) => sets.reduce((m, s) => (!m || more(s, m) ? s : m)
 export const volume = (sets) => sets.reduce((n, s) => n + (s.t == null ? kg(s) * amount(s) : 0), 0);
 export const oneRepMax = (w, r) => (r === 1 ? w : r > 0 ? Math.round(w * (1 + r / 30) * 2) / 2 : 0);
 
-// Workouts from before a gym was named count as the first one's: that is where they were done.
-export const gymOf = (w, st) => w?.gym || st.gyms?.[0]?.id || null;
 // Every time an exercise was done, oldest first.
 export function sessionsOf(st, ex) {
   const out = [];
   for (const date of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[date]) {
       const its = (w.exs || []).filter((e) => e.ex === ex), sets = its.flatMap((e) => e.sets || []);
-      if (sets.length) out.push({ date, id: w.id, routine: w.routine, gym: gymOf(w, st), name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), sets });
+      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), sets });
     }
   }
   return out;
 }
-// The same machine feels different in another gym, so its weights are only compared within one.
-const alike = (sessions, ex, gym) => (ex.kit === 'Machine' ? sessions.filter((s) => s.gym === gym) : sessions);
-export const lastTime = (st, ex, gym) => alike(sessionsOf(st, ex.id), ex, gym).at(-1) || null;
+export const lastTime = (st, ex) => sessionsOf(st, ex.id).at(-1) || null;
 
 // Heavier than ever before, or as heavy as the heaviest with more reps in one set. A first session is never a best.
 export function isBest(session, earlier) {
@@ -109,9 +105,7 @@ export function isBest(session, earlier) {
   const old = top && topSet(earlier.flatMap((s) => s.sets).filter((s) => (s.t == null) === (top.t == null)));
   return !!old && more(top, old);
 }
-export function withBests(sessions, ex) {
-  return sessions.map((s, i) => ({ ...s, best: isBest(s, alike(sessions.slice(0, i), ex, s.gym)) }));
-}
+export const withBests = (sessions) => sessions.map((s, i) => ({ ...s, best: isBest(s, sessions.slice(0, i)) }));
 
 /* ---------- sets per muscle ---------- */
 // { part id: sets }, from one day to another. A set counts 1 for every main part and a half for every helping one.
@@ -156,9 +150,8 @@ const blank = () => ({ w: null, r: null, done: false });
 // An exercise in the running workout. keep: its note that shows every time, note: today's.
 export const liveExercise = (e, { sets = SETS, rest = REST, note = '' } = {}) => ({ ex: e.id, name: e.name, note: '', keep: note, rest, sets: Array.from({ length: sets }, blank) });
 export function startWorkout(st, routine, now, id) {
-  const before = Object.keys(st.workouts || {}).sort().at(-1); // the gym used last
   return {
-    id, routine: routine.id, name: routine.name.trim() || 'Untitled', gym: gymOf(before && st.workouts[before].at(-1), st), note: '',
+    id, routine: routine.id, name: routine.name.trim() || 'Untitled', note: '',
     exs: routine.exs.map((e) => liveExercise(exerciseOf(e.ex, st), e)), start: now, pausedAt: null, pausedMs: 0, restEnd: null, open: 0, at: null,
   };
 }
@@ -198,7 +191,7 @@ export const setsAll = (live) => live.exs.reduce((n, e) => n + e.sets.length, 0)
 export function finishWorkout(live, now) {
   const keep = (s) => (s.t != null ? { w: kg(s), t: s.t } : { w: kg(s), r: s.r });
   return {
-    id: live.id, routine: live.routine, name: live.name, gym: live.gym, secs: elapsed(live, now), note: live.note.trim(),
+    id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), note: live.note.trim(),
     exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, sets: e.sets.filter((s) => s.done).map(keep) })).filter((e) => e.sets.length),
   };
 }
@@ -215,12 +208,12 @@ export const readWeight = (text, unit) => +fromUnit(unit, parseFloat(text) || 0)
 const q = (s) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 // One row per set.
 export function trainingCsv(st) {
-  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,gym,note'], gyms = Object.fromEntries((st.gyms || []).map((g) => [g.id, g.name]));
+  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note'];
   for (const d of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[d]) {
       for (const e of w.exs) {
         const note = [e.note, w.note].filter(Boolean).join('; ');
-        e.sets.forEach((s, i) => lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w ? +kg(s).toFixed(2) : '', s.r, s.t, gyms[gymOf(w, st)], note].map((x) => q(String(x ?? ''))).join(',')));
+        e.sets.forEach((s, i) => lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w ? +kg(s).toFixed(2) : '', s.r, s.t, note].map((x) => q(String(x ?? ''))).join(',')));
       }
     }
   }
