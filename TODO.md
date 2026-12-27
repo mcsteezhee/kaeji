@@ -2,6 +2,14 @@
 
 Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work through these before the App Store or Google Play release.
 
+## New look: black and white, lime number (chosen 27 Dec 2026, not built)
+
+- **Wait for the owner:** they will list all the features first, then ask for this. Don't start it before.
+- **What:** a black header on Home with the main number in lime, off-white pages, white cards, solid black or outlined buttons, and lime only in small details. Fonts stay the same. It replaces the lime header, thick outlines, meal tags and glow, which felt kiddish.
+- **Everything needed:** `docs/handoff/look/`. Start with `look.md` (rules and colours), then `light.webp` and `dark.webp` (seven screens each) and `theme.css` (exact values, a mockup to copy from, not to ship).
+- **Applies to new features too:** give anything added before then the same rules when the look is built.
+- **Still to design:** the app icon, opening screen, Settings and the other sheets. **Still to decide:** whether the blob character stays.
+
 ## Backup and CSV export do nothing in the store apps
 
 - **Problem:** `download()` in `src/features/settings/export.js` uses a download link. The website is fine, but the iOS app's web view ignores it: "Back up" says "Backup downloaded" and saves nothing (seen on iPhone and iPad simulators). Android does the same (checked on the emulator). All four exports use it: backup, measurements CSV, food CSV, training spreadsheet.
