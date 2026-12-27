@@ -1,0 +1,260 @@
+// What every tap in Training does. app/events.js adds these to its table.
+import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
+import { dayOf, exerciseEdit, exerciseOf, finishWorkout, liveExercise, originalOf, pauseWorkout, restLeft, routineChanged, routineFrom, setsDone, REST, SETS, startWorkout } from '../../lib/training.js';
+import { render } from '../../app/render.js';
+import { closeSheet } from '../../app/sheets.js';
+import { $, esc, toast, ui } from '../../app/state.js';
+import { formOf } from './exercise.js';
+import { openPad, padBox, padKey, padSet, padStep } from './pad.js';
+import { amountOf, atRoot, go, goBack, goTab, page, pastWorkout } from './pages.js';
+import { drawPick } from './pick.js';
+import { MAX_SETS, routineAt } from './routine.js';
+import { ask, openGym, openMore, openNote, openRest, saveNote } from './sheets.js';
+import { grow } from './training.js';
+import { lastOf, liveEx, nextOpen, showOpen, shown, underWay } from './workout.js';
+
+const draw = () => { save(); render(); };
+const byId = (list, id) => list.find((x) => x.id === id);
+const num = (b, k) => +b.dataset[k];
+const move = (list, from, to) => list.splice(to, 0, list.splice(from, 1)[0]);
+const copy = (x) => JSON.parse(JSON.stringify(x));
+
+/* ---------- the workout ---------- */
+function start(id) {
+  const r = byId(state.routines, id), L = state.live;
+  if (!r?.exs.length) return;
+  if (L?.routine === id) { go({ p: 'log' }); return; }
+  if (L) { ask(`${esc(L.name)} is still going`, 'One workout at a time. Go on with it, or finish it and then start this one.', [['trContinue', `Continue ${esc(L.name)}`], ['trFinishFirst', 'Finish it first']]); return; }
+  state.live = startWorkout(state, r, Date.now(), newId('w')); save();
+  go({ p: 'log' });
+}
+export function resumeWorkout() {
+  if (!underWay()) return;
+  const at = state.live.at;
+  ui.tab = 'training'; ui.tr = [{ p: 'home' }, { p: 'log' }]; render();
+  if (at && state.live.exs[at[0]]?.sets[at[1]]) openPad(...at);
+}
+// set: numbers to put in it first (from the pad). Ticking takes what is shown, and starts the rest.
+function tick(a, b, set) {
+  const L = state.live, e = L.exs[a], s = e.sets[b], k = amountOf(liveEx(a));
+  if (s.done && !set) { s.done = false; draw(); return; }
+  const v = set || shown(a, b);
+  if (!v.n) { openPad(a, b, v.w == null ? 'w' : 'n'); return; } // nothing to go by yet
+  s.w = v.w ?? 0; s[k] = v.n; s.done = true;
+  L.restEnd = e.rest ? (L.pausedAt ?? Date.now()) + e.rest * 1000 : null;
+  const was = L.open;
+  if (L.open === a && e.sets.every((x) => x.done)) L.open = nextOpen(a);
+  draw();
+  if (L.open !== was) showOpen();
+}
+function finish() {
+  if (setsDone(state.live)) { if (page().p !== 'finish') go({ p: 'finish' }); return; }
+  ask('Nothing is ticked yet', 'Only ticked sets are saved, so there is nothing to keep.', [['trContinue', 'Keep going'], ['trDiscard', 'Discard workout']]);
+}
+function saveWorkout(update) {
+  const L = state.live, date = dayOf(L.start), w = finishWorkout(L, Date.now()), r = byId(state.routines, L.routine), exs = r && copy(r.exs);
+  if (update && r) r.exs = routineFrom(L);
+  addWorkout(date, w); state.live = null; save();
+  closeSheet(); goTab('home');
+  toast('Workout saved', () => {
+    if (state.live) { toast('Finish the workout that is running first'); return; }
+    deleteWorkout(date, w.id); state.live = L; if (update && r) r.exs = exs;
+    save(); ui.tab = 'training'; ui.tr = [{ p: 'home' }, { p: 'log' }]; render(); window.scrollTo(0, 0);
+  });
+}
+// Changes the exercises of the running workout. The same one stays open, wherever it goes.
+function change(fn, open) {
+  const L = state.live, now = L.exs[L.open];
+  fn(L.exs); L.open = open ?? (now ? L.exs.indexOf(now) : -1);
+  closeSheet(); draw();
+}
+
+/* ---------- picking ---------- */
+function addPicked() {
+  const p = page(), list = p.picked.map((id) => exerciseOf(id, state));
+  if (!list.length) return;
+  if (p.to === 'live') {
+    const { exs } = state.live, a = p.swap;
+    if (a == null) { const done = exs.every((e) => e.sets.every((s) => s.done)); if (done) state.live.open = exs.length; exs.push(...list.map((e) => liveExercise(e))); }
+    else {
+      // Sets already ticked were really done, so they stay with the exercise they were done on.
+      const old = exs[a], did = old.sets.filter((s) => s.done), next = liveExercise(list[0], { sets: Math.max(1, old.sets.length - did.length), rest: old.rest });
+      if (did.length) { old.sets = did; exs.splice(a + 1, 0, next); state.live.open = a + 1; } else exs[a] = next;
+    }
+  } else byId(state.routines, p.id).exs.push(...list.map((e) => ({ ex: e.id, sets: SETS, rest: REST, note: '' })));
+  save(); goBack();
+  if (p.to === 'live') showOpen();
+}
+
+/* ---------- own and changed exercises ---------- */
+function saveExercise() {
+  const { id, d } = page(), e = { ...d, name: d.name.trim() };
+  if (!e.name) { toast('Give it a name'); $('#trEx').focus(); return; }
+  if (!e.main.length) { toast('Pick at least one main muscle'); return; }
+  const base = id && originalOf(id), own = byId(state.exOwn, id);
+  if (base) { const x = exerciseEdit(base, e); if (x) state.exEdits[id] = x; else delete state.exEdits[id]; }
+  else if (own) Object.assign(own, e);
+  else {
+    const made = { id: newId('own'), ...e }; state.exOwn.unshift(made);
+    page().changed = false;
+    const p = ui.tr.at(-2); if (p.p === 'pick') { p.picked = p.swap != null ? [made.id] : [...p.picked, made.id]; p.q = ''; p.group = p.part = null; p.y = 0; }
+  }
+  page().changed = false; save(); goBack(); if (id) toast('Saved'); // a new one shows ticked on the list
+}
+function deleteExercise() {
+  const { id } = page(), i = state.exOwn.findIndex((e) => e.id === id), e = state.exOwn[i], had = state.routines.map((r) => [r, r.exs]);
+  state.exOwn.splice(i, 1); for (const r of state.routines) r.exs = r.exs.filter((x) => x.ex !== id);
+  save(); page().changed = false;
+  ui.tr = ui.tr.filter((p) => !(['edit', 'guide'].includes(p.p) && p.id === id)); // its own pages go too
+  for (const p of ui.tr) if (p.picked) p.picked = p.picked.filter((x) => x !== id);
+  render(); window.scrollTo(0, 0);
+  toast(`${e.name} deleted`, () => { state.exOwn.splice(i, 0, e); for (const [r, exs] of had) r.exs = exs; draw(); });
+}
+function form(fn) { fn(page().d); page().changed = true; render(); }
+
+export const trainingActions = {
+  training: () => goTab('home'), // from the + menu
+  trTab: (b) => goTab(b.dataset.p),
+  trBack: () => goBack(),
+
+  trNew: () => { const r = { id: newId('r'), name: '', exs: [] }; state.routines.push(r); save(); go({ p: 'routine', id: r.id }); },
+  trRoutine: (b) => go({ p: 'routine', id: b.dataset.id }),
+  trSets: (b) => { const e = routineAt().exs[num(b, 'i')]; e.sets = Math.min(MAX_SETS, Math.max(1, e.sets + num(b, 'n'))); draw(); },
+  trUp: (b) => { const i = num(b, 'i'); move(routineAt().exs, i, i - 1); draw(); },
+  trRemove: (b) => {
+    const i = num(b, 'i'), r = routineAt(), [e] = r.exs.splice(i, 1); draw();
+    toast(`${exerciseOf(e.ex, state).name} removed`, () => { r.exs.splice(i, 0, e); draw(); });
+  },
+  trDelRoutine: () => {
+    const r = routineAt(), i = state.routines.indexOf(r); state.routines.splice(i, 1); save(); goBack();
+    toast(`${r.name.trim() || 'Untitled'} deleted. Past workouts stay`, () => { state.routines.splice(i, 0, r); draw(); });
+  },
+
+  trPick: (b) => {
+    const p = { p: 'pick', to: b.dataset.live ? 'live' : 'routine', id: b.dataset.id, q: '', group: null, part: null, picked: [] };
+    if (atRoot()) { page().y = window.scrollY; ui.tr.push({ p: 'routine', id: p.id }); } // so Back shows the routine
+    go(p);
+  },
+  trGroup: (b) => { Object.assign(page(), { group: b.dataset.v || null, part: null }); keepSide(); },
+  trPartOf: (b) => { page().part = b.dataset.v || null; keepSide(); },
+  trTickEx: (b) => {
+    const p = page(), { id } = b.dataset, on = p.picked.includes(id);
+    p.picked = on ? p.picked.filter((x) => x !== id) : p.swap != null ? [id] : [...p.picked, id];
+    drawPick(); document.querySelector(`.tr-tap[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  },
+  trAdd: () => addPicked(),
+  trGuide: (b) => go({ p: 'guide', id: b.dataset.id, name: b.dataset.name }),
+  trEdit: (b) => go({ p: 'edit', id: b.dataset.id, d: formOf(b.dataset.id) }),
+  trOwn: () => go({ p: 'edit', id: null, d: { name: page().q.trim(), kit: 'Machine', main: [], help: [], count: 'wr' } }),
+  trTapPart: (b) => form((d) => {
+    const m = b.dataset.id, off = (l) => l.filter((x) => x !== m);
+    if (d.main.includes(m)) { d.main = off(d.main); d.help = [...d.help, m]; } else if (d.help.includes(m)) d.help = off(d.help); else d.main = [...d.main, m];
+  }),
+  trKit: (b) => form((d) => { d.kit = b.dataset.v; }),
+  trCount: (b) => form((d) => { d.count = b.dataset.v; }),
+  trSaveEx: () => saveExercise(),
+  trOriginal: () => {
+    const { id } = page(), was = state.exEdits[id]; delete state.exEdits[id]; page().changed = false; save(); goBack();
+    toast('Back to the original', () => { state.exEdits[id] = was; draw(); });
+  },
+  trDelEx: () => deleteExercise(),
+
+  trStart: (b) => start(b.dataset.id),
+  trLog: () => go({ p: 'log' }),
+  trContinue: () => { closeSheet(); if (page().p !== 'log') go({ p: 'log' }); },
+  trFinishFirst: () => { closeSheet(); finish(); },
+  trPause: () => { pauseWorkout(state.live, Date.now()); draw(); },
+  trFinish: () => finish(),
+  trDiscard: () => {
+    const L = state.live; state.live = null; save(); closeSheet(); goTab('home');
+    toast('Workout discarded', () => { if (!state.live) { state.live = L; draw(); } });
+  },
+  trSave: () => {
+    const r = byId(state.routines, state.live.routine);
+    if (r && routineChanged(r, state.live)) ask(`Update ${esc(r.name.trim() || 'Untitled')} too?`, 'You changed its exercises, their order or their sets today.', [['trSaveYes', 'Yes'], ['trSaveNo', 'No']]);
+    else saveWorkout(false);
+  },
+  trSaveYes: () => saveWorkout(true),
+  trSaveNo: () => saveWorkout(false),
+
+  trOpenEx: (b) => { const a = num(b, 'a'); state.live.open = state.live.open === a ? -1 : a; draw(); showOpen(); },
+  trCopy: (b) => {
+    const a = num(b, 'a'), s = state.live.exs[a].sets[num(b, 'b')], was = lastOf(liveEx(a))?.sets[num(b, 'b')]; if (!was) return;
+    delete s.t; s.r = null; s.w = +was.w || 0; s[was.t != null ? 't' : 'r'] = was.t ?? was.r; draw();
+  },
+  trTick: (b) => tick(num(b, 'a'), num(b, 'b')),
+  trAddSet: (b) => { state.live.exs[num(b, 'a')].sets.push({ w: null, r: null, done: false }); draw(); },
+  trSwap: (b) => go({ p: 'pick', to: 'live', swap: num(b, 'a'), q: '', group: null, part: null, picked: [] }),
+  trMore: (b) => openMore(num(b, 'a')),
+  trExUp: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') - 1)),
+  trExDown: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') + 1)),
+  trLessSet: (b) => change((l) => l[num(b, 'a')].sets.pop()),
+  trExOff: (b) => {
+    const a = num(b, 'a'), e = state.live.exs[a], { name } = liveEx(a); let open; // opens what comes next
+    change((l) => l.splice(a, 1), Math.min(a, state.live.exs.length - 2)); open = state.live;
+    toast(`${name} removed`, () => { if (state.live === open) { open.exs.splice(a, 0, e); open.open = a; draw(); } });
+  },
+  trRest: (b) => openRest(num(b, 'a')),
+  trRestSet: (b) => {
+    const e = state.live.exs[ui.trA], r = byId(state.routines, state.live.routine)?.exs.find((x) => x.ex === e.ex);
+    e.rest = num(b, 'v'); if (r) r.rest = e.rest; // for next time too
+    closeSheet(); draw();
+  },
+  trRestBy: (b) => {
+    const L = state.live, n = num(b, 'n'), now = L.pausedAt ?? Date.now();
+    L.restEnd = n ? Math.max(now, L.restEnd + n * 1000) : null; if (L.restEnd && !restLeft(L, Date.now())) L.restEnd = null;
+    draw();
+  },
+  trNote: (b) => openNote(num(b, 'a')),
+  trGym: () => openGym(),
+  trGymEdit: (b) => openGym(b.dataset.id),
+  trGymPick: (b) => { state.live.gym = b.dataset.id; closeSheet(); draw(); },
+
+  trSpan: (b) => { page().span = b.dataset.v; render(); },
+  trMuscle: (b) => go({ p: 'muscle', id: b.dataset.id }),
+  trAllEx: () => { page().all = true; render(); },
+
+  trPad: (b) => openPad(num(b, 'a'), num(b, 'b'), b.dataset.f, !!b.dataset.past),
+  padBox: (b) => padBox(b.dataset.f),
+  padKey: (b) => padKey(b.dataset.k),
+  padStep: (b) => padStep(num(b, 'n')),
+  padGo: () => {
+    const p = ui.pad; if (p.f === 'w') { padBox('n'); return; }
+    const v = padSet(); if (!v.n) { toast(p.k === 't' ? 'How many seconds?' : 'How many reps?'); return; }
+    leaveSheet(); closeSheet();
+    if (p.past) { Object.assign(pastWorkout().exs[p.a].sets[p.b], { w: v.w, [p.k]: v.n }); draw(); } else tick(p.a, p.b, v);
+  },
+};
+
+// Another body part: the row of parts stays where it was slid to.
+function keepSide() {
+  const x = $('.tr-pkc .tr-chips')?.scrollLeft || 0;
+  render(); $('.tr-pkc .tr-chips').scrollLeft = x; window.scrollTo(0, 0);
+}
+// A sheet of Training's is closing. The pad is no longer open on a set.
+export function leaveSheet() {
+  if (ui.sheet === 'trPad' && state.live?.at) { state.live.at = null; save(); }
+}
+
+export function submitTraining(kind, f) {
+  if (kind === 'trNote') { saveNote(+f.dataset.a, f.elements.text.value, f.elements.keep.checked); closeSheet(); draw(); return true; }
+  if (kind === 'trGym') {
+    const name = f.elements.name.value.trim(), g = byId(state.gyms, f.dataset.id);
+    if (!name) { toast('Give it a name'); return true; }
+    if (g) g.name = name; else state.gyms.push({ id: newId('g'), name });
+    draw(); openGym(state.gyms.length === 1 && !g ? 'new' : null); return true;
+  }
+  return false;
+}
+
+document.addEventListener('input', ({ target: el }) => {
+  if (el.id === 'trName') { routineAt().name = el.value; save(); }
+  if (el.id === 'trQ') { page().q = el.value; drawPick(); }
+  if (el.id === 'trEx') { page().d.name = el.value; page().changed = true; }
+  if (el.id === 'trHow') { state.live.note = el.value; save(); grow(el); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && ['trName', 'trQ', 'trEx'].includes(e.target.id)) e.target.blur();
+  if (ui.sheet !== 'trPad') return; // a keyboard, on a computer or an iPad
+  if (/^[\d.]$/.test(e.key)) padKey(e.key); else if (e.key === 'Backspace') padKey('del');
+});

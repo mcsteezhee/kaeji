@@ -1,0 +1,75 @@
+// Logging a workout: one exercise open at a time, last time's numbers beside today's, the clock and the rest.
+import { state, save } from '../../lib/store.js';
+import { figureThumb } from '../../components/figure.js';
+import { I } from '../../components/icons.js';
+import { clock, elapsed, exerciseOf, gymOf, lastTime, restLeft, setsAll, setsDone, suggest } from '../../lib/training.js';
+import { $, esc, ui } from '../../app/state.js';
+import { amountOf, head, kgText, progress, setText, unitOf } from './pages.js';
+
+export const liveEx = (a) => { const e = state.live.exs[a]; return exerciseOf(e.ex, state, e.name); };
+export const gymNow = () => gymOf(state.live, state);
+export const lastOf = (x) => lastTime(state, x, gymNow());
+export const NUMBER = { r: 'Reps', t: 'Seconds' };
+// What a set shows: its own numbers, or what it offers in grey.
+export function shown(a, b) {
+  const e = state.live.exs[a], s = e.sets[b], x = liveEx(a), k = amountOf(x), g = suggest(e, b, lastOf(x), x.count);
+  return { w: s.w ?? g.w, n: s[k] ?? g.n, k };
+}
+
+function setRow(a, b, x, last, name) {
+  const s = state.live.exs[a].sets[b], v = shown(a, b), was = last?.sets[b], mine = s.done || s.w != null, l = `${name}, set ${b + 1}`;
+  return `<div class="tr-set ${s.done ? 'done' : ''} ${mine ? 'mine' : ''}"><span>${b + 1}</span>
+    <button class="tr-was" data-act="trCopy" data-a="${a}" data-b="${b}" ${was ? `aria-label="Last time ${setText(was)}. Use it for ${l}"` : 'disabled'}>${was ? setText(was) : last ? '–' : 'New'}</button>
+    <button class="tr-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="w" aria-label="Weight, ${l}">${v.w == null ? '–' : kgText(v.w)}</button>
+    <button class="tr-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="n" aria-label="${NUMBER[v.k]}, ${l}">${v.n ?? '–'}</button>
+    <button class="tr-done" data-act="trTick" data-a="${a}" data-b="${b}" aria-pressed="${s.done}" aria-label="Done, ${l}"><span>${I.check}</span></button></div>`;
+}
+
+const withUnit = (s, x) => (+s.w ? setText(s).replace(' ×', ` ${unitOf(x).split(' ')[0]} ×`) : setText(s)); // 55 kg × 8
+function exercise(a) {
+  const e = state.live.exs[a], x = liveEx(a), n = esc(x.name), last = lastOf(x), open = state.live.open === a, did = e.sets.filter((s) => s.done), all = did.length === e.sets.length;
+  const elsewhere = !last && x.kit === 'Machine' && state.gyms.length > 1;
+  const sub = did.length ? did.map(setText).join(', ') : last ? `Last time ${withUnit(last.sets.at(-1), x)}` : elsewhere ? 'First time on this gym’s machine' : 'First time';
+  const tick = all ? `<span class="tr-tick on" role="img" aria-label="All sets done">${I.check}</span>` : `<span class="tr-s tr-of">${did.length} of ${e.sets.length}</span>`, tap = `data-act="trOpenEx" data-a="${a}" aria-expanded="${open}"`;
+  // Open, the rest time under the name is a button of its own, so only the name opens and closes (over the whole line, see the styles).
+  const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${esc(x.kit)}${x.kit ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button></span></span>${tick}</div>`
+    : `<button class="tr-tap" ${tap}><span class="tr-n"><b>${n}</b><span class="tr-s">${sub}</span></span>${tick}</button>`;
+  return `<section class="tr-ex ${open ? 'open' : ''}" data-ex="${a}"><div class="tr-eh"><button class="tr-th" data-act="trGuide" data-id="${esc(e.ex)}" data-name="${n}" aria-label="Muscles for ${n}">${figureThumb(x.main)}</button>${top}</div>
+    ${open ? `<button class="tr-note" data-act="trNote" data-a="${a}"><span>${esc(e.note || e.keep) || 'Add a note'}</span></button>
+    <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>Last time</span><span>${unitOf(x)}</span><span>${NUMBER[amountOf(x)]}</span><span></span></div>
+    ${e.sets.map((s, b) => setRow(a, b, x, last, n)).join('')}
+    <div class="tr-acts"><button class="tr-link" data-act="trAddSet" data-a="${a}">${I.plus}Add set</button><button class="tr-link" data-act="trSwap" data-a="${a}">${I.swap}Swap exercise</button><button class="tr-ib" data-act="trMore" data-a="${a}" aria-label="More for ${n}">${I.dots}</button></div>` : ''}</section>`;
+}
+
+export function logPage() {
+  const L = state.live, done = setsDone(L), all = setsAll(L), gym = state.gyms.find((g) => g.id === gymNow());
+  const been = gym && Object.values(state.workouts).some((l) => l.some((w) => gymOf(w, state) === gym.id));
+  const right = `<button class="tr-clock ${L.pausedAt ? 'off' : ''}" data-act="trPause" aria-label="${L.pausedAt ? 'Go on with' : 'Pause'} the timer">${L.pausedAt ? I.play : I.pause}<span data-clock>${clock(elapsed(L, Date.now()))}</span></button><button class="tr-btn tr-hb" data-act="trFinish">Finish</button>`;
+  return `${head(esc(L.name), { sub: progress(L), right, cls: 'tr-lh', back: 'Back to Training. The workout keeps running', edgeMore: `<div class="tr-prog" style="width:${all ? (done / all) * 100 : 0}%"></div>` })}<div class="tr-b tr-log">
+    ${state.gyms.length > 1 && gym ? `<button class="tr-gym" data-act="trGym">${I.pin}<span><b>${esc(gym.name)}</b>. ${been ? 'Last weights are from here.' : 'Its machines start fresh.'}</span>${I.chevD}</button>` : ''}
+    ${L.exs.map((e, a) => exercise(a)).join('')}
+    <div class="tr-end"><button class="tr-link" data-act="trPick" data-live="1">${I.plus}Add exercise</button>${state.gyms.length < 2 ? '<button class="tr-link tr-quiet" data-act="trGym">More than one gym?</button>' : ''}</div></div>
+    ${restLeft(L, Date.now()) ? restBar() : ''}`;
+}
+const restBar = () => `<div class="tr-bar" role="timer" aria-label="Rest"><span class="tr-bar-l">Rest</span><b data-rest>${clock(restLeft(state.live, Date.now()))}</b><button data-act="trRestBy" data-n="-15" aria-label="15 seconds less">−15</button><button data-act="trRestBy" data-n="15" aria-label="15 seconds more">+15</button><button data-act="trRestBy" data-n="0">Skip</button></div>`;
+
+// The clocks on the page, from the saved times. The + menu and Training's first page have one too.
+function tick() {
+  const L = state.live; if (!L || document.hidden) return;
+  const t = clock(elapsed(L, Date.now())), put = (el, s) => { if (el.textContent !== s) el.textContent = s; };
+  document.querySelectorAll('[data-clock]').forEach((el) => put(el, t));
+  const bar = $('.tr-bar'), left = restLeft(L, Date.now());
+  if (bar && left) put($('[data-rest]'), clock(left));
+  if (!left && L.restEnd) { L.restEnd = null; save(); bar?.remove(); }
+}
+setInterval(tick, 250);
+
+// The open exercise clear of the header and the rest bar.
+export const showOpen = () => $('.tr-ex.open')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+// Which exercise to open once this one is done: the next that isn't, or an earlier one that was left.
+export function nextOpen(a) {
+  const { exs } = state.live, left = (e) => e.sets.some((s) => !s.done), after = exs.findIndex((e, i) => i > a && left(e));
+  return after >= 0 ? after : exs.findIndex(left);
+}
+// Is a workout still going that Kaeji should reopen on? One left overnight waits on Training instead.
+export const underWay = () => state.live && !ui.tr && elapsed({ ...state.live, pausedAt: null }, Date.now()) < 3 * 3600;

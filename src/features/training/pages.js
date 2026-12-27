@@ -1,0 +1,53 @@
+// The pages inside Training: which one is open, going to one and back, and the pieces they share.
+// ui.tr is the way here, the open page last: [{ p: 'home' }, { p: 'routine', id }, …]. The first is one of the three tabs.
+import { state, save } from '../../lib/store.js';
+import { I } from '../../components/icons.js';
+import * as C from '../../lib/calc.js';
+import { amount, setsAll, showWeight } from '../../lib/training.js';
+import { render } from '../../app/render.js';
+import { ui } from '../../app/state.js';
+import { mU } from '../../app/units.js';
+
+export const page = () => (ui.tr ||= [{ p: 'home' }]).at(-1);
+export const atRoot = () => (ui.tr || []).length < 2;
+const show = (y = 0) => { render(); window.scrollTo(0, y); };
+export function go(p) { page().y = window.scrollY; ui.tr.push(p); show(); }
+export function goTab(p) { ui.tab = 'training'; ui.tr = [{ p }]; tidy(); show(); }
+// A routine that got no name and no exercises was never really made.
+function tidy() {
+  const n = state.routines.length;
+  state.routines = state.routines.filter((r) => r.name.trim() || r.exs.length);
+  if (state.routines.length !== n) save();
+}
+// Back one page, and from the first to Home. False when the page would rather stay.
+export function goBack() {
+  if (page().p === 'edit' && page().changed && !confirm('Leave without saving this exercise?')) return false;
+  if (atRoot()) { ui.tab = 'home'; ui.tr = null; show(); return true; }
+  if (ui.tr.pop().p === 'routine') tidy();
+  show(page().y);
+  return true;
+}
+
+// The saved workout that is open, for the page itself and the pad.
+export const pastWorkout = () => (state.workouts[page().date] || []).find((w) => w.id === page().id);
+
+/* ---------- shared pieces ---------- */
+export const day = (d) => C.fmtDate(d, { wd: true }).replace(',', ''); // Mon 5 Jan
+export const shortDay = (d) => C.fmtDate(d, { year: d.slice(0, 4) !== C.todayKey().slice(0, 4) && C.daysBetween(d, C.todayKey()) > 180 });
+export const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+export const kgText = (w) => showWeight(w, mU());
+export const whole = (n) => Math.round(n).toLocaleString('en');
+// "90 × 8", "12 reps" without weight, "45 s" for a hold.
+export const setText = (s) => { const n = amount(s); return +s.w ? `${kgText(s.w)} × ${n}${s.t != null ? ' s' : ''}` : s.t != null ? `${n} s` : count(n, 'rep'); };
+export const amountOf = (e) => (e.count === 't' ? 't' : 'r'); // where a set of this exercise keeps its number
+export const unitOf = (e) => (e.count === 'side' ? `${mU()} a side` : e.kit === 'Dumbbells' ? `${mU()} each` : mU());
+export const bestTag = '<span class="tr-best"><i></i>New best</span>';
+export const progress = (live) => `${live.exs.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0)} of ${count(setsAll(live), 'set')}`;
+
+const edge = '<div class="tr-edge"></div>';
+export const head = (title, { sub = '', right = '', cls = '', back = 'Back', edgeMore = '' } = {}) => `<header class="tr-h ${cls}"><button class="tr-back" data-act="trBack" aria-label="${back}">${I.back}</button>
+  <div class="tr-ht"><h1>${title}</h1>${sub ? `<span class="tr-s">${sub}</span>` : ''}</div>${right}${edge}${edgeMore}</header>`;
+export const rootHead = (right = '') => `<header class="tr-h tr-root"><div class="tr-r1"><button class="tr-back" data-act="trBack" aria-label="Back to Home">${I.back}</button><h1>Training</h1>${right}</div>
+  <nav class="tr-tabs" aria-label="Training">${[['home', 'Workouts'], ['book', 'Logbook'], ['muscles', 'Muscles']].map(([p, l]) => `<button data-act="trTab" data-p="${p}" ${page().p === p ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>${edge}</header>`;
+export const chips = (list, act, on, cls = '') => `<div class="tr-chips ${cls}">${list.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`).join('')}</div>`;
+export const sheetTop = (title, sub = '', right = '') => `<div class="tr-sh"><div><h2>${title}</h2>${sub ? `<span class="tr-s">${sub}</span>` : ''}</div>${right}<button class="tr-x" data-act="closeSheet" aria-label="Close">${I.x}</button></div>`;
