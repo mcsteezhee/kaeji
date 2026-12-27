@@ -4,13 +4,14 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 
 ## Backup and CSV export do nothing in the store apps
 
-- **Problem:** `download()` in `src/features/settings/export.js` uses a download link. The website is fine, but the iOS app's web view ignores it: "Back up" says "Backup downloaded" and saves nothing (seen on iPhone and iPad simulators). Android does the same (checked on the emulator). All three exports use it: backup, measurements CSV, food CSV.
+- **Problem:** `download()` in `src/features/settings/export.js` uses a download link. The website is fine, but the iOS app's web view ignores it: "Back up" says "Backup downloaded" and saves nothing (seen on iPhone and iPad simulators). Android does the same (checked on the emulator). All four exports use it: backup, measurements CSV, food CSV, training spreadsheet.
 - **iOS fix, ready:** local branch `claude/ios-backup-share` (commit "Save backups and CSV exports through the share sheet in the iOS app") uses `navigator.share` with a file. The share sheet opened with the right file in the simulator; finishing a save and restoring from it is untested.
 - **Android:** its web view has no `navigator.share`. Use `@capacitor/filesystem` (write to the cache folder) with `@capacitor/share`. That pair also works on iOS, so it could replace the branch above.
 
 ## Storage can be cleared by the phone
 
 - **Problem:** everything is in `localStorage` (`src/lib/store.js`). In a store app the phone may clear it when space runs low, and with backups broken there is no way back.
+- More serious since Training (1.51.0): a year of workouts could go.
 - **Idea:** keep the data in native storage (`@capacitor/preferences`, or a file through `@capacitor/filesystem`) in the store apps, and `localStorage` on the website. Native reads are async, so `load()` has to finish before the first render. Copy existing `localStorage` data across once.
 - **Decide too:** Android's `allowBackup` is on (Capacitor's default), so Android may include app data in the user's own Google backup, as iCloud does on iPhone. Check this against the privacy wording.
 
@@ -22,9 +23,9 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - **Ask for the details:** age is only asked in the calorie goal, and sex only for body fat (it is male/female for the formulas, not gender). Offer "Prefer not to say".
 - **Change before it ships:** "Your data stays on this device" (`brandFoot()` in `today.js`), "your data stays on your device" in `index.html`, the onboarding wording, the README, a privacy policy, the App Store privacy label and Google Play's Data safety form.
 
-## Gym and Period in the + menu
+## Period in the + menu
 
-- The menu lists both as "Coming soon" (`navHTML()` in `src/app/render.js`). Before the App Store release, build them or hide those two lines: Apple can reject apps that show unfinished features.
+- The menu lists it as "Coming soon" (`navHTML()` in `src/app/render.js`). Before the App Store release, build it or hide that line: Apple can reject apps that show unfinished features.
 
 ## Settings wording in the store apps
 
@@ -62,3 +63,10 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - It came in with #71 (1.47.0). The version before is 1.46.0.
 - To undo: on a new branch, `git revert` that pull request's merge commit (`git log --oneline --grep "(#71)"`). Then set the version to the next new number, never back to 1.46.0, or phones may keep the old files. Logged food is not affected.
 - Remove this note once the flow has settled.
+
+## If Training has to come out again
+
+- It came in with 1.51.0 (pull request number: fill in once it is opened). The version before is 1.50.0.
+- To undo: on a new branch, `git revert` that pull request's merge commit. Then set the version to the next new number, never back to 1.50.0, or phones may keep the old files.
+- Saved workouts stay in storage untouched and show again if Training comes back. Only restoring a backup or deleting all data with the older code would drop them.
+- Remove this note once Training has settled.
