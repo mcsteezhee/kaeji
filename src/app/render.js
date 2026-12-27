@@ -12,6 +12,7 @@ import { settingsHTML } from '../features/settings/settings.js';
 import { heatFlames } from '../features/streak/streak.js';
 import { bandHero, homeHTML } from '../features/today/today.js';
 import { historyHTML } from '../features/trends/history.js';
+import { mountCard } from '../features/training/card.js';
 import { mountTraining, trainingHTML } from '../features/training/training.js';
 import { mountTrends, trendsHTML } from '../features/trends/trends.js';
 import { clock, elapsed } from '../lib/training.js';
@@ -48,6 +49,7 @@ export function render() {
     ${navHTML()}`;
   if (ui.tab === 'trends') mountTrends();
   if (ui.tab === 'food') mountWeek();
+  if (ui.tab === 'home') mountCard();
   mountPet();
   fadeNames(); document.fonts?.ready.then(fadeNames); // widths settle once the fonts load
 }

@@ -23,7 +23,9 @@ function tidy() {
 export function goBack() {
   if (page().p === 'edit' && page().changed && !confirm('Leave without saving this exercise?')) return false;
   if (atRoot()) { ui.tab = 'home'; ui.tr = null; show(); return true; }
-  if (ui.tr.pop().p === 'routine') tidy();
+  const left = ui.tr.pop();
+  if (left.home) { ui.tab = 'home'; ui.tr = null; show(); return true; } // it was opened from Home
+  if (left.p === 'routine') tidy();
   show(page().y);
   return true;
 }

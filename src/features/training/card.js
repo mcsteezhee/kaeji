@@ -1,0 +1,78 @@
+// Training on Home: this week and what is next. While a workout runs, the card is that workout.
+import { state } from '../../lib/store.js';
+import { figureThumb, mountFigures } from '../../components/figure.js';
+import { I } from '../../components/icons.js';
+import * as C from '../../lib/calc.js';
+import { clock, elapsed, exerciseOf, lastDone, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, workoutsIn } from '../../lib/training.js';
+import { $, P, esc } from '../../app/state.js';
+import { mU } from '../../app/units.js';
+import { count, day, kgText, sheetTop } from './pages.js';
+import { openSmall } from './sheets.js';
+import { liveEx, nextOpen, restShare, shown } from './workout.js';
+
+const nameOf = (r) => esc(r.name.trim() || 'Untitled');
+const mainOf = (exs) => partsIn(exs.map((e) => exerciseOf(e.ex, state, e.name))).main;
+let used = null; // the button that had the focus, so it can have it back
+
+export function trainingCard() {
+  const el = document.activeElement;
+  used = el?.closest?.('.th') ? el.dataset.act : null;
+  return state.live ? liveCard() : idleCard();
+}
+export function mountCard() {
+  if (!$('.th')) return;
+  mountFigures();
+  if (used) ($(`.th [data-act="${used}"]`) || $('.th-go'))?.focus({ preventScroll: true });
+}
+// Only the card, when a rest ends by itself.
+export function redrawCard() { const el = $('.th'); if (el && state.live) { el.outerHTML = trainingCard(); mountCard(); } }
+
+function idleCard() {
+  const r = nextUp(state), today = C.todayKey(), from = C.weekStartOf(today, P().weekStart);
+  if (!r?.exs.length && !Object.keys(state.workouts).length) return ''; // Training isn't used
+  const n = workoutsIn(state, from, today), sets = setsIn(state, from, today), last = r && lastDone(state.workouts)[r.id];
+  return `<section class="card th"><button class="th-top" data-act="training"><h2>Training</h2><span class="th-s">${n ? `<b>${n}</b> workout${n === 1 ? '' : 's'}, <b>${sets}</b> set${sets === 1 ? '' : 's'}` : 'None this week yet'}</span>${I.chev}</button>
+    ${r?.exs.length ? `<div class="th-row">${figureThumb(mainOf(r.exs))}<button class="th-name" data-act="trNextUp" aria-label="Next: ${nameOf(r)}. Choose another routine"><span class="th-n"><b>${nameOf(r)}</b>${I.chevD}</span><span class="th-s">Next. ${last ? `Last done ${day(last)}` : 'Not done yet'}</span></button>
+    <button class="tr-btn th-go" data-act="trStart" data-id="${esc(r.id)}" data-home="1">Start</button></div>` : ''}</section>`;
+}
+
+// The set to do now: in the open exercise, or the next one with sets left. null when all are done.
+export function current() {
+  const { exs, open } = state.live, a = exs[open]?.sets.some((s) => !s.done) ? open : nextOpen(open);
+  return exs[a] ? { a, b: exs[a].sets.findIndex((s) => !s.done) } : null;
+}
+
+function numbers({ a, b }) {
+  const v = shown(a, b), n = v.n ?? '–', bare = v.w === 0;
+  return `<button class="th-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="${bare ? 'n' : 'w'}" aria-label="Change the weight or ${v.k === 't' ? 'time' : 'reps'}">${bare ? `${n}<small>${v.k === 't' ? 's' : 'reps'}</small>` : `${v.w == null ? '–' : kgText(v.w)}<small>${mU()} ×</small>${n}`}</button>`;
+}
+function liveCard() {
+  const L = state.live, at = current(), done = setsDone(L), all = setsAll(L), rest = restLeft(L, Date.now()), off = !!L.pausedAt;
+  const bar = all <= 24 ? Array.from({ length: all }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('') : `<i class="on" style="flex:${done}"></i><i style="flex:${all - done}"></i>`;
+  let row, foot;
+  if (at) {
+    const e = L.exs[at.a], x = liveEx(at.a), each = x.count === 'side' ? ', each side' : x.kit === 'Dumbbells' ? ', each hand' : '', set = `set ${at.b + 1} of ${e.sets.length}${each}`;
+    const say = off ? `Paused at ${set}` : rest ? `Next: ${set}` : L.over ? '<span class="th-over"><i></i>Rest is over</span>' : `S${set.slice(1)}`;
+    row = `${figureThumb(x.main)}<button class="th-name" data-act="trExs" aria-label="${esc(x.name)}. Choose another exercise"><span class="th-n"><b>${esc(x.name)}</b>${I.chevD}</span><span class="th-s">${say}</span></button>${numbers(at)}`;
+  } else row = `${figureThumb(mainOf(L.exs))}<div class="th-name"><span class="th-n"><b>All ${count(all, 'set')} done</b></span><span class="th-s">${count(L.exs.length, 'exercise')}</span></div>`;
+  if (off) foot = `<button class="tr-btn th-go" data-act="trPause">${I.play}Resume</button>`;
+  else if (!at) foot = '<button class="tr-btn th-go" data-act="trFinish">Finish workout</button>';
+  else if (rest) foot = `<div class="th-rest" role="timer" aria-label="Rest"><i data-drain style="width:${restShare(L)}%"></i><button class="th-left" data-act="trRestNow" aria-label="Change the rest time"><span>Rest</span><b data-rest>${clock(rest)}</b>${I.chevD}</button><button data-act="trRestBy" data-n="-15" aria-label="15 seconds less">−15</button><button data-act="trRestBy" data-n="15" aria-label="15 seconds more">+15</button><button data-act="trRestBy" data-n="0">Skip</button></div>`;
+  else foot = `<button class="tr-btn th-go" data-act="trTick" data-a="${at.a}" data-b="${at.b}" data-home="1">Set done</button>`;
+  return `<section class="card th th-live"><div class="th-h"><button class="th-top" data-act="trLog" aria-label="Open ${esc(L.name)}"><h2>${esc(L.name)}</h2>${I.chev}</button>
+    <button class="th-clock ${off ? 'off' : ''}" data-act="trPause" aria-label="${off ? 'Go on with' : 'Pause'} the timer">${off ? I.play : I.pause}<span data-clock>${clock(elapsed(L, Date.now()))}</span></button></div>
+    <div class="th-prog" role="img" aria-label="${done} of ${count(all, 'set')} done">${bar}</div>
+    <div class="th-row">${row}</div>${foot}</section>`;
+}
+
+/* ---------- the two lists ---------- */
+export function openNextUp() {
+  const last = lastDone(state.workouts), now = nextUp(state)?.id;
+  openSmall('trNextUp', `${sheetTop('Next workout', 'Yours until you finish it. Then Kaeji suggests again')}
+    ${state.routines.filter((r) => r.exs.length).map((r) => `<button class="tr-row tr-tap" data-act="trNextPick" data-id="${esc(r.id)}" aria-pressed="${r.id === now}"><span class="tr-n"><b>${nameOf(r)}</b><span class="tr-s">${last[r.id] ? `Last done ${day(last[r.id])}` : 'Not done yet'}</span></span><span class="tr-tick ${r.id === now ? 'on' : ''}">${I.check}</span></button>`).join('')}`);
+}
+export function openExs() {
+  const L = state.live, now = current()?.a;
+  openSmall('trExs', `${sheetTop('Today’s exercises', 'In any order. Your routine stays as it is')}
+    ${L.exs.map((e, a) => { const did = e.sets.filter((s) => s.done).length, all = did === e.sets.length; return `<button class="tr-row tr-tap" data-act="trGoEx" data-a="${a}" aria-current="${a === now}" ${all ? 'disabled' : ''}><span class="tr-n"><b>${esc(liveEx(a).name)}</b>${a === now ? '<span class="tr-s">Now</span>' : ''}</span><span class="tr-s">${all ? 'Done' : `${did} of ${count(e.sets.length, 'set')}`}</span></button>`; }).join('')}`);
+}

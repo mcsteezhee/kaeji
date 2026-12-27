@@ -33,6 +33,7 @@ import { csvText, download, openBackup } from '../features/settings/export.js';
 import { keepFeedback, openFeedback, pickFeedback, sendFeedback } from '../features/settings/feedback.js';
 import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.js';
 import { openStreak, streakMonth } from '../features/streak/streak.js';
+import { setUsualRest } from '../lib/training.js';
 import { leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
 import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
@@ -450,6 +451,7 @@ document.addEventListener('change', (e) => {
     }
     else if (k === 'kcalWeekStart') v = v === 'auto' ? null : +v;
     else if (['weekStart', 'measureDay', 'decimals'].includes(k)) v = +v;
+    else if (k === 'restSecs') { v = +v; setUsualRest(state, v); }
     else if (k === 'kcalGoal') { const n = readGoal(t); v = n > 0 && n < 20000 ? n : null; }
     else if (['pGoal', 'cGoal', 'fGoal'].includes(k)) { const n = parseNum(v); v = n > 0 && n < 20000 ? Math.round(n) : null; }
     else if (k === 'name') v = v.trim().slice(0, 40);

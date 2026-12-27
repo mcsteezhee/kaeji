@@ -1251,11 +1251,56 @@ const trMisfits = () => page.evaluate(() => [...document.querySelectorAll('.tr *
   for (let p = e.parentElement; p && !p.matches('.tr, .sheet'); p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false;
   return true;
 }).map((e) => `${e.tagName} ${e.className} ${Math.round(e.getBoundingClientRect().height)}`).slice(0, 5));
+test('Home shows the week and what is next, and the card becomes the workout', async () => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(trained());
+  const where = () => page.locator('.view-home > .card').evaluateAll((l) => l.map((e) => e.className.split(' ')[1])), card = page.locator('.th'), go = page.locator('.th-go');
+  let at = await where(); assert.equal(at.indexOf('th'), at.indexOf('week') + 1);
+  assert.match(await card.innerText(), /Back day[\s\S]*Last done/);
+  // Another routine than the one suggested.
+  await act('trNextUp').click(); await act('trNextPick', '[data-id="r2"]').click();
+  assert.match(await card.innerText(), /Legs/); await page.reload(); await page.locator('#splash.gone').waitFor({ state: 'attached' }); assert.match(await card.innerText(), /Legs/);
+  await act('trNextUp').click(); await act('trNextPick', '[data-id="r1"]').click();
+  await go.click(); at = await where(); assert.equal(at[0], 'th'); // up to the top
+  assert.match(await card.innerText(), /Lat pulldown[\s\S]*Set 1 of 2/); assert.match(await page.locator('.th-num').innerText(), /50\s*kg ×\s*10/);
+  // The second exercise first, then back to the one that was left.
+  await act('trExs').click(); await act('trGoEx', '[data-a="1"]').click(); assert.match(await card.innerText(), /Romanian deadlift/);
+  await go.click(); assert.match(await card.innerText(), /Next: set 2 of 2/); assert.match(await page.locator('.th [data-rest]').textContent(), /^(3:00|2:5\d)$/);
+  await act('trPause').first().click(); assert.match(await card.innerText(), /Paused at set 2/); await page.getByRole('button', { name: 'Resume' }).click();
+  // Its rest, by a chip and by the plus. It is kept for the routine.
+  await act('trRestNow').click(); await act('trRestAdd', '[data-n="5"]').click(); assert.equal(await page.locator('.tr-own-t b').textContent(), '3:05');
+  await act('trRestSet', '[data-v="60"]').click(); assert.match(await page.locator('.th [data-rest]').textContent(), /^(1:00|0:5\d)$/);
+  assert.equal((await stored()).routines[0].exs[1].rest, 60);
+  await page.reload(); await page.locator('#splash.gone').waitFor({ state: 'attached' }); await page.locator('.th-rest').waitFor(); // still on Home
+  await page.getByRole('button', { name: 'Skip' }).click(); await go.click(); await page.getByRole('button', { name: 'Skip' }).click();
+  assert.match(await card.innerText(), /Lat pulldown/); assert.equal(await page.locator('.th-prog .on').count(), 2);
+  // Into the whole workout and straight back.
+  await act('trLog').click(); await page.locator('.tr-p-log').waitFor(); await act('trBack').click(); await card.waitFor();
+  await page.locator('.th-num').click(); await act('padStep', '[data-n="5"]').click(); await act('padGo').click(); await act('padGo').click();
+  await page.getByRole('button', { name: 'Skip' }).click(); await go.click();
+  assert.match(await card.innerText(), /All 4 sets done/); assert.equal(await page.locator('.th-rest').count(), 0); // no rest after the last
+  await go.click(); await page.getByRole('button', { name: 'Save workout' }).click(); await said('Workout saved');
+  const st = await stored(); assert.equal(st.workouts[key()][0].exs[0].sets[0].w, 55); assert.equal(st.ui.next, undefined);
+});
+
+test('the end of a rest is heard and seen, and the rest timer can be off', async () => {
+  await page.addInitScript(() => { window.beeps = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...a) { window.beeps++; return start.apply(this, a); }; });
+  const soon = trained(); soon.routines[0].exs[0].rest = 1;
+  await open(soon); await page.locator('.th-go').click(); await page.locator('.th-go').click();
+  await page.getByText('Rest is over').waitFor(); assert.equal(await page.evaluate(() => window.beeps), 3); assert.equal(await page.locator('.th-go').textContent(), 'Set done');
+  await tab('settings'); const set = page.locator('.card', { hasText: 'Rest timer' });
+  await set.locator('select').selectOption('90'); let st = await stored(); assert.deepEqual(st.routines.map((r) => r.exs.map((e) => e.rest)), [[1, 180], [90]]);
+  await act('trRestOpt', '[data-k="restAlert"][data-v="0"]').click(); await act('trRestOpt', '[data-k="restOn"][data-v="0"]').click(); assert.equal(await set.locator('select').count(), 0);
+  await tab('home'); await page.locator('.th-go').click(); assert.equal(await page.locator('.th-rest').count(), 0); assert.match(await page.locator('.th').innerText(), /Romanian deadlift/);
+  st = await stored(); assert.deepEqual([st.profile.restOn, st.profile.restAlert, st.live.restEnd], [false, false, null]);
+});
+
 test('old workouts are imported from Settings, Training, and Muscles shows them under All time', async () => {
   const old = trained(), w = old.workouts[key(7)][0]; old.workouts = { [key(340)]: [w] }; old.entries = { [key(3)]: { w: 60 } }; old.profile.height = 150;
   const file = (name, text) => ({ name, mimeType: 'application/json', buffer: Buffer.from(text) }), pick = (f) => page.locator('.sheet input[type="file"]').setInputFiles(f);
   await page.setViewportSize({ width: 320, height: 568 });
-  await open(demo()); await tab('settings');
+  await open(demo()); assert.equal(await page.locator('.th').count(), 0); // Home has no card for who doesn't train
+  await tab('settings');
   await page.locator('.card', { hasText: '0 workouts saved' }).getByRole('button', { name: 'Import workouts' }).click();
   await pick(file('a.json', 'date,weight')); await page.getByText('That isn’t a Kaeji file.').waitFor();
   await pick(file('b.json', JSON.stringify({ app: 'kaeji', entries: {} }))); await page.getByText('There are no workouts in that file.').waitFor();
