@@ -1143,6 +1143,21 @@ test('a note stays with today or shows every time', async () => {
   const st = await stored(); assert.deepEqual([st.live.exs[0].note, st.live.exs[0].keep, st.routines[0].exs[0].note], ['Tired', 'Chest up <i>', 'Chest up <i>']);
 });
 
+test('Training opens on the body with what is next in red, and a muscle can be tapped on it', async () => {
+  await open(trained());
+  await openTraining();
+  const hero = page.locator('.tr-hero');
+  assert.equal(await hero.locator('h2').textContent(), 'Back day');
+  assert.deepEqual(await hero.locator('.fg-main').evaluateAll((l) => l.map((e) => e.getAttribute('href')).sort()), ['#fg-glute-max', '#fg-lats']);
+  assert.equal(await page.locator('.tr-week .did .ic').count(), await page.locator('.tr-week .did').count());
+  for (const f of ['front', 'front-red', 'back', 'back-red']) assert.equal(await page.evaluate((u) => fetch(u).then((r) => r.headers.get('content-type')), `/assets/body/${f}.webp`), 'image/webp');
+  await page.locator('[data-act="trTab"][data-p="muscles"]').click();
+  await page.getByText('BodyParts3D, © The Database Center for Life Science').waitFor();
+  const box = await page.locator('.tr-map .fig').nth(1).boundingBox(); // the back: its left lat
+  await page.mouse.click(box.x + box.width * 0.33, box.y + box.height * 0.32);
+  assert.equal(await page.locator('.tr-h h1').textContent(), 'Lats');
+});
+
 test('the muscles of a listed exercise can be changed, seen on the figure, and put back', async () => {
   await open(trained());
   await openTraining(); await act('trRoutine', '.tr-btn2').click(); await act('trPick').click();

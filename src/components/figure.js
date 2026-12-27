@@ -1,11 +1,16 @@
-// The body figure, front and back. Every muscle's path is on the page once (a hidden sprite) and each figure only points at it,
-// so a list of 40 small figures still scrolls smoothly on an older iPhone.
-import { FILLER, MUSCLES, OUTLINE, whole } from '../data/muscles.js';
+// The body figure: a picture of the front and the back, and over it the muscles that are lit, each cut out in red.
+// The muscles are on the page once (a hidden sprite) and each figure only points at them, so a long list of small figures still scrolls smoothly.
+import { PIECES, SHAPES } from '../data/figure.js';
 import { PART } from '../lib/training.js';
 
 const SIDES = ['front', 'back'];
-const sprite = () => `<svg id="figures" width="0" height="0" aria-hidden="true"><defs>${MUSCLES.map((m) => `<path id="fg-${m.id}" d="${whole(m.d)}"/>`).join('')}
-  ${SIDES.map((s) => `<g id="fg-${s}"><path class="fg-sil" d="${whole(OUTLINE)}"/><path class="fg-mus" d="${whole(FILLER[s])}"/>${MUSCLES.filter((m) => m.side === s).map((m) => `<use href="#fg-${m.id}" class="fg-mus"/>`).join('')}</g>`).join('')}</defs></svg>`;
+// Some muscles show on both sides. The plain id is for the side it is mostly on.
+const ref = (id, s) => `fg-${id}${PART[id].side === s ? '' : '-2'}`;
+const image = (name, w, h, id = '') => `<image ${id} href="/assets/body/${name}.webp" width="${w}" height="${h}" preserveAspectRatio="none"/>`;
+// A muscle: its pieces of the red picture where they belong on the body, and its shape, which isn't drawn, to tap.
+const piece = (s, [x, y, dx, dy, w, h]) => `<svg x="${dx}" y="${dy}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${image(`${s}-red`, 940, PIECES[s].tall)}</svg>`;
+const muscle = (id, s) => `<g id="${ref(id, s)}"><path d="${SHAPES[s][id]}" fill="none" pointer-events="all"/><g transform="scale(.375)" pointer-events="none">${PIECES[s][id].map((p) => piece(s, p)).join('')}</g></g>`;
+const sprite = () => `<svg id="figures" width="0" height="0" aria-hidden="true"><defs>${SIDES.map((s) => `${image(s, 352.5, 760, `id="fg-${s}"`)}${Object.keys(SHAPES[s]).map((id) => muscle(id, s)).join('')}`).join('')}</defs></svg>`;
 export function mountFigures() {
   if (!document.getElementById('figures')) document.body.insertAdjacentHTML('beforeend', sprite());
 }
@@ -13,26 +18,33 @@ export function mountFigures() {
 // One side. of(id): the class that lights a part ('main', 'help', 's1' to 's3') or nothing. act: makes every part something to tap.
 function side(s, w, vb, of, { act, label } = {}) {
   const [, , vw, vh] = vb.split(' ').map(Number);
-  const parts = MUSCLES.filter((m) => m.side === s && (act || of(m.id))).map((m) => `<use href="#fg-${m.id}" class="fg-${of(m.id) || 'mus'}" ${act ? `data-act="${act}" data-id="${m.id}"` : ''}/>`);
+  const parts = Object.keys(SHAPES[s]).filter((id) => act || of(id)).map((id) => `<use href="#${ref(id, s)}" class="fg-${of(id) || 'off'}" ${act ? `data-act="${act}" data-id="${id}"` : ''}/>`);
   return `<svg class="fig" width="${w}" height="${Math.round(w * vh / vw)}" viewBox="${vb}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><use href="#fg-${s}"/>${parts.join('')}</svg>`;
 }
 const lit = (main, help = []) => (id) => (main.includes(id) ? 'main' : help.includes(id) ? 'help' : '');
-const FULL = '8 4 184 432';
+const FULL = '20 6 312.5 748';
 
 export const figure = (w, main, help) => `<div class="figs">${SIDES.map((s) => side(s, w, FULL, lit(main, help))).join('')}</div>`;
 // A figure whose parts are tapped. of: as above.
 export const figureMap = (w, of, act, label) => `<div class="figs">${SIDES.map((s) => side(s, w, FULL, of, { act, label: `${s === 'front' ? 'Front' : 'Back'} of the body${label}` })).join('')}</div>`;
-// From the neck to the shins, on the side with more of what is trained.
-export function figureHero(w, main) {
+
+// The big one on Training's first page, on the side with more of what is trained: neck to hips, the legs, or both when both are trained.
+const HERO = { top: '36 88 280 262', legs: '6 300 340 318', all: '-124 92 600 561' };
+const LEGS = ['Quads', 'Hamstrings', 'Calves'];
+export function heroView(main) {
+  const known = main.filter((m) => PART[m]), hips = (m) => PART[m].group === 'Glutes and hips', legs = known.some((m) => LEGS.includes(PART[m].group) || m === 'inner-thigh');
+  return known.length && known.every((m) => hips(m) || LEGS.includes(PART[m].group)) ? 'legs' : legs ? 'all' : 'top';
+}
+export function figureHero(main, label) {
   const back = main.filter((m) => PART[m]?.side === 'back').length;
-  return side(back * 2 >= main.length && back ? 'back' : 'front', w, '20 60 160 292', lit(main));
+  return side(back * 2 >= main.length && back ? 'back' : 'front', 350, HERO[heroView(main)], lit(main), { label });
 }
 // Close up on the first main muscle's part of the body, with only the main muscles lit.
-const CLOSE = { Chest: '32 64 136 136', Back: '32 74 136 136', Shoulders: '32 60 136 136', Arms: '14 92 172 172', Core: '32 116 136 136', Quads: '30 198 140 140', Hamstrings: '30 206 140 140', 'Glutes and hips': '30 176 140 140', Calves: '40 296 120 120' };
+const CLOSE = { Chest: '96 120 160 160', Back: '86 130 180 180', Shoulders: '66 112 220 220', Arms: '24 166 160 160', Core: '91 205 170 170', Quads: '81 362 190 190', Hamstrings: '81 380 190 190', 'Glutes and hips': '81 292 190 190', Calves: '96 524 160 160' };
 export function figureThumb(main) {
   const m = PART[main.find((x) => PART[x])];
   return side(m?.side || 'front', 46, CLOSE[m?.group] || CLOSE.Chest, lit(main));
 }
-const WIDE = { Chest: '16 66 168 120', Back: '16 76 168 120', Shoulders: '16 66 168 120', Arms: '2 114 196 140', Core: '16 128 168 120', Calves: '16 308 168 120' };
-export const figurePart = (id) => side(PART[id].side, 350, WIDE[PART[id].group] || '16 206 168 120', lit([id]));
+const WIDE = { Chest: '66 116 220 157', Back: '46 124 260 186', Shoulders: '46 112 260 186', Arms: '16 172 320 229', Core: '51 196 250 179', Calves: '51 520 250 179' };
+export const figurePart = (id) => side(PART[id].side, 350, WIDE[PART[id].group] || (PART[id].side === 'back' && PART[id].group !== 'Hamstrings' ? '41 280 270 193' : '41 360 270 193'), lit([id]));
 export const figureKey = () => '<div class="fig-key"><span><i class="k-main"></i>Main</span><span><i class="k-help"></i>Helping</span></div>';

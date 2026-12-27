@@ -18,7 +18,7 @@ export function against(a, b) {
 export function sumUp(w) {
   const sets = w.exs.flatMap((e) => e.sets), kg = volume(sets), { main, help } = partsIn(w.exs.map((e) => exerciseOf(e.ex, state, e.name))), reps = sets.reduce((n, s) => n + (s.t == null ? amount(s) : 0), 0);
   const big = (n, l) => `<div><b>${n}</b><span class="tr-s">${l}</span></div>`, min = Math.round(w.secs / 60);
-  return `<div class="tr-fin"><div class="tr-big">${big(whole(min), min === 1 ? 'minute' : 'minutes')}${big(sets.length, sets.length === 1 ? 'set' : 'sets')}${kg ? big(whole(toMass(kg)), `${mU()} in total`) : reps ? big(whole(reps), 'reps in total') : ''}</div>${figure(88, main, help)}</div>`;
+  return `<div class="tr-fin"><div class="tr-big">${big(whole(min), min === 1 ? 'minute' : 'minutes')}${big(sets.length, sets.length === 1 ? 'set' : 'sets')}${kg ? big(whole(toMass(kg)), `${mU()} in total`) : reps ? big(whole(reps), 'reps in total') : ''}</div>${figure(100, main, help)}</div>`;
 }
 
 export function finishPage() {
