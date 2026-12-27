@@ -65,9 +65,9 @@
 .ws .ws-hf .ubtn { right: auto; min-height: 44px; }
 
 /* the bottom: body fat, and Save with the weight in it */
-.ws-fat { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 9px; min-height: 40px; margin: 0 0 4px; font-family: var(--display); letter-spacing: -.02em; }
+.ws-fat { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 9px; min-height: 40px; margin: 0 0 10px; font-family: var(--display); letter-spacing: -.02em; }
 .ws-fat > b { font-size: 16px; font-weight: 700; }
-.ws-fat mark { padding: 1px 7px; border-radius: 6px; background: var(--volt); color: var(--ink); font-family: var(--sans); font-stretch: 74%; font-size: 24px; font-weight: 800; letter-spacing: 0; }
+.ws-fat mark { background: none; color: var(--tx); font-family: var(--sans); font-stretch: 74%; font-size: 22px; font-weight: 800; letter-spacing: 0; text-decoration: underline 3px var(--volt); text-underline-offset: 4px; text-decoration-skip-ink: none; }
 .ws-fat small { font-size: 13px; font-weight: 500; letter-spacing: -.01em; color: var(--tx2); }
 .ws-fat small b { font-weight: 700; color: var(--tx); }
 .ws-btns { display: flex; align-items: center; gap: 8px; }

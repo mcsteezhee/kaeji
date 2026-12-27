@@ -123,9 +123,8 @@ function openRow(f, t) {
   const field = (id, label) => `<input id="${id}" inputmode="decimal" value="${v[id]}" placeholder="0" autocomplete="off" aria-label="${label}" style="${widthOf(v[id])}">`;
   const name = t.edit ? `<b class="lf-one">${esc(f.name)}</b>` : rowHTML({ act: 'lfTick', id: f.id, name: f.name, on: boxMark(t.n), open: true, off: 'lfOff' });
   return `<div class="lf-line">${name}${f.kcal ? field('flKcal', eName()) : '<span class="lf-k">0</span>'}</div>
-    <div class="lf-amt" role="group" aria-label="How much?"><label class="lf-n1">${field('flN', 'Servings')}<i class="lf-cur"></i><span id="flUnit">${esc(L.unitFor(unitOf(f.serving), t.n))}</span></label>
-      <button type="button" class="lf-step" data-act="lfStep" data-d="-1" aria-label="${t.n > 0.5 || t.edit ? 'Less' : 'Take it off'}">${I.minus}</button><button type="button" class="lf-step" data-act="lfStep" data-d="1" aria-label="More">${I.plus}</button>
-      ${f.g ? `<label class="lf-g">${field('flGrams', f.u === 'ml' ? 'Millilitres' : 'Grams')}<span>${f.u || 'g'}</span></label>` : ''}</div>
+    <div class="lf-amt" role="group" aria-label="How much?">${f.g ? `<label class="lf-g">${field('flGrams', f.u === 'ml' ? 'Millilitres' : 'Grams')}<span>${f.u || 'g'}</span></label>` : ''}<span id="flUnit">${esc(unitText(f, t.n))}</span>
+      <button type="button" class="lf-step" data-act="lfStep" data-d="-1" aria-label="${t.n > 0.5 || t.edit ? 'Less' : 'Take it off'}">${I.minus}</button>${field('flN', 'Servings')}<button type="button" class="lf-step" data-act="lfStep" data-d="1" aria-label="More">${I.plus}</button></div>
     <div class="lf-mac">${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}<button type="button" data-act="lfFix">Numbers off?</button></div>${f.edited ? `<p class="lf-note">${t.over ? 'Your numbers, for this entry.' : 'Your own numbers.'}</p>` : ''}${f.src === 'ai' ? '<p class="lf-note">From your AI’s reply. Adjust it if it looks off.</p>' : ''}`;
 }
 // A number in the list is as wide as what it says, so its unit sits right beside it.
@@ -160,6 +159,8 @@ function fieldText(f, n) {
 }
 // "1 plate" → "plate", "100 g" → "× 100 g"
 const unitOf = (serving) => { const m = String(serving).match(/^1\s+(.+)$/); return m ? m[1] : `× ${serving}`; };
+// What one serving is, said after the weight. Left out when it is only a weight itself, as in "100 g".
+const unitText = (f, n) => (!f.g ? L.unitFor(unitOf(f.serving), n) : /^[\d.]+\s*(g|ml)$/i.test(f.serving) ? '' : `· ${L.unitFor(unitOf(f.serving), n)}`);
 
 // Servings, grams and calories are three ways to say how much. Typing in one sets the amount and updates the
 // others in place, so the box being typed in keeps its text and focus.
@@ -171,7 +172,7 @@ export function syncFoodPick(el) {
   for (const [id, text] of Object.entries(fieldText(f, s.n))) { const box = $(`#${id}`); if (box && box !== el) box.value = text; }
   document.querySelectorAll('[data-tot]').forEach((b) => { b.textContent = `${Math.round(it[b.dataset.tot])} g`; });
   const tick = $('.lf-row.open .lf-box'); if (tick) tick.innerHTML = boxMark(s.n);
-  $('#flUnit').textContent = L.unitFor(unitOf(f.serving), s.n);
+  $('#flUnit').textContent = unitText(f, s.n);
   for (const i of ['flN', 'flGrams', 'flKcal']) { const box = $(`#${i}`); if (box) box.style.cssText = widthOf(box.value); }
   syncLog();
 }
