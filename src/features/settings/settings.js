@@ -1,6 +1,7 @@
 // Settings and the feedback links.
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
+import { state } from '../../lib/store.js';
 import { UNITS } from '../../lib/units.js';
 import { CREDIT } from '../../data/exercises.js';
 import * as F from '../food/model.js';
@@ -10,7 +11,7 @@ import { dp, eName, eU, heightField, heightText, lU, mU, unitAttrs, unitBtn } fr
 
 /* ---------- settings ---------- */
 export function settingsHTML() {
-  const p = P();
+  const p = P(), lifts = Object.values(state.workouts).flat().length;
   const sel = (name, opts, cur) => `<select data-set="${name}">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   const pick = (g, cur) => `<div class="seg sm">${UNITS[g].map((u) => `<button class="chip ${u === cur ? 'on' : ''}" data-act="unit" data-u="${g}" data-v="${u}" aria-pressed="${u === cur}">${u}</button>`).join('')}</div>`;
   const dows = C.DOW.map((d, i) => [i, d]);
@@ -55,6 +56,14 @@ export function settingsHTML() {
       <label class="srow"><span>Fat</span><span class="inp sm"><input data-set="fGoal" inputmode="numeric" value="${p.fGoal ?? ''}" placeholder="—"><span class="suf">g</span></span></label>
       <label class="srow"><span>Your AI app</span>${sel('ai', F.AIS.map((a) => [a.id, a.name]), p.ai)}</label>
       <p class="muted sm">All optional. A common protein goal is about 1.6 g per kg of body weight${D.days.length ? ` (${Math.round(1.6 * (D.weeks.filter((w) => w.w != null).at(-1)?.w || 0))} g for you)` : ''}.</p>
+    </section>
+    <section class="card set">
+      <h2>${I.gym} Training</h2>
+      <div class="dlist">
+        <button class="drow" data-act="importTraining"><span>Import workouts</span><span class="dtag">JSON</span>${I.chev}</button>
+        ${lifts ? `<button class="drow" data-act="trCsv"><span>Export workouts</span><span class="dtag">CSV</span>${I.chev}</button>` : ''}
+      </div>
+      <p class="dcount">${lifts} workout${lifts === 1 ? '' : 's'} saved</p>
     </section>
     <section class="card set">
       <h2>${I.download} Your data</h2>

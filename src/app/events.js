@@ -25,7 +25,7 @@ import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, rateOptions, 
 import { openBfTips } from '../features/learn/bf-tips.js';
 import { openGuide } from '../features/learn/navy-guide.js';
 import { formMode, modeClass } from '../features/onboarding/onboarding.js';
-import { importPreview, openImport } from '../features/log/import.js';
+import { importPreview, openImport, openTrainingImport } from '../features/log/import.js';
 import { openHeight, openLog, openRow, openTape, readLogForm, updatePreview } from '../features/log/log.js';
 import { openWeek, weekMeasKey } from '../features/log/week-entry.js';
 import { applyBackup, buildBackup, foodCsv } from '../lib/backup.js';
@@ -380,6 +380,7 @@ export const actions = {
     closeSheet(); commit(p.sex && p.height ? 'Body fat tracking on' : 'Add your sex and height to calculate body fat');
   },
   import: () => openImport(),
+  importTraining: () => openTrainingImport(),
   importPreview: () => importPreview($('#impText').value),
   importGo: () => {
     const pv = ui.importPreview; if (!pv) return;
@@ -388,8 +389,8 @@ export const actions = {
       const mode = document.querySelector('input[name="rmode"]:checked')?.value || 'merge';
       if (!parts.length) { toast('Tick at least one thing to restore'); return; }
       if (mode === 'replace' && !confirm('Replace the ticked parts on this device with the backup’s?')) return;
-      const done = applyBackup(state, pv.json, parts, mode);
-      closeSheet(); commit(`Restored ${done.join(', ')}`); return;
+      const done = applyBackup(state, pv.json, parts, mode), did = ui.sheet === 'importTraining' ? 'Imported' : 'Restored';
+      closeSheet(); commit(`${did} ${done.join(', ')}`); return;
     }
     for (const r of pv.rows) { const { date, ...rest } = r; setEntry(date, rest); }
     closeSheet(); commit(`Imported ${pv.rows.length} days`);
@@ -434,7 +435,7 @@ document.addEventListener('change', (e) => {
     if (u.from > to) { if (u.to === 'now') u.from = to; else [u.from, u.to] = [u.to, u.from]; }
     save(); render();
   }
-  if (a === 'importFile' && t.files[0]) { t.files[0].text().then((txt) => { $('#impText').value = txt; importPreview(txt); }); }
+  if (a === 'importFile' && t.files[0]) { t.files[0].text().then((txt) => { const box = $('#impText'); if (box) box.value = txt; importPreview(txt); }); }
   if (t.dataset.set) {
     const k = t.dataset.set, p = P();
     let v = t.value;

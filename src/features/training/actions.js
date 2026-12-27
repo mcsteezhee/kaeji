@@ -226,7 +226,7 @@ export const trainingActions = {
   trGymPick: (b) => { state.live.gym = b.dataset.id; closeSheet(); draw(); },
 
   trSpan: (b) => { page().span = b.dataset.v; render(); },
-  trMuscle: (b) => go({ p: 'muscle', id: b.dataset.id }),
+  trMuscle: (b) => go({ p: 'muscle', id: b.dataset.id, span: page().span }), // over the time that is shown
   trAllEx: () => { page().all = true; render(); },
 
   trBook: (b) => { Object.assign(page(), { routine: b.dataset.v, from: 0 }); render(); },

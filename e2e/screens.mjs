@@ -1251,6 +1251,27 @@ const trMisfits = () => page.evaluate(() => [...document.querySelectorAll('.tr *
   for (let p = e.parentElement; p && !p.matches('.tr, .sheet'); p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false;
   return true;
 }).map((e) => `${e.tagName} ${e.className} ${Math.round(e.getBoundingClientRect().height)}`).slice(0, 5));
+test('old workouts are imported from Settings, Training, and Muscles shows them under All time', async () => {
+  const old = trained(), w = old.workouts[key(7)][0]; old.workouts = { [key(340)]: [w] }; old.entries = { [key(3)]: { w: 60 } }; old.profile.height = 150;
+  const file = (name, text) => ({ name, mimeType: 'application/json', buffer: Buffer.from(text) }), pick = (f) => page.locator('.sheet input[type="file"]').setInputFiles(f);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(demo()); await tab('settings');
+  await page.locator('.card', { hasText: '0 workouts saved' }).getByRole('button', { name: 'Import workouts' }).click();
+  await pick(file('a.json', 'date,weight')); await page.getByText('That isn’t a Kaeji file.').waitFor();
+  await pick(file('b.json', JSON.stringify({ app: 'kaeji', entries: {} }))); await page.getByText('There are no workouts in that file.').waitFor();
+  await pick(file('c.json', JSON.stringify({ app: 'kaeji', ...old })));
+  assert.deepEqual(await page.locator('.sheet input[name="rpart"]').evaluateAll((l) => l.map((e) => e.value)), ['workouts', 'routines']); // not the weights or the profile in it
+  await page.getByRole('button', { name: 'Import selected' }).click(); await said('Imported workouts, routines and exercises');
+  const st = await stored(); assert.equal(st.profile.height, 175); assert.notEqual(st.entries[key(3)].w, 60); assert.equal(st.routines.length, 2);
+  await page.locator('.card', { hasText: '1 workout saved' }).waitFor();
+  await tab('home'); await openTraining(); await act('trTab', '[data-p="muscles"]').click();
+  assert.equal(await act('trSpan', '[aria-pressed="true"]').textContent(), 'All time');
+  assert.equal(await page.locator('.tr-mrow', { hasText: 'Lats' }).locator('b').textContent(), '2');
+  assert.deepEqual(await trMisfits(), []);
+  await page.locator('.tr-mrow', { hasText: 'Lats' }).click(); await page.getByText('sets in all').waitFor(); await act('trBack').click();
+  await act('trSpan', '[data-v="28"]').click(); await page.getByText('No workouts in this time yet.').waitFor();
+});
+
 for (const theme of ['light', 'dark']) {
   test(`every page of Training fits the narrowest phone, ${theme}, with long names in pounds`, async () => {
     await page.setViewportSize({ width: 320, height: 568 });
