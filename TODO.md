@@ -66,7 +66,7 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 
 ## If Training has to come out again
 
-- It came in with 1.51.0 (pull request number: fill in once it is opened). The version before is 1.50.0.
-- To undo: on a new branch, `git revert` that pull request's merge commit. Then set the version to the next new number, never back to 1.50.0, or phones may keep the old files.
+- It came in with #77 (1.51.0). The version before is 1.50.0.
+- To undo: on a new branch, `git revert` that pull request's merge commit (`git log --oneline --grep "(#77)"`). Then set the version to the next new number, never back to 1.50.0, or phones may keep the old files.
 - Saved workouts stay in storage untouched and show again if Training comes back. Only restoring a backup or deleting all data with the older code would drop them.
 - Remove this note once Training has settled.
