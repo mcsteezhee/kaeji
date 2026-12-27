@@ -35,7 +35,8 @@ export const DEFAULT_PROFILE = {
 const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false, from: null, to: null, theme: 'light' };
 
 function fresh() {
-  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, burn: {}, meals: [], foodEdits: {}, ui: { ...DEFAULT_UI } };
+  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, burn: {}, meals: [], foodEdits: {},
+    routines: [], workouts: {}, exOwn: [], exEdits: {}, gyms: [], live: null, ui: { ...DEFAULT_UI } };
 }
 
 function load() {
@@ -60,6 +61,7 @@ export function replaceAll(next) {
   state.burn = next.burn || {};
   state.meals = next.meals || [];
   state.foodEdits = next.foodEdits || {};
+  for (const k of ['routines', 'workouts', 'exOwn', 'exEdits', 'gyms', 'live']) state[k] = next[k] || f[k];
   state.ui = { ...f.ui, ...(next.ui || {}) };
   save();
 }
@@ -117,4 +119,23 @@ export function setBurn(date, x) {
 export function deleteBurn(date, id) {
   state.burn[date] = (state.burn[date] || []).filter((x) => x.id !== id);
   if (!state.burn[date].length) delete state.burn[date];
+}
+
+/* Training. Weights are in kg, whatever unit is shown.
+   Routines: [{ id, name, exs: [{ ex, sets, rest, note }] }]. ex: an exercise id, rest: seconds, note: shown every time.
+   Workouts: { 'YYYY-MM-DD': [{ id, routine, name, gym, secs, note, exs: [{ ex, name, note, sets: [{ w, r }] }] }] }, on the day they
+   started. A set held for time has t (seconds) in place of r. name is kept as it was, so a renamed or deleted exercise still reads right.
+   exOwn: [{ id: 'own-…', name, kit, main, help, count }]. exEdits: { [exercise id]: what was changed }. gyms: [{ id, name }].
+   live: the workout that is running, or null. See startWorkout() in lib/training.js. */
+export const newId = (kind) => `${kind}-${Math.random().toString(36).slice(2, 9)}`;
+export function addWorkout(date, w, at = Infinity) {
+  const day = state.workouts[date] || (state.workouts[date] = []);
+  if (!day.some((x) => x.id === w.id)) day.splice(at, 0, w);
+}
+// Gives back where it was, so Undo can put it there.
+export function deleteWorkout(date, id) {
+  const day = state.workouts[date] || [], i = day.findIndex((x) => x.id === id);
+  if (i >= 0) day.splice(i, 1);
+  if (!day.length) delete state.workouts[date];
+  return i;
 }

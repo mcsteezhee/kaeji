@@ -21,10 +21,10 @@ function wordScore(n, w) {
   return w.length > 3 && `${n} `.includes(`${w} `) ? 2 : 0;
 }
 
-// How well one food matches the search words. 0 means no match; higher is better.
+// How well the names of one thing (its own name first, then what else it is called) match the search words. 0 means no match;
+// higher is better. The names go in through norm(). The exercise list searches with this too (lib/training.js).
 // Every word has to be in the same name: "Economic beehoon with chicken wing", also known as "mixed rice", is no chicken rice.
-function score(food, words, phrase) {
-  const name = norm(food.name), names = [name, ...(food.aka || []).map(norm)];
+export function matchScore(names, words, phrase) {
   let s = 0;
   for (const n of names) {
     const each = words.map((w) => wordScore(n, w));
@@ -34,8 +34,9 @@ function score(food, words, phrase) {
   if (names.includes(phrase)) s += 20;
   else if (names.some((n) => n.startsWith(phrase))) s += 10;
   else if (names.some((n) => n.includes(phrase))) s += 5;
-  return s - name.length / 100; // shorter names first on a tie: "Rice, white" before "Rice, white, with ..."
+  return s - names[0].length / 100; // shorter names first on a tie: "Rice, white" before "Rice, white, with ..."
 }
+const score = (food, words, phrase) => matchScore([norm(food.name), ...(food.aka || []).map(norm)], words, phrase);
 
 export const LIMIT = 40; // no more than this many matches
 // The best matches for what the user typed, best first.
