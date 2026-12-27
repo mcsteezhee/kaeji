@@ -520,8 +520,7 @@ test('two foods from Search are logged together, and Undo takes back only those'
   assert.equal(await page.locator('.lf-row.open').count(), 1);
   // servings, grams and calories follow each other
   await page.locator('[data-act="lfStep"][data-d="1"]').click();
-  assert.equal(await page.locator('#flN').inputValue(), '1.5');
-  await page.locator('#flN').fill('2');
+  assert.equal(await page.locator('#flN').inputValue(), '2');
   const grams = no(await page.locator('#flGrams').inputValue()), kcal = no(await page.locator('#flKcal').inputValue());
   assert.equal(await total(), one + kcal);
   await page.locator('#flGrams').fill(String(grams / 2));
@@ -589,7 +588,7 @@ test('tapping an amount selects all of it, so typing replaces it', async () => {
   assert.equal(await page.locator('#flN').inputValue(), '1,2');
   assert.equal(no(await page.locator('#flKcal').inputValue()), Math.round(kcal * 1.2));
   await page.getByRole('button', { name: 'More' }).click();
-  assert.equal(await page.locator('#flN').inputValue(), '1.5');
+  assert.equal(await page.locator('#flN').inputValue(), '2');
 });
 
 test('Your AI is one page to write on, and its words get smaller as there are more', async () => {
@@ -815,7 +814,7 @@ test('a logged food is changed on the same kind of page', async () => {
   const it = async (n = 1) => (await stored()).food[key()][n];
   const openIt = () => page.locator('.logged .fi', { hasText: 'Chicken rice' }).click();
   await openIt();
-  await page.locator('[data-act="lfStep"][data-d="1"]').click();
+  await page.locator('#flN').fill('1.5');
   assert.equal(await total(), 900);
   await page.locator('[data-act-change="lfMeal"]').selectOption('dinner');
   await page.locator('#lfGo').click(); await said('Updated');

@@ -114,10 +114,10 @@ export function recentFoods(log, find, limit = 20) {
   return out;
 }
 
-// The next half serving up (dir 1) or down (dir -1), from any amount. Stays between 0.5 and 20, except that an
-// amount typed outside that range is left alone rather than jumping the wrong way.
+// The next whole serving up (dir 1) or down (dir -1), from any amount, with a half below 1. Stays between 0.5 and 20, except
+// that an amount typed outside that range is left alone rather than jumping the wrong way.
 export function stepServings(n, dir) {
-  if (dir > 0) return n >= 20 ? n : Math.floor(n * 2 + 1) / 2;
-  return n <= 0.5 ? n : Math.ceil(n * 2 - 1) / 2;
+  if (dir > 0) return n >= 20 ? n : n > 0 && n < 0.5 ? 0.5 : Math.floor(n) + 1;
+  return n <= 0.5 ? n : n <= 1 ? 0.5 : Math.ceil(n) - 1;
 }
 

@@ -97,8 +97,8 @@ test('an amount that is missing or not a number logs nothing', () => {
 });
 
 test('steps by half servings from any amount', () => {
-  assert.deepEqual([0, 0.052, 1, 1.3, 20].map((n) => L.stepServings(n, 1)), [0.5, 0.5, 1.5, 1.5, 20]);
-  assert.deepEqual([0.25, 0.5, 1, 1.3, 25].map((n) => L.stepServings(n, -1)), [0.25, 0.5, 0.5, 1, 24.5]);
+  assert.deepEqual([0, 0.052, 0.5, 1, 1.3, 19.5, 20].map((n) => L.stepServings(n, 1)), [1, 0.5, 1, 2, 2, 20, 20]);
+  assert.deepEqual([0.25, 0.5, 0.8, 1, 1.3, 2, 25].map((n) => L.stepServings(n, -1)), [0.25, 0.5, 0.5, 0.5, 1, 1, 24]);
 });
 
 test('finds the servings behind a saved item, unless it was changed by hand', () => {
