@@ -1,7 +1,10 @@
 // Settings and the feedback links.
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
+import { state } from '../../lib/store.js';
+import { clock } from '../../lib/training.js';
 import { UNITS } from '../../lib/units.js';
+import { CREDIT } from '../../data/exercises.js';
 import * as F from '../food/model.js';
 import { dev, theme, wo } from '../../app/metrics.js';
 import { APP_VERSION, D, P, measured } from '../../app/state.js';
@@ -9,9 +12,10 @@ import { dp, eName, eU, heightField, heightText, lU, mU, unitAttrs, unitBtn } fr
 
 /* ---------- settings ---------- */
 export function settingsHTML() {
-  const p = P();
+  const p = P(), lifts = Object.values(state.workouts).flat().length;
   const sel = (name, opts, cur) => `<select data-set="${name}">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   const pick = (g, cur) => `<div class="seg sm">${UNITS[g].map((u) => `<button class="chip ${u === cur ? 'on' : ''}" data-act="unit" data-u="${g}" data-v="${u}" aria-pressed="${u === cur}">${u}</button>`).join('')}</div>`;
+  const onOff = (k, label) => `<div class="seg sm" role="group" aria-label="${label}">${[[1, 'On'], [0, 'Off']].map(([v, l]) => `<button class="chip ${p[k] === !!v ? 'on' : ''}" data-act="trRestOpt" data-k="${k}" data-v="${v}" aria-pressed="${p[k] === !!v}">${l}</button>`).join('')}</div>`;
   const dows = C.DOW.map((d, i) => [i, d]);
   return `
     <section class="card set">
@@ -56,6 +60,17 @@ export function settingsHTML() {
       <p class="muted sm">All optional. A common protein goal is about 1.6 g per kg of body weight${D.days.length ? ` (${Math.round(1.6 * (D.weeks.filter((w) => w.w != null).at(-1)?.w || 0))} g for you)` : ''}.</p>
     </section>
     <section class="card set">
+      <h2>${I.gym} Training</h2>
+      <div class="srow"><span>Rest timer</span>${onOff('restOn', 'Rest timer')}</div>
+      ${p.restOn ? `<label class="srow"><span>Rest for <small class="muted">after each set</small></span>${sel('restSecs', [...new Set([30, 45, 60, 75, 90, 120, 150, 180, 240, 300, p.restSecs])].sort((a, b) => a - b).map((n) => [n, clock(n)]), p.restSecs)}</label>
+      <div class="srow"><span>Alert when rest is over</span>${onOff('restAlert', 'Alert when rest is over')}</div>` : ''}
+      <div class="dlist">
+        <button class="drow" data-act="importTraining"><span>Import workouts</span><span class="dtag">JSON</span>${I.chev}</button>
+        ${lifts ? `<button class="drow" data-act="trCsv"><span>Export workouts</span><span class="dtag">CSV</span>${I.chev}</button>` : ''}
+      </div>
+      <p class="dcount">${lifts} workout${lifts === 1 ? '' : 's'} saved</p>
+    </section>
+    <section class="card set">
       <h2>${I.download} Your data</h2>
       <p class="muted sm">Kept only in this browser on this device. Back up now and then.</p>
       <div class="dlist">
@@ -72,6 +87,7 @@ export function settingsHTML() {
       <button class="srow btnrow" data-act="refresh"><span>Check for updates</span><span class="muted">v${APP_VERSION}</span></button>
       <p class="muted sm">Updates install without re-adding the app to your home screen.</p>
       <p class="muted sm">The food list contains information from the Health Promotion Board’s <a href="https://pphtpc.hpb.gov.sg/web/sgfoodid" target="_blank" rel="noopener">Singapore Food Insights Database (SG FoodID)</a>, used under its data licence. Kaeji is not endorsed by HPB.</p>
+      <p class="muted sm">${CREDIT}</p>
     </section>
     <section class="card set">
       <h2>${I.mail} Feedback</h2>

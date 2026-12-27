@@ -25,7 +25,7 @@ import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, rateOptions, 
 import { openBfTips } from '../features/learn/bf-tips.js';
 import { openGuide } from '../features/learn/navy-guide.js';
 import { formMode, modeClass } from '../features/onboarding/onboarding.js';
-import { importPreview, openImport } from '../features/log/import.js';
+import { importPreview, openImport, openTrainingImport } from '../features/log/import.js';
 import { openHeight, openLog, openRow, openTape, readLogForm, updatePreview } from '../features/log/log.js';
 import { openWeek, weekMeasKey } from '../features/log/week-entry.js';
 import { applyBackup, buildBackup, foodCsv } from '../lib/backup.js';
@@ -33,6 +33,8 @@ import { csvText, download, openBackup } from '../features/settings/export.js';
 import { keepFeedback, openFeedback, pickFeedback, sendFeedback } from '../features/settings/feedback.js';
 import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.js';
 import { openStreak, streakMonth } from '../features/streak/streak.js';
+import { setUsualRest } from '../lib/training.js';
+import { leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
 import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
@@ -44,7 +46,7 @@ function dismiss() {
   if (backUnder()) return;
   if (ui.toMeal && ui.sheet !== 'foodList') { openFoodList(); return; }
   if (!mayLeave()) return;
-  leaveMeal();
+  leaveMeal(); leaveSheet();
   if (ui.tab !== 'food') ui.foodDate = null; // a day picked in the Log food sheet lasts as long as the sheet
   keepFeedback(); closeSheet();
 }
@@ -160,7 +162,8 @@ function copyTargetPrompt(msg) {
 }
 
 export const actions = {
-  tab: (b) => { ui.tab = b.dataset.tab; ui.wkBack = 0; render(); window.scrollTo(0, 0); },
+  ...trainingActions,
+  tab: (b) => { ui.tab = b.dataset.tab; ui.wkBack = 0; ui.tr = null; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
   // "Log measurements" at the end of How to measure: back to the weight it was opened from, or a new one.
   guideLog: () => { if (backUnder()) openTape(); else openLog(null, true); },
@@ -378,6 +381,7 @@ export const actions = {
     closeSheet(); commit(p.sex && p.height ? 'Body fat tracking on' : 'Add your sex and height to calculate body fat');
   },
   import: () => openImport(),
+  importTraining: () => openTrainingImport(),
   importPreview: () => importPreview($('#impText').value),
   importGo: () => {
     const pv = ui.importPreview; if (!pv) return;
@@ -386,8 +390,8 @@ export const actions = {
       const mode = document.querySelector('input[name="rmode"]:checked')?.value || 'merge';
       if (!parts.length) { toast('Tick at least one thing to restore'); return; }
       if (mode === 'replace' && !confirm('Replace the ticked parts on this device with the backup’s?')) return;
-      const done = applyBackup(state, pv.json, parts, mode);
-      closeSheet(); commit(`Restored ${done.join(', ')}`); return;
+      const done = applyBackup(state, pv.json, parts, mode), did = ui.sheet === 'importTraining' ? 'Imported' : 'Restored';
+      closeSheet(); commit(`${did} ${done.join(', ')}`); return;
     }
     for (const r of pv.rows) { const { date, ...rest } = r; setEntry(date, rest); }
     closeSheet(); commit(`Imported ${pv.rows.length} days`);
@@ -432,7 +436,7 @@ document.addEventListener('change', (e) => {
     if (u.from > to) { if (u.to === 'now') u.from = to; else [u.from, u.to] = [u.to, u.from]; }
     save(); render();
   }
-  if (a === 'importFile' && t.files[0]) { t.files[0].text().then((txt) => { $('#impText').value = txt; importPreview(txt); }); }
+  if (a === 'importFile' && t.files[0]) { t.files[0].text().then((txt) => { const box = $('#impText'); if (box) box.value = txt; importPreview(txt); }); }
   if (t.dataset.set) {
     const k = t.dataset.set, p = P();
     let v = t.value;
@@ -447,6 +451,7 @@ document.addEventListener('change', (e) => {
     }
     else if (k === 'kcalWeekStart') v = v === 'auto' ? null : +v;
     else if (['weekStart', 'measureDay', 'decimals'].includes(k)) v = +v;
+    else if (k === 'restSecs') { v = +v; setUsualRest(state, v); }
     else if (k === 'kcalGoal') { const n = readGoal(t); v = n > 0 && n < 20000 ? n : null; }
     else if (['pGoal', 'cGoal', 'fGoal'].includes(k)) { const n = parseNum(v); v = n > 0 && n < 20000 ? Math.round(n) : null; }
     else if (k === 'name') v = v.trim().slice(0, 40);
@@ -490,6 +495,7 @@ document.addEventListener('submit', (e) => {
   const f = e.target;
   e.preventDefault();
   const kind = f.dataset.form;
+  if (submitTraining(kind, f)) return;
   if (kind === 'onboard') {
     const fd = new FormData(f);
     const p = P();

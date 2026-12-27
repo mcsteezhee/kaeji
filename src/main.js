@@ -7,6 +7,7 @@ import { $, rt, ui } from './app/state.js';
 import { openFoodAI } from './features/food/ai-flow.js';
 import { greet } from './features/pet/pet.js';
 import { openTarget } from './features/food/target.js';
+import { resumeWorkout } from './features/training/actions.js';
 
 render();
 // Came back from the AI app (or iOS restarted kaeji meanwhile)? Pick up at the paste step.
@@ -17,6 +18,7 @@ export const resumeAI = () => {
   if (tt && Date.now() - tt < 45 * 60e3 && !$('#sheets').classList.contains('on')) { ui.tab = 'food'; render(); openTarget('ai'); }
 };
 resumeAI();
+if (!$('#sheets').classList.contains('on')) resumeWorkout(); // closed in the middle of a workout: straight back to it
 greet();
 initAndroid();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(resumeAI, 50); });

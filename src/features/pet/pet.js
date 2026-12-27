@@ -24,7 +24,7 @@ const recent = []; // lines said lately
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = () => state.ui.pet || (state.ui.pet = {});
 export const petOn = () => !mem().off;
-const mayRoam = () => petOn() && ui.tab !== 'settings'; // Settings only has its On/Off card
+const mayRoam = () => petOn() && !['settings', 'training'].includes(ui.tab); // Settings only has its On/Off card, and Training stays calm
 const wears = (stage) => ({ shades: stage > 0, cape: stage > 1, crown: stage > 2 });
 export const outfit = () => wears(mem().stage || 0); // kept until the streak ends, see keepOutfit()
 const streak = () => streakInfo(state, C.todayKey(), P().weekStart);

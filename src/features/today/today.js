@@ -2,6 +2,7 @@
 import { sparkline } from '../../components/chart.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
+import { state } from '../../lib/store.js';
 import { M, dev, measIcon, wo } from '../../app/metrics.js';
 import { wordmark } from '../../app/render.js';
 import { D, P, esc, measured, ui } from '../../app/state.js';
@@ -9,25 +10,28 @@ import { conv, delta, fmtK, mU, n1, nd, nk, rawW, toMass, unitOf } from '../../a
 import { foodTodayHTML } from '../food/food.js';
 import { bfTipsCard } from '../learn/bf-tips.js';
 import { methodCard as navyCard } from '../learn/navy-guide.js';
+import { trainingCard } from '../training/card.js';
 import { feedbackHref } from '../settings/settings.js';
 import { rangeBaseline } from '../trends/trends.js';
 
 /* ---------- home ---------- */
 // The learn card at the bottom: the tape method, or tips for scale and scan readings.
 const methodCard = () => (dev() ? bfTipsCard() : navyCard());
+// Below the weights, and at the top while a workout runs.
+const training = (running) => (!!state.live === running ? trainingCard() : '');
 export function homeHTML() {
   const p = P(), today = C.todayKey();
   const MW = measured(), cur = MW.at(-1), prev = MW.at(-2), first = MW[0];
   const hasAny = D.days.length > 0;
   if (wo()) return homeWeightHTML(today);
   if (!hasAny) {
-    return `<section class="card empty">
+    return `${training(true)}<section class="card empty">
       <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
       <p class="muted">Weigh in each morning after the bathroom, before food. On ${C.DOW[p.measureDay]}s ${dev() ? 'add your body fat % from your scale or scan' : `add neck and waist${p.sex === 'female' ? ' and hip' : ''} to calculate body fat`}.</p>
       <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
-      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML() + methodCard();
+      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML() + training(false) + methodCard();
   }
-  let h = foodTodayHTML() + weekStripHTML(today);
+  let h = training(true) + foodTodayHTML() + weekStripHTML(today) + training(false);
   h += tilesHTML(cur, prev);
   if (cur) h += progressHTML(cur, rangeBaseline(MW, cur) || first);
   if (cur) h += goalHTML(cur, MW);
@@ -39,14 +43,14 @@ export const weightWeeks = () => D.weeks.filter((w) => w.w != null);
 
 export function homeWeightHTML(today) {
   if (!D.days.length) {
-    return `<section class="card empty">
+    return `${training(true)}<section class="card empty">
       <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
       <p class="muted">Weigh in each morning after the bathroom, before food. Kaeji shows your weekly average, which smooths out daily ups and downs.</p>
       <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
-      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML();
+      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML() + training(false);
   }
   const lw = weightWeeks();
-  return foodTodayHTML() + weekStripHTML(today) + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
+  return training(true) + foodTodayHTML() + weekStripHTML(today) + training(false) + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
 }
 
 export function weightHeroHTML() {

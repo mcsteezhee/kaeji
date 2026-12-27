@@ -1,0 +1,36 @@
+// The 30 muscles kaeji knows. side: the side of the body it is mostly on. Where each one is on the figure: src/data/figure.js.
+// Part ids are stored with people's own exercises, so never rename one.
+export const GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Core', 'Quads', 'Hamstrings', 'Glutes and hips', 'Calves'];
+
+export const MUSCLES = [
+  { id: 'upper-chest', name: 'Upper chest', group: 'Chest', side: 'front' },
+  { id: 'mid-chest', name: 'Middle chest', group: 'Chest', side: 'front' },
+  { id: 'lower-chest', name: 'Lower chest', group: 'Chest', side: 'front' },
+  { id: 'lats', name: 'Lats', group: 'Back', side: 'back' },
+  { id: 'teres-major', name: 'Teres major', group: 'Back', side: 'back' },
+  { id: 'rhomboids', name: 'Rhomboids', group: 'Back', side: 'back' },
+  { id: 'upper-traps', name: 'Upper traps', group: 'Back', side: 'back' },
+  { id: 'mid-traps', name: 'Middle traps', group: 'Back', side: 'back' },
+  { id: 'lower-traps', name: 'Lower traps', group: 'Back', side: 'back' },
+  { id: 'lower-back', name: 'Lower back', group: 'Back', side: 'back' },
+  { id: 'front-delts', name: 'Front delts', group: 'Shoulders', side: 'front' },
+  { id: 'side-delts', name: 'Side delts', group: 'Shoulders', side: 'front' },
+  { id: 'rear-delts', name: 'Rear delts', group: 'Shoulders', side: 'back' },
+  { id: 'rotator-cuff', name: 'Rotator cuff', group: 'Shoulders', side: 'back' },
+  { id: 'biceps', name: 'Biceps', group: 'Arms', side: 'front' },
+  { id: 'triceps', name: 'Triceps', group: 'Arms', side: 'back' },
+  { id: 'forearms', name: 'Forearms', group: 'Arms', side: 'front' },
+  { id: 'upper-abs', name: 'Upper abs', group: 'Core', side: 'front' },
+  { id: 'lower-abs', name: 'Lower abs', group: 'Core', side: 'front' },
+  { id: 'obliques', name: 'Obliques', group: 'Core', side: 'front' },
+  { id: 'rectus-femoris', name: 'Rectus femoris', group: 'Quads', side: 'front' },
+  { id: 'outer-quad', name: 'Outer quad', group: 'Quads', side: 'front' },
+  { id: 'inner-quad', name: 'Inner quad', group: 'Quads', side: 'front' },
+  { id: 'inner-thigh', name: 'Inner thigh', group: 'Glutes and hips', side: 'front' },
+  { id: 'glute-max', name: 'Glute max', group: 'Glutes and hips', side: 'back' },
+  { id: 'glute-med', name: 'Glute med', group: 'Glutes and hips', side: 'back' },
+  { id: 'outer-hamstring', name: 'Outer hamstring', group: 'Hamstrings', side: 'back' },
+  { id: 'inner-hamstring', name: 'Inner hamstring', group: 'Hamstrings', side: 'back' },
+  { id: 'upper-calf', name: 'Upper calf', group: 'Calves', side: 'back' },
+  { id: 'lower-calf', name: 'Lower calf', group: 'Calves', side: 'back' },
+];
