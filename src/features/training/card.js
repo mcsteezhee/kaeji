@@ -52,8 +52,8 @@ function liveCard() {
   let row, foot;
   if (at) {
     const e = L.exs[at.a], x = liveEx(at.a), each = x.count === 'side' ? ', each side' : x.kit === 'Dumbbells' ? ', each hand' : '', set = `set ${at.b + 1} of ${e.sets.length}${each}`;
-    const say = off ? `Paused at ${set}` : rest ? `Next: ${set}` : L.over ? '<span class="th-over"><i></i>Rest is over</span>' : `S${set.slice(1)}`;
-    row = `${figureThumb(x.main)}<button class="th-name" data-act="trExs" aria-label="${esc(x.name)}. Choose another exercise"><span class="th-n"><b>${esc(x.name)}</b>${I.chevD}</span><span class="th-s">${say}</span></button>${numbers(at)}`;
+    const say = off ? `Paused at ${set}` : rest ? `Next: ${set}` : L.over ? 'Rest is over' : `S${set.slice(1)}`;
+    row = `${figureThumb(x.main)}<button class="th-name" data-act="trExs" aria-label="${esc(x.name)}. ${say}. Choose another exercise"><span class="th-n"><b>${esc(x.name)}</b>${I.chevD}</span><span class="th-s">${say === 'Rest is over' ? `<span class="th-over"><i></i>${say}</span>` : say}</span></button>${numbers(at)}`;
   } else row = `${figureThumb(mainOf(L.exs))}<div class="th-name"><span class="th-n"><b>All ${count(all, 'set')} done</b></span><span class="th-s">${count(L.exs.length, 'exercise')}</span></div>`;
   if (off) foot = `<button class="tr-btn th-go" data-act="trPause">${I.play}Resume</button>`;
   else if (!at) foot = '<button class="tr-btn th-go" data-act="trFinish">Finish workout</button>';
