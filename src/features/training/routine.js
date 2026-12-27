@@ -1,10 +1,11 @@
 // A routine: its name, what it trains, and its exercises with their sets. Everything saves as it is changed.
 import { state } from '../../lib/store.js';
-import { figure } from '../../components/figure.js';
+import { figure, figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import { exerciseOf, partNames, partsIn } from '../../lib/training.js';
-import { esc } from '../../app/state.js';
-import { head, page } from './pages.js';
+import { esc, ui } from '../../app/state.js';
+import { chips, head, page, sheetTop } from './pages.js';
+import { RESTS, openSmall, restText } from './sheets.js';
 
 export const MAX_SETS = 20;
 export const routineAt = () => state.routines.find((r) => r.id === page().id);
@@ -16,11 +17,21 @@ export function routinePage() {
     ${figure(112, main, help)}<p class="tr-sum">${exs.length ? `${partNames(main, 5)}` : 'Add exercises to see what this day trains.'}</p>
     ${r.exs.map((e, i) => {
     const x = exs[i], n = esc(x.name);
-    return `<div class="tr-row tr-re"><span class="tr-n"><b>${n}</b><span class="tr-s">${partNames(x.main, 2)}</span></span>
-      <span class="tr-step"><button data-act="trSets" data-i="${i}" data-n="-1" aria-label="One set fewer, ${n}" ${e.sets < 2 ? 'disabled' : ''}>${I.minus}</button><b aria-label="${e.sets} sets">${e.sets}</b><button data-act="trSets" data-i="${i}" data-n="1" aria-label="One set more, ${n}" ${e.sets >= MAX_SETS ? 'disabled' : ''}>${I.plus}</button></span>
-      <button class="tr-ib" data-act="trUp" data-i="${i}" aria-label="Move ${n} up" ${i ? '' : 'disabled'}>${I.chevU}</button><button class="tr-ib tr-rm" data-act="trRemove" data-i="${i}" aria-label="Remove ${n}">${I.x}</button></div>`;
+    return `<div class="tr-row tr-re"><button class="tr-re-n" data-act="trReEdit" data-i="${i}" aria-label="Edit ${n}">${figureThumb(x.main)}<span class="tr-n"><b>${n}</b><span class="tr-s">Edit${I.chevD}</span></span></button>
+      <span class="tr-step"><button data-act="trSets" data-i="${i}" data-n="-1" aria-label="One set fewer, ${n}" ${e.sets < 2 ? 'disabled' : ''}>${I.minus}</button><b aria-label="${e.sets} sets">${e.sets}</b><button data-act="trSets" data-i="${i}" data-n="1" aria-label="One set more, ${n}" ${e.sets >= MAX_SETS ? 'disabled' : ''}>${I.plus}</button></span></div>`;
   }).join('')}
     <button class="tr-btn" data-act="trPick" data-id="${esc(r.id)}">${I.plus}Add exercises</button>
     ${r.exs.length ? `<button class="tr-btn2 tr-wide" data-act="trStart" data-id="${esc(r.id)}">Start workout</button>` : ''}
     ${r.exs.length || r.name.trim() ? `<button class="tr-del" data-act="trDelRoutine">Delete routine</button>` : ''}</div>`;
+}
+
+// One exercise of the routine: another one in its place, its rest, its place in the day.
+export function openRoutineEx(i) {
+  const { exs } = routineAt(), e = exs[i], x = exerciseOf(e.ex, state), row = (act, icon, label, off) => `<button class="tr-row tr-line" data-act="${act}" data-i="${i}" data-id="${esc(e.ex)}" ${off ? 'disabled' : ''}>${icon}<span class="tr-n">${label}</span></button>`;
+  const rests = [...new Set([...RESTS, e.rest])].sort((a, b) => a - b);
+  openSmall('trReEx', `${sheetTop(esc(x.name), partNames(x.main, 3))}
+    <button class="tr-btn" data-act="trReSwap" data-i="${i}">${I.swap}Swap for another exercise</button>
+    <b class="tr-lab">Rest after a set</b>${chips(rests.map((n) => [n, restText(n)]), 'trReRest', e.rest, 'tr-wrap tr-rests')}
+    ${row('trUp', I.chevU, 'Move up', !i)}${row('trDown', I.chevD, 'Move down', i === exs.length - 1)}${x.gone ? '' : row('trReInfo', I.pen, 'Change its name or muscles')}${row('trRemove', I.x, 'Remove from this routine')}`);
+  ui.trA = i;
 }

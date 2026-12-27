@@ -3,9 +3,9 @@
 import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { amount, setsAll, showWeight } from '../../lib/training.js';
+import { amount, exerciseOf, setsAll, showWeight } from '../../lib/training.js';
 import { render } from '../../app/render.js';
-import { ui } from '../../app/state.js';
+import { esc, ui } from '../../app/state.js';
 import { mU } from '../../app/units.js';
 
 export const page = () => (ui.tr ||= [{ p: 'home' }]).at(-1);
@@ -43,6 +43,8 @@ export const whole = (n) => Math.round(n).toLocaleString('en');
 export const setText = (s) => { const n = amount(s); return +s.w ? `${kgText(s.w)} × ${n}${s.t != null ? ' s' : ''}` : s.t != null ? `${n} s` : count(n, 'rep'); };
 export const amountOf = (e) => (e.count === 't' ? 't' : 'r'); // where a set of this exercise keeps its number
 export const unitOf = (e) => (e.count === 'side' ? `${mU()} a side` : e.kit === 'Dumbbells' ? `${mU()} each` : mU());
+// What the routine asked for, under an exercise that was swapped in.
+export const insteadOf = (e) => (e.instead ? `<span class="tr-s tr-inst">Instead of ${esc(exerciseOf(e.instead.ex, state, e.instead.name).name)}</span>` : '');
 export const bestTag = '<span class="tr-best"><i></i>New best</span>';
 export const progress = (live) => `${live.exs.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0)} of ${count(setsAll(live), 'set')}`;
 

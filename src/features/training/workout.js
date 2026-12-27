@@ -6,7 +6,7 @@ import { clock, elapsed, exerciseOf, lastTime, restLeft, setsAll, setsDone, sugg
 import { $, P, esc, toast, ui } from '../../app/state.js';
 import { beep, keepAwake } from './alert.js';
 import { redrawCard } from './card.js';
-import { amountOf, head, kgText, page, progress, setText, unitOf } from './pages.js';
+import { amountOf, head, insteadOf, kgText, page, progress, setText, unitOf } from './pages.js';
 
 export const liveEx = (a) => { const e = state.live.exs[a]; return exerciseOf(e.ex, state, e.name); };
 export const lastOf = (x) => lastTime(state, x);
@@ -32,7 +32,7 @@ function exercise(a) {
   const sub = did.length ? did.map(setText).join(', ') : last ? `Last time ${withUnit(last.sets.at(-1), x)}` : 'First time';
   const tick = all ? `<span class="tr-tick on" role="img" aria-label="All sets done">${I.check}</span>` : `<span class="tr-s tr-of">${did.length} of ${e.sets.length}</span>`, tap = `data-act="trOpenEx" data-a="${a}" aria-expanded="${open}"`;
   // Open, the rest time under the name is a button of its own, so only the name opens and closes (over the whole line, see the styles).
-  const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${esc(x.kit)}${P().restOn ? `${x.kit ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button>` : ''}</span></span>${tick}</div>`
+  const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${esc(x.kit)}${P().restOn ? `${x.kit ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button>` : ''}</span>${insteadOf(e)}</span>${tick}</div>`
     : `<button class="tr-tap" ${tap}><span class="tr-n"><b>${n}</b><span class="tr-s">${sub}</span></span>${tick}</button>`;
   return `<section class="tr-ex ${open ? 'open' : ''}" data-ex="${a}"><div class="tr-eh"><button class="tr-th" data-act="trGuide" data-id="${esc(e.ex)}" data-name="${n}" aria-label="Muscles for ${n}">${figureThumb(x.main)}</button>${top}</div>
     ${open ? `<button class="tr-note" data-act="trNote" data-a="${a}"><span>${esc(e.note || e.keep) || 'Add a note'}</span></button>

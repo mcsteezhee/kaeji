@@ -27,7 +27,7 @@ export function saveNote(a, text, keep) {
   if (r) r.note = e.keep;
 }
 
-const RESTS = [0, 30, 60, 90, 120, 180, 300];
+export const RESTS = [0, 30, 60, 90, 120, 180, 300];
 export const restText = (n) => (n ? clock(n) : 'Off');
 export function openRest(a) {
   const { rest } = state.live.exs[a];
