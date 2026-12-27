@@ -1,0 +1,149 @@
+// Last time, new bests, half sets, the workout clock and the spreadsheet.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from '../training.js';
+
+const LAT = 'ex-0198', ROW = 'ex-1350', PULL = 'ex-0652', PLANK = 'ex-2135'; // cable, machine, bodyweight, held
+const s = (...l) => l.map(([w, r]) => ({ w, r }));
+const mk = (over = {}) => ({ routines: [], workouts: {}, exOwn: [], exEdits: {}, gyms: [], live: null, ...over });
+const did = (ex, sets, more = {}) => ({ id: Math.random().toString(36), routine: 'r1', name: 'Back day', gym: null, secs: 60, note: '', exs: [{ ex, name: 'As it was', note: '', sets }], ...more });
+
+test('an exercise comes from the list, your own ones or your changes', () => {
+  const st = mk({ exOwn: [{ id: 'own-1', name: 'Smith row', kit: 'Smith machine', main: ['rhomboids'], help: [], count: 'side' }], exEdits: { [LAT]: { name: 'Pulldown', main: ['biceps'] } } });
+  assert.equal(T.exerciseOf('own-1', st).name, 'Smith row');
+  const e = T.exerciseOf(LAT, st);
+  assert.deepEqual([e.name, e.kit, e.main, e.edited], ['Pulldown', 'Cable', ['biceps'], true]);
+  assert.equal(T.searchExercises(st, { q: 'lat pulldown' }).list.some((x) => x.id === LAT), true); // its old name still finds it
+  assert.equal(T.exerciseOf('own-gone', st, 'Old one').name, 'Old one');
+  assert.equal(T.originalOf(LAT).name, 'Lat pulldown');
+});
+
+test('bodyweight counts reps, planks and holds count time, the rest weight', () => {
+  const c = (id) => T.exerciseOf(id, mk()).count;
+  assert.deepEqual([c(LAT), c(PULL), c(PLANK)], ['wr', 'r', 't']);
+  const all = T.allExercises(mk()), of = (n) => all.find((e) => e.name === n).count;
+  assert.deepEqual(['Side bridge', 'L-sit on floor', 'Push-up to side plank', 'Hanging leg raise', 'Sit-up'].map(of), ['t', 't', 'r', 'r', 'r']);
+});
+
+test('only what was changed is kept', () => {
+  const base = T.originalOf(LAT);
+  assert.equal(T.exerciseEdit(base, { ...base, help: [...base.help].reverse() }), null);
+  assert.deepEqual(T.exerciseEdit(base, { ...base, count: 'side' }), { count: 'side' });
+});
+
+test('search looks at names, what else they are called, equipment and muscles', () => {
+  const first = (q) => T.searchExercises(mk(), { q }).list[0]?.name;
+  assert.equal(first('rdl'), 'Romanian deadlift');
+  assert.equal(first('squat'), 'Squat');
+  assert.equal(first('cable lats'), 'Lat pulldown');
+  assert.equal(first('zzz'), undefined);
+  const { list, total } = T.searchExercises(mk(), {});
+  assert.equal(list.length, 40); assert.ok(total > 1000); assert.equal(list[0].name, 'Bench press');
+  assert.ok(T.searchExercises(mk(), { group: 'Back', part: 'lats' }).list[0].main.includes('lats'));
+});
+
+test('muscles are named in a sentence', () => {
+  assert.equal(T.partNames(['lats', 'glute-max', 'biceps']), 'Lats, glute max, biceps');
+  assert.equal(T.partNames(['upper-chest', 'mid-chest', 'lower-chest', 'triceps']), 'Chest, triceps');
+  assert.equal(T.partNames(['lats', 'biceps', 'triceps', 'forearms'], 2), 'Lats, biceps and 2 more');
+  assert.equal(T.groupNames(['lats', 'rhomboids', 'glute-max']), 'Back, glutes and hips');
+});
+
+test('a new best is heavier, or as heavy with more reps', () => {
+  const old = [{ sets: s([80, 10]) }, { sets: s([90, 8], [90, 7]) }], best = (...l) => T.isBest({ sets: s(...l) }, old);
+  assert.equal(best([92.5, 5]), true);
+  assert.equal(best([90, 8], [90, 9]), true);
+  assert.equal(best([90, 8]), false);
+  assert.equal(best([85, 12]), false);
+  assert.equal(T.isBest({ sets: s([200, 5]) }, []), false); // a first session
+});
+
+test('without weight the most reps count, and the longest hold', () => {
+  assert.equal(T.isBest({ sets: s([0, 12]) }, [{ sets: s([0, 11]) }]), true);
+  assert.equal(T.isBest({ sets: s([0, 11]) }, [{ sets: s([0, 11]) }]), false);
+  assert.equal(T.isBest({ sets: [{ w: 0, t: 61 }] }, [{ sets: [{ w: 0, t: 60 }] }]), true);
+  assert.equal(T.isBest({ sets: [{ w: 0, t: 30 }] }, [{ sets: s([0, 12]) }]), false); // counted another way until now
+});
+
+test('machines are compared within one gym, everything else anywhere', () => {
+  const st = mk({ gyms: [{ id: 'g1', name: 'Office' }, { id: 'g2', name: 'Home' }], workouts: {
+    '2026-12-01': [did(ROW, s([50, 10]), { gym: 'g1' }), did(LAT, s([45, 10]), { gym: 'g1' })],
+    '2026-12-05': [did(ROW, s([70, 10]), { gym: 'g2' }), did(LAT, s([50, 10]), { gym: 'g2' })],
+    '2026-12-08': [did(ROW, s([55, 10]), { gym: 'g1' })] } });
+  const row = T.exerciseOf(ROW, st), lat = T.exerciseOf(LAT, st);
+  assert.equal(T.lastTime(st, row, 'g1').sets[0].w, 55); assert.equal(T.lastTime(st, row, 'g2').sets[0].w, 70);
+  assert.equal(T.lastTime(st, row, 'g3'), null); assert.equal(T.lastTime(st, lat, 'g1').sets[0].w, 50);
+  assert.deepEqual(T.withBests(T.sessionsOf(st, ROW), row).map((x) => x.best), [false, false, true]);
+});
+
+test('workouts from before a gym was named belong to the first one', () => {
+  const st = mk({ workouts: { '2026-12-01': [did(ROW, s([50, 10]))] } }), row = T.exerciseOf(ROW, st);
+  assert.ok(T.lastTime(st, row, T.gymOf(null, st)));
+  st.gyms = [{ id: 'g1', name: 'Office' }, { id: 'g2', name: 'Home' }];
+  assert.ok(T.lastTime(st, row, 'g1')); assert.equal(T.lastTime(st, row, 'g2'), null);
+});
+
+test('a set counts one for its main muscles and a half for the ones helping', () => {
+  const st = mk({ workouts: { '2026-12-01': [did(LAT, s([50, 8], [50, 8], [50, 8]))], '2026-11-01': [did(LAT, s([50, 8]))] } });
+  const n = T.muscleSets(st, '2026-11-25', '2026-12-01');
+  assert.deepEqual(n, { lats: 3, 'teres-major': 1.5, biceps: 1.5, forearms: 1.5 });
+  assert.deepEqual([0, 1, 2, 3].map((x) => T.shade(x, 3)), [0, 1, 2, 3]);
+  assert.ok(!T.missedParts(n).includes('biceps') && T.missedParts(n).includes('upper-chest'));
+});
+
+test('one rep max', () => {
+  assert.equal(T.oneRepMax(90, 8), 114); assert.equal(T.oneRepMax(92.5, 1), 92.5); assert.equal(T.oneRepMax(50, 0), 0);
+});
+
+test('the clock and the rest go on through a locked phone, and stop in a pause', () => {
+  const live = { start: 1000, pausedAt: null, pausedMs: 0, restEnd: 1000 + 700e3 };
+  assert.equal(T.elapsed(live, 1000 + 600e3), 600); // ten minutes without a single tick
+  assert.equal(T.restLeft(live, 1000 + 600e3), 100);
+  assert.equal(T.restLeft(live, 1000 + 900e3), 0);
+  T.pauseWorkout(live, 1000 + 600e3);
+  assert.equal(T.elapsed(live, 1000 + 5000e3), 600); assert.equal(T.restLeft(live, 1000 + 5000e3), 100);
+  T.pauseWorkout(live, 1000 + 1600e3); // on again, 1000 seconds later
+  assert.equal(T.elapsed(live, 1000 + 1610e3), 610); assert.equal(T.restLeft(live, 1000 + 1610e3), 90);
+  assert.deepEqual([5, 65, 1450, 3725].map(T.clock), ['0:05', '1:05', '24:10', '1:02:05']);
+});
+
+test('an untouched set follows today’s weight and last time’s reps', () => {
+  const last = { sets: s([90, 8], [90, 8], [90, 7]) }, e = { sets: [{ w: 92.5, r: 8, done: true }, { w: null, r: null }, { w: null, r: null }, { w: null, r: null }] };
+  assert.deepEqual(T.suggest(e, 2, last, 'wr'), { w: 92.5, n: 7 });
+  assert.deepEqual(T.suggest(e, 3, last, 'wr'), { w: 92.5, n: 7 }); // a set more than last time
+  assert.deepEqual(T.suggest({ sets: [{ w: null, r: null }] }, 0, last, 'wr'), { w: 90, n: 8 });
+  assert.deepEqual(T.suggest({ sets: [{ w: null, r: null }] }, 0, null, 'wr'), { w: null, n: null });
+  assert.deepEqual(T.suggest({ sets: [{ w: null, r: null }] }, 0, null, 'r'), { w: 0, n: null });
+});
+
+test('a workout starts from its routine, and only ticked sets are saved', () => {
+  const st = mk({ routines: [{ id: 'r1', name: 'Back day', exs: [{ ex: LAT, sets: 2, rest: 90, note: 'Slow' }, { ex: PLANK, sets: 1, rest: 60, note: '' }] }] });
+  const live = T.startWorkout(st, st.routines[0], Date.UTC(2026, 11, 1), 'w1');
+  assert.deepEqual([live.exs[0].sets.length, live.exs[0].rest, live.exs[0].keep], [2, 90, 'Slow']);
+  live.exs[0].sets[0] = { w: 50, r: 8, done: true }; live.exs[1].sets[0] = { w: 0, r: null, t: 45, done: true };
+  const w = T.finishWorkout(live, live.start + 90e3);
+  assert.equal(w.secs, 90);
+  assert.deepEqual(w.exs.map((e) => e.sets), [[{ w: 50, r: 8 }], [{ w: 0, t: 45 }]]);
+  assert.equal(T.routineChanged(st.routines[0], live), false);
+  live.exs.reverse(); assert.equal(T.routineChanged(st.routines[0], live), true);
+  assert.deepEqual(T.routineFrom(live)[1], { ex: LAT, sets: 2, rest: 90, note: 'Slow' });
+});
+
+test('up next is the routine done longest ago, one never done first', () => {
+  const r = (id) => ({ id, name: id, exs: [{ ex: LAT, sets: 1 }] }), st = mk({ routines: [r('a'), r('b'), r('c'), { id: 'e', name: 'empty', exs: [] }], workouts: { '2026-12-01': [did(LAT, s([1, 1]), { routine: 'b' })], '2026-12-02': [did(LAT, s([1, 1]), { routine: 'a' })] } });
+  assert.equal(T.nextUp(st).id, 'c');
+  st.routines.splice(2, 1); assert.equal(T.nextUp(st).id, 'b');
+  assert.equal(T.nextUp(mk()), null);
+});
+
+test('pounds come back as they were typed', () => {
+  for (const v of ['100', '102.25', '203.5', '2.5', '45']) assert.equal(T.showWeight(T.readWeight(v, 'lb'), 'lb'), v);
+  assert.equal(T.showWeight(92.5, 'kg'), '92.5'); assert.equal(T.readWeight('', 'kg'), 0);
+});
+
+test('the spreadsheet has a row per set, and survives commas, quotes and new lines in a note', () => {
+  const w = did(LAT, s([50, 8], [47.5, 9])); w.exs[0].note = 'Slow, "full" stretch\nthen drop'; w.exs[0].name = 'Lat pulldown';
+  const csv = T.trainingCsv(mk({ workouts: { '2026-12-01': [w], '2026-12-02': [did(PLANK, [{ w: 0, t: 45 }])] }, gyms: [{ id: 'g', name: 'Office' }] }));
+  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,gym,note\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,Office,"Slow, ""full"" stretch\nthen drop"\n2026-12-01,'));
+  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,Office,'));
+});

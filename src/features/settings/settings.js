@@ -2,6 +2,7 @@
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { UNITS } from '../../lib/units.js';
+import { CREDIT } from '../../data/exercises.js';
 import * as F from '../food/model.js';
 import { dev, theme, wo } from '../../app/metrics.js';
 import { APP_VERSION, D, P, measured } from '../../app/state.js';
@@ -72,6 +73,7 @@ export function settingsHTML() {
       <button class="srow btnrow" data-act="refresh"><span>Check for updates</span><span class="muted">v${APP_VERSION}</span></button>
       <p class="muted sm">Updates install without re-adding the app to your home screen.</p>
       <p class="muted sm">The food list contains information from the Health Promotion Board’s <a href="https://pphtpc.hpb.gov.sg/web/sgfoodid" target="_blank" rel="noopener">Singapore Food Insights Database (SG FoodID)</a>, used under its data licence. Kaeji is not endorsed by HPB.</p>
+      <p class="muted sm">${CREDIT}</p>
     </section>
     <section class="card set">
       <h2>${I.mail} Feedback</h2>

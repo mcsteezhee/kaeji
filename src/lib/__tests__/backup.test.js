@@ -79,3 +79,33 @@ test('extra burn is saved and restored with the food, and older files leave it a
   applyBackup(s, { food: {} }, ['food'], 'replace'); assert.equal(s.burn['2026-12-01'][0].kcal, 300);
   applyBackup(s, { food: {}, burn: {} }, ['food'], 'replace'); assert.deepEqual(s.burn, {});
 });
+
+const day = (id, name = 'Back day') => ({ id, routine: 'r1', name, gym: null, secs: 60, note: '', exs: [{ ex: 'ex-0198', name: 'Lat pulldown', note: '', sets: [{ w: 50, r: 8 }] }] });
+
+test('workouts and routines are saved and restored, and never the one still running', () => {
+  const s = { ...mk(), live: { id: 'w9' }, workouts: { '2026-12-01': [day('w1'), day('w2')] }, routines: [{ id: 'r1', name: 'Back day', exs: [] }], exOwn: [{ id: 'own-1', name: 'Mine' }], exEdits: { 'ex-0025': { name: 'Bench' } }, gyms: [{ id: 'g1', name: 'Office' }] };
+  const file = JSON.parse(JSON.stringify(buildBackup(s, ['workouts', 'routines'])));
+  assert.equal(file.live, undefined);
+  assert.deepEqual(describeBackup(file).map((p) => [p.id, p.label]), [['workouts', 'Workouts'], ['routines', 'Routines and exercises']]);
+  assert.equal(describeBackup(file)[0].detail, '2 workouts');
+  const t = mk(); applyBackup(t, file, ['workouts', 'routines'], 'merge');
+  for (const k of ['workouts', 'routines', 'exOwn', 'exEdits', 'gyms']) assert.deepEqual(t[k], s[k], k);
+});
+
+test('merging workouts and routines adds what is missing without doubling', () => {
+  const s = { ...mk(), workouts: { '2026-12-01': [day('w1', 'Mine')] }, routines: [{ id: 'r1', name: 'Mine', exs: [] }], exEdits: { a: { name: 'Mine' } } };
+  const file = { workouts: { '2026-12-01': [day('w1', 'Theirs'), day('w2')], '2026-12-03': [day('w3')] }, routines: [{ id: 'r1', name: 'Theirs', exs: [] }, { id: 'r2', name: 'Legs', exs: [] }], exEdits: { a: { name: 'Theirs' }, b: { kit: 'Cable' } } };
+  for (let i = 0; i < 2; i++) applyBackup(s, file, ['workouts', 'routines'], 'merge');
+  assert.deepEqual(Object.values(s.workouts).flat().map((w) => [w.id, w.name]), [['w1', 'Mine'], ['w2', 'Back day'], ['w3', 'Back day']]);
+  assert.deepEqual(s.routines.map((r) => r.name), ['Mine', 'Legs']);
+  assert.deepEqual(s.exEdits, { a: { name: 'Mine' }, b: { kit: 'Cable' } });
+  applyBackup(s, { workouts: { '2026-12-09': [day('w9')] } }, ['workouts'], 'replace');
+  assert.deepEqual(Object.keys(s.workouts), ['2026-12-09']);
+});
+
+test('a backup from before training leaves workouts and routines alone', () => {
+  const s = { ...mk(), workouts: { '2026-12-01': [day('w1')] }, routines: [{ id: 'r1' }] }, old = { app: 'kaeji', v: 1, entries: {}, food: {}, profile: {} };
+  assert.ok(!describeBackup(old).some((p) => ['workouts', 'routines'].includes(p.id)));
+  applyBackup(s, old, ['entries', 'food', 'workouts', 'routines', 'profile'], 'replace');
+  assert.equal(s.workouts['2026-12-01'].length, 1); assert.equal(s.routines.length, 1);
+});

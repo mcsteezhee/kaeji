@@ -1,0 +1,27 @@
+// Turning the exercise dataset into the shipped list. Run with `npm test`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildAll, partsOf, tidyName } from '../build-exercises.mjs';
+
+test('names lose camera angles and versions, and are spelled the way people say them', () => {
+  assert.equal(tidyName('barbell one arm bent over row'), 'Barbell one-arm bent-over row');
+  assert.equal(tidyName('lever seated row v. 2'), 'Machine seated row');
+  assert.equal(tidyName('smith bench press'), 'Smith machine bench press');
+  assert.equal(tidyName('push-up (male)'), 'Push-up');
+  assert.equal(tidyName('dumbbell flyes'), 'Dumbbell fly');
+});
+
+test('the name picks the part of a broad muscle', () => {
+  assert.deepEqual(partsOf('pectorals', 'incline bench press', 'pectorals'), ['upper-chest']);
+  assert.deepEqual(partsOf('pectorals', 'chest dip', 'pectorals'), ['lower-chest']);
+  assert.deepEqual(partsOf('delts', 'dumbbell lateral raise', 'delts'), ['side-delts']);
+  assert.deepEqual(partsOf('delts', 'cable face pull', 'delts'), ['rear-delts']);
+  assert.deepEqual(partsOf('calves', 'seated calf raise', 'calves'), ['lower-calf']);
+  assert.deepEqual(partsOf('ankles', 'anything', 'calves'), []);
+});
+
+test('cardio, stretches and copies are left out, and teres major helps the lats', () => {
+  const x = (id, name, more = {}) => ({ id, name, equipment: 'cable', target: 'lats', secondary_muscles: ['biceps'], category: 'back', ...more });
+  const list = buildAll([x('9001', 'cable pull'), x('9002', 'cable pull v. 2'), x('9003', 'back stretch'), x('9004', 'treadmill', { category: 'cardio' })]);
+  assert.deepEqual(list, [{ id: 'ex-9001', name: 'Cable pull', kit: 'Cable', main: ['lats'], help: ['teres-major', 'biceps'] }]);
+});

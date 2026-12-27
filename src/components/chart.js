@@ -36,17 +36,18 @@ function monotone(P) {
 
 /**
  * mountChart(root, cfg) draws and wires up a chart; returns a dispose function.
+ * With cfg.pick(t) one point is always chosen (cfg.at first): straight lines, open dots, no labels at the end and no bubble.
  * cfg = { t0, t1, fmtX(t), fmtTip(t), panels: [{ title, sub, zero, fmt(v), height,
  *         series: [{ key, label, short, color, dash, pts: [{t, v}], dots: [{t, v}], tip(t) }] }] }
  */
 export function mountChart(root, cfg) {
   let W = 0;
   const allT = [...new Set(cfg.panels.flatMap((p) => p.series.flatMap((s) => [...s.pts, ...(s.dots || [])].map((q) => q.t))))].sort((a, b) => a - b);
-  let geo = [];
+  let geo = [], at = cfg.at;
 
   function draw() {
     W = Math.max(280, Math.round(root.clientWidth));
-    const ml = 42, mr = cfg.mr || 84;
+    const ml = cfg.ml ?? 42, mr = cfg.mr || 84;
     const pw = W - ml - mr;
     const span = Math.max(1, cfg.t1 - cfg.t0);
     const X = (t) => ml + ((t - cfg.t0) / span) * pw;
@@ -99,6 +100,11 @@ export function mountChart(root, cfg) {
         const pts = s.pts.map((q) => [X(q.t), Y(q.v)]);
         if (s.dots?.length) for (const q of s.dots) g += `<circle cx="${X(q.t).toFixed(1)}" cy="${Y(q.v).toFixed(1)}" r="2.4" fill="${s.color}" opacity=".42"/>`;
         if (!pts.length) return;
+        if (cfg.pick) {
+          g += `<path d="M${pts.map((q) => q.map((n) => n.toFixed(1)).join()).join('L')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"/>`;
+          g += s.pts.map((q, i) => `<circle cx="${pts[i][0].toFixed(1)}" cy="${pts[i][1].toFixed(1)}" data-t="${q.t}" class="pt ${q.t === at ? 'on' : ''}"/>`).join('');
+          return;
+        }
         const d = monotone(pts);
         if (single && pts.length > 1) g += `<path d="${d}L${pts.at(-1)[0].toFixed(1)},${mt + ph}L${pts[0][0].toFixed(1)},${mt + ph}Z" fill="${s.color}" fill-opacity=".07"/>`;
         g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.25}" stroke-linecap="round" stroke-linejoin="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
@@ -128,7 +134,7 @@ export function mountChart(root, cfg) {
       g += `<g class="hov" data-p="${pi}" style="display:none"><line class="hl" y1="${mt}" y2="${mt + ph}"/>${P.series.map((s) => `<circle r="5.5" fill="${s.color}" class="ring hd"/>`).join('')}</g>`;
 
       html += `<div class="cpanel">${P.title ? `<div class="cpanel-h"><span>${esc(P.title)}</span>${P.sub ? `<span class="muted">${esc(P.sub)}</span>` : ''}</div>` : ''}
-        <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(P.title || 'chart')}">${g}</svg></div>`;
+        <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(P.title || P.label || 'chart')}">${g}</svg></div>`;
     });
     root.innerHTML = `<div class="chart-in">${html}<div class="ctip" style="display:none"></div></div>`;
   }
@@ -149,6 +155,11 @@ export function mountChart(root, cfg) {
     const x = Math.min(Math.max(clientX - r.left, ml), ml + pw);
     const t = nearest(cfg.t0 + ((x - ml) / pw) * (cfg.t1 - cfg.t0));
     if (t < cfg.t0 - 1 || t > cfg.t1 + 1) return;
+    if (cfg.pick) {
+      if (t === at) return;
+      at = t; root.querySelectorAll('.pt').forEach((c) => c.classList.toggle('on', +c.dataset.t === t)); cfg.pick(t);
+      return;
+    }
     const sx = geo[0].X(t);
     const rows = [];
     root.querySelectorAll('.hov').forEach((gEl) => {

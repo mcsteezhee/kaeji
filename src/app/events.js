@@ -33,6 +33,7 @@ import { csvText, download, openBackup } from '../features/settings/export.js';
 import { keepFeedback, openFeedback, pickFeedback, sendFeedback } from '../features/settings/feedback.js';
 import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.js';
 import { openStreak, streakMonth } from '../features/streak/streak.js';
+import { leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
 import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
@@ -44,7 +45,7 @@ function dismiss() {
   if (backUnder()) return;
   if (ui.toMeal && ui.sheet !== 'foodList') { openFoodList(); return; }
   if (!mayLeave()) return;
-  leaveMeal();
+  leaveMeal(); leaveSheet();
   if (ui.tab !== 'food') ui.foodDate = null; // a day picked in the Log food sheet lasts as long as the sheet
   keepFeedback(); closeSheet();
 }
@@ -160,7 +161,8 @@ function copyTargetPrompt(msg) {
 }
 
 export const actions = {
-  tab: (b) => { ui.tab = b.dataset.tab; ui.wkBack = 0; render(); window.scrollTo(0, 0); },
+  ...trainingActions,
+  tab: (b) => { ui.tab = b.dataset.tab; ui.wkBack = 0; ui.tr = null; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
   // "Log measurements" at the end of How to measure: back to the weight it was opened from, or a new one.
   guideLog: () => { if (backUnder()) openTape(); else openLog(null, true); },
@@ -490,6 +492,7 @@ document.addEventListener('submit', (e) => {
   const f = e.target;
   e.preventDefault();
   const kind = f.dataset.form;
+  if (submitTraining(kind, f)) return;
   if (kind === 'onboard') {
     const fd = new FormData(f);
     const p = P();
