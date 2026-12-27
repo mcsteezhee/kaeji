@@ -24,19 +24,34 @@ export function openImport() {
       <div id="impOut"></div></div>`);
 }
 
+// From Settings, Training: only the training in a file. The rest of a full backup is left alone.
+const TRAINING = ['workouts', 'routines'];
+export function openTrainingImport() {
+  ui.sheet = 'importTraining'; ui.importPreview = null;
+  openSheet(`${sheetHead('Import workouts', 'From a Kaeji file (.json)')}
+    <div class="form">
+      <label class="btn file">${I.upload} Choose a file<input type="file" accept=".json,application/json" data-act-change="importFile" hidden></label>
+      <p class="muted sm">Brings in workouts, routines, exercises and gyms. Anything else in the file is left out.</p>
+      <div id="impOut"></div></div>`);
+}
+
 export function importPreview(text) {
-  const out = $('#impOut');
+  const out = $('#impOut'), training = ui.sheet === 'importTraining';
+  if (!out) return; // closed while the file was being read
+  ui.importPreview = null;
   text = text.trim();
+  if (training && !text.startsWith('{')) { out.innerHTML = '<p class="warn sm">That isn’t a Kaeji file.</p>'; return; }
   if (text.startsWith('{')) {
     try {
-      const j = JSON.parse(text), parts = describeBackup(j);
+      const j = JSON.parse(text), all = describeBackup(j), parts = training ? all?.filter((p) => TRAINING.includes(p.id)) : all;
       if (!parts) throw new Error();
+      if (!parts.length) { out.innerHTML = '<p class="warn sm">There are no workouts in that file.</p>'; return; }
       ui.importPreview = { json: j };
-      out.innerHTML = `<div class="ok-box">Kaeji backup${j.exported ? ` from ${C.fmtDate(j.exported.slice(0, 10), { year: true })}` : ''}. Choose what to restore.</div>
+      out.innerHTML = `<div class="ok-box">Kaeji ${training ? 'file' : 'backup'}${j.exported ? ` from ${C.fmtDate(j.exported.slice(0, 10), { year: true })}` : ''}. Choose what to ${training ? 'import' : 'restore'}.</div>
         ${partRows(parts, 'rpart')}
         <div class="field"><span class="lab">If you already have data</span><div class="meal-pick" style="grid-template-columns:1fr 1fr"><label class="mp"><input type="radio" name="rmode" value="merge" checked><span>Merge</span></label><label class="mp"><input type="radio" name="rmode" value="replace"><span>Replace</span></label></div>
-        <p class="muted sm">Merge keeps what you have and adds what’s missing. Replace swaps each ticked part for the backup’s. Profile &amp; settings are always overwritten.</p></div>
-        <button class="btn primary big" data-act="importGo">Restore selected</button>`;
+        <p class="muted sm">Merge keeps what you have and adds what’s missing. Replace swaps each ticked part for the file’s.${training ? '' : ' Profile &amp; settings are always overwritten.'}</p></div>
+        <button class="btn primary big" data-act="importGo">${training ? 'Import' : 'Restore'} selected</button>`;
     } catch { out.innerHTML = `<p class="warn sm">That isn’t a valid Kaeji backup.</p>`; }
     return;
   }

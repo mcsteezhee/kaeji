@@ -139,11 +139,12 @@ export function lastDone(workouts) {
   for (const d of Object.keys(workouts || {}).sort()) for (const w of workouts[d]) if (w.routine) out[w.routine] = d;
   return out;
 }
-// The routine done longest ago. One that was never done comes first.
+// The one picked on Home, else the routine done longest ago. One that was never done comes first.
 export function nextUp(st) {
   const last = lastDone(st.workouts), ready = (st.routines || []).filter((r) => r.exs.length);
-  return ready.reduce((a, r) => (!a || (last[r.id] || '') < (last[a.id] || '') ? r : a), null) || st.routines?.[0] || null;
+  return ready.find((r) => r.id === st.ui?.next) || ready.reduce((a, r) => (!a || (last[r.id] || '') < (last[a.id] || '') ? r : a), null) || st.routines?.[0] || null;
 }
+export const setsIn = (st, from, to) => Object.entries(st.workouts || {}).reduce((n, [d, l]) => n + (d >= from && d <= to ? l.reduce((m, w) => m + w.exs.reduce((k, e) => k + e.sets.length, 0), 0) : 0), 0);
 export const workoutsIn = (st, from, to) => Object.entries(st.workouts || {}).reduce((n, [d, l]) => n + (d >= from && d <= to ? l.length : 0), 0);
 
 /* ---------- the running workout ---------- */
@@ -164,6 +165,21 @@ export function startWorkout(st, routine, now, id) {
 // Both in seconds, from the saved times. Counting ticks would stop when the phone locks.
 export const elapsed = (live, now) => Math.max(0, Math.floor(((live.pausedAt ?? now) - live.start - live.pausedMs) / 1000));
 export const restLeft = (live, now) => (live.restEnd ? Math.max(0, Math.ceil((live.restEnd - (live.pausedAt ?? now)) / 1000)) : 0);
+// Another rest time for one exercise. A rest that is running after it gets longer or shorter with it.
+export function changeRest(live, a, secs, now) {
+  const e = live.exs[a], by = secs - e.rest; e.rest = secs;
+  if (live.restEnd && live.restEx === e.ex) moveRest(live, secs ? by : -Infinity, now);
+}
+// Seconds more or less on the running rest. At nothing, it is over without the alert.
+export function moveRest(live, by, now) {
+  const left = restLeft(live, now) + by;
+  if (left <= 0) live.restEnd = null; else { live.restEnd += by * 1000; live.restFor = Math.max(left, live.restFor + by); }
+}
+// The usual rest. Exercises that had the old one get the new one, and those with a time of their own keep it.
+export function setUsualRest(st, secs) {
+  const was = st.profile.restSecs; st.profile.restSecs = secs;
+  for (const { exs } of [...st.routines, ...(st.live ? [st.live] : [])]) for (const e of exs) if (e.rest === was) e.rest = secs;
+}
 export function pauseWorkout(live, now) {
   if (live.pausedAt == null) { live.pausedAt = now; return; }
   const gone = now - live.pausedAt;

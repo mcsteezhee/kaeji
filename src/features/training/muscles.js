@@ -3,19 +3,22 @@ import { state } from '../../lib/store.js';
 import { figureMap, figurePart } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { PART, allExercises, lastDays, missedParts, muscleSets, partsByGroup, shade } from '../../lib/training.js';
+import { PART, allExercises, lastDays, missedParts, muscleSets, partsByGroup, shade, workoutsIn } from '../../lib/training.js';
 import { esc } from '../../app/state.js';
 import { chips, head, page, rootHead } from './pages.js';
 
-const SPANS = [['7', 'Last week'], ['28', 'Last 4 weeks']];
+const SPANS = [['7', 'Last week', 'last week'], ['28', 'Last 4 weeks', 'in 4 weeks'], ['all', 'All time', 'in all']];
+const daysOf = (span) => (span === 'all' ? ['0', '9'] : lastDays(C.todayKey(), +span)); // days are 'YYYY-MM-DD', so these two hold them all
+// What was picked, else the shortest time with a workout in it. After a break, or an import of old workouts, last week is empty.
+const spanNow = () => page().span || SPANS.find(([v]) => workoutsIn(state, ...daysOf(v)))?.[0] || '7';
 // Halves only come from helping: 3, 4.5.
 const setsText = (n = 0) => String(Math.round(n * 2) / 2);
-const setsOver = (n) => muscleSets(state, ...lastDays(C.todayKey(), n));
+const setsOver = (span) => muscleSets(state, ...daysOf(span));
 
 export function musclesPage() {
-  const span = page().span || '7', n = setsOver(+span), most = Math.max(0, ...Object.values(n)), missed = missedParts(n);
+  const span = spanNow(), n = setsOver(span), most = Math.max(0, ...Object.values(n)), missed = missedParts(n);
   const names = missed.map((m, i) => (i ? PART[m].name.toLowerCase() : PART[m].name)).join(', ');
-  return `${rootHead()}<div class="tr-b">${chips(SPANS, 'trSpan', span)}
+  return `${rootHead()}<div class="tr-b">${chips(SPANS, 'trSpan', span, 'tr-wrap')}
     <div class="tr-map">${figureMap(138, (id) => (shade(n[id], most) ? `s${shade(n[id], most)}` : ''), 'trMuscle', ', brighter where you trained more')}</div>
     <div class="tr-scale tr-s" aria-hidden="true">No sets<i></i><i class="s1"></i><i class="s2"></i><i class="s3"></i>Most</div>
     <p class="tr-missed">${!most ? 'No workouts in this time yet.' : missed.length ? `<b>Not trained:</b> ${names}.` : 'Every muscle was trained.'}</p>
@@ -25,9 +28,9 @@ export function musclesPage() {
 
 const FIRST = 40;
 export function musclePage() {
-  const p = page(), m = PART[p.id], all = allExercises(state), main = all.filter((e) => e.main.includes(m.id)), list = [...main, ...all.filter((e) => e.help.includes(m.id))], n = setsOver(7)[m.id];
+  const p = page(), m = PART[p.id], all = allExercises(state), main = all.filter((e) => e.main.includes(m.id)), list = [...main, ...all.filter((e) => e.help.includes(m.id))], span = spanNow(), n = setsOver(span)[m.id];
   return `${head(m.name, { sub: m.group })}<div class="tr-b"><div class="figs">${figurePart(m.id)}</div>
-    <div class="tr-big tr-big-row"><div><b>${setsText(n)}</b><span class="tr-s">${n === 1 ? 'set' : 'sets'} last week</span></div><div><b>${list.length}</b><span class="tr-s">${list.length === 1 ? 'exercise trains' : 'exercises train'} it</span></div></div>
+    <div class="tr-big tr-big-row"><div><b>${setsText(n)}</b><span class="tr-s">${n === 1 ? 'set' : 'sets'} ${SPANS.find(([v]) => v === span)[2]}</span></div><div><b>${list.length}</b><span class="tr-s">${list.length === 1 ? 'exercise trains' : 'exercises train'} it</span></div></div>
     <h2 class="tr-h2">Exercises for it</h2>
     ${(p.all ? list : list.slice(0, FIRST)).map((e, i) => `<button class="tr-row tr-line" data-act="trGuide" data-id="${esc(e.id)}"><span class="tr-n">${esc(e.name)}</span><span class="tr-s">${i < main.length ? 'Main' : 'Helping'}</span>${I.chev}</button>`).join('')}
     ${!p.all && list.length > FIRST ? `<button class="tr-btn2 tr-wide" data-act="trAllEx">Show all ${list.length}</button>` : ''}</div>`;

@@ -3,8 +3,10 @@ import { state, save } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import { clock, elapsed, exerciseOf, gymOf, lastTime, restLeft, setsAll, setsDone, suggest } from '../../lib/training.js';
-import { $, esc, ui } from '../../app/state.js';
-import { amountOf, head, kgText, progress, setText, unitOf } from './pages.js';
+import { $, P, esc, toast, ui } from '../../app/state.js';
+import { beep, keepAwake } from './alert.js';
+import { redrawCard } from './card.js';
+import { amountOf, head, kgText, page, progress, setText, unitOf } from './pages.js';
 
 export const liveEx = (a) => { const e = state.live.exs[a]; return exerciseOf(e.ex, state, e.name); };
 export const gymNow = () => gymOf(state.live, state);
@@ -32,7 +34,7 @@ function exercise(a) {
   const sub = did.length ? did.map(setText).join(', ') : last ? `Last time ${withUnit(last.sets.at(-1), x)}` : elsewhere ? 'First time on this gym’s machine' : 'First time';
   const tick = all ? `<span class="tr-tick on" role="img" aria-label="All sets done">${I.check}</span>` : `<span class="tr-s tr-of">${did.length} of ${e.sets.length}</span>`, tap = `data-act="trOpenEx" data-a="${a}" aria-expanded="${open}"`;
   // Open, the rest time under the name is a button of its own, so only the name opens and closes (over the whole line, see the styles).
-  const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${esc(x.kit)}${x.kit ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button></span></span>${tick}</div>`
+  const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${esc(x.kit)}${P().restOn ? `${x.kit ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button>` : ''}</span></span>${tick}</div>`
     : `<button class="tr-tap" ${tap}><span class="tr-n"><b>${n}</b><span class="tr-s">${sub}</span></span>${tick}</button>`;
   return `<section class="tr-ex ${open ? 'open' : ''}" data-ex="${a}"><div class="tr-eh"><button class="tr-th" data-act="trGuide" data-id="${esc(e.ex)}" data-name="${n}" aria-label="Muscles for ${n}">${figureThumb(x.main)}</button>${top}</div>
     ${open ? `<button class="tr-note" data-act="trNote" data-a="${a}"><span>${esc(e.note || e.keep) || 'Add a note'}</span></button>
@@ -42,7 +44,7 @@ function exercise(a) {
 }
 
 export function logPage() {
-  const L = state.live, done = setsDone(L), all = setsAll(L), gym = state.gyms.find((g) => g.id === gymNow());
+  const L = state.live; const done = setsDone(L), all = setsAll(L), gym = state.gyms.find((g) => g.id === gymNow());
   const been = gym && Object.values(state.workouts).some((l) => l.some((w) => gymOf(w, state) === gym.id));
   const right = `<button class="tr-clock ${L.pausedAt ? 'off' : ''}" data-act="trPause" aria-label="${L.pausedAt ? 'Go on with' : 'Pause'} the timer">${L.pausedAt ? I.play : I.pause}<span data-clock>${clock(elapsed(L, Date.now()))}</span></button><button class="tr-btn tr-hb" data-act="trFinish">Finish</button>`;
   return `${head(esc(L.name), { sub: progress(L), right, cls: 'tr-lh', back: 'Back to Training. The workout keeps running', edgeMore: `<div class="tr-prog" style="width:${all ? (done / all) * 100 : 0}%"></div>` })}<div class="tr-b tr-log">
@@ -51,16 +53,27 @@ export function logPage() {
     <div class="tr-end"><button class="tr-link" data-act="trPick" data-live="1">${I.plus}Add exercise</button>${state.gyms.length < 2 ? '<button class="tr-link tr-quiet" data-act="trGym">More than one gym?</button>' : ''}</div></div>
     ${restLeft(L, Date.now()) ? restBar() : ''}`;
 }
-const restBar = () => `<div class="tr-bar" role="timer" aria-label="Rest"><span class="tr-bar-l">Rest</span><b data-rest>${clock(restLeft(state.live, Date.now()))}</b><button data-act="trRestBy" data-n="-15" aria-label="15 seconds less">−15</button><button data-act="trRestBy" data-n="15" aria-label="15 seconds more">+15</button><button data-act="trRestBy" data-n="0">Skip</button></div>`;
+const restBar = () => `<div class="tr-bar" role="timer" aria-label="Rest"><button class="tr-bar-t" data-act="trRestNow" aria-label="Change the rest time"><span class="tr-bar-l">Rest</span><b data-rest>${clock(restLeft(state.live, Date.now()))}</b>${I.chevD}</button><button data-act="trRestBy" data-n="-15" aria-label="15 seconds less">−15</button><button data-act="trRestBy" data-n="15" aria-label="15 seconds more">+15</button><button data-act="trRestBy" data-n="0">Skip</button></div>`;
+
+// How much of the rest is left, for the bar that runs out.
+export const restShare = (L) => Math.min(100, (Math.max(0, L.restEnd - (L.pausedAt ?? Date.now())) / 10) / (L.restFor || 1));
 
 // The clocks on the page, from the saved times. The + menu and Training's first page have one too.
 function tick() {
-  const L = state.live; if (!L || document.hidden) return;
+  const L = state.live; if (!L || document.hidden) { keepAwake(false); return; }
   const t = clock(elapsed(L, Date.now())), put = (el, s) => { if (el.textContent !== s) el.textContent = s; };
   document.querySelectorAll('[data-clock]').forEach((el) => put(el, t));
-  const bar = $('.tr-bar'), left = restLeft(L, Date.now());
-  if (bar && left) put($('[data-rest]'), clock(left));
-  if (!left && L.restEnd) { L.restEnd = null; save(); bar?.remove(); }
+  // If Kaeji is closed now, it opens on the page in use: the card on Home or the whole workout.
+  const home = ui.tab === 'home' || (ui.tab === 'training' && page().p === 'log' ? false : !!L.home);
+  if (home !== !!L.home) { L.home = home; save(); }
+  const left = restLeft(L, Date.now()), drain = $('[data-drain]');
+  keepAwake(left > 0 && !L.pausedAt);
+  if (left) { document.querySelectorAll('[data-rest]').forEach((el) => put(el, clock(left))); if (drain) drain.style.width = `${restShare(L)}%`; return; }
+  if (!L.restEnd) return;
+  const late = Date.now() - L.restEnd > 5000; // it ended while the phone was locked or Kaeji was left
+  L.restEnd = null; L.over = true; save(); $('.tr-bar')?.remove(); redrawCard();
+  if (!P().restAlert || late) return;
+  beep(); if (ui.tab !== 'home' && ui.sheet !== 'trPad') toast('Rest is over'); // on Home the card says it, and over the number pad it would be in the way
 }
 setInterval(tick, 250);
 

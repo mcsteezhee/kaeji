@@ -29,6 +29,9 @@ export const DEFAULT_PROFILE = {
   age: null,              // for the calorie-target calculator
   act: 1.2,               // activity factor
   rate: -0.5,             // target weight change, kg per week
+  restOn: true,           // Training: a rest starts after a ticked set
+  restSecs: 120,          // the usual rest, for exercises without a time of their own
+  restAlert: true,        // beeps when a rest is over
   bmrMethod: 'mifflin',   // 'mifflin' | 'katch' (uses measured lean mass)
 };
 

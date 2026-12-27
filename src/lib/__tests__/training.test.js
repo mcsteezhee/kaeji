@@ -133,6 +133,8 @@ test('up next is the routine done longest ago, one never done first', () => {
   const r = (id) => ({ id, name: id, exs: [{ ex: LAT, sets: 1 }] }), st = mk({ routines: [r('a'), r('b'), r('c'), { id: 'e', name: 'empty', exs: [] }], workouts: { '2026-12-01': [did(LAT, s([1, 1]), { routine: 'b' })], '2026-12-02': [did(LAT, s([1, 1]), { routine: 'a' })] } });
   assert.equal(T.nextUp(st).id, 'c');
   st.routines.splice(2, 1); assert.equal(T.nextUp(st).id, 'b');
+  st.ui = { next: 'a' }; assert.equal(T.nextUp(st).id, 'a'); // the one that was picked
+  st.ui.next = 'gone'; assert.equal(T.nextUp(st).id, 'b');
   assert.equal(T.nextUp(mk()), null);
 });
 
@@ -146,4 +148,24 @@ test('the spreadsheet has a row per set, and survives commas, quotes and new lin
   const csv = T.trainingCsv(mk({ workouts: { '2026-12-01': [w], '2026-12-02': [did(PLANK, [{ w: 0, t: 45 }])] }, gyms: [{ id: 'g', name: 'Office' }] }));
   assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,gym,note\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,Office,"Slow, ""full"" stretch\nthen drop"\n2026-12-01,'));
   assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,Office,'));
+});
+
+test('another rest time changes the rest that is running, and only that one', () => {
+  const live = { pausedAt: null, restEnd: 100e3, restFor: 120, restEx: 'a', exs: [{ ex: 'a', rest: 120 }, { ex: 'b', rest: 60 }] };
+  T.changeRest(live, 1, 90, 40e3); assert.deepEqual([live.exs[1].rest, live.restEnd], [90, 100e3]);
+  T.changeRest(live, 0, 180, 40e3); assert.deepEqual([live.exs[0].rest, live.restEnd, live.restFor], [180, 160e3, 180]);
+  T.moveRest(live, -15, 40e3); assert.equal(T.restLeft(live, 40e3), 105);
+  T.changeRest(live, 0, 60, 40e3); assert.equal(live.restEnd, null); // 75 s have gone already
+  live.restEnd = 100e3; T.changeRest(live, 0, 0, 40e3); assert.equal(live.restEnd, null);
+});
+
+test('the usual rest reaches the exercises without a time of their own', () => {
+  const st = mk({ profile: { restSecs: 120 }, routines: [{ exs: [{ rest: 120 }, { rest: 180 }, { rest: 0 }] }], live: { exs: [{ rest: 120 }] } });
+  T.setUsualRest(st, 90);
+  assert.deepEqual([st.profile.restSecs, st.routines[0].exs.map((e) => e.rest), st.live.exs[0].rest], [90, [90, 180, 0], 90]);
+});
+
+test('sets are counted between two days', () => {
+  const st = mk({ workouts: { '2026-01-01': [did(LAT, s([50, 8], [50, 8]))], '2026-01-05': [did(LAT, s([50, 8])), did(ROW, s([40, 8], [40, 8]))] } });
+  assert.equal(T.setsIn(st, '2026-01-02', '2026-01-09'), 3);
 });
