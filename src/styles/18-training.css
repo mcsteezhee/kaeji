@@ -282,3 +282,47 @@ textarea.tr-in { min-height: 48px; margin: 14px 0 12px; padding: 12px 14px; font
 .tr-mrow > b { width: 42px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tr-hint { margin: 16px 0 0; line-height: 1.5; }
 .tr-big-row { flex-direction: row; gap: 34px; margin-top: 16px; }
+
+/* ---------- the logbook ---------- */
+.tr-edgy { margin: 0 -20px; }
+.tr-range { display: flex; align-items: center; margin-top: 8px; }
+.tr-range > .tr-s { flex: 1; font-size: 14.5px; color: var(--tx2); }
+.tr-range .tr-ib { width: 44px; }
+.tr-range .tr-ib:last-child { margin-right: -12px; }
+.tr-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tr-book { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.tr-book th, .tr-book td { padding: 0; font-weight: 400; vertical-align: top; }
+.tr-book thead button { min-height: 44px; width: 100%; font-size: 13.5px; color: var(--mu); text-align: left; }
+.tr-book tbody { border-top: 1px solid var(--line); }
+.tr-book th > div { display: flex; align-items: center; gap: 10px; }
+.tr-book th > div button { flex: 1; min-width: 0; min-height: 46px; padding-top: 4px; font-size: 15px; font-weight: 650; text-align: left; overflow-wrap: anywhere; }
+.tr-book th .up { color: var(--good); }
+.tr-book th .down { color: var(--bad); }
+.tr-book td { padding: 0 6px 14px 0; }
+.tr-book td b { display: block; font-size: 21px; font-stretch: 82%; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tr-book td .tr-s { display: block; overflow-wrap: anywhere; }
+.tr-book .tr-best { margin-top: 3px; }
+.tr-past { margin-top: 22px; }
+.tr-past h2 { font-size: 16px; overflow-wrap: anywhere; }
+.tr-past .tr-set { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 44px; }
+.tr-past .tr-set .tr-ib { width: 44px; color: var(--mu); }
+.tr-past .tr-cols span:nth-child(2) { text-align: center; }
+.tr-past .tr-cols { margin-bottom: 4px; }
+
+/* ---------- one lift ---------- */
+.tr-now { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.tr-now-n { font-size: 22px; font-weight: 600; font-stretch: 82%; }
+.tr-now-n b { font-size: 56px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+.tr-now-d { min-width: 0; text-align: right; }
+.tr-now-d > * { display: block; }
+.tr-now-d b { font-size: 13.5px; font-weight: 650; }
+.tr-chart { margin-top: 16px; min-height: 180px; }
+.tr-chart :is(.xl, .yl) { font-family: var(--sans); font-size: 12.5px; font-weight: 400; letter-spacing: 0; fill: var(--mu); }
+.tr-chart .pt { r: 4.5px; fill: var(--bg); stroke: var(--tx); stroke-width: 2; }
+.tr-chart .pt.on { r: 8px; fill: var(--volt); stroke: var(--tx); }
+.tr-chart + .tr-s { display: block; margin: 8px 0 0; }
+.tr-lr { gap: 10px; }
+.tr-lr > .tr-s { width: 60px; }
+.tr-lr > b { min-width: 72px; font-size: 17px; font-stretch: 82%; font-weight: 650; }
+.tr-lr > .tr-n { font-size: 14.5px; color: var(--tx2); }
+@media (max-width: 360px) { .tr-book td b { font-size: 18px; } .tr-book .tr-best { font-size: 12.5px; white-space: normal; align-items: baseline; } .tr-now-n b { font-size: 46px; } }

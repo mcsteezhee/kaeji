@@ -1,9 +1,12 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
-import { dayOf, exerciseEdit, exerciseOf, finishWorkout, liveExercise, originalOf, pauseWorkout, restLeft, routineChanged, routineFrom, setsDone, REST, SETS, startWorkout } from '../../lib/training.js';
+import { dayOf, exerciseEdit, exerciseOf, finishWorkout, liveExercise, originalOf, pauseWorkout, restLeft, routineChanged, routineFrom, setsDone, REST, SETS, startWorkout, trainingCsv } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { closeSheet } from '../../app/sheets.js';
+import * as C from '../../lib/calc.js';
 import { $, esc, toast, ui } from '../../app/state.js';
+import { download, openBackup } from '../settings/export.js';
+import { openExport } from './book.js';
 import { formOf } from './exercise.js';
 import { openPad, padBox, padKey, padSet, padStep } from './pad.js';
 import { amountOf, atRoot, go, goBack, goTab, page, pastWorkout } from './pages.js';
@@ -67,6 +70,18 @@ function change(fn, open) {
   const L = state.live, now = L.exs[L.open];
   fn(L.exs); L.open = open ?? (now ? L.exs.indexOf(now) : -1);
   closeSheet(); draw();
+}
+
+/* ---------- a saved workout ---------- */
+function dropWorkout() {
+  const { date } = page(), w = pastWorkout(), i = deleteWorkout(date, w.id);
+  save(); goBack();
+  toast('Workout deleted', () => { addWorkout(date, w, i); draw(); });
+}
+function dropExercise(w, a) {
+  if (w.exs.length < 2) { dropWorkout(); return; } // nothing would be left of it
+  const [e] = w.exs.splice(a, 1); draw();
+  toast(`${exerciseOf(e.ex, state, e.name).name} removed`, () => { w.exs.splice(a, 0, e); draw(); });
 }
 
 /* ---------- picking ---------- */
@@ -214,6 +229,26 @@ export const trainingActions = {
   trMuscle: (b) => go({ p: 'muscle', id: b.dataset.id }),
   trAllEx: () => { page().all = true; render(); },
 
+  trBook: (b) => { Object.assign(page(), { routine: b.dataset.v, from: 0 }); render(); },
+  trOlder: (b) => { page().from = num(b, 'n'); render(); },
+  trLift: (b) => go({ p: 'lift', id: b.dataset.id, name: b.dataset.name }),
+  trLiftBy: (b) => { page().by = b.dataset.v; render(); },
+  trExport: () => openExport(),
+  trCsv: () => { download(`kaeji-training-${C.todayKey()}.csv`, trainingCsv(state), 'text/csv'); closeSheet(); toast('Spreadsheet saved'); },
+  trBackup: () => openBackup(),
+
+  // A saved workout
+  trPast: (b) => go({ p: 'session', date: b.dataset.date, id: b.dataset.id }),
+  trPastAdd: (b) => { const { sets } = pastWorkout().exs[num(b, 'a')]; sets.push({ ...sets.at(-1) }); draw(); },
+  trPastSet: (b) => {
+    const w = pastWorkout(), e = w.exs[num(b, 'a')], i = num(b, 'b');
+    if (e.sets.length < 2) { dropExercise(w, num(b, 'a')); return; }
+    const [s] = e.sets.splice(i, 1); draw();
+    toast(`Set ${i + 1} removed`, () => { e.sets.splice(i, 0, s); draw(); });
+  },
+  trPastEx: (b) => dropExercise(pastWorkout(), num(b, 'a')),
+  trDelPast: () => dropWorkout(),
+
   trPad: (b) => openPad(num(b, 'a'), num(b, 'b'), b.dataset.f, !!b.dataset.past),
   padBox: (b) => padBox(b.dataset.f),
   padKey: (b) => padKey(b.dataset.k),
@@ -251,6 +286,7 @@ document.addEventListener('input', ({ target: el }) => {
   if (el.id === 'trName') { routineAt().name = el.value; save(); }
   if (el.id === 'trQ') { page().q = el.value; drawPick(); }
   if (el.id === 'trEx') { page().d.name = el.value; page().changed = true; }
+  if (el.dataset?.pastNote) { const w = pastWorkout(); (el.dataset.pastNote === 'all' ? w : w.exs[el.dataset.pastNote]).note = el.value; save(); grow(el); }
   if (el.id === 'trHow') { state.live.note = el.value; save(); grow(el); }
 });
 document.addEventListener('keydown', (e) => {

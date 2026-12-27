@@ -6,18 +6,18 @@ import { openSheet } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
 import { mU } from '../../app/units.js';
 import { I } from '../../components/icons.js';
-import { amountOf, kgText, pastWorkout, setText, sheetTop } from './pages.js';
+import { kgText, pastWorkout, setText, sheetTop } from './pages.js';
 import { NUMBER, lastOf, liveEx, shown } from './workout.js';
 
 const padEx = () => { const p = ui.pad; if (!p.past) return liveEx(p.a); const e = pastWorkout().exs[p.a]; return exerciseOf(e.ex, state, e.name); };
-const steps = (p, x) => (p.f === 'w' ? (mU() === 'lb' ? [-10, -5, 5, 10] : [-5, -2.5, 2.5, 5]) : amountOf(x) === 't' ? [-5, 5] : [-1, 1]);
+const steps = (p) => (p.f === 'w' ? (mU() === 'lb' ? [-10, -5, 5, 10] : [-5, -2.5, 2.5, 5]) : p.k === 't' ? [-5, 5] : [-1, 1]);
 
 function padHTML() {
-  const p = ui.pad, x = padEx(), k = p.past ? p.k : amountOf(x), was = !p.past && lastOf(x)?.sets[p.b], each = x.count === 'side' ? ', each side' : x.kit === 'Dumbbells' ? ', each hand' : '';
+  const p = ui.pad, x = padEx(), { k } = p, was = !p.past && lastOf(x)?.sets[p.b], each = x.count === 'side' ? ', each side' : x.kit === 'Dumbbells' ? ', each hand' : '';
   const box = (f, label) => `<button class="tr-box" data-act="padBox" data-f="${f}" aria-pressed="${p.f === f}"><span class="tr-s">${label}</span><b class="${p.fresh && p.f === f ? 'fresh' : ''}">${p[f] || '0'}</b></button>`;
   return `${sheetTop(esc(x.name), `Set ${p.b + 1}${was ? `, last time ${setText(was)}` : ''}`)}
     <div class="tr-boxes" aria-live="polite">${box('w', mU() + each)}${box('n', NUMBER[k])}</div>
-    <div class="tr-steps">${steps(p, x).map((n) => `<button data-act="padStep" data-n="${n}" aria-label="${n < 0 ? 'Take off' : 'Add'} ${Math.abs(n)}">${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`).join('')}</div>
+    <div class="tr-steps">${steps(p).map((n) => `<button data-act="padStep" data-n="${n}" aria-label="${n < 0 ? 'Take off' : 'Add'} ${Math.abs(n)}">${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`).join('')}</div>
     <div class="tr-keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((c) => `<button data-act="padKey" data-k="${c}" ${c === 'del' ? 'aria-label="Delete"' : c === '.' ? `aria-label="Decimal point" ${p.f === 'n' ? 'disabled' : ''}` : ''}>${c === 'del' ? I.del : c}</button>`).join('')}</div>
     <button class="tr-btn" data-act="padGo">${p.f === 'w' ? 'Next' : 'Done'}</button>`;
 }
