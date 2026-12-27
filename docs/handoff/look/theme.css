@@ -1,4 +1,4 @@
-/* Kaeji new look: Black and white, lime number. A mockup layer over 1.53.0, for reading, not shipping:
+/* Kaeji new look: Black and white, lime number. A mockup layer over 1.55.0, for reading, not shipping:
    move the values into src/styles/ where each rule already lives. Later rules win. */
 
 :root{--volt:#bcff00;--ink:#111111;--ink2:rgba(17,17,17, 0.7);--bg:#f0f0f0;--card:#fcfcfc;--card2:#e4e4e4;--sheet:#fcfcfc;--line:rgba(17,17,17, 0.1);--line2:rgba(17,17,17, 0.2);--tx:#111111;--tx2:#444444;--mu:#636363;--float:#fcfcfc;--float-on:#e4e4e4;--acc:#111111;--acc-fill:#111111;--acc-on:#fcfcfc;--hi:#e4e4e4;--band:#f0f0f0;--band-tx:#111111;--band-tx2:#636363;--band-3:rgba(17,17,17, 0.09);--band-on:#111111;--band-on-tx:#fcfcfc;--fat:#8a8a8a;--lean:#3d3d3d;--r:16px;--fg-sil:#d8d8d8;--fg-mus:#9b9b9b;--fg-help:#5a5a5a}
@@ -67,3 +67,8 @@ h1,h2,h3{font-weight:700}.wm{font-weight:800}
 .pm-o:disabled .pm-ic{background:var(--card2);color:var(--mu)}
 /* ticks and the log sheet */
 .lf-go{border:0}
+/* 1.55.0: Training's stone block in neutral stone, red muscles kept as they are */
+.fg-main,.fg-s3{fill:var(--fg-main)}
+.tr-hero{--bg:#dcdcdb;--mu:#505050;--soft:#fcfcfc}[data-theme="dark"] .tr-hero{--bg:#232323;--mu:#b4b4b4;--soft:rgba(255,255,255,.14)}
+.tr-hero .tr-btn2,[data-theme="dark"] .tr-hero .tr-btn2{background:var(--soft);border:0}
+.tr-week .did b{background:#111;color:#bcff00}[data-theme="dark"] .tr-week .did b{background:#bcff00;color:#111}
