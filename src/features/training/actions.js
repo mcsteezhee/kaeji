@@ -1,6 +1,6 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
-import { changeRest, dayOf, exerciseEdit, exerciseOf, finishWorkout, liveExercise, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, startWorkout, trainingCsv } from '../../lib/training.js';
+import { PART, changeRest, dayOf, exerciseEdit, exerciseOf, finishWorkout, liveExercise, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, startWorkout, swapExercise, trainingCsv } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { closeSheet } from '../../app/sheets.js';
 import * as C from '../../lib/calc.js';
@@ -13,7 +13,7 @@ import { formOf } from './exercise.js';
 import { openPad, padBox, padKey, padSet, padStep } from './pad.js';
 import { amountOf, atRoot, count, go, goBack, goTab, page, pastWorkout } from './pages.js';
 import { drawPick } from './pick.js';
-import { MAX_SETS, routineAt } from './routine.js';
+import { MAX_SETS, openRoutineEx, routineAt } from './routine.js';
 import { ask, openMore, openNote, openRest, restText, saveNote } from './sheets.js';
 import { grow } from './training.js';
 import { lastOf, liveEx, nextOpen, showOpen, shown, underWay } from './workout.js';
@@ -107,17 +107,28 @@ function addPicked() {
   const p = page(), list = p.picked.map((id) => exerciseOf(id, state));
   if (!list.length) return;
   if (p.to === 'live') {
-    const { exs } = state.live, a = p.swap;
-    if (a == null) { const done = exs.every((e) => e.sets.every((s) => s.done)); if (done) state.live.open = exs.length; exs.push(...list.map((e) => liveExercise(e, { rest: state.profile.restSecs }))); }
-    else {
-      // Sets already ticked were really done, so they stay with the exercise they were done on.
-      const old = exs[a], did = old.sets.filter((s) => s.done), next = liveExercise(list[0], { sets: Math.max(1, old.sets.length - did.length), rest: old.rest });
-      if (did.length) { old.sets = did; exs.splice(a + 1, 0, next); state.live.open = a + 1; } else exs[a] = next;
-    }
+    const { exs } = state.live;
+    if (exs.every((e) => e.sets.every((s) => s.done))) state.live.open = exs.length;
+    exs.push(...list.map((e) => liveExercise(e, { rest: state.profile.restSecs })));
   } else byId(state.routines, p.id).exs.push(...list.map((e) => ({ ex: e.id, sets: SETS, rest: state.profile.restSecs, note: '' })));
   save(); goBack();
   if (p.to === 'live') showOpen();
 }
+
+// Another exercise in the place of one, in the running workout or in a routine, where it keeps the sets and the rest time.
+function swapIn(id) {
+  const { to, swap: a, id: rid } = page(), e = exerciseOf(id, state), L = state.live, r = byId(state.routines, to === 'live' ? L.routine : rid), box = to === 'live' ? L : r;
+  const { exs, open } = copy(box), was = exerciseOf(exs[a].ex, state, exs[a].name).name;
+  if (to === 'live') swapExercise(L, a, e, r); else r.exs[a] = { ...r.exs[a], ex: id, note: '' };
+  save(); goBack(); if (to === 'live') showOpen();
+  toast(`${e.name} instead of ${was}`, () => {
+    if (to === 'live' ? state.live !== L : !state.routines.includes(r)) return;
+    box.exs = exs; if (to === 'live') L.open = open;
+    draw();
+  });
+}
+// To swap one, the list starts at the same part of the body.
+const swapPage = (to, a, e, id) => go({ p: 'pick', to, swap: a, id, q: '', group: PART[e.main[0]]?.group || null, part: null, picked: [] });
 
 /* ---------- own and changed exercises ---------- */
 function saveExercise() {
@@ -130,7 +141,7 @@ function saveExercise() {
   else {
     const made = { id: newId('own'), ...e }; state.exOwn.unshift(made);
     page().changed = false;
-    const p = ui.tr.at(-2); if (p.p === 'pick') { p.picked = p.swap != null ? [made.id] : [...p.picked, made.id]; p.q = ''; p.group = p.part = null; p.y = 0; }
+    const p = ui.tr.at(-2); if (p.p === 'pick') { p.q = ''; p.group = p.part = null; p.y = 0; if (p.swap == null) p.picked = [...p.picked, made.id]; else { save(); goBack(); swapIn(made.id); return; } }
   }
   page().changed = false; save(); goBack(); if (id) toast('Saved'); // a new one shows ticked on the list
 }
@@ -153,9 +164,14 @@ export const trainingActions = {
   trNew: () => { const r = { id: newId('r'), name: '', exs: [] }; state.routines.push(r); save(); go({ p: 'routine', id: r.id }); },
   trRoutine: (b) => go({ p: 'routine', id: b.dataset.id }),
   trSets: (b) => { const e = routineAt().exs[num(b, 'i')]; e.sets = Math.min(MAX_SETS, Math.max(1, e.sets + num(b, 'n'))); draw(); },
-  trUp: (b) => { const i = num(b, 'i'); move(routineAt().exs, i, i - 1); draw(); },
+  trReEdit: (b) => openRoutineEx(num(b, 'i')),
+  trReSwap: (b) => { const i = num(b, 'i'), r = routineAt(); closeSheet(); swapPage('routine', i, exerciseOf(r.exs[i].ex, state), r.id); },
+  trReRest: (b) => { routineAt().exs[ui.trA].rest = num(b, 'v'); draw(); openRoutineEx(ui.trA); },
+  trReInfo: (b) => { closeSheet(); go({ p: 'edit', id: b.dataset.id, d: formOf(b.dataset.id) }); },
+  trUp: (b) => { const i = num(b, 'i'); move(routineAt().exs, i, i - 1); closeSheet(); draw(); },
+  trDown: (b) => { const i = num(b, 'i'); move(routineAt().exs, i, i + 1); closeSheet(); draw(); },
   trRemove: (b) => {
-    const i = num(b, 'i'), r = routineAt(), [e] = r.exs.splice(i, 1); draw();
+    const i = num(b, 'i'), r = routineAt(), [e] = r.exs.splice(i, 1); closeSheet(); draw();
     toast(`${exerciseOf(e.ex, state).name} removed`, () => { r.exs.splice(i, 0, e); draw(); });
   },
   trDelRoutine: () => {
@@ -172,9 +188,10 @@ export const trainingActions = {
   trPartOf: (b) => { page().part = b.dataset.v || null; keepSide(); },
   trTickEx: (b) => {
     const p = page(), { id } = b.dataset, on = p.picked.includes(id);
-    p.picked = on ? p.picked.filter((x) => x !== id) : p.swap != null ? [id] : [...p.picked, id];
+    p.picked = on ? p.picked.filter((x) => x !== id) : [...p.picked, id];
     drawPick(); document.querySelector(`.tr-tap[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
   },
+  trSwapPick: (b) => swapIn(b.dataset.id),
   trAdd: () => addPicked(),
   trGuide: (b) => go({ p: 'guide', id: b.dataset.id, name: b.dataset.name }),
   trEdit: (b) => go({ p: 'edit', id: b.dataset.id, d: formOf(b.dataset.id) }),
@@ -217,7 +234,7 @@ export const trainingActions = {
   },
   trSave: () => {
     const r = byId(state.routines, state.live.routine);
-    if (r && routineChanged(r, state.live)) ask(`Update ${esc(r.name.trim() || 'Untitled')} too?`, 'You changed its exercises, their order or their sets today.', [['trSaveYes', 'Yes'], ['trSaveNo', 'No']]);
+    if (r && routineChanged(r, state.live)) ask('Do it like this next time too?', `Today was different from ${esc(r.name.trim() || 'Untitled')}. Your logbook keeps what you did either way.`, [['trSaveNo', 'No, only today'], ['trSaveYes', `Yes, change ${esc(r.name.trim() || 'Untitled')}`]]);
     else saveWorkout(false);
   },
   trSaveYes: () => saveWorkout(true),
@@ -230,7 +247,7 @@ export const trainingActions = {
   },
   trTick: (b) => { if (b.dataset.home) state.live.open = num(b, 'a'); tick(num(b, 'a'), num(b, 'b')); },
   trAddSet: (b) => { state.live.exs[num(b, 'a')].sets.push({ w: null, r: null, done: false }); draw(); },
-  trSwap: (b) => go({ p: 'pick', to: 'live', swap: num(b, 'a'), q: '', group: null, part: null, picked: [] }),
+  trSwap: (b) => swapPage('live', num(b, 'a'), liveEx(num(b, 'a'))),
   trMore: (b) => openMore(num(b, 'a')),
   trExUp: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') - 1)),
   trExDown: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') + 1)),

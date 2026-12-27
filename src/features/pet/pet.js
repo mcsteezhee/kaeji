@@ -24,7 +24,7 @@ const recent = []; // lines said lately
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = () => state.ui.pet || (state.ui.pet = {});
 export const petOn = () => !mem().off;
-const mayRoam = () => petOn() && !['settings', 'training'].includes(ui.tab); // Settings only has its On/Off card, and Training stays calm
+const mayRoam = () => petOn() && ui.tab === 'home'; // it lives on Home; Settings only has its On/Off card
 const wears = (stage) => ({ shades: stage > 0, cape: stage > 1, crown: stage > 2 });
 export const outfit = () => wears(mem().stage || 0); // kept until the streak ends, see keepOutfit()
 const streak = () => streakInfo(state, C.todayKey(), P().weekStart);
@@ -355,14 +355,13 @@ async function cheer(line, m, bits) {
 /* ---------- shows ---------- */
 const newOutfit = (s) => s.done && stageFor(s.n) > (mem().stage || 0);
 
-// Is there something to play now? Only once food is logged that day. A new outfit can also come on Food, where logging
-// ends up; scenes need the flame, so they wait for Today. Which scene, if any, is drawn once a day.
+// Is there something to play now? Only once food is logged that day. It waits for Today, where the blob is. Which scene, if any, is drawn once a day.
 function showDue() {
-  if (show || !['home', 'food'].includes(ui.tab)) return false;
+  if (show || ui.tab !== 'home') return false;
   const s = streak(), today = C.todayKey(), m = mem();
   if (!s.done) return false;
   if (newOutfit(s)) return !!at || spots().length > 0;
-  if (calm() || ui.tab !== 'home') return false;
+  if (calm()) return false;
   if (m.scene?.d !== today) { m.scene = { d: today, k: s.n > 1 ? drawScene(m) : null }; save(); }
   return !!m.scene.k && !!findPlace(m.scene.k);
 }
@@ -499,10 +498,10 @@ export function petReact(event, extra = {}) {
   if (logged && (!r.confetti || (r.key === 'streak' && newOutfit(streak()))) && showDue()) perform(reply); else reply();
 }
 
-// A good week, brought up by itself on Today or Trends: once a day at most. True when it had something to say.
+// A good week, brought up by itself on Today: once a day at most. True when it had something to say.
 function praise() {
   const today = C.todayKey();
-  if (!['home', 'trends'].includes(ui.tab) || mem().praised === today || !news()) return false;
+  if (ui.tab !== 'home' || mem().praised === today || !news()) return false;
   mem().praised = today; save();
   cheer(B.pickLine('toward', recent), 'happy', true);
   return true;
@@ -561,15 +560,14 @@ export function togglePet(on) { mem().off = !on; save(); }
 
 // The switch, shown on the Settings screen.
 export const petCard = () => `<section class="card pet-set"><div class="pet-set-b">${petOn() ? blob('happy', outfit()) : bed(1, outfit())}</div>
-  <div><h2>The blob</h2><p class="muted sm">Hangs around the app and cheers when you log. It keeps clear of your numbers and buttons.</p></div>
+  <div><h2>The blob</h2><p class="muted sm">Hangs around on Home and cheers when you log. It keeps clear of your numbers and buttons.</p></div>
   <div class="seg sm" role="group" aria-label="The blob">${[['1', 'On'], ['', 'Off']].map(([v, l]) => `<button class="chip ${petOn() === !!v ? 'on' : ''}" data-act="pet" data-v="${v}" aria-pressed="${petOn() === !!v}">${l}</button>`).join('')}</div></section>`;
 
-// Something on the page opened or closed, such as the ? beside the bonus, or the phone was turned.
+// The phone was turned.
 function shifted() {
   if (!at || !el || (!at.moving && stillGood(at))) return;
   stopShow(); settle(); next(at ? undefined : 700);
 }
-document.addEventListener('toggle', shifted, true);
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; shifted(); } }); // not when only Safari's toolbar comes or goes
 

@@ -458,13 +458,15 @@ test('extra burn adds to the bonus, not the daily goal, and can be edited, moved
   assert.equal((await stored()).burn[key(1)][0].kcal, 100);
 });
 
-test('the blob stays off Settings', async () => {
+test('the blob is only on Home', async () => {
   await open(demo());
   await page.locator('#pet').waitFor({ state: 'attached' });
   await tab('settings');
   assert.equal(await page.locator('#pet').count(), 0);
-  await tab('food');
+  for (const t of ['food', 'trends']) { await tab(t); await page.waitForTimeout(1200); assert.equal(await page.locator('#pet').count(), 0, t); }
+  await tab('home');
   await page.locator('#pet').waitFor({ state: 'attached' });
+  await openTraining(); assert.equal(await page.locator('#pet, .tr .pb').count(), 0);
 });
 
 test('searching the food list', async () => {
@@ -941,30 +943,6 @@ test('dark mode stays on after a restart', async () => {
 
 // The blob picks its moves at random, so this uses the same random numbers every time, and only asks that it takes a
 // few walks. The clock stands still at noon, or the blob would fall asleep. Its rests are shorter; its moves run at normal speed.
-test('the blob leaves when a note opens where it stands', async () => {
-  await page.setViewportSize({ width: 390, height: 844 }); // tall enough for it to stand under the note
-  await open({ ...demo(), burn: { [key(0)]: [{ id: 'b1', kcal: 300 }] } }); // it stands between the two labels of the split bar
-  await page.addStyleTag({ content: '#app .band { display: none } main :not(.logged) { background: none !important; border-color: transparent !important }' }); // no other edge to stand on
-  await tab('food');
-  // The moment it stands where the note will open, the note is opened. Then nothing may overlap, now or once it is back.
-  const over = await page.evaluate(() => new Promise((done, fail) => {
-    setTimeout(() => fail(new Error('the blob never stood under the bonus')), 20000);
-    const box = (n) => n.getBoundingClientRect(), note = document.querySelector('.wk-bonus');
-    const wait = setInterval(() => {
-      const pet = document.querySelector('#pet:not([hidden])'), top = box(note).bottom; if (!pet) return;
-      const b = box(pet); if (b.top < top || b.top > top + 60) return;
-      clearInterval(wait); note.open = true;
-      let hits = 0, n = 0; const t0 = performance.now();
-      const look = () => {
-        const q = document.querySelector('#pet:not([hidden])');
-        if (n++ > 2 && q) { const c = box(q); hits += [...note.querySelectorAll('p')].some((x) => c.left < box(x).right && c.right > box(x).left && c.top < box(x).bottom - 1 && c.bottom > box(x).top + 1); }
-        if (performance.now() - t0 < 2500) requestAnimationFrame(look); else done(hits);
-      }; requestAnimationFrame(look);
-    }, 30);
-  }));
-  assert.equal(over, 0);
-});
-
 test('the blob walks instead of only popping up', async () => {
   const noon = new Date(); noon.setHours(12, 0, 0, 0);
   await page.clock.setFixedTime(noon);
@@ -976,7 +954,6 @@ test('the blob walks instead of only popping up', async () => {
       .observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
   });
   await open(demo());
-  await tab('food');
   await page.waitForFunction(() => window.walks >= 3, null, { timeout: 40000 });
 });
 
@@ -989,8 +966,7 @@ test('the blob sleeps on when the day or the chart changes, or the page scrolls'
     window.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + window.skew); } static now() { return RealDate.now() + window.skew; } };
     const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => later(f, ms >= 3900 ? ms / 15 : ms, ...a);
   });
-  await open(demo());
-  await tab('food');
+  await open({ ...demo(), food: {}, ui: { pet: { visit: key(0), praised: key(0) } } }); // nothing to celebrate, which would keep it up
   await page.locator('#pet:not([hidden])').waitFor();
   await page.evaluate(() => { window.skew += 70e3; }); // long enough without a tap to nod off
   await page.locator('#pet:not([hidden]) :is(.pb-bed, .pb-doze)').waitFor();
@@ -999,7 +975,7 @@ test('the blob sleeps on when the day or the chart changes, or the page scrolls'
     const look = () => { const e = document.querySelector('#pet:not([hidden])'); if (!e) window.left++; else if (!e.querySelector('.pb-bed, .pb-doze')) window.woke++; requestAnimationFrame(look); };
     requestAnimationFrame(look);
   });
-  for (const press of ['[data-act="foodShift"][data-n="-1"]', '[data-act="foodShift"][data-n="1"]', '.wk-bonus summary']) {
+  for (const press of ['[data-act="stripShift"][data-n="1"]', '[data-act="stripShift"][data-n="-1"]']) {
     await page.locator(press).evaluate((b) => b.click());
     await page.waitForTimeout(900);
     assert.deepEqual(await page.evaluate(() => [window.woke, window.left]), [0, 0], `after ${press}`);
@@ -1114,7 +1090,7 @@ test('nothing ticked can be discarded, and a changed workout asks once about its
   await said('Workout discarded'); assert.equal((await stored()).live, null);
   await page.getByRole('button', { name: 'Start workout' }).click();
   await tickSet(0, 0); await act('trAddSet').click();
-  await act('trSwap').click(); await page.locator('#trQ').fill('pull-up'); await page.locator('.tr-pk .tr-tap').first().click(); await act('trAdd').click();
+  await act('trSwap').click(); await page.locator('#trQ').fill('pull-up'); await page.locator('.tr-pk .tr-tap').first().click();
   await act('trFinish').click(); await act('trDrop').click(); await page.locator('.sheet', { hasText: '1 set won’t be saved.' }).getByRole('button', { name: 'Keep it' }).click();
   await act('trDrop').click(); await page.locator('.sheet').getByRole('button', { name: 'Discard workout' }).click();
   await said('Workout discarded'); assert.equal((await stored()).live, null);
@@ -1122,11 +1098,53 @@ test('nothing ticked can be discarded, and a changed workout asks once about its
   let st = await stored(); // the ticked set stays where it was done, the two others go to the new exercise
   assert.deepEqual(st.live.exs.map((e) => e.sets.length), [1, 2, 2]);
   await act('trFinish').click(); await act('trSave').click();
-  await page.locator('.sheet', { hasText: 'Update Back day too?' }).getByRole('button', { name: 'Yes' }).click();
+  await page.locator('.sheet', { hasText: 'Do it like this next time too?' }).getByRole('button', { name: 'Yes, change Back day' }).click();
   await said('Workout saved'); st = await stored();
   assert.deepEqual(st.routines[0].exs.map((e) => e.sets), [1, 2, 2]);
   await page.locator('#toast button').click(); await page.locator('.tr-p-log').waitFor();
   assert.deepEqual((await stored()).routines[0].exs.map((e) => e.sets), [2, 2]);
+});
+
+test('an exercise in a routine is swapped, moved and given another rest without removing it', async () => {
+  await open(trained());
+  await openTraining(); await act('trRoutine', '.tr-btn2').click();
+  const exs = async () => (await stored()).routines[0].exs.map((e) => [e.ex, e.sets, e.rest]);
+  await act('trReEdit', '[data-i="0"]').click(); await act('trReRest', '[data-v="90"]').click();
+  assert.equal(await act('trReRest', '[data-v="90"]').getAttribute('aria-pressed'), 'true');
+  await act('trReSwap').click();
+  assert.equal(await page.locator('.tr-h h1').textContent(), 'Instead of lat pulldown');
+  assert.equal(await page.locator('.tr-chips [aria-pressed="true"]').first().textContent(), 'Back'); // the same part of the body
+  await page.locator('#trQ').fill('pull-up'); await page.locator('.tr-pk .tr-tap').first().click();
+  await said('instead of Lat pulldown');
+  const [[ex, ...rest], other] = await exs();
+  assert.notEqual(ex, LAT); assert.deepEqual(rest, [2, 90]); assert.deepEqual(other, [RDL, 2, 180]);
+  await page.locator('#toast button').click(); assert.deepEqual(await exs(), [[LAT, 2, 90], [RDL, 2, 180]]);
+  await act('trReEdit', '[data-i="0"]').click(); await act('trDown').click();
+  assert.deepEqual((await exs()).map(([x]) => x), [RDL, LAT]);
+  // Its name and muscles are changed from here too, also by copying them from another exercise.
+  await act('trReEdit', '[data-i="1"]').click(); await act('trReInfo').click();
+  await page.locator('#trEx').fill('My pulldown'); await act('trCopyFrom').click();
+  await page.locator('#trQ').fill('bench press'); await act('trCopyPick').first().click(); await said('Muscles copied from');
+  assert.equal(await page.locator('#trEx').inputValue(), 'My pulldown');
+  await act('trSaveEx').click(); await page.locator('.tr-re', { hasText: 'My pulldown' }).waitFor();
+  assert.deepEqual((await stored()).exEdits[LAT].main, ['mid-chest', 'lower-chest']);
+  await act('trReEdit', '[data-i="1"]').click(); await act('trRemove').click();
+  assert.deepEqual((await exs()).map(([x]) => x), [RDL]);
+});
+
+test('an exercise swapped for one day says so in the logbook, and the routine stays', async () => {
+  await open(trained());
+  await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click();
+  await act('trSwap').click(); await page.locator('#trQ').fill('pull-up'); await page.locator('.tr-pk .tr-tap').first().click();
+  await said('instead of Lat pulldown');
+  await page.locator('.tr-ex.open', { hasText: 'Instead of Lat pulldown' }).waitFor();
+  await tickSet(0, 0); if (await page.locator('.sheet').count()) { await padType('8'); await act('padGo').click(); }
+  await act('trFinish').click(); await page.locator('.tr-fr', { hasText: 'Instead of Lat pulldown' }).waitFor();
+  await act('trSave').click(); await page.getByRole('button', { name: 'No, only today' }).click(); await said('Workout saved');
+  const st = await stored(); assert.equal(st.workouts[key()][0].exs[0].instead.ex, LAT); assert.equal(st.routines[0].exs[0].ex, LAT);
+  await act('trTab', '[data-p="book"]').click(); await act('trBook', '[data-v="r1"]').click();
+  assert.match(await page.locator('.tr-book tbody', { hasText: 'Lat pulldown' }).locator('td').first().innerText(), /swapped/);
+  await act('trPast').first().click(); await page.locator('.tr-past', { hasText: 'Instead of Lat pulldown' }).waitFor();
 });
 
 test('a note stays with today or shows every time', async () => {

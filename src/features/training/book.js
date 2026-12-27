@@ -5,7 +5,7 @@ import { amount, exerciseOf, sessionsOf, topSet, withBests } from '../../lib/tra
 import { openSheet } from '../../app/sheets.js';
 import { esc, ui } from '../../app/state.js';
 import { mU, toMass } from '../../app/units.js';
-import { bestTag, chips, count, day, head, kgText, page, pastWorkout, rootHead, sheetTop, shortDay } from './pages.js';
+import { bestTag, chips, count, day, head, insteadOf, kgText, page, pastWorkout, rootHead, sheetTop, shortDay } from './pages.js';
 import { sumUp } from './finish.js';
 import { NUMBER } from './workout.js';
 
@@ -29,9 +29,9 @@ function change(a, b) {
 // One exercise: its name over the row of what was done each time.
 function row(ex, name, cols, all) {
   const x = exerciseOf(ex, state, name), past = withBests(sessionsOf(state, ex)), at = cols.map((c) => past.find((s) => s.id === c.w.id)), did = at.filter(Boolean);
-  const first = all.findLastIndex((c) => c.w.exs.some((e) => e.ex === ex)); // before that it wasn't part of this day
+  const first = all.findLastIndex((c) => c.w.exs.some((e) => e.ex === ex && !e.instead)); // before that it wasn't part of this day, nor when it only stood in for another
   const cell = (s, c) => {
-    if (!s) return `<td><b>–</b>${all.indexOf(c) < first ? '<span class="tr-s">skipped</span>' : ''}</td>`;
+    if (!s) return `<td><b>–</b>${c.w.exs.some((e) => e.instead?.ex === ex) ? '<span class="tr-s">swapped</span>' : all.indexOf(c) < first ? '<span class="tr-s">skipped</span>' : ''}</td>`;
     const top = topSet(s.sets);
     return `<td><b>${+top.w ? kgText(top.w) : top.t != null ? `${top.t} s` : amount(top)}</b><span class="tr-s">${s.sets.map(amount).join(' ')}</span>${s.best ? bestTag : ''}</td>`;
   };
@@ -65,7 +65,7 @@ export function sessionPage() {
   return `${head(day(page().date), { sub: esc(w.name), right: '<span class="tr-s">Saves as you go</span>' })}<div class="tr-b">${sumUp(w)}
     ${w.exs.map((e, a) => {
     const n = esc(exerciseOf(e.ex, state, e.name).name), k = e.sets[0].t != null ? 't' : 'r';
-    return `<section class="tr-past"><div class="tr-sec-h"><h2>${n}</h2><button class="tr-ib tr-rm" data-act="trPastEx" data-a="${a}" aria-label="Remove ${n}">${I.x}</button></div>
+    return `<section class="tr-past"><div class="tr-sec-h"><h2>${n}</h2><button class="tr-ib tr-rm" data-act="trPastEx" data-a="${a}" aria-label="Remove ${n}">${I.x}</button></div>${insteadOf(e)}
       <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>${mU()}</span><span>${NUMBER[k]}</span><span></span></div>
       ${e.sets.map((s, b) => `<div class="tr-set mine"><span>${b + 1}</span><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" data-f="w" aria-label="Weight, ${n}, set ${b + 1}">${kgText(s.w)}</button><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" data-f="n" aria-label="${NUMBER[k]}, ${n}, set ${b + 1}">${amount(s)}</button><button class="tr-ib" data-act="trPastSet" data-a="${a}" data-b="${b}" aria-label="Remove set ${b + 1} of ${n}">${I.minus}</button></div>`).join('')}
       <button class="tr-link" data-act="trPastAdd" data-a="${a}">${I.plus}Add set</button>

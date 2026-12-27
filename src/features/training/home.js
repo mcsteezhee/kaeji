@@ -1,18 +1,16 @@
 // Training's first page: what is up next, this week, and the routines.
 import { state } from '../../lib/store.js';
-import { figureHero, heroView } from '../../components/figure.js';
+import { figureHero } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { clock, elapsed, exerciseOf, groupNames, lastDone, nextUp, partsIn, workoutsIn } from '../../lib/training.js';
 import { P, esc } from '../../app/state.js';
-import { blob } from '../pet/art.js';
-import { outfit, petOn } from '../pet/pet.js';
 import { count, rootHead, shortDay } from './pages.js';
 
 const exsOf = (r) => r.exs.map((e) => exerciseOf(e.ex, state, e.name));
 const nameOf = (r) => esc(r.name.trim() || 'Untitled');
 
-// The black block at the top: the body with what is trained in red, and the workout to start or go on with.
+// The coloured block at the top: the body with what is trained in red, and the workout to start or go on with.
 function hero(last) {
   const { live } = state, r = live ? state.routines.find((x) => x.id === live.routine) : nextUp(state);
   const main = live ? partsIn(live.exs.map((e) => exerciseOf(e.ex, state, e.name))).main : r ? partsIn(exsOf(r)).main : [];
@@ -27,8 +25,7 @@ function hero(last) {
     name = nameOf(r); side = r.exs.length ? `${count(r.exs.length, 'exercise')}<br>${last[r.id] ? `Last done ${shortDay(last[r.id])}` : 'Not done yet'}` : 'Nothing added yet';
     btns = r.exs.length ? `<button class="tr-btn" data-act="trStart" data-id="${esc(r.id)}">Start workout</button>${edit}` : `<button class="tr-btn" data-act="trPick" data-id="${esc(r.id)}">${I.plus}Add exercises</button>`;
   }
-  const view = heroView(main), pal = petOn() && view !== 'legs' ? `<div class="tr-pal" aria-hidden="true">${blob('flex', outfit())}</div>` : ''; // it shows off on the shoulder
-  return `<section class="tr-hero">${rootHead()}<div class="tr-body tr-body-${view}">${figureHero(main, main.length ? `Trains ${groupNames(main).toLowerCase()}` : 'The body')}${pal}</div>
+  return `<section class="tr-hero">${rootHead()}<div class="tr-body">${figureHero(main, main.length ? `Trains ${groupNames(main).toLowerCase()}` : 'The body')}</div>
     <div class="tr-up"><h2>${name}</h2>${side ? `<span class="tr-s">${side}</span>` : ''}</div><div class="tr-btns">${btns}</div></section>`;
 }
 

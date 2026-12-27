@@ -149,6 +149,14 @@ export const clock = (secs) => { const h = Math.floor(secs / 3600), m = Math.flo
 const blank = () => ({ w: null, r: null, done: false });
 // An exercise in the running workout. keep: its note that shows every time, note: today's.
 export const liveExercise = (e, { sets = SETS, rest = REST, note = '' } = {}) => ({ ex: e.id, name: e.name, note: '', keep: note, rest, sets: Array.from({ length: sets }, blank) });
+// Another exercise in the place of one, for today. Sets already ticked were really done, so they stay with the one they were done on.
+// When the routine asked for the old one, the new one remembers it (instead), for the logbook.
+export function swapExercise(live, a, e, routine) {
+  const old = live.exs[a], did = old.sets.filter((s) => s.done), next = liveExercise(e, { sets: Math.max(1, old.sets.length - did.length), rest: old.rest });
+  const plan = old.instead || (routine?.exs.some((x) => x.ex === old.ex) ? { ex: old.ex, name: old.name } : null);
+  if (plan && plan.ex !== e.id) next.instead = plan;
+  if (did.length) { old.sets = did; live.exs.splice(a + 1, 0, next); live.open = a + 1; } else live.exs[a] = next;
+}
 export function startWorkout(st, routine, now, id) {
   return {
     id, routine: routine.id, name: routine.name.trim() || 'Untitled', note: '',
@@ -192,7 +200,7 @@ export function finishWorkout(live, now) {
   const keep = (s) => (s.t != null ? { w: kg(s), t: s.t } : { w: kg(s), r: s.r });
   return {
     id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), note: live.note.trim(),
-    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, sets: e.sets.filter((s) => s.done).map(keep) })).filter((e) => e.sets.length),
+    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(e.instead && { instead: e.instead }), sets: e.sets.filter((s) => s.done).map(keep) })).filter((e) => e.sets.length),
   };
 }
 // Were exercises, their order or their sets changed on the way?

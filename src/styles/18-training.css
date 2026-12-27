@@ -1,4 +1,4 @@
-/* Training: a white page, black buttons and thin lines, and one black block on its first page. Red is only for worked muscles, volt for ticks and the New best dot. Files load in number order; later files may override earlier ones. */
+/* Training: a white page, black buttons and thin lines, and one stone block on its first page. Red is only for worked muscles, volt for ticks and the New best dot. Files load in number order; later files may override earlier ones. */
 :root { --fg-main: #e0301e; --fg-help: #d98d84; --fg-off: #c9c9cc; --fg-s1: #d7a39c; --fg-s2: #dc6a5e; }
 [data-theme="dark"] { --fg-help: #96473f; --fg-off: #6b6b70; --fg-s1: #84514b; --fg-s2: #b03e32; }
 .tr, .th, .tr-sheet, .tr-pad { --mu: #6b6b73; --line2: rgba(10, 10, 10, .2); --ring: rgba(10, 10, 10, .5); }
@@ -90,24 +90,21 @@
 .down { color: var(--bad); }
 
 /* ---------- Training's first page ---------- */
-.tr-hero { --bg: #0a0a0a; --tx: #fafafa; --mu: #a9a9b0; --line2: transparent; overflow: hidden; padding-bottom: 20px; border-radius: 0 0 32px 32px; background: var(--bg); color: var(--tx); }
-[data-theme="dark"] .tr-hero { --bg: #000; background: linear-gradient(#000, #000 120px, #19191b); }
+.tr-hero { --bg: #dfe3e8; --tx: #0a0a0a; --mu: #4b5563; --go: #0a0a0a; --go-tx: #fff; --soft: rgba(255, 255, 255, .6); overflow: hidden; padding-bottom: 20px; border-radius: 0 0 32px 32px; background: var(--bg); color: var(--tx); }
+[data-theme="dark"] .tr-hero { --bg: #25282d; --tx: #fafafa; --mu: #b4b9c1; --go: #fff; --go-tx: #0a0a0a; --soft: rgba(255, 255, 255, .16); }
 .tr-hero .tr-h { z-index: 1; padding-bottom: 0; background: none; }
 .tr-hero .tr-edge { display: none; }
 .tr-body { position: relative; pointer-events: none; width: min(100%, 440px); margin: -6px auto 0; }
 .tr-body .fig { width: 100%; height: auto; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 58%, transparent 93%); mask-image: linear-gradient(transparent, #000 9%, #000 58%, transparent 93%); }
-.tr-pal { position: absolute; width: 11%; aspect-ratio: 1 / .98; }
-.tr-body-top .tr-pal { left: 69.5%; top: 8.5%; }
-.tr-body-all .tr-pal { left: 59.5%; top: 1%; }
 .tr-up { position: relative; min-height: 60px; display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: -76px; padding: 0 20px; }
 .tr-up h2 { min-width: 0; font-size: 32px; line-height: 1.1; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.tr-up .tr-s { flex: none; padding-bottom: 3px; line-height: 1.45; text-align: right; color: #d2d2d7; font-variant-numeric: tabular-nums; }
+.tr-up .tr-s { flex: none; padding-bottom: 3px; line-height: 1.45; text-align: right; color: var(--tx); font-variant-numeric: tabular-nums; }
 .tr-hero + .tr-b { padding-top: 0; }
 .tr-btns { display: flex; gap: 10px; margin-top: 16px; }
 .tr-hero .tr-btns { position: relative; padding: 0 20px; }
 .tr-hero :is(.tr-btn, .tr-btn2) { min-height: 48px; }
-.tr-hero .tr-btn { background: #fff; color: #0a0a0a; }
-.tr-hero .tr-btn2 { padding: 0 26px; border: 0; background: #2a2a2d; }
+.tr-hero .tr-btn { background: var(--go); color: var(--go-tx); }
+.tr-hero .tr-btn2 { padding: 0 26px; border: 0; background: var(--soft); }
 .tr-sec { margin-top: 26px; }
 .tr-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .tr-sec-h:has(.tr-link) { align-items: center; }
@@ -127,7 +124,13 @@
 .tr input.tr-name { height: 46px; margin-bottom: 20px; padding: 0; border: 0; border-bottom: 1.5px solid var(--tx); border-radius: 0; font-family: var(--display); font-size: 25px; font-weight: 700; letter-spacing: -.025em; }
 .tr-name::placeholder { color: var(--mu); opacity: 1; }
 .tr-sum { margin: 12px 0 18px; text-align: center; font-size: 14.5px; color: var(--tx2); }
-.tr-re { gap: 0; min-height: 70px; }
+.tr-re { gap: 10px; min-height: 70px; }
+.tr-re-n { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 58px; text-align: left; }
+.tr-re-n .fig { border-radius: 10px; }
+.tr-re-n .tr-s { display: flex; align-items: center; gap: 3px; }
+.tr-re-n .ic { width: 13px; height: 13px; stroke-width: 2.4; }
+.tr-inst { display: block; }
+.tr-rests { margin-bottom: 14px; }
 .tr-re + .tr-btn { margin-top: 14px; }
 .tr-step { flex: none; display: flex; align-items: center; }
 .tr-step button { width: 38px; height: 44px; display: grid; place-items: center; }
