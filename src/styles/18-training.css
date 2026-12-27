@@ -1,6 +1,6 @@
 /* Training: a white page, black buttons and thin lines. Volt is only a fill: worked muscles, ticks, the New best dot. Files load in number order; later files may override earlier ones. */
-:root { --fg-sil: #d3d5d9; --fg-mus: #5b5e65; --fg-help: #95a94e; }
-[data-theme="dark"] { --fg-sil: #2a2c30; --fg-mus: #6b6f77; --fg-help: #9db25a; }
+:root { --fg-sil: #d3d5d9; --fg-mus: #5b5e65; --fg-help: #95a94e; --fg-s1: #859656; --fg-s2: #aac749; }
+[data-theme="dark"] { --fg-sil: #2a2c30; --fg-mus: #6b6f77; --fg-help: #9db25a; --fg-s1: #90a162; --fg-s2: #afcd4f; }
 .tr, .tr-sheet, .tr-pad { --mu: #6b6b73; --line2: rgba(10, 10, 10, .2); --ring: rgba(10, 10, 10, .5); }
 [data-theme="dark"] :is(.tr, .tr-sheet, .tr-pad) { --mu: #97979e; --line: rgba(255, 255, 255, .11); --line2: rgba(255, 255, 255, .24); --ring: transparent; }
 
@@ -13,8 +13,8 @@
 .fg-mus { fill: var(--fg-mus); }
 .fg-help { fill: var(--fg-help); }
 .fg-main, .fg-s3 { fill: var(--volt); }
-.fg-s1 { fill: color-mix(in srgb, var(--fg-mus), var(--volt) 35%); }
-.fg-s2 { fill: color-mix(in srgb, var(--fg-mus), var(--volt) 65%); }
+.fg-s1 { fill: var(--fg-s1); }
+.fg-s2 { fill: var(--fg-s2); }
 .fig use[data-act] { cursor: pointer; }
 .fig-key { display: flex; justify-content: center; gap: 20px; margin-top: 14px; font-size: 13.5px; color: var(--tx2); }
 .fig-key span { display: flex; align-items: center; gap: 7px; }
@@ -271,8 +271,8 @@ textarea.tr-in { min-height: 48px; margin: 14px 0 12px; padding: 12px 14px; font
 .tr-map .figs { gap: 20px; }
 .tr-scale { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 14px; }
 .tr-scale i { width: 24px; height: 8px; border-radius: 4px; background: var(--fg-mus); }
-.tr-scale .s1 { background: color-mix(in srgb, var(--fg-mus), var(--volt) 35%); }
-.tr-scale .s2 { background: color-mix(in srgb, var(--fg-mus), var(--volt) 65%); }
+.tr-scale .s1 { background: var(--fg-s1); }
+.tr-scale .s2 { background: var(--fg-s2); }
 .tr-scale .s3 { background: var(--volt); box-shadow: 0 0 0 1px var(--ring); }
 .tr-missed { margin: 18px 0 0; line-height: 1.5; }
 .tr-missed b { font-weight: 650; }
