@@ -126,9 +126,9 @@ export function deleteBurn(date, id) {
 
 /* Training. Weights are in kg, whatever unit is shown.
    Routines: [{ id, name, exs: [{ ex, sets, rest, note }] }]. ex: an exercise id, rest: seconds, note: shown every time.
-   Workouts: { 'YYYY-MM-DD': [{ id, routine, name, gym, secs, note, exs: [{ ex, name, note, sets: [{ w, r }] }] }] }, on the day they
+   Workouts: { 'YYYY-MM-DD': [{ id, routine, name, secs, note, exs: [{ ex, name, note, sets: [{ w, r }] }] }] }, on the day they
    started. A set held for time has t (seconds) in place of r. name is kept as it was, so a renamed or deleted exercise still reads right.
-   exOwn: [{ id: 'own-…', name, kit, main, help, count }]. exEdits: { [exercise id]: what was changed }. gyms: [{ id, name }].
+   exOwn: [{ id: 'own-…', name, kit, main, help, count }]. exEdits: { [exercise id]: what was changed }. gyms: names from before 1.53.0, kept but not used.
    live: the workout that is running, or null. See startWorkout() in lib/training.js. */
 export const newId = (kind) => `${kind}-${Math.random().toString(36).slice(2, 9)}`;
 export function addWorkout(date, w, at = Infinity) {

@@ -1,4 +1,4 @@
-// Picking exercises for a routine or the running workout, or one to swap in: search, body part, then the finer part.
+// Picking exercises for a routine or the running workout, one to swap in, or one to copy the muscles of: search, body part, then the finer part.
 import { state } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
@@ -7,33 +7,35 @@ import { $, esc } from '../../app/state.js';
 import { chips, count, head, page } from './pages.js';
 
 // What is there already can't be added again.
-const there = (p) => (p.to === 'live' ? state.live?.exs || [] : state.routines.find((r) => r.id === p.id)?.exs || []).map((e) => e.ex);
+const there = (p) => (p.to === 'muscles' ? [] : p.to === 'live' ? state.live?.exs || [] : state.routines.find((r) => r.id === p.id)?.exs || []).map((e) => e.ex);
 
 function rows() {
-  const p = page(), q = p.q.trim(), had = there(p), { list, total } = searchExercises(state, p);
+  const p = page(), q = p.q.trim(), had = there(p), from = p.to === 'muscles', { list, total } = searchExercises(state, p);
   return `${list.map((e) => {
+    if (from && e.id === p.not) return ''; // the one being changed
     const on = p.picked.includes(e.id), old = had.includes(e.id), n = esc(e.name);
     return `<div class="tr-row tr-pk"><button class="tr-th" data-act="trGuide" data-id="${esc(e.id)}" aria-label="Muscles for ${n}">${figureThumb(e.main)}</button>
-      <button class="tr-tap" data-act="trTickEx" data-id="${esc(e.id)}" aria-pressed="${on}" ${old ? 'disabled' : ''}><span class="tr-n"><b>${n}</b><span class="tr-s">${old ? 'Already in' : `${e.kit}, ${partNames(e.main, 2).toLowerCase()}`}</span></span><span class="tr-tick">${I.check}</span></button></div>`;
+      <button class="tr-tap" data-act="${from ? 'trCopyPick' : 'trTickEx'}" data-id="${esc(e.id)}" ${from ? '' : `aria-pressed="${on}"`} ${old ? 'disabled' : ''}><span class="tr-n"><b>${n}</b><span class="tr-s">${old ? 'Already in' : from ? partNames([...e.main, ...e.help], 3) : `${e.kit}, ${partNames(e.main, 2).toLowerCase()}`}</span></span>${from ? '' : `<span class="tr-tick">${I.check}</span>`}</button></div>`;
   }).join('')}
     ${total ? '' : '<p class="tr-none">Nothing on the list matches.</p>'}
     ${total > list.length ? `<p class="tr-s tr-more">Showing ${list.length} of ${total.toLocaleString('en')}. Search or pick a part to narrow it down.</p>` : ''}
-    <button class="tr-link tr-own" data-act="trOwn">${I.plus}<span>${q ? `Create “${esc(q)}”` : 'Create your own exercise'}</span></button>`;
+    ${from ? '' : `<button class="tr-link tr-own" data-act="trOwn">${I.plus}<span>${q ? `Create “${esc(q)}”` : 'Create your own exercise'}</span></button>`}`;
 }
 const goText = (p) => (p.swap != null ? (p.picked.length ? 'Swap it in' : 'Pick one to swap in') : p.picked.length ? `Add ${count(p.picked.length, 'exercise')}` : 'Pick one or more');
 
 export function pickPage() {
   const p = page(), parts = partsByGroup(), group = parts.find(([g]) => g === p.group);
-  const title = p.swap != null ? `Swap ${esc(exerciseOf(state.live.exs[p.swap].ex, state, state.live.exs[p.swap].name).name.toLowerCase())}` : 'Add exercises';
+  const title = p.to === 'muscles' ? 'Copy muscles from' : p.swap != null ? `Swap ${esc(exerciseOf(state.live.exs[p.swap].ex, state, state.live.exs[p.swap].name).name.toLowerCase())}` : 'Add exercises';
   return `<div class="tr-pkh">${head(title)}<label class="tr-find">${I.search}<input id="trQ" type="search" aria-label="Search exercises" placeholder="Search exercises" value="${esc(p.q)}" autocomplete="off" enterkeyhint="search"></label></div>
     <div class="tr-pkc">${chips([['', 'All'], ...parts.map(([g]) => [g, g])], 'trGroup', p.group || '', 'tr-side')}
     ${group && group[1].length > 1 ? chips([['', 'Any part'], ...group[1].map((m) => [m.id, m.name])], 'trPartOf', p.part || '', 'tr-side tr-words') : ''}</div>
     <div class="tr-b tr-pkl" id="trList">${rows()}</div>
-    <div class="tr-foot"><button class="tr-btn" id="trAdd" data-act="trAdd" ${p.picked.length ? '' : 'disabled'}>${goText(p)}</button></div>`;
+    ${p.to === 'muscles' ? '' : `<div class="tr-foot"><button class="tr-btn" id="trAdd" data-act="trAdd" ${p.picked.length ? '' : 'disabled'}>${goText(p)}</button></div>`}`;
 }
 // While searching or ticking only the list is drawn again, so the keyboard stays up.
 export function drawPick() {
   const p = page(), b = $('#trAdd');
   $('#trList').innerHTML = rows();
+  if (!b) return; // copying takes one tap
   b.textContent = goText(p); b.disabled = !p.picked.length;
 }

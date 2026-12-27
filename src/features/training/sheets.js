@@ -1,11 +1,11 @@
-// Training's small sheets: a note, the gym, the rest time, more for one exercise, and questions with two answers.
+// Training's small sheets: a note, the rest time, more for one exercise, and questions with two answers.
 import { state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import { clock, sessionsOf } from '../../lib/training.js';
 import { openSheet } from '../../app/sheets.js';
-import { $, esc, ui } from '../../app/state.js';
+import { esc, ui } from '../../app/state.js';
 import { chips, sheetTop, shortDay } from './pages.js';
-import { gymNow, liveEx } from './workout.js';
+import { liveEx } from './workout.js';
 
 export const openSmall = (name, html, cls = '') => { ui.sheet = name; openSheet(html, `tr-sheet ${cls}`, name === 'trNote' ? 'Note' : ''); };
 
@@ -25,16 +25,6 @@ export function saveNote(a, text, keep) {
     e.note = t;
   }
   if (r) r.note = e.keep;
-}
-
-// edit: the id of the gym being renamed, or 'new'.
-export function openGym(edit = state.gyms.length ? null : 'new') {
-  const now = gymNow(), none = !state.gyms.length;
-  const field = (g) => `<form class="tr-gf" data-form="trGym" data-id="${g ? esc(g.id) : ''}"><input class="tr-in" name="name" aria-label="Name of the gym" value="${esc(g?.name)}" placeholder="${none ? 'Office gym' : 'Gym near home'}" maxlength="40" autocomplete="off" enterkeyhint="done"><button class="tr-btn">Save</button></form>`;
-  openSmall('trGym', `${sheetTop('Gym', none ? 'Name the one you use most. The workouts so far count as done there. Then add the other.' : 'The same machine feels different elsewhere, so its last weights are kept for each gym.')}
-    ${state.gyms.map((g) => (edit === g.id ? field(g) : `<div class="tr-row"><button class="tr-tap" data-act="trGymPick" data-id="${esc(g.id)}" aria-pressed="${g.id === now}"><span class="tr-n"><b>${esc(g.name)}</b></span><span class="tr-tick ${g.id === now ? 'on' : ''}">${I.check}</span></button><button class="tr-ib" data-act="trGymEdit" data-id="${esc(g.id)}" aria-label="Rename ${esc(g.name)}">${I.pen}</button></div>`)).join('')}
-    ${edit === 'new' ? field() : `<button class="tr-link tr-own" data-act="trGymEdit" data-id="new">${I.plus}Add a gym</button>`}`);
-  if (edit) $('.tr-gf input').focus();
 }
 
 const RESTS = [0, 30, 60, 90, 120, 180, 300];

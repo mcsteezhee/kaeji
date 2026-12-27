@@ -31,7 +31,7 @@ export function openTrainingImport() {
   openSheet(`${sheetHead('Import workouts', 'From a Kaeji file (.json)')}
     <div class="form">
       <label class="btn file">${I.upload} Choose a file<input type="file" accept=".json,application/json" data-act-change="importFile" hidden></label>
-      <p class="muted sm">Brings in workouts, routines, exercises and gyms. Anything else in the file is left out.</p>
+      <p class="muted sm">Brings in workouts, routines and exercises. Anything else in the file is left out.</p>
       <div id="impOut"></div></div>`);
 }
 

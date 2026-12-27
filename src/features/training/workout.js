@@ -2,15 +2,14 @@
 import { state, save } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
-import { clock, elapsed, exerciseOf, gymOf, lastTime, restLeft, setsAll, setsDone, suggest } from '../../lib/training.js';
+import { clock, elapsed, exerciseOf, lastTime, restLeft, setsAll, setsDone, suggest } from '../../lib/training.js';
 import { $, P, esc, toast, ui } from '../../app/state.js';
 import { beep, keepAwake } from './alert.js';
 import { redrawCard } from './card.js';
 import { amountOf, head, kgText, page, progress, setText, unitOf } from './pages.js';
 
 export const liveEx = (a) => { const e = state.live.exs[a]; return exerciseOf(e.ex, state, e.name); };
-export const gymNow = () => gymOf(state.live, state);
-export const lastOf = (x) => lastTime(state, x, gymNow());
+export const lastOf = (x) => lastTime(state, x);
 export const NUMBER = { r: 'Reps', t: 'Seconds' };
 // What a set shows: its own numbers, or what it offers in grey.
 export function shown(a, b) {
@@ -30,8 +29,7 @@ function setRow(a, b, x, last, name) {
 const withUnit = (s, x) => (+s.w ? setText(s).replace(' ×', ` ${unitOf(x).split(' ')[0]} ×`) : setText(s)); // 55 kg × 8
 function exercise(a) {
   const e = state.live.exs[a], x = liveEx(a), n = esc(x.name), last = lastOf(x), open = state.live.open === a, did = e.sets.filter((s) => s.done), all = did.length === e.sets.length;
-  const elsewhere = !last && x.kit === 'Machine' && state.gyms.length > 1;
-  const sub = did.length ? did.map(setText).join(', ') : last ? `Last time ${withUnit(last.sets.at(-1), x)}` : elsewhere ? 'First time on this gym’s machine' : 'First time';
+  const sub = did.length ? did.map(setText).join(', ') : last ? `Last time ${withUnit(last.sets.at(-1), x)}` : 'First time';
   const tick = all ? `<span class="tr-tick on" role="img" aria-label="All sets done">${I.check}</span>` : `<span class="tr-s tr-of">${did.length} of ${e.sets.length}</span>`, tap = `data-act="trOpenEx" data-a="${a}" aria-expanded="${open}"`;
   // Open, the rest time under the name is a button of its own, so only the name opens and closes (over the whole line, see the styles).
   const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${esc(x.kit)}${P().restOn ? `${x.kit ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button>` : ''}</span></span>${tick}</div>`
@@ -44,13 +42,11 @@ function exercise(a) {
 }
 
 export function logPage() {
-  const L = state.live; const done = setsDone(L), all = setsAll(L), gym = state.gyms.find((g) => g.id === gymNow());
-  const been = gym && Object.values(state.workouts).some((l) => l.some((w) => gymOf(w, state) === gym.id));
+  const L = state.live; const done = setsDone(L), all = setsAll(L);
   const right = `<button class="tr-clock ${L.pausedAt ? 'off' : ''}" data-act="trPause" aria-label="${L.pausedAt ? 'Go on with' : 'Pause'} the timer">${L.pausedAt ? I.play : I.pause}<span data-clock>${clock(elapsed(L, Date.now()))}</span></button><button class="tr-btn tr-hb" data-act="trFinish">Finish</button>`;
   return `${head(esc(L.name), { sub: progress(L), right, cls: 'tr-lh', back: 'Back to Training. The workout keeps running', edgeMore: `<div class="tr-prog" style="width:${all ? (done / all) * 100 : 0}%"></div>` })}<div class="tr-b tr-log">
-    ${state.gyms.length > 1 && gym ? `<button class="tr-gym" data-act="trGym">${I.pin}<span><b>${esc(gym.name)}</b>. ${been ? 'Last weights are from here.' : 'Its machines start fresh.'}</span>${I.chevD}</button>` : ''}
     ${L.exs.map((e, a) => exercise(a)).join('')}
-    <div class="tr-end"><button class="tr-link" data-act="trPick" data-live="1">${I.plus}Add exercise</button>${state.gyms.length < 2 ? '<button class="tr-link tr-quiet" data-act="trGym">More than one gym?</button>' : ''}</div></div>
+    <div class="tr-end"><button class="tr-link" data-act="trPick" data-live="1">${I.plus}Add exercise</button></div></div>
     ${restLeft(L, Date.now()) ? restBar() : ''}`;
 }
 const restBar = () => `<div class="tr-bar" role="timer" aria-label="Rest"><button class="tr-bar-t" data-act="trRestNow" aria-label="Change the rest time"><span class="tr-bar-l">Rest</span><b data-rest>${clock(restLeft(state.live, Date.now()))}</b>${I.chevD}</button><button data-act="trRestBy" data-n="-15" aria-label="15 seconds less">−15</button><button data-act="trRestBy" data-n="15" aria-label="15 seconds more">+15</button><button data-act="trRestBy" data-n="0">Skip</button></div>`;

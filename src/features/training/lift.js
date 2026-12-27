@@ -18,7 +18,7 @@ const REPS = { top: ['Most reps', (sets) => amount(topSet(sets)), () => 'reps', 
 const TIME = { top: ['Longest', (sets) => Math.max(...sets.map(amount)), () => 's', 'The longest you held it that day.'], all: ['Total time', sum, () => 's', 'The time of all sets together.'] };
 
 function lift() {
-  const p = page(), x = exerciseOf(p.id, state, p.name), list = withBests(sessionsOf(state, p.id), x), sets = list.flatMap((s) => s.sets);
+  const p = page(), x = exerciseOf(p.id, state, p.name), list = withBests(sessionsOf(state, p.id)), sets = list.flatMap((s) => s.sets);
   const ways = sets.some((s) => s.t != null) ? TIME : sets.some((s) => +s.w) ? WEIGHT : REPS, by = ways[p.by] ? p.by : 'top';
   return { x, list, ways, by, way: ways[by] };
 }

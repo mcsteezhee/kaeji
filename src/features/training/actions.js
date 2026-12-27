@@ -11,10 +11,10 @@ import { openExport } from './book.js';
 import { openExs, openNextUp } from './card.js';
 import { formOf } from './exercise.js';
 import { openPad, padBox, padKey, padSet, padStep } from './pad.js';
-import { amountOf, atRoot, go, goBack, goTab, page, pastWorkout } from './pages.js';
+import { amountOf, atRoot, count, go, goBack, goTab, page, pastWorkout } from './pages.js';
 import { drawPick } from './pick.js';
 import { MAX_SETS, routineAt } from './routine.js';
-import { ask, openGym, openMore, openNote, openRest, restText, saveNote } from './sheets.js';
+import { ask, openMore, openNote, openRest, restText, saveNote } from './sheets.js';
 import { grow } from './training.js';
 import { lastOf, liveEx, nextOpen, showOpen, shown, underWay } from './workout.js';
 
@@ -183,6 +183,13 @@ export const trainingActions = {
     const m = b.dataset.id, off = (l) => l.filter((x) => x !== m);
     if (d.main.includes(m)) { d.main = off(d.main); d.help = [...d.help, m]; } else if (d.help.includes(m)) d.help = off(d.help); else d.main = [...d.main, m];
   }),
+  trCopyFrom: () => go({ p: 'pick', to: 'muscles', not: page().id, q: '', group: null, part: null, picked: [] }),
+  trCopyPick: (b) => {
+    const { name, main, help } = exerciseOf(b.dataset.id, state); goBack();
+    const { d } = page(), was = [d.main, d.help];
+    form((x) => { x.main = [...main]; x.help = [...help]; });
+    toast(`Muscles copied from ${name}`, () => { if (page().d === d) form((x) => { [x.main, x.help] = was; }); });
+  },
   trKit: (b) => form((d) => { d.kit = b.dataset.v; }),
   trCount: (b) => form((d) => { d.count = b.dataset.v; }),
   trSaveEx: () => saveExercise(),
@@ -202,6 +209,8 @@ export const trainingActions = {
   trFinishFirst: () => { closeSheet(); finish(); },
   trPause: () => { pauseWorkout(state.live, Date.now()); draw(); },
   trFinish: () => finish(),
+  trDrop: () => ask('Discard this workout?', `${count(setsDone(state.live), 'set')} won’t be saved.`, [['trKeep', 'Keep it'], ['trDiscard', 'Discard workout']]),
+  trKeep: () => closeSheet(),
   trDiscard: () => {
     const L = state.live; state.live = null; save(); closeSheet(); goTab('home');
     toast('Workout discarded', () => { if (!state.live) { state.live = L; draw(); } });
@@ -246,9 +255,6 @@ export const trainingActions = {
     draw();
   },
   trNote: (b) => openNote(num(b, 'a')),
-  trGym: () => openGym(),
-  trGymEdit: (b) => openGym(b.dataset.id),
-  trGymPick: (b) => { state.live.gym = b.dataset.id; closeSheet(); draw(); },
 
   trSpan: (b) => { page().span = b.dataset.v; render(); },
   trMuscle: (b) => go({ p: 'muscle', id: b.dataset.id, span: page().span }), // over the time that is shown
@@ -298,12 +304,6 @@ export function leaveSheet() {
 
 export function submitTraining(kind, f) {
   if (kind === 'trNote') { saveNote(+f.dataset.a, f.elements.text.value, f.elements.keep.checked); closeSheet(); draw(); return true; }
-  if (kind === 'trGym') {
-    const name = f.elements.name.value.trim(), g = byId(state.gyms, f.dataset.id);
-    if (!name) { toast('Give it a name'); return true; }
-    if (g) g.name = name; else state.gyms.push({ id: newId('g'), name });
-    draw(); openGym(state.gyms.length === 1 && !g ? 'new' : null); return true;
-  }
   return false;
 }
 
