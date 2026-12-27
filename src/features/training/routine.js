@@ -13,7 +13,7 @@ export function routinePage() {
   const r = routineAt(), exs = r.exs.map((e) => exerciseOf(e.ex, state)), { main, help } = partsIn(exs);
   return `${head(r.exs.length ? 'Edit routine' : 'New routine', { right: '<span class="tr-s">Saves as you go</span>' })}<div class="tr-b">
     <label class="tr-s" for="trName">Name</label><input id="trName" class="tr-name" value="${esc(r.name)}" maxlength="60" placeholder="Back day, Push, Monday…" autocomplete="off" enterkeyhint="done">
-    ${figure(94, main, help)}<p class="tr-sum">${exs.length ? `${partNames(main, 5)}` : 'Add exercises to see what this day trains.'}</p>
+    ${figure(112, main, help)}<p class="tr-sum">${exs.length ? `${partNames(main, 5)}` : 'Add exercises to see what this day trains.'}</p>
     ${r.exs.map((e, i) => {
     const x = exs[i], n = esc(x.name);
     return `<div class="tr-row tr-re"><span class="tr-n"><b>${n}</b><span class="tr-s">${partNames(x.main, 2)}</span></span>
