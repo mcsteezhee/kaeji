@@ -86,6 +86,27 @@ test('every tab opens and fits the screen', async () => {
   }
 });
 
+test('before the first body-fat reading, one line on Home asks for it, in the words of how it is measured', async () => {
+  const data = demo(); Object.values(data.entries).forEach((e) => { delete e.neck; delete e.waist; });
+  await open(data);
+  const line = page.locator('.hero-go');
+  assert.match(await line.textContent(), /^\s*Measure to see body fat\s*$/);
+  assert.ok((await line.boundingBox()).height >= 44, 'big enough for a thumb');
+  await line.click(); await page.locator('.sheet').waitFor();
+  const as = async (mode) => { await page.evaluate((m) => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); s.profile.trackMode = m; localStorage.setItem('kaeji:v1', JSON.stringify(s)); }, mode); await open(); };
+  await as('device'); assert.match(await line.textContent(), /Add body fat to see it here/);
+  await page.setViewportSize({ width: 320, height: 568 });
+  assert.deepEqual(await tooWide(), []);
+  await as('weight'); assert.equal(await line.count(), 0);
+});
+
+test('protein, carbs and fat each have a colour of their own, not the black of the calories', async () => {
+  const data = demo(); Object.assign(data.profile, { pGoal: 120, cGoal: 200, fGoal: 60 });
+  await open(data); await tab('food');
+  const colours = await page.locator('.mac-bar i').evaluateAll((l) => l.map((e) => getComputedStyle(e).backgroundColor));
+  assert.deepEqual(colours, ['rgb(0, 150, 122)', 'rgb(196, 125, 0)', 'rgb(122, 90, 240)']);
+});
+
 test('Food opens from its card on Home without a calorie goal too, and the arrow goes back', async () => {
   const data = demo();
   delete data.profile.kcalGoal;

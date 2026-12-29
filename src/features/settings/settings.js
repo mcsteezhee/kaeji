@@ -48,7 +48,7 @@ export function settingsHTML() {
       ${dev() ? `<button class="link" data-act="bfTips">${I.info} Tips for steady scale and scan readings</button>` : `<button class="link" data-act="guide">${I.info} The US Navy method: how to measure, and the maths</button>`}`}
     </section>
     <section class="card set">
-      <h2>${I.flame} Food</h2>
+      <h2>${I.food} Food</h2>
       <label class="srow"><span>Daily ${eName().toLowerCase()}</span><span class="inp sm"><input data-set="kcalGoal" ${unitAttrs('energy', p.kcalGoal, { eg: ['e.g. 2000', 'e.g. 8700'] })}><span class="suf">${eU()}</span></span></label>
       <div class="srow"><span>Food energy in</span>${pick('energy', eU())}</div>
       <button class="link" data-act="target">${I.target} Work out my calorie goal</button>

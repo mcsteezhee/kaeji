@@ -69,6 +69,6 @@ export function navHTML() {
   const L = state.live, train = L ? `${esc(L.name)}, <span data-clock>${clock(elapsed(L, Date.now()))}</span>` : 'Log a workout';
   return `<nav class="nav ${plusOpen() ? 'pm-on' : ''}"><div class="pm-scrim"></div>
     <div class="nav-g">${b('home', NAV.home, 'Home')}${b('trends', NAV.trends, 'Trends')}</div>
-    <div class="pm" role="menu" aria-label="Log">${opt('foodLog', I.plate, 'Food', 'Add what you ate')}${opt('log', I.scale, 'Weight', 'Add today’s weigh-in')}${opt('training', I.gym, 'Training', train)}${opt('', I.drop, 'Period', 'Coming soon')}</div>
+    <div class="pm" role="menu" aria-label="Log">${opt('foodLog', I.food, 'Food', 'Add what you ate')}${opt('log', I.scale, 'Weight', 'Add today’s weigh-in')}${opt('training', I.gym, 'Training', train)}${opt('', I.drop, 'Period', 'Coming soon')}</div>
     <button class="nav-fab" aria-label="Log food, weight or training" aria-haspopup="menu" aria-expanded="${plusOpen()}">${I.plus}</button></nav>`;
 }

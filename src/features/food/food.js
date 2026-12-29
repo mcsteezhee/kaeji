@@ -3,7 +3,7 @@ import { state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import * as F from './model.js';
-import { M } from '../../app/metrics.js';
+import { macColor } from '../../app/metrics.js';
 import { openSheet } from '../../app/sheets.js';
 import { P, esc, ui } from '../../app/state.js';
 import { eName, eU, hU, imp, toEnergy } from '../../app/units.js';
@@ -15,8 +15,7 @@ import { streakChip } from '../streak/streak.js';
 
 export const foodDay = () => ui.foodDate || C.todayKey();
 export const dayFood = (d) => state.food?.[d] || [];
-export const MAC = [['p', 'Protein', 'lbm'], ['c', 'Carbs', 'waist'], ['f', 'Fat', 'fm']]; // macro colours reuse validated series hues
-export const macColor = (k) => M[MAC.find((m) => m[0] === k)[2]].color;
+export const MAC = [['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']];
 // A long food name scrolls sideways inside its row (no scrollbar). Fade the edge that has more, so it is discoverable.
 export function fadeName(el) {
   const room = el.scrollWidth - el.clientWidth;

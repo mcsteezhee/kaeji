@@ -48,7 +48,8 @@ a.btn { text-decoration: none; }
 .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .hero-top > div:first-child { min-width: 0; }
 .hero-r { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; padding-top: 2px; }
-.hero .btn { margin-top: 12px; }
+.hero-go { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: -6px; color: var(--band-tx); font-size: 14px; font-weight: 600; }
+.hero-go .ic { flex: none; width: 18px; height: 18px; color: var(--band-tx2); }
 .band .eyebrow { color: var(--band-tx2); }
 .big:not(.btn) { font-size: 92px; font-weight: 700; line-height: .86; margin: 8px 0 12px; letter-spacing: -.025em; }
 .big small { font-family: var(--sans); font-stretch: 100%; font-size: 30px; font-weight: 600; margin-left: 6px; letter-spacing: 0; vertical-align: .9em; }
