@@ -136,9 +136,8 @@ export function heroHTML(cur, prev, first) {
     const lw = D.weeks.filter((w) => w.w != null).at(-1);
     return `<section class="hero">
       <div class="hero-l"><span class="eyebrow">Weekly average weight</span>
-      <div class="big">${nd(toMass(lw?.w))}<small>${mU()}</small></div>
-      <p class="muted">Body fat appears after your first ${dev() ? 'body-fat reading' : 'tape measurement'}.</p></div>
-      <button class="btn primary" data-act="log" data-meas="1">${measIcon()} ${dev() ? 'Add body fat' : 'Add measurements'}</button></section>`;
+      <div class="big">${nd(toMass(lw?.w))}<small>${mU()}</small></div></div>
+      <button class="hero-go" data-act="log" data-meas="1">${measIcon()} ${dev() ? 'Add body fat to see it here' : 'Measure to see body fat'} ${I.chev}</button></section>`;
   }
   const sexKey = p.sex === 'female' ? 'female' : 'male';
   const cats = C.CATEGORIES[sexKey], max = sexKey === 'female' ? 45 : 40, min = cats[0][1];

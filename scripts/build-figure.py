@@ -81,6 +81,13 @@ def faceless(v):
     return v
 
 
+# Scraps of deeper tissue hang in the gap between the legs, front and back: it ends in a smooth arch instead.
+def arch(alpha):
+    y, x = np.mgrid[1524:1608, 669:741] + .5
+    a = alpha.copy(); a[1524:1608, 669:741] = ((x - 705) / 27) ** 2 + ((y - 1608) / 67.5) ** 2 > 1
+    return a
+
+
 def picture(rgb, alpha, to):
     o = np.dstack([rgb * alpha[..., None], alpha])
     im = Image.fromarray((np.clip(o, 0, 1) * 255).astype('uint8'), 'RGBa')
@@ -113,7 +120,7 @@ for view in ('front', 'back'):
             for flip in (0, 1): draw.polygon([(2 * (705 - x if flip else x), 2 * y) for x, y in RHOMBOIDS], fill=1)
             mask = nd.gaussian_filter(np.asarray(im).astype(float), 9) > .5
         if side == view or mask.sum() > SHOWS: masks[m] = mask
-    picture(grey, body.astype(float), f'assets/body/{view}.webp')
+    picture(grey, arch(body.astype(float)), f'assets/body/{view}.webp')
     sheet, pieces[view] = pack(red, masks)
     sheet.save(f'assets/body/{view}-red.webp', quality=86, method=6)
     tall[view] = sheet.height

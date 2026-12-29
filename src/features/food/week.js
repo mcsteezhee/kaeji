@@ -3,12 +3,12 @@ import { state } from '../../lib/store.js';
 import { mountChart } from '../../components/chart.js';
 import * as C from '../../lib/calc.js';
 import * as F from './model.js';
-import { theme } from '../../app/metrics.js';
+import { macColor, theme } from '../../app/metrics.js';
 import { $, P, rt } from '../../app/state.js';
 import { eU, toEnergy } from '../../app/units.js';
 import { I } from '../../components/icons.js';
 import { dayBurn } from './burn.js';
-import { MAC, dayFood, foodDay, kc, macColor, whole } from './food.js';
+import { MAC, dayFood, foodDay, kc, whole } from './food.js';
 
 /* ---------- the week: total against the weekly budget, plus a quiet chart ---------- */
 export function weekFood(d) {
@@ -44,7 +44,7 @@ export function mountWeek() {
   });
   const name = eU() === 'kJ' ? 'Energy' : 'Calories';
   const series = [mk('kcal', name, name, theme() === 'dark' ? '#f2f2f2' : '#0a0a0a', toEnergy(wk.g), eU()),
-    ...macs.map(([k, l]) => mk(k, l, l, macColor(k), p[k + 'Goal'], 'g')).map((s) => (s.key === 'f' ? { ...s, dash: '1 5' } : s))]; // dotted: fat has the colour of the calories line
+    ...macs.map(([k, l]) => mk(k, l, l, macColor(k), p[k + 'Goal'], 'g'))];
   // Goal as a dashed volt line (value boxed in volt like ‘Left’), drawn first so the data lines sit on top of it.
   if (wk.g) series.unshift({ key: 'goal', label: 'Goal', short: 'Goal', color: '#bcff00', dash: '4 4', box: '#bcff00',
     pts: [{ t: t0, v: pct ? 100 : toEnergy(wk.g) }, { t: t1, v: pct ? 100 : toEnergy(wk.g) }], tip: () => (pct ? '100%' : `${kc(wk.g)} ${eU()}`),

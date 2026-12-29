@@ -19,6 +19,12 @@ export const PAL = {
   light: { bf: '#7a68e0', fm: '#111111', lbm: '#6b9400', w: '#00967a', waist: '#b57800', neck: '#d63f80', hip: '#0a9a20' },
   dark: { bf: '#9887ef', fm: '#f3f3f3', lbm: '#bcff00', w: '#00a888', waist: '#d28e05', neck: '#e24d8b', hip: '#0aac23' },
 };
+// Protein, carbs and fat on Food. Their own colours: never the calories' black, and told apart by colour-blind people too.
+const MACROS = {
+  light: { p: '#00967a', c: '#c47d00', f: '#7a5af0' },
+  dark: { p: '#00a888', c: '#d28e05', f: '#9887ef' },
+};
+export const macColor = (k) => MACROS[theme()][k];
 export const theme = () => (state.ui.theme === 'dark' ? 'dark' : 'light');
 for (const k of Object.keys(M)) Object.defineProperty(M[k], 'color', { get: () => PAL[theme()][k], enumerable: true });
 export function applyTheme() {
