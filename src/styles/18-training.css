@@ -37,7 +37,7 @@
 .tr-h > .tr-s { flex: none; }
 .tr-back { flex: none; width: 44px; height: 44px; margin-left: -10px; display: grid; place-items: center; }
 .tr-back .ic { width: 22px; height: 22px; stroke-width: 2.2; }
-.tr-root { display: block; padding: 12px 20px 9px; }
+.tr-root { display: block; padding: 12px 20px 19px; } /* the lit tab's line stays clear of the tape marks */
 .tr-r1 { display: flex; align-items: center; min-height: 44px; }
 .tr-root h1 { flex: 1; font-size: 26px; }
 .tr-tabs { display: flex; gap: 24px; }
