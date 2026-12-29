@@ -171,3 +171,10 @@ test('swapping keeps ticked sets with the exercise they were done on, and rememb
   assert.deepEqual(T.finishWorkout(L, 1000).exs.map((x) => x.instead?.ex), [undefined, 'a']);
   L = live(); T.swapExercise(L, 0, e('b'), { exs: [] }); assert.equal(L.exs[0].instead, undefined); // it wasn't in the routine
 });
+
+test('skipping a set leaves out the next one, and the exercise when it was the only one', () => {
+  const set = (done) => ({ w: 50, r: 8, done }), live = { open: 0, restEnd: 5, exs: [{ ex: LAT, sets: [set(true), set(false), set(false)] }, { ex: ROW, sets: [set(false)] }] };
+  T.skipSet(live, 0); assert.deepEqual(live.exs[0].sets.map((x) => x.done), [true, false]); assert.equal(live.restEnd, 5);
+  live.open = 1; T.skipSet(live, 1); assert.deepEqual([live.exs.map((e) => e.ex), live.open], [[LAT], 0]);
+  T.skipSet(live, 0); assert.equal(live.restEnd, null); assert.equal(live.exs[0].sets.length, 1);
+});

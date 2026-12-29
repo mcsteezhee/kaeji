@@ -17,7 +17,7 @@ export function routinePage() {
     ${figure(112, main, help)}<p class="tr-sum">${exs.length ? `${partNames(main, 5)}` : 'Add exercises to see what this day trains.'}</p>
     ${r.exs.map((e, i) => {
     const x = exs[i], n = esc(x.name);
-    return `<div class="tr-row tr-re"><button class="tr-re-n" data-act="trReEdit" data-i="${i}" aria-label="Edit ${n}">${figureThumb(x.main)}<span class="tr-n"><b>${n}</b><span class="tr-s">Edit${I.chevD}</span></span></button>
+    return `<div class="tr-row tr-re"><button class="tr-re-n" data-act="trReEdit" data-i="${i}" aria-label="Edit ${n}">${figureThumb(x.main)}<span class="tr-n"><b>${n}</b>${e.note ? `<span class="tr-s tr-re-note">${esc(e.note)}</span>` : ''}<span class="tr-s">Edit${I.chevD}</span></span></button>
       <span class="tr-step"><button data-act="trSets" data-i="${i}" data-n="-1" aria-label="One set fewer, ${n}" ${e.sets < 2 ? 'disabled' : ''}>${I.minus}</button><b aria-label="${e.sets} sets">${e.sets}</b><button data-act="trSets" data-i="${i}" data-n="1" aria-label="One set more, ${n}" ${e.sets >= MAX_SETS ? 'disabled' : ''}>${I.plus}</button></span></div>`;
   }).join('')}
     <button class="tr-btn" data-act="trPick" data-id="${esc(r.id)}">${I.plus}Add exercises</button>
@@ -32,6 +32,17 @@ export function openRoutineEx(i) {
   openSmall('trReEx', `${sheetTop(esc(x.name), partNames(x.main, 3))}
     <button class="tr-btn" data-act="trReSwap" data-i="${i}">${I.swap}Swap for another exercise</button>
     <b class="tr-lab">Rest after a set</b>${chips(rests.map((n) => [n, restText(n)]), 'trReRest', e.rest, 'tr-wrap tr-rests')}
-    ${row('trUp', I.chevU, 'Move up', !i)}${row('trDown', I.chevD, 'Move down', i === exs.length - 1)}${x.gone ? '' : row('trReInfo', I.pen, 'Change its name or muscles')}${row('trRemove', I.x, 'Remove from this routine')}`);
+    ${row('trReNote', I.pen, e.note ? 'Change the note' : 'Add a note')}${row('trUp', I.chevU, 'Move up', !i)}${row('trDown', I.chevD, 'Move down', i === exs.length - 1)}${x.gone ? '' : row('trReInfo', I.pen, 'Change its name or muscles')}${row('trRemove', I.x, 'Remove from this routine')}`);
   ui.trA = i;
+}
+
+// The note that shows every time. In a workout of this routine that is running, it changes too.
+export function openReNote(i) {
+  const e = routineAt().exs[i], x = exerciseOf(e.ex, state);
+  openSmall('trReNote', `<form data-form="trReNote" data-i="${i}">${sheetTop('Note', `${esc(x.name)}. Shows in every workout`, '<button class="tr-btn tr-hb">Save</button>')}
+    <textarea name="text" aria-label="Note" rows="5" placeholder="Seat height, grip, what to watch for">${esc(e.note)}</textarea></form>`);
+}
+export function saveReNote(i, text) {
+  const r = routineAt(), e = r.exs[i], on = state.live?.routine === r.id && state.live.exs.find((x) => x.ex === e.ex);
+  e.note = text.trim(); if (on) on.keep = e.note;
 }

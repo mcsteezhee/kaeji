@@ -1,6 +1,6 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
-import { PART, changeRest, dayOf, exerciseEdit, exerciseOf, finishWorkout, liveExercise, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, startWorkout, swapExercise, trainingCsv } from '../../lib/training.js';
+import { PART, changeRest, dayOf, exerciseEdit, exerciseOf, finishWorkout, liveExercise, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, skipSet, startWorkout, swapExercise, trainingCsv } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { closeSheet } from '../../app/sheets.js';
 import * as C from '../../lib/calc.js';
@@ -13,7 +13,7 @@ import { formOf } from './exercise.js';
 import { openPad, padBox, padKey, padSet, padStep } from './pad.js';
 import { amountOf, atRoot, count, go, goBack, goTab, page, pastWorkout } from './pages.js';
 import { drawPick } from './pick.js';
-import { MAX_SETS, openRoutineEx, routineAt } from './routine.js';
+import { MAX_SETS, openReNote, openRoutineEx, routineAt, saveReNote } from './routine.js';
 import { ask, openDay, openMore, openNote, openRest, restText, saveNote } from './sheets.js';
 import { grow } from './training.js';
 import { lastOf, liveEx, showOpen, shown, underWay } from './workout.js';
@@ -165,6 +165,7 @@ export const trainingActions = {
   trSets: (b) => { const e = routineAt().exs[num(b, 'i')]; e.sets = Math.min(MAX_SETS, Math.max(1, e.sets + num(b, 'n'))); draw(); },
   trReEdit: (b) => openRoutineEx(num(b, 'i')),
   trReSwap: (b) => { const i = num(b, 'i'), r = routineAt(); closeSheet(); swapPage('routine', i, exerciseOf(r.exs[i].ex, state), r.id); },
+  trReNote: (b) => openReNote(num(b, 'i')),
   trReRest: (b) => { routineAt().exs[ui.trA].rest = num(b, 'v'); draw(); openRoutineEx(ui.trA); },
   trReInfo: (b) => { closeSheet(); go({ p: 'edit', id: b.dataset.id, d: formOf(b.dataset.id) }); },
   trUp: (b) => { const i = num(b, 'i'); move(routineAt().exs, i, i - 1); closeSheet(); draw(); },
@@ -251,6 +252,17 @@ export const trainingActions = {
   trMore: (b) => openMore(num(b, 'a')),
   trExUp: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') - 1)),
   trExDown: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') + 1)),
+  trSkipSet: (b) => {
+    const L = state.live, a = num(b, 'a'), e = L.exs[a], { name } = liveEx(a), i = e.sets.findIndex((s) => !s.done), s = e.sets[i], { restEnd } = L;
+    skipSet(L, a); const gone = !L.exs.includes(e), rested = restEnd && !L.restEnd;
+    closeSheet(); draw();
+    toast(`${name}, set ${i + 1} skipped`, () => { // only the set comes back: a note written since stays
+      if (state.live !== L) return;
+      e.sets.splice(i, 0, s); if (gone) L.exs.splice(a, 0, e);
+      L.open = L.exs.indexOf(e); if (rested) L.restEnd = restEnd;
+      draw();
+    });
+  },
   trLessSet: (b) => change((l) => l[num(b, 'a')].sets.pop()),
   trExOff: (b) => {
     const a = num(b, 'a'), e = state.live.exs[a], { name } = liveEx(a); let open; // opens what comes next
@@ -324,6 +336,7 @@ export function leaveSheet() {
 
 export function submitTraining(kind, f) {
   if (kind === 'trNote') { saveNote(+f.dataset.a, f.dataset.of, f.elements.text.value, f.elements.keep.checked); closeSheet(); draw(); return true; }
+  if (kind === 'trReNote') { saveReNote(+f.dataset.i, f.elements.text.value); closeSheet(); draw(); return true; }
   return false;
 }
 
