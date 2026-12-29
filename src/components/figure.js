@@ -28,16 +28,18 @@ export const figure = (w, main, help) => `<div class="figs">${SIDES.map((s) => s
 // A figure whose parts are tapped. of: as above.
 export const figureMap = (w, of, act, label) => `<div class="figs">${SIDES.map((s) => side(s, w, FULL, of, { act, label: `${s === 'front' ? 'Front' : 'Back'} of the body${label}` })).join('')}</div>`;
 
-// The big one on Training's first page, on the side with more of what is trained: neck to hips, the legs, or both when both are trained.
-const HERO = { top: '36 88 280 262', legs: '6 300 340 318', all: '-124 92 600 561' };
+// The big one on Training's first page: neck to hips, the legs, or all of it. With main muscles on the front and the back it is both
+// sides next to each other, else one large one of the side that is trained.
+const HERO = { top: '36 88 280 262', legs: '6 300 340 318', all: '-124 92 600 561' }, TWO = { top: '20 88 312.5 345', legs: '20 292 312.5 350', all: '20 90 312.5 585' };
 const LEGS = ['Quads', 'Hamstrings', 'Calves'];
 export function heroView(main) {
   const known = main.filter((m) => PART[m]), hips = (m) => PART[m].group === 'Glutes and hips', legs = known.some((m) => LEGS.includes(PART[m].group) || m === 'inner-thigh');
   return known.length && known.every((m) => hips(m) || LEGS.includes(PART[m].group)) ? 'legs' : legs ? 'all' : 'top';
 }
 export function figureHero(main, label) {
-  const back = main.filter((m) => PART[m]?.side === 'back').length;
-  return side(back * 2 >= main.length && back ? 'back' : 'front', 350, HERO[heroView(main)], lit(main), { label });
+  const on = SIDES.filter((s) => main.some((m) => PART[m]?.side === s)), view = heroView(main);
+  if (on.length < 2) return side(on[0] || 'front', 350, HERO[view], lit(main), { label });
+  return `<div class="tr-two ${view === 'all' ? '' : 'short'}" role="img" aria-label="${label}">${SIDES.map((s) => side(s, 195, TWO[view], lit(main))).join('')}</div>`;
 }
 // Close up on the first main muscle's part of the body, with only the main muscles lit.
 const CLOSE = { Chest: '96 120 160 160', Back: '86 130 180 180', Shoulders: '66 112 220 220', Arms: '24 166 160 160', Core: '91 205 170 170', Quads: '81 362 190 190', Hamstrings: '81 380 190 190', 'Glutes and hips': '81 292 190 190', Calves: '96 524 160 160' };

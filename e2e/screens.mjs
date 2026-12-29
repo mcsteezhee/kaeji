@@ -1247,6 +1247,22 @@ test('Training opens on the body with what is next in red, and a muscle can be t
   assert.equal(await page.locator('.tr-h h1').textContent(), 'Lats');
 });
 
+test('Training shows the front and the back when a routine has main muscles on both, else one side', async () => {
+  const at = async (...ids) => {
+    await page.evaluate((exs) => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); s.routines = [{ id: 'r1', name: 'Workout A', exs }]; localStorage.setItem('kaeji:v1', JSON.stringify(s)); }, ids.map((ex) => ({ ex, sets: 2, rest: 120, note: '' })));
+    await page.reload(); await page.locator('#splash.gone').waitFor({ state: 'attached' }); await openTraining();
+    return page.locator('.tr-body .fig').evaluateAll((l) => l.map((f) => f.querySelector('use').getAttribute('href')));
+  };
+  await open(trained());
+  const both = ['#fg-front', '#fg-back'];
+  for (const [ids, sides] of [[['ex-0596', SQUAT, LAT], both], [['ex-0596', LAT], both], [[SQUAT], both], [[LAT, RDL], ['#fg-back']], [['ex-0596'], ['#fg-front']]]) {
+    assert.deepEqual(await at(...ids), sides, ids.join());
+    const boxes = await page.locator('.tr-body .fig').evaluateAll((l) => l.map((f) => { const r = f.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top)]; }));
+    assert.ok(boxes[0][0] >= 0 && boxes.at(-1)[1] <= page.viewportSize().width, 'it fits');
+    if (sides === both) assert.ok(boxes[0][1] <= boxes[1][0] + 1 && boxes[0][2] === boxes[1][2], 'side by side');
+  }
+});
+
 test('the muscles of a listed exercise can be changed, seen on the figure, and put back', async () => {
   await open(trained());
   await openTraining(); await act('trRoutine', '.tr-btn2').click(); await act('trPick').click();

@@ -5,7 +5,7 @@ export const POPULAR_COUNT = 74;
 
 export const EXERCISES = [
 {"id":"ex-0025","name":"Bench press","kit":"Barbell","main":["mid-chest","lower-chest"],"help":["triceps","front-delts"],"aka":["barbell bench press"]},
-{"id":"ex-0043","name":"Squat","kit":"Barbell","main":["glute-max"],"help":["rectus-femoris","outer-quad","inner-quad","outer-hamstring","inner-hamstring","upper-calf","lower-calf","upper-abs","lower-abs","obliques"],"aka":["barbell squat","back squat"]},
+{"id":"ex-0043","name":"Squat","kit":"Barbell","main":["glute-max","rectus-femoris","outer-quad","inner-quad"],"help":["outer-hamstring","inner-hamstring","upper-calf","lower-calf","upper-abs","lower-abs","obliques"],"aka":["barbell squat","back squat"]},
 {"id":"ex-0032","name":"Deadlift","kit":"Barbell","main":["glute-max"],"help":["outer-hamstring","inner-hamstring","lower-back"],"aka":["barbell deadlift"]},
 {"id":"ex-0085","name":"Romanian deadlift","kit":"Barbell","main":["glute-max"],"help":["outer-hamstring","inner-hamstring","lower-back"],"aka":["rdl","barbell romanian deadlift"]},
 {"id":"ex-0198","name":"Lat pulldown","kit":"Cable","main":["lats"],"help":["teres-major","biceps","forearms"],"aka":["cable pulldown"]},

@@ -95,9 +95,12 @@ export function partsOf(muscle, name, target) {
   }
 }
 
+// Where the dataset names one main muscle and there are more.
+const ALSO_MAIN = { '0043': ['quads'] }; // a squat trains the quads as much as the glutes
+
 export function buildExercise(x, popular = POPULAR.find((p) => p[0] === x.id)) {
   const name = popular ? popular[1] : tidyName(x.name);
-  const main = partsOf(x.target, x.name, x.target);
+  const main = [x.target, ...(ALSO_MAIN[x.id] || [])].flatMap((m) => partsOf(m, x.name, x.target));
   const help = [...new Set(x.secondary_muscles.flatMap((m) => partsOf(m, x.name, x.target)))];
   // The dataset never names teres major. It works with the lats in every pulldown and row, so it helps wherever they lead.
   if (x.target === 'lats') help.unshift('teres-major');

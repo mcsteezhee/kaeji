@@ -94,6 +94,10 @@
 .tr-hero .tr-h { z-index: 1; }
 .tr-body { position: relative; pointer-events: none; width: min(100%, 440px); margin: -6px auto 0; }
 .tr-body .fig { width: 100%; height: auto; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 58%, transparent 93%); mask-image: linear-gradient(transparent, #000 9%, #000 58%, transparent 93%); }
+.tr-two { display: flex; }
+.tr-two .fig { flex: 1 1 0; min-width: 0; }
+.tr-two.short { padding-bottom: 34px; }
+.tr-two.short .fig { -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 62%, transparent 98%); mask-image: linear-gradient(transparent, #000 9%, #000 62%, transparent 98%); }
 .tr-up { position: relative; min-height: 60px; display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: -76px; padding: 0 20px; }
 .tr-up h2 { min-width: 0; font-size: 32px; line-height: 1.1; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .tr-up .tr-s { flex: none; padding-bottom: 3px; line-height: 1.45; text-align: right; color: var(--tx); font-variant-numeric: tabular-nums; }
