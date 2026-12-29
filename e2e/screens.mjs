@@ -1034,10 +1034,11 @@ test('a first routine is made, logged and saved, and Undo opens the workout agai
   await page.getByRole('button', { name: 'Skip' }).click(); assert.equal(await page.locator('.tr-bar').count(), 0);
   assert.equal(await inSet(0, 1, 'w').textContent(), '62.5'); // offered again
   await tickSet(0, 1);
-  // The last set opens the next exercise. A plank is held for seconds.
+  // After the last set the exercise stays open, until Next. A plank is held for seconds.
+  await page.locator('.tr-ex.open[data-ex="0"]').waitFor(); await act('trNext').click();
   await page.locator('.tr-ex.open[data-ex="1"]').waitFor();
   await inSet(1, 0, 'n').click(); await padType('4', '5'); await act('padGo').click();
-  await act('trFinish').click();
+  await page.getByRole('button', { name: 'Finish workout' }).click();
   await page.locator('#trHow').fill('Good one');
   await page.getByRole('button', { name: 'Save workout' }).click();
   assert.equal(await page.locator('.sheet').count(), 0); // sets were changed on the routine itself, so there is nothing to ask
@@ -1155,10 +1156,53 @@ test('a note stays with today or shows every time', async () => {
   await act('trNote').click();
   await page.locator('.tr-old', { hasText: 'Seat on 4' }).waitFor();
   await page.locator('.sheet textarea').fill('Chest up <i>'); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
-  assert.equal((await stored()).routines[0].exs[0].note, 'Chest up <i>');
+  const notes = async () => { const { live, routines } = await stored(); return [live.exs[0].note, live.exs[0].keep, routines[0].exs[0].note]; };
+  const write = async (text, keep) => { if (text != null) await page.locator('.sheet textarea').fill(text); if (keep != null) await page.locator('.sheet [name="keep"]').setChecked(keep); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click(); };
+  assert.deepEqual(await notes(), ['Chest up <i>', '', '']); // today's, unless it is asked to stay
+  await act('trNote', '[data-of="note"]').click(); await write(null, true);
+  assert.deepEqual(await notes(), ['', 'Chest up <i>', 'Chest up <i>']);
   assert.equal(await act('trNote').textContent(), 'Chest up <i>');
-  await act('trNote').click(); await page.locator('.sheet textarea').fill('Tired'); await page.locator('.sheet [name="keep"]').uncheck(); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
-  const st = await stored(); assert.deepEqual([st.live.exs[0].note, st.live.exs[0].keep, st.routines[0].exs[0].note], ['Tired', 'Chest up <i>', 'Chest up <i>']);
+  // Once the sets are done there is a button for today's, and the other one stays.
+  await tickSet(0, 0); await tickSet(0, 1);
+  await page.getByRole('button', { name: 'Add note' }).click(); assert.equal(await page.locator('.sheet textarea').inputValue(), ''); await write('Tired');
+  assert.deepEqual(await notes(), ['Tired', 'Chest up <i>', 'Chest up <i>']);
+  await page.getByRole('button', { name: 'Edit note' }).click(); await write('Tired, slept badly');
+  await act('trNote', '[data-of="keep"]').click(); await write('');
+  assert.deepEqual(await notes(), ['Tired, slept badly', '', '']);
+  await act('trFinish').first().click(); await act('trSave').click(); await said('Workout saved');
+  assert.equal((await stored()).workouts[key()][0].exs[0].note, 'Tired, slept badly');
+});
+
+test('one more set after the last, in the workout and on Home, starts with the weight just used', async () => {
+  await open(trained());
+  await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click();
+  await inSet(0, 0, 'w').click(); await act('padStep', '[data-n="5"]').click(); await act('padGo').click(); await act('padGo').click(); await tickSet(0, 1);
+  await page.getByRole('button', { name: 'Another set' }).click();
+  assert.equal(await inSet(0, 2, 'w').textContent(), '55'); assert.equal(await page.locator('.tr-after').count(), 0);
+  await tickSet(0, 2); await page.getByRole('button', { name: 'Next: Romanian deadlift' }).click();
+  await page.locator('.tr-ex.open[data-ex="1"]').waitFor();
+  await tickSet(1, 0); await tickSet(1, 1);
+  await act('trBack').click(); await tab('home'); const card = page.locator('.th');
+  assert.match(await card.innerText(), /All 5 sets done/);
+  await page.getByRole('button', { name: 'Another set of Romanian deadlift' }).click();
+  assert.match(await card.innerText(), /Romanian deadlift[\s\S]*Set 3 of 3|Romanian deadlift[\s\S]*Next: set 3 of 3/);
+  await page.locator('.th-go').click(); assert.match(await card.innerText(), /All 6 sets done/);
+  await page.locator('.th-go').click(); await act('trSave').click(); await page.getByRole('button', { name: 'No, only today' }).click(); await said('Workout saved');
+  assert.deepEqual((await stored()).workouts[key()][0].exs.map((e) => e.sets.length), [3, 3]);
+});
+
+test('earlier weeks are looked through, and a day opens its workout', async () => {
+  const data = trained(), w = data.workouts[key(14)][0]; data.workouts[key(14)] = [w, { ...w, id: 'w1b', name: 'Evening <b>arms</b>' }];
+  await open(data); await openTraining();
+  const title = page.locator('.tr-wk-h h2'), prev = act('trWeek', '[aria-label="Previous week"]'), next = act('trWeek', '[aria-label="Next week"]'), on = (n) => act('trDay', `[data-date="${key(n)}"]`);
+  assert.equal(await title.textContent(), 'This week'); assert.equal(await next.count(), 0);
+  await prev.click(); assert.equal(await title.textContent(), 'Last week');
+  await on(7).click(); await page.locator('.tr-p-session .tr-past', { hasText: 'Romanian deadlift' }).waitFor();
+  await act('trBack').click(); assert.equal(await title.textContent(), 'Last week'); // where it was left
+  await prev.click(); assert.equal(await prev.isDisabled(), true); // nothing was done before that
+  await on(14).click(); await page.locator('.sheet .tr-row', { hasText: 'Evening <b>arms</b>' }).click();
+  assert.equal(await page.locator('.tr-p-session .tr-ht .tr-s').textContent(), 'Evening <b>arms</b>'); assert.equal(await page.locator('.sheet').count(), 0);
+  await act('trBack').click(); await next.click(); await next.click(); assert.equal(await title.textContent(), 'This week');
 });
 
 test('Training opens on the body with what is next in red, and a muscle can be tapped on it', async () => {
@@ -1260,8 +1304,9 @@ test('a saved workout can be changed and deleted, and undone', async () => {
   await act('trPastAdd', '[data-a="1"]').click();
   await act('trPastSet', '[data-a="0"][data-b="1"]').click();
   await page.locator('#trPastHow').fill('Late, but done');
+  await act('trPastNote', '[data-a="1"]').click(); await page.keyboard.type('Grip slipped');
   let [w] = (await stored()).workouts[key(7)];
-  assert.deepEqual(w.exs.map((e) => e.sets), [sets(52.5, 10), sets(90, 8, 7, 7)]); assert.equal(w.note, 'Late, but done');
+  assert.deepEqual(w.exs.map((e) => e.sets), [sets(52.5, 10), sets(90, 8, 7, 7)]); assert.equal(w.note, 'Late, but done'); assert.deepEqual(w.exs.map((e) => e.note), ['', 'Grip slipped']);
   await page.getByRole('button', { name: 'Delete workout' }).click();
   await said('Workout deleted'); assert.equal((await stored()).workouts[key(7)], undefined);
   await page.locator('#toast button').click(); [w] = (await stored()).workouts[key(7)]; assert.equal(w.id, 'w2');
@@ -1362,13 +1407,14 @@ for (const theme of ['light', 'dark']) {
     data.workouts[key(7)][0].name = LONG; data.workouts[key(7)][0].exs[0].sets = sets(102.0583, 12, 10);
     await open(data); await openTraining();
     const fits = async (what) => assert.deepEqual(await trMisfits(), [], what), sheet = async (b, what) => { await b.click(); await page.locator('.sheet').waitFor(); await page.waitForTimeout(350); await fits(what); await page.keyboard.press('Escape'); await page.locator('#sheets:not(.on)').waitFor({ state: 'attached' }); };
-    await fits('home');
+    await fits('home'); await act('trWeek').first().click(); await fits('an earlier week');
     await act('trRoutine', '.tr-btn2').click(); await fits('routine');
     await act('trPick').click(); await fits('pick');
     await act('trGroup', '[data-v="Back"]').click(); await fits('pick a part');
     await act('trGuide').first().click(); await fits('guide');
     await act('trEdit').click(); await fits('edit'); await act('trCopyFrom').click(); await fits('copy muscles'); await act('trBack').click(); await act('trBack').click(); await act('trBack').click(); await act('trBack').click(); await act('trBack').click();
     await page.getByRole('button', { name: 'Start workout' }).click(); await tickSet(0, 0); await fits('log');
+    await act('trOpenEx', '[data-a="1"]').click(); await tickSet(1, 0); await tickSet(1, 1); await fits('exercise done'); await act('trOpenEx', '[data-a="0"]').click();
     await sheet(inSet(0, 1, 'w'), 'pad'); await sheet(act('trNote'), 'note'); await sheet(act('trRest'), 'rest'); await sheet(act('trMore'), 'more');
     await inSet(0, 1, 'w').click(); await page.waitForTimeout(350); const foot = await act('padGo').boundingBox(); assert.ok(foot.y + foot.height <= 568, 'the pad is cut off'); await page.keyboard.press('Escape');
     await act('trFinish').click(); await fits('finish');

@@ -14,9 +14,9 @@ import { openPad, padBox, padKey, padSet, padStep } from './pad.js';
 import { amountOf, atRoot, count, go, goBack, goTab, page, pastWorkout } from './pages.js';
 import { drawPick } from './pick.js';
 import { MAX_SETS, openRoutineEx, routineAt } from './routine.js';
-import { ask, openMore, openNote, openRest, restText, saveNote } from './sheets.js';
+import { ask, openDay, openMore, openNote, openRest, restText, saveNote } from './sheets.js';
 import { grow } from './training.js';
-import { lastOf, liveEx, nextOpen, showOpen, shown, underWay } from './workout.js';
+import { lastOf, liveEx, showOpen, shown, underWay } from './workout.js';
 
 const draw = () => { save(); render(); };
 const byId = (list, id) => list.find((x) => x.id === id);
@@ -51,10 +51,9 @@ function tick(a, b, set) {
   const rest = state.profile.restOn ? e.rest : 0, left = L.exs.some((x) => x.sets.some((y) => !y.done)); // none after the last set
   L.restEnd = rest && left ? (L.pausedAt ?? Date.now()) + rest * 1000 : null; L.restFor = rest; L.restEx = e.ex; L.over = false;
   if (L.restEnd) readySound();
-  const was = L.open;
-  if (L.open === a && e.sets.every((x) => x.done)) L.open = nextOpen(a);
+  L.open = a; // it stays open after its last set, for one more or a note
   draw();
-  if (L.open !== was) showOpen();
+  if (e.sets.every((x) => x.done)) showOpen();
 }
 // Opens a page of the running workout, from Training or from the card on Home.
 function goLive(p) {
@@ -98,7 +97,7 @@ function dropWorkout() {
 }
 function dropExercise(w, a) {
   if (w.exs.length < 2) { dropWorkout(); return; } // nothing would be left of it
-  const [e] = w.exs.splice(a, 1); draw();
+  const [e] = w.exs.splice(a, 1); page().note = null; draw();
   toast(`${exerciseOf(e.ex, state, e.name).name} removed`, () => { w.exs.splice(a, 0, e); draw(); });
 }
 
@@ -245,7 +244,8 @@ export const trainingActions = {
     const a = num(b, 'a'), s = state.live.exs[a].sets[num(b, 'b')], was = lastOf(liveEx(a))?.sets[num(b, 'b')]; if (!was) return;
     delete s.t; s.r = null; s.w = +was.w || 0; s[was.t != null ? 't' : 'r'] = was.t ?? was.r; draw();
   },
-  trTick: (b) => { if (b.dataset.home) state.live.open = num(b, 'a'); tick(num(b, 'a'), num(b, 'b')); },
+  trNext: (b) => { state.live.open = num(b, 'a'); draw(); showOpen(); },
+  trTick: (b) => { tick(num(b, 'a'), num(b, 'b')); },
   trAddSet: (b) => { state.live.exs[num(b, 'a')].sets.push({ w: null, r: null, done: false }); draw(); },
   trSwap: (b) => swapPage('live', num(b, 'a'), liveEx(num(b, 'a'))),
   trMore: (b) => openMore(num(b, 'a')),
@@ -271,7 +271,7 @@ export const trainingActions = {
     if (!state.profile.restOn && state.live) state.live.restEnd = null;
     draw();
   },
-  trNote: (b) => openNote(num(b, 'a')),
+  trNote: (b) => openNote(num(b, 'a'), b.dataset.of),
 
   trSpan: (b) => { page().span = b.dataset.v; render(); },
   trMuscle: (b) => go({ p: 'muscle', id: b.dataset.id, span: page().span }), // over the time that is shown
@@ -286,7 +286,10 @@ export const trainingActions = {
   trBackup: () => openBackup(),
 
   // A saved workout
-  trPast: (b) => go({ p: 'session', date: b.dataset.date, id: b.dataset.id }),
+  trWeek: (b) => { page().back = num(b, 'n'); render(); },
+  trDay: (b) => { const { date } = b.dataset, [w, more] = state.workouts[date]; if (more) openDay(date); else go({ p: 'session', date, id: w.id }); },
+  trPast: (b) => { if (ui.sheet) closeSheet(); go({ p: 'session', date: b.dataset.date, id: b.dataset.id }); },
+  trPastNote: (b) => { const a = num(b, 'a'); page().note = a; render(); $(`[data-past-note="${a}"]`).focus(); },
   trPastAdd: (b) => { const { sets } = pastWorkout().exs[num(b, 'a')]; sets.push({ ...sets.at(-1) }); draw(); },
   trPastSet: (b) => {
     const w = pastWorkout(), e = w.exs[num(b, 'a')], i = num(b, 'b');
@@ -320,7 +323,7 @@ export function leaveSheet() {
 }
 
 export function submitTraining(kind, f) {
-  if (kind === 'trNote') { saveNote(+f.dataset.a, f.elements.text.value, f.elements.keep.checked); closeSheet(); draw(); return true; }
+  if (kind === 'trNote') { saveNote(+f.dataset.a, f.dataset.of, f.elements.text.value, f.elements.keep.checked); closeSheet(); draw(); return true; }
   return false;
 }
 
