@@ -96,7 +96,8 @@ export function partsOf(muscle, name, target) {
 }
 
 // Where the dataset names one main muscle and there are more.
-const ALSO_MAIN = { '0043': ['quads'] }; // a squat trains the quads as much as the glutes
+// Squat, Front squat, Hack squat, Smith machine squat and Leg press train the quads as much as the glutes.
+const ALSO_MAIN = Object.fromEntries(['0043', '0042', '0743', '0770', '0739'].map((id) => [id, ['quads']]));
 
 export function buildExercise(x, popular = POPULAR.find((p) => p[0] === x.id)) {
   const name = popular ? popular[1] : tidyName(x.name);

@@ -1,6 +1,7 @@
 // Turning the exercise dataset into the shipped list. Run with `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { EXERCISES } from '../../src/data/exercises.js';
 import { buildAll, buildExercise, partsOf, tidyName } from '../build-exercises.mjs';
 
 test('names lose camera angles and versions, and are spelled the way people say them', () => {
@@ -29,4 +30,11 @@ test('cardio, stretches and copies are left out, and teres major helps the lats'
 test('a squat has the quads as a main muscle too, and not among those that help', () => {
   const e = buildExercise({ id: '0043', name: 'barbell full squat', equipment: 'barbell', target: 'glutes', secondary_muscles: ['quadriceps', 'hamstrings'], category: 'upper legs' });
   assert.deepEqual([e.main, e.help], [['glute-max', 'rectus-femoris', 'outer-quad', 'inner-quad'], ['outer-hamstring', 'inner-hamstring']]);
+});
+
+test('the squats and the leg press on the list have both the glutes and the quads as main muscles', () => {
+  for (const name of ['Squat', 'Front squat', 'Hack squat', 'Smith machine squat', 'Leg press']) {
+    const e = EXERCISES.find((x) => x.name === name), both = ['glute-max', 'rectus-femoris', 'outer-quad', 'inner-quad'];
+    assert.deepEqual(e.main, both, name); assert.ok(!e.help.some((m) => both.includes(m)), name);
+  }
 });
