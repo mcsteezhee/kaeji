@@ -23,7 +23,7 @@ for (const k of Object.keys(M)) Object.defineProperty(M[k], 'color', { get: () =
 export function applyTheme() {
   const t = theme();
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#000000' : '#d4ff3a');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#0c0c0c' : '#111111');
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
 }
 applyTheme();

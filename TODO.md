@@ -2,6 +2,11 @@
 
 Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work through these before the App Store or Google Play release.
 
+## New look: icon, opening screen and blob
+
+- The black and white look with lime details was built in 1.56.0. Its rules are in `docs/handoff/look/look.md`; follow them for new features.
+- **Still to design:** the app icon and opening screen, which are still the earlier lime. **Still to decide:** whether the blob character stays.
+
 ## Backup and CSV export do nothing in the store apps
 
 - **Problem:** `download()` in `src/features/settings/export.js` uses a download link. The website is fine, but the iOS app's web view ignores it: "Back up" says "Backup downloaded" and saves nothing (seen on iPhone and iPad simulators). Android does the same (checked on the emulator). All four exports use it: backup, measurements CSV, food CSV, training spreadsheet.

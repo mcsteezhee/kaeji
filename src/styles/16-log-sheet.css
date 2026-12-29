@@ -197,7 +197,7 @@ button.lf-from { margin-left: -10px; padding: 0 10px 0 4px; }
 .ai-names { display: flex; justify-content: space-between; margin: 0 -7px; }
 .ai-names button { min-height: 44px; font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: -.04em; color: var(--mu); }
 .ai-names span { display: block; padding: 3px 7px; border-radius: 6px; }
-.ai-names [aria-pressed="true"] span { background: var(--volt); color: var(--ink); }
+.ai-names [aria-pressed="true"] span { background: var(--acc-fill); color: var(--acc-on); }
 .lf-foot .lf-note { margin: 6px 0 2px; font-size: 13px; }
 .ai-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 22px; margin-bottom: 4px; }
 .ai-links button, .ai-fix-h button, .ai-wipe { min-height: 44px; font-family: var(--display); font-size: 14px; font-weight: 650; letter-spacing: -.02em; color: var(--tx); text-decoration: underline; text-underline-offset: 4px; }

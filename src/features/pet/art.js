@@ -1,5 +1,5 @@
 // The blob, drawn in code. One body, many moods, and the outfits it earns.
-export const K = '#0a0a0a', V = '#d4ff3a';
+export const K = '#0a0a0a', V = '#bcff00';
 const W = '#ffffff';
 export const mix = (a, b, t) => a + (b - a) * t;
 export const line = (d, w, c = K) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
