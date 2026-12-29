@@ -19,13 +19,13 @@ Chosen by the owner on 27 Dec 2026 and built in 1.56.0. Use these rules for anyt
 | Text | 111111 | f3f3f3 |
 | Quiet text | 636363 | 969696 |
 | Lime | bcff00 | bcff00 |
-| Home header | 111111 | 0c0c0c |
+| Header, every page | 111111 | 0c0c0c |
 | Training's top block | dcdcdb | 232323 |
 
 Data keeps its own colours, as before the new look: fat and lean mass, protein, carbs and fat, and every line in Trends (`PAL` in `src/app/metrics.js`). Don't turn these grey. On Home's black header, fat and lean use their brighter dark-mode colours in both modes.
 
 ## Where lime goes
-- Your number: the main figure on Home, LEFT on Food, today's weight.
+- Your number: the main figure on Home, LEFT on Food, today's weight, and the outline and word of the body-fat pill.
 - What you've done: ticks, workout days (a lime tick on black; in dark mode a black tick on lime), the range marker.
 - The one thing to tap next: the + button and the save bar ("Log dinner").
 - The icons in the + menu, lime on black.
@@ -35,7 +35,7 @@ Data keeps its own colours, as before the new look: fat and lean mass, protein, 
 - Main: solid black, white text. In dark mode, near-white with black text.
 - Second: card colour with a solid 1.5px outline.
 - Chosen tab or range: solid black (near-white in dark mode). The bottom bar's chosen tab in dark mode is 3a3a3a.
-- Header and arrow buttons: card colour with a thin outline, not grey.
+- Arrow buttons: card colour with a thin outline, not grey. On the black header, a see-through white with white icons.
 
 ## Training
 Keep the 1.55.0 page as it is, with worked muscles in red. Only its stone block changes, from bluish to neutral.
