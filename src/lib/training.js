@@ -8,7 +8,8 @@ import { fromUnit, toUnit } from './units.js';
 
 export const PART = Object.fromEntries(MUSCLES.map((m) => [m.id, m]));
 export const KITS = ['Barbell', 'Dumbbells', 'Machine', 'Cable', 'Smith machine', 'Bodyweight', 'Kettlebell', 'Band', 'Other'];
-export const COUNTS = [['wr', 'Weight and reps'], ['side', 'Weight per side'], ['r', 'Reps only'], ['t', 'Time held']];
+export const COUNTS = [['wr', 'Weight and reps'], ['r', 'Reps only'], ['t', 'Time held']];
+export const PERS = [['total', 'Total'], ['hand', 'Each hand'], ['side', 'Each side']]; // what a weight stands for
 export const REST = 120, SETS = 3; // what an exercise starts with in a routine
 
 /* ---------- exercises ---------- */
@@ -17,6 +18,12 @@ const POPULAR = new Set(EXERCISES.slice(0, POPULAR_COUNT).map((e) => e.id));
 const HOLD = /plank|^[lv]-sit|lever$|^flag$|^handstand$|^side bridge$|^isometric chest/i, MOVES = / with | to |tap|push-up|\bhip\b/i;
 // How an exercise from the list is counted until someone changes it.
 const countOf = (e) => (HOLD.test(e.name) && !MOVES.test(e.name) ? 't' : e.kit === 'Bodyweight' ? 'r' : 'wr');
+
+// What the weight of an exercise stands for. Each side is a count of its own ('side'), from before this was asked.
+// per is only kept where it isn't what the equipment says: each hand with dumbbells, else all of it.
+const usualPer = (kit) => (kit === 'Dumbbells' ? 'hand' : 'total');
+export const perOf = (e) => (e.count === 'side' ? 'side' : e.count === 'wr' && ['hand', 'total'].includes(e.per) ? e.per : usualPer(e.kit));
+export const withPer = ({ per: _, ...e }, per) => (per === 'side' ? { ...e, count: 'side' } : { ...e, count: 'wr', ...(per !== usualPer(e.kit) && { per }) });
 
 function edited(st, base) {
   const x = st.exEdits?.[base.id], e = { ...base, count: countOf(base) };
@@ -38,7 +45,7 @@ const same = (a, b) => (Array.isArray(a) ? a.length === b.length && a.every((x) 
 // Only what differs from the list, or null when nothing does.
 export function exerciseEdit(base, e) {
   const out = {};
-  for (const k of ['name', 'kit', 'main', 'help', 'count']) if (!same(base[k], e[k])) out[k] = e[k];
+  for (const k of ['name', 'kit', 'main', 'help', 'count', 'per']) if (!same(base[k], e[k])) out[k] = e[k];
   return Object.keys(out).length ? out : null;
 }
 
@@ -106,6 +113,15 @@ export function isBest(session, earlier) {
   return !!old && more(top, old);
 }
 export const withBests = (sessions) => sessions.map((s, i) => ({ ...s, best: isBest(s, sessions.slice(0, i)) }));
+
+// For the logbook. step: 1 when it went better than the time before, -1 when it went worse. top: the best so far, on one session only.
+export function withSteps(sessions) {
+  const last = withBests(sessions).findLastIndex((s) => s.best);
+  return sessions.map((s, i) => {
+    const now = topSet(s.sets), was = i ? topSet(sessions[i - 1].sets) : null, same = now && was && (now.t == null) === (was.t == null);
+    return { ...s, step: !same ? 0 : more(now, was) ? 1 : more(was, now) ? -1 : 0, top: i === last };
+  });
+}
 
 /* ---------- sets per muscle ---------- */
 // { part id: sets }, from one day to another. A set counts 1 for every main part and a half for every helping one.
@@ -210,9 +226,11 @@ export function finishWorkout(live, now) {
     exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(e.instead && { instead: e.instead }), sets: e.sets.filter((s) => s.done).map(keep) })).filter((e) => e.sets.length),
   };
 }
+// How many sets an exercise came to. Sets that were not ticked were skipped, but one with nothing ticked keeps them all: the workout may just have ended early.
+const cameTo = (e) => e.sets.filter((s) => s.done).length || e.sets.length;
 // Were exercises, their order or their sets changed on the way?
-export const routineChanged = (routine, live) => routine.exs.map((e) => `${e.ex} ${e.sets}`).join() !== live.exs.map((e) => `${e.ex} ${e.sets.length}`).join();
-export const routineFrom = (live) => live.exs.map((e) => ({ ex: e.ex, sets: e.sets.length, rest: e.rest, note: e.keep }));
+export const routineChanged = (routine, live) => routine.exs.map((e) => `${e.ex} ${e.sets}`).join() !== live.exs.map((e) => `${e.ex} ${cameTo(e)}`).join();
+export const routineFrom = (live) => live.exs.map((e) => ({ ex: e.ex, sets: cameTo(e), rest: e.rest, note: e.keep }));
 
 /* ---------- weights as shown and typed ---------- */
 // As many decimals as it needs, up to two: 90, 92.5, 102.25.

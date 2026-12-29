@@ -24,7 +24,7 @@ export function sumUp(w) {
 export function finishPage() {
   const L = state.live, left = setsAll(L) - setsDone(L), w = finishWorkout(L, Date.now());
   return `${head(left ? 'Finish here?' : `${esc(L.name)} done`)}<div class="tr-b">${sumUp(w)}
-    ${left ? `<div class="tr-left"><span>${left === 1 ? '1 set isn’t' : `${left} sets aren’t`} ticked and won’t be saved.</span><button class="tr-link" data-act="trBack">Go back</button></div>` : ''}
+    ${left ? `<div class="tr-left"><span>${left === 1 ? '1 set isn’t' : `${left} sets aren’t`} ticked, so ${left === 1 ? 'it counts' : 'they count'} as skipped.</span><button class="tr-link" data-act="trBack">Go back</button></div>` : ''}
     <h2 class="tr-h2">Best set, against last time</h2>
     ${w.exs.map((e) => {
     const x = exerciseOf(e.ex, state, e.name), top = topSet(e.sets), [text, cls] = against(top, lastOf(x) && topSet(lastOf(x).sets));

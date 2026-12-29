@@ -6,7 +6,7 @@ import * as C from '../../lib/calc.js';
 import { clock, elapsed, exerciseOf, lastDone, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, workoutsIn } from '../../lib/training.js';
 import { $, P, esc } from '../../app/state.js';
 import { mU } from '../../app/units.js';
-import { count, day, kgText, sheetTop } from './pages.js';
+import { count, day, eachOf, kgText, sheetTop } from './pages.js';
 import { openSmall } from './sheets.js';
 import { liveEx, nextOpen, restShare, shown } from './workout.js';
 
@@ -55,7 +55,7 @@ function liveCard() {
   const skip = at && !off && all > 1 ? `<button class="tr-link th-skip" data-act="trSkipSet" data-a="${at.a}">Skip set ${at.b + 1}</button>` : '';
   let row, foot;
   if (at) {
-    const e = L.exs[at.a], x = liveEx(at.a), each = x.count === 'side' ? ', each side' : x.kit === 'Dumbbells' ? ', each hand' : '', set = `set ${at.b + 1} of ${e.sets.length}${each}`;
+    const e = L.exs[at.a], x = liveEx(at.a), each = eachOf(x), set = `set ${at.b + 1} of ${e.sets.length}${each}`;
     const say = off ? `Paused at ${set}` : rest ? `Next: ${set}` : L.over ? 'Rest is over' : `S${set.slice(1)}`;
     row = `${figureThumb(x.main)}<button class="th-name" data-act="trExs" aria-label="${esc(x.name)}. ${say}. Choose another exercise"><span class="th-n"><b>${esc(x.name)}</b>${I.chevD}</span><span class="th-s">${say === 'Rest is over' ? `<span class="th-over"><i></i>${say}</span>` : say}</span></button>${numbers(at)}`;
   } else row = `${figureThumb(mainOf(L.exs))}<div class="th-name"><span class="th-n"><b>All ${count(all, 'set')} done</b></span><span class="th-s">${count(L.exs.length, 'exercise')}</span></div>`;
