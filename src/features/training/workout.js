@@ -27,6 +27,17 @@ function setRow(a, b, x, last, name) {
 }
 
 const withUnit = (s, x) => (+s.w ? setText(s).replace(' ×', ` ${unitOf(x).split(' ')[0]} ×`) : setText(s)); // 55 kg × 8
+// The notes of the open exercise: the one that shows every time, and today's.
+const note = (a, of, text) => `<button class="tr-note" data-act="trNote" data-a="${a}" data-of="${of}"><span>${text}</span></button>`;
+const notes = (a, e, all) => `${e.keep ? note(a, 'keep', esc(e.keep)) : ''}${e.note ? note(a, 'note', `<i>Today</i> ${esc(e.note)}`) : ''}${e.keep || e.note || all ? '' : note(a, 'note', 'Add a note')}`;
+// Under the sets. Once all are ticked: one more, a note, and on to the next exercise.
+function under(a, e, all, n) {
+  const dots = `<button class="tr-ib" data-act="trMore" data-a="${a}" aria-label="More for ${n}">${I.dots}</button>`;
+  if (!all) return `<div class="tr-acts"><button class="tr-link" data-act="trAddSet" data-a="${a}">${I.plus}Add set</button><button class="tr-link" data-act="trSwap" data-a="${a}">${I.swap}Swap exercise</button>${dots}</div>`;
+  const next = nextOpen(a);
+  return `<div class="tr-after"><div><button class="tr-btn2" data-act="trAddSet" data-a="${a}">${I.plus}Another set</button><button class="tr-btn2" data-act="trNote" data-a="${a}" data-of="note">${e.note ? 'Edit note' : 'Add note'}</button>${dots}</div>
+    ${next < 0 ? '<button class="tr-btn" data-act="trFinish">Finish workout</button>' : `<button class="tr-btn" data-act="trNext" data-a="${next}"><span>Next: ${esc(liveEx(next).name)}</span></button>`}</div>`;
+}
 function exercise(a) {
   const e = state.live.exs[a], x = liveEx(a), n = esc(x.name), last = lastOf(x), open = state.live.open === a, did = e.sets.filter((s) => s.done), all = did.length === e.sets.length;
   const sub = did.length ? did.map(setText).join(', ') : last ? `Last time ${withUnit(last.sets.at(-1), x)}` : 'First time';
@@ -35,10 +46,10 @@ function exercise(a) {
   const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${esc(x.kit)}${P().restOn ? `${x.kit ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button>` : ''}</span>${insteadOf(e)}</span>${tick}</div>`
     : `<button class="tr-tap" ${tap}><span class="tr-n"><b>${n}</b><span class="tr-s">${sub}</span></span>${tick}</button>`;
   return `<section class="tr-ex ${open ? 'open' : ''}" data-ex="${a}"><div class="tr-eh"><button class="tr-th" data-act="trGuide" data-id="${esc(e.ex)}" data-name="${n}" aria-label="Muscles for ${n}">${figureThumb(x.main)}</button>${top}</div>
-    ${open ? `<button class="tr-note" data-act="trNote" data-a="${a}"><span>${esc(e.note || e.keep) || 'Add a note'}</span></button>
+    ${open ? `${notes(a, e, all)}
     <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>Last time</span><span>${unitOf(x)}</span><span>${NUMBER[amountOf(x)]}</span><span></span></div>
     ${e.sets.map((s, b) => setRow(a, b, x, last, n)).join('')}
-    <div class="tr-acts"><button class="tr-link" data-act="trAddSet" data-a="${a}">${I.plus}Add set</button><button class="tr-link" data-act="trSwap" data-a="${a}">${I.swap}Swap exercise</button><button class="tr-ib" data-act="trMore" data-a="${a}" aria-label="More for ${n}">${I.dots}</button></div>` : ''}</section>`;
+    ${under(a, e, all, n)}` : ''}</section>`;
 }
 
 export function logPage() {

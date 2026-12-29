@@ -64,12 +64,12 @@ export function sessionPage() {
   const w = pastWorkout();
   return `${head(day(page().date), { sub: esc(w.name), right: '<span class="tr-s">Saves as you go</span>' })}<div class="tr-b">${sumUp(w)}
     ${w.exs.map((e, a) => {
-    const n = esc(exerciseOf(e.ex, state, e.name).name), k = e.sets[0].t != null ? 't' : 'r';
+    const n = esc(exerciseOf(e.ex, state, e.name).name), k = e.sets[0].t != null ? 't' : 'r', noted = e.note || page().note === a;
     return `<section class="tr-past"><div class="tr-sec-h"><h2>${n}</h2><button class="tr-ib tr-rm" data-act="trPastEx" data-a="${a}" aria-label="Remove ${n}">${I.x}</button></div>${insteadOf(e)}
       <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>${mU()}</span><span>${NUMBER[k]}</span><span></span></div>
       ${e.sets.map((s, b) => `<div class="tr-set mine"><span>${b + 1}</span><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" data-f="w" aria-label="Weight, ${n}, set ${b + 1}">${kgText(s.w)}</button><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" data-f="n" aria-label="${NUMBER[k]}, ${n}, set ${b + 1}">${amount(s)}</button><button class="tr-ib" data-act="trPastSet" data-a="${a}" data-b="${b}" aria-label="Remove set ${b + 1} of ${n}">${I.minus}</button></div>`).join('')}
-      <button class="tr-link" data-act="trPastAdd" data-a="${a}">${I.plus}Add set</button>
-      ${e.note ? `<textarea class="tr-in" data-past-note="${a}" rows="1" aria-label="Note for ${n}">${esc(e.note)}</textarea>` : ''}</section>`;
+      <div class="tr-acts"><button class="tr-link" data-act="trPastAdd" data-a="${a}">${I.plus}Add set</button>${noted ? '' : `<button class="tr-link" data-act="trPastNote" data-a="${a}" aria-label="Add a note for ${n}">${I.pen}Add note</button>`}</div>
+      ${noted ? `<textarea class="tr-in" data-past-note="${a}" rows="1" aria-label="Note for ${n}" placeholder="How it felt, what to watch for">${esc(e.note)}</textarea>` : ''}</section>`;
   }).join('')}
     <label class="tr-lab" for="trPastHow">How did it go?</label><textarea id="trPastHow" class="tr-in" data-past-note="all" rows="1" placeholder="Nothing written">${esc(w.note)}</textarea>
     <button class="tr-del" data-act="trDelPast">Delete workout</button></div>`;

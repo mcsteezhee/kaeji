@@ -5,7 +5,7 @@ import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { clock, elapsed, exerciseOf, groupNames, lastDone, nextUp, partsIn, workoutsIn } from '../../lib/training.js';
 import { P, esc } from '../../app/state.js';
-import { count, rootHead, shortDay } from './pages.js';
+import { count, page, rootHead, shortDay } from './pages.js';
 
 const exsOf = (r) => r.exs.map((e) => exerciseOf(e.ex, state, e.name));
 const nameOf = (r) => esc(r.name.trim() || 'Untitled');
@@ -29,12 +29,15 @@ function hero(last) {
     <div class="tr-up"><h2>${name}</h2>${side ? `<span class="tr-s">${side}</span>` : ''}</div><div class="tr-btns">${btns}</div></section>`;
 }
 
+// One week, this one or an earlier one. A day with a workout opens it.
 function week() {
-  const today = C.todayKey(), from = C.weekStartOf(today, P().weekStart), now = workoutsIn(state, from, C.addDays(from, 6)), before = workoutsIn(state, C.addDays(from, -7), C.addDays(from, -1));
-  return `<section class="tr-sec"><div class="tr-sec-h"><h2>This week</h2>${now || before ? `<span class="tr-s">${now ? count(now, 'workout') : `${count(before, 'workout')} last week`}</span>` : ''}</div>
+  const today = C.todayKey(), start = C.weekStartOf(today, P().weekStart), first = Object.keys(state.workouts).sort()[0], oldest = first && first < start ? C.weekStartOf(first, P().weekStart) : start;
+  const back = Math.min(page().back || 0, C.daysBetween(oldest, start) / 7), from = C.addDays(start, -7 * back), name = back > 1 ? C.fmtRange(from, C.addDays(from, 6)) : back ? 'Last week' : 'This week', now = workoutsIn(state, from, C.addDays(from, 6)), before = workoutsIn(state, C.addDays(from, -7), C.addDays(from, -1));
+  return `<section class="tr-sec"><div class="tr-wk-h"><button class="tr-ib" data-act="trWeek" data-n="${back + 1}" aria-label="Previous week" ${from <= oldest ? 'disabled' : ''}>${I.chevL}</button><h2 aria-live="polite">${name}</h2>${back ? `<button class="tr-ib" data-act="trWeek" data-n="${back - 1}" aria-label="Next week">${I.chev}</button>` : ''}
+    ${now || back || before ? `<span class="tr-s">${now ? count(now, 'workout') : back ? 'No workouts' : `${count(before, 'workout')} last week`}</span>` : ''}</div>
     <ol class="tr-week">${[0, 1, 2, 3, 4, 5, 6].map((i) => {
-    const d = C.addDays(from, i), n = state.workouts[d]?.length;
-    return `<li class="${d === today ? 'now' : ''} ${n ? 'did' : ''}" ${d === today ? 'aria-current="date"' : ''} aria-label="${C.fmtDate(d, { wd: true })}${n ? `, ${count(n, 'workout')}` : ''}"><span>${C.DOW[C.dow(d)][0]}</span><b>${n ? I.check : +d.slice(8)}</b></li>`;
+    const d = C.addDays(from, i), n = state.workouts[d]?.length, inner = `<span>${C.DOW[C.dow(d)][0]}</span><b>${n ? I.check : +d.slice(8)}</b>`, label = `${C.fmtDate(d, { wd: true })}${n ? `, ${count(n, 'workout')}` : ''}`;
+    return `<li class="${d === today ? 'now' : ''} ${n ? 'did' : ''}" ${d === today ? 'aria-current="date"' : ''} ${n ? '' : `aria-label="${label}"`}>${n ? `<button data-act="trDay" data-date="${d}" aria-label="${label}. Open">${inner}</button>` : inner}</li>`;
   }).join('')}</ol></section>`;
 }
 

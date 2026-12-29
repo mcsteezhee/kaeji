@@ -49,6 +49,7 @@ function numbers({ a, b }) {
 function liveCard() {
   const L = state.live, at = current(), done = setsDone(L), all = setsAll(L), rest = restLeft(L, Date.now()), off = !!L.pausedAt;
   const bar = all <= 24 ? Array.from({ length: all }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('') : `<i class="on" style="flex:${done}"></i><i style="flex:${all - done}"></i>`;
+  const last = L.exs[L.open], more = !off && last?.sets.every((s) => s.done) ? `<button class="tr-link th-more" data-act="trAddSet" data-a="${L.open}">${I.plus}<span>Another set of ${esc(liveEx(L.open).name)}</span></button>` : '';
   let row, foot;
   if (at) {
     const e = L.exs[at.a], x = liveEx(at.a), each = x.count === 'side' ? ', each side' : x.kit === 'Dumbbells' ? ', each hand' : '', set = `set ${at.b + 1} of ${e.sets.length}${each}`;
@@ -62,7 +63,7 @@ function liveCard() {
   return `<section class="card th th-live"><div class="th-h"><button class="th-top" data-act="trLog" aria-label="Open ${esc(L.name)}"><h2>${esc(L.name)}</h2>${I.chev}</button>
     <button class="th-clock ${off ? 'off' : ''}" data-act="trPause" aria-label="${off ? 'Go on with' : 'Pause'} the timer">${off ? I.play : I.pause}<span data-clock>${clock(elapsed(L, Date.now()))}</span></button></div>
     <div class="th-prog" role="img" aria-label="${done} of ${count(all, 'set')} done">${bar}</div>
-    <div class="th-row">${row}</div>${foot}</section>`;
+    <div class="th-row">${row}</div>${foot}${more}</section>`;
 }
 
 /* ---------- the two lists ---------- */
