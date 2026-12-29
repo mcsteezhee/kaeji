@@ -1,6 +1,7 @@
 /* Launch splash and weight-only mode. Files load in number order; later files may override earlier ones. */
 /* ---------- launch splash: draws the k, then "aeji" rises in, then the screen lifts away ---------- */
 #splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  --volt: #d4ff3a; --ink: #0a0a0a; /* the app icon and the phone's own launch screen are this lime, so one turns into the other */
   background: var(--volt); color: var(--ink);
   animation: sp-out .55s cubic-bezier(.7, 0, .2, 1) 1.9s forwards; }
 .sp-word { margin-left: .59em; /* centres "kaeji" itself; the kg chip hangs off to the right */ display: flex; align-items: baseline; font-family: var(--display); font-size: 92px; font-weight: 800; letter-spacing: -.045em; line-height: 1; position: relative; z-index: 1;

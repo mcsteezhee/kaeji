@@ -1,8 +1,8 @@
-/* Training: a white page, black buttons and thin lines, and one stone block on its first page. Red is only for worked muscles, volt for ticks and the New best dot. Files load in number order; later files may override earlier ones. */
+/* Training: an off-white page, black buttons and thin lines, and one stone block on its first page. Red is only for worked muscles, volt for ticks and the New best dot. Files load in number order; later files may override earlier ones. */
 :root { --fg-main: #e0301e; --fg-help: #d98d84; --fg-off: #c9c9cc; --fg-s1: #d7a39c; --fg-s2: #dc6a5e; }
 [data-theme="dark"] { --fg-help: #96473f; --fg-off: #6b6b70; --fg-s1: #84514b; --fg-s2: #b03e32; }
-.tr, .th, .tr-sheet, .tr-pad { --mu: #6b6b73; --line2: rgba(10, 10, 10, .2); --ring: rgba(10, 10, 10, .5); }
-[data-theme="dark"] :is(.tr, .th, .tr-sheet, .tr-pad) { --mu: #97979e; --line: rgba(255, 255, 255, .11); --line2: rgba(255, 255, 255, .24); --ring: transparent; }
+.tr, .th, .tr-sheet, .tr-pad { --ring: rgba(17, 17, 17, .5); }
+[data-theme="dark"] :is(.tr, .th, .tr-sheet, .tr-pad) { --line2: rgba(243, 243, 243, .24); --ring: transparent; }
 
 /* ---------- the figure ---------- */
 #figures { position: absolute; }
@@ -51,7 +51,7 @@
 .tr-btn, .tr-btn2 { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 15px; font-weight: 600; text-align: center; }
 .tr-btn { width: 100%; background: var(--tx); color: var(--bg); }
 .tr-btn:disabled { opacity: .45; }
-.tr-btn2 { border: 1px solid var(--line2); }
+.tr-btn2 { border: 1.5px solid var(--tx); background: var(--card); }
 .tr-wide { width: 100%; margin-top: 10px; }
 .tr-hb { flex: none; width: auto; min-height: 40px; position: relative; }
 .tr-hb::before { content: ""; position: absolute; inset: -2px 0; }
@@ -90,8 +90,8 @@
 .down { color: var(--bad); }
 
 /* ---------- Training's first page ---------- */
-.tr-hero { --bg: #dfe3e8; --tx: #0a0a0a; --mu: #4b5563; --go: #0a0a0a; --go-tx: #fff; --soft: rgba(255, 255, 255, .6); overflow: hidden; padding-bottom: 20px; border-radius: 0 0 32px 32px; background: var(--bg); color: var(--tx); }
-[data-theme="dark"] .tr-hero { --bg: #25282d; --tx: #fafafa; --mu: #b4b9c1; --go: #fff; --go-tx: #0a0a0a; --soft: rgba(255, 255, 255, .16); }
+.tr-hero { --bg: #dcdcdb; --mu: #505050; --go: #111111; --go-tx: #fff; --soft: #fcfcfc; overflow: hidden; padding-bottom: 20px; border-radius: 0 0 32px 32px; background: var(--bg); color: var(--tx); }
+[data-theme="dark"] .tr-hero { --bg: #232323; --mu: #b4b4b4; --go: #f3f3f3; --go-tx: #111111; --soft: rgba(255, 255, 255, .14); }
 .tr-hero .tr-h { z-index: 1; padding-bottom: 0; background: none; }
 .tr-hero .tr-edge { display: none; }
 .tr-body { position: relative; pointer-events: none; width: min(100%, 440px); margin: -6px auto 0; }
@@ -113,7 +113,8 @@
 .tr-week span { font-size: 13px; color: var(--mu); }
 .tr-week b { display: grid; place-items: center; width: 36px; height: 36px; margin: 6px auto 0; border: 1.5px solid transparent; border-radius: 12px; font-size: 17px; color: var(--mu); }
 .tr-week .now b { border-color: var(--tx); color: var(--tx); }
-.tr-week .did b { border-color: var(--tx); background: var(--tx); color: var(--bg); }
+.tr-week .did b { border-color: transparent; background: var(--ink); color: var(--volt); }
+[data-theme="dark"] .tr-week .did b { background: var(--volt); color: var(--ink); }
 .tr-week .ic { width: 18px; height: 18px; stroke-width: 2.6; }
 .tr-rt { gap: 14px; min-height: 52px; border-top: 0; }
 .tr-rt b { font-size: 16px; font-weight: 650; }

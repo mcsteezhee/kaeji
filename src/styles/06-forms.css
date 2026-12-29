@@ -39,7 +39,7 @@
 .set > p { margin: 8px 0; }
 
 /* ---------- form fields ---------- */
-input, select, textarea { background: var(--card2); border: 1px solid var(--line2); border-radius: 11px; padding: 11px 12px; outline: none; width: 100%; min-width: 0; font-size: 16px; }
+input, select, textarea { background: var(--field); border: 1px solid var(--line2); border-radius: 11px; padding: 11px 12px; outline: none; width: 100%; min-width: 0; font-size: 16px; }
 select { appearance: none; -webkit-appearance: none; padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, var(--mu) 50%), linear-gradient(135deg, var(--mu) 50%, transparent 50%);
   background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 .srow select, .srow > input { width: auto; max-width: 62%; }
@@ -87,8 +87,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--acc); box-shadow
 .fb-l small { font-family: var(--mono); font-size: 9.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: var(--mu); margin-left: 4px; }
 .fb-opts { display: flex; flex-wrap: wrap; gap: 7px; }
 .fb-o { padding: 8px 13px; border-radius: 99px; border: 1px solid var(--line2); background: var(--card); color: var(--tx2); font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
-.fb-o.on { background: var(--volt); color: var(--ink); border-color: var(--ink); box-shadow: inset 0 0 0 .5px var(--ink); }
-[data-theme="dark"] .fb-o.on { border-color: var(--volt); }
+.fb-o.on { background: var(--acc-fill); color: var(--acc-on); border-color: var(--acc-fill); }
 .fb-other { display: none; }
 .fb-q.other-on .fb-other { display: block; }
 .fb-q textarea { resize: vertical; min-height: 76px; }

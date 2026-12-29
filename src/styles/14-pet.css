@@ -65,7 +65,7 @@
 @keyframes pet-press { 0%, 100% { transform: scale(1.08, .86); } 50% { transform: none; } }
 @keyframes pet-glance { 0%, 100% { transform: none; } 20%, 42% { transform: translateX(-7px); } 58%, 80% { transform: translateX(7px); } }
 
-.pet-say { position: absolute; z-index: 2; left: 0; top: 0; width: max-content; max-width: 210px; padding: 5px 9px; border-radius: 10px; border: 1.5px solid var(--pet-line); background: #0a0a0a; color: #d4ff3a;
+.pet-say { position: absolute; z-index: 2; left: 0; top: 0; width: max-content; max-width: 210px; padding: 5px 9px; border-radius: 10px; border: 1.5px solid var(--pet-line); background: #0a0a0a; color: var(--volt);
   font-size: 12.5px; font-weight: 700; line-height: 1.25; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .pet-say.on { opacity: 1; }
 
@@ -96,15 +96,15 @@
 .pet-evo > * { pointer-events: none; }
 .pet-evo .big { position: absolute; } .pet-evo .bb { width: 100%; height: 100%; transform-origin: 50% 92%; } .pet-evo .bb.sil svg { filter: brightness(0) invert(1); }
 .pet-evo .item { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1px #fff); }
-.pet-evo .glow { position: absolute; left: 50%; width: 420px; height: 420px; margin: -210px; border-radius: 50%; background: radial-gradient(circle, #d4ff3a 0, rgba(212, 255, 58, .35) 35%, transparent 68%); opacity: 0; }
-.pet-evo .rays { position: absolute; left: 50%; width: 900px; height: 900px; margin: -450px; border-radius: 50%; opacity: 0; background: repeating-conic-gradient(rgba(212, 255, 58, .3) 0 11deg, transparent 11deg 22.5deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 62%); mask: radial-gradient(circle, #000 20%, transparent 62%); animation: pet-rays 26s linear infinite; }
+.pet-evo .glow { position: absolute; left: 50%; width: 420px; height: 420px; margin: -210px; border-radius: 50%; background: radial-gradient(circle, var(--volt) 0, rgba(188, 255, 0, .35) 35%, transparent 68%); opacity: 0; }
+.pet-evo .rays { position: absolute; left: 50%; width: 900px; height: 900px; margin: -450px; border-radius: 50%; opacity: 0; background: repeating-conic-gradient(rgba(188, 255, 0, .3) 0 11deg, transparent 11deg 22.5deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 62%); mask: radial-gradient(circle, #000 20%, transparent 62%); animation: pet-rays 26s linear infinite; }
 @keyframes pet-rays { to { rotate: 360deg; } }
 .pet-evo .flash { position: absolute; inset: 0; background: #f3ffc9; }
-.pet-evo .ring { position: absolute; width: 100px; height: 100px; margin: -50px; border-radius: 50%; border: 7px solid #d4ff3a; }
-.pet-evo .cap { position: absolute; left: 0; right: 0; text-align: center; color: #d4ff3a; visibility: hidden; }
+.pet-evo .ring { position: absolute; width: 100px; height: 100px; margin: -50px; border-radius: 50%; border: 7px solid var(--volt); }
+.pet-evo .cap { position: absolute; left: 0; right: 0; text-align: center; color: var(--volt); visibility: hidden; }
 .pet-evo .cap b { display: block; font: 800 92px/1 var(--display); letter-spacing: -.05em; } .pet-evo .cap span { font: 700 17px/1.5 var(--sans); color: #fff; }
 .pet-evo .glint { position: absolute; right: 16%; top: 32%; width: 46px; height: 46px; } .pet-evo .glint path { fill: #fff; }
-.pet-evo .cft { position: absolute; top: 0; width: 10px; height: 10px; border-radius: 2px; background: #d4ff3a; } .pet-evo .cft.c1 { background: #fff; } .pet-evo .cft.c2 { background: #ff7a1a; }
+.pet-evo .cft { position: absolute; top: 0; width: 10px; height: 10px; border-radius: 2px; background: var(--volt); } .pet-evo .cft.c1 { background: #fff; } .pet-evo .cft.c2 { background: #ff7a1a; }
 
 .pet-set { display: flex; align-items: center; gap: 12px; }
 .pet-set > div:nth-child(2) { flex: 1; min-width: 0; }

@@ -7,7 +7,7 @@ import { PIECE, blob, fire } from './art.js';
 import { TWIRL, flow, twirl } from './motion.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
-const K = '#0a0a0a', V = '#d4ff3a';
+const K = '#0a0a0a', V = '#bcff00';
 const up = (y) => `translateY(${-y}px)`;
 const shake = (n, f) => Array.from({ length: n }, (_, i) => ({ transform: f(i % 2 ? 1 : -1, i / (n - 1)) }));
 const drift = (s, x, y, dx, dy, ms = 800, delay = 0) => { // a puff of smoke or dust

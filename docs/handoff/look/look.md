@@ -1,11 +1,8 @@
 # Kaeji new look: Black and white, lime number
 
-Chosen by the owner on 27 Dec 2026, from 23 looks, and updated for 1.55.0. **Not built yet, and more changes are coming:** don't build it until the owner says so. Follow `CLAUDE.md` throughout.
+Chosen by the owner on 27 Dec 2026 and built in 1.56.0. Use these rules for anything new. The values are in `src/styles/01-base.css`.
 
-**In this folder**
-- `light.webp`, `dark.webp`: Home, the + menu, Food, Trends, Training, a workout, logging food.
-- `theme.css`: every value, as a layer over 1.55.0. It is a mockup: move the values into `src/styles/`, don't ship it as an extra file.
-- All the looks (needs the owner's Claude login): https://claude.ai/artifact/31YyPkg5NrFUH9kwigaEhB
+**In this folder:** `light.webp` and `dark.webp`, pictures of the real app (Home, the + menu, Food, Trends, Training, a workout, logging food).
 
 ## What the owner wants
 - Professional and elegant, not kiddish. Keep the fonts exactly as they are.
@@ -25,7 +22,7 @@ Chosen by the owner on 27 Dec 2026, from 23 looks, and updated for 1.55.0. **Not
 | Home header | 111111 | 0c0c0c |
 | Training's top block | dcdcdb | 232323 |
 
-Charts: body fat 222222 / f0f0f0, fat mass 8a8a8a / 8f8f8f, lean mass 3d3d3d / d9d9d9. Where several lines share one chart, greys alone are not enough: use different line styles too.
+Data keeps its own colours, as before the new look: fat and lean mass, protein, carbs and fat, and every line in Trends (`PAL` in `src/app/metrics.js`). Don't turn these grey. On Home's black header, fat and lean use their brighter dark-mode colours in both modes.
 
 ## Where lime goes
 - Your number: the main figure on Home, LEFT on Food, today's weight.
@@ -47,5 +44,5 @@ Keep the 1.55.0 page as it is, with worked muscles in red. Only its stone block 
 The lime header, thick black outlines, chunky shadows, lime meal tags and the glow.
 
 ## Not decided yet
-- The owner is also comparing six cobalt blue looks (24 to 29 in the link above). Ask which one is final before building.
-- The app icon, opening screen, Settings and other sheets, and whether the blob character stays (it is hidden in the pictures).
+- The app icon and the opening screen. Both still use the earlier lime (d4ff3a), so the phone's own launch screen runs into ours without a jump. Change them together: `08-splash.css`, `LaunchScreen.storyboard`, `capacitor.config.json` and the icons.
+- Whether the blob character stays.

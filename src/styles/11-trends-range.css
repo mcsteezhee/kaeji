@@ -1,8 +1,8 @@
 /* Trends range bar and custom range. Files load in number order; later files may override earlier ones. */
-/* range bar: one quiet row, the chosen range in volt */
-.rbar { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 3px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
-.rb { flex: 1 1 0; min-width: 0; height: 30px; border-radius: 9px; font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--mu); letter-spacing: -.02em; display: grid; place-items: center; }
-.rb.on { background: var(--volt); color: var(--ink); }
+/* range bar: one quiet row, the chosen range solid */
+.rbar { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 3px; border-radius: 12px; background: var(--card); border: 1px solid var(--line2); }
+.rb { flex: 1 1 0; min-width: 0; height: 30px; border-radius: 9px; font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--tx2); letter-spacing: -.02em; display: grid; place-items: center; }
+.rb.on { background: var(--acc-fill); color: var(--acc-on); }
 .rb-cal { flex: 0 0 34px; border-left: 1px solid var(--line); border-radius: 0 9px 9px 0; }
 .rb-cal.on { border-radius: 9px; border-left-color: transparent; }
 .rb-cal .ic { width: 16px; height: 16px; }

@@ -1,10 +1,9 @@
 /* Buttons, segmented controls and chips. Files load in number order; later files may override earlier ones. */
 /* ---------- buttons ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 16px; border-radius: 12px; font-weight: 650; background: var(--card2); border: 1px solid var(--line2); color: var(--tx); transition: transform .12s; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 16px; border-radius: 12px; font-weight: 650; background: var(--card); border: 1.5px solid var(--tx); color: var(--tx); transition: transform .12s; }
 .btn:active { transform: scale(.97); }
 .btn .ic { width: 18px; height: 18px; }
-.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--volt); }
-[data-theme="dark"] .btn.primary { background: var(--volt); border-color: var(--volt); color: var(--ink); }
+.btn.primary { background: var(--acc-fill); border-color: var(--acc-fill); color: var(--acc-on); }
 .band .btn.primary { background: var(--band-on); border-color: var(--band-on); color: var(--band-on-tx); }
 .btn.big { padding: 15px 18px; font-size: 16px; border-radius: 14px; }
 .btn.ghost { background: transparent; }
@@ -17,20 +16,18 @@
 .row-btns .grow { flex: 3; }
 
 /* ---------- segmented + chips ---------- */
-.seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); gap: 2px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--card); border: 1px solid var(--line2); gap: 2px; }
 .seg-o { flex: 1; }
 .seg-o input { position: absolute; opacity: 0; pointer-events: none; }
-.seg-o span, .chip { display: block; text-align: center; padding: 8px 12px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--mu); cursor: pointer; white-space: nowrap; }
+.seg-o span, .chip { display: block; text-align: center; padding: 8px 12px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--tx2); cursor: pointer; white-space: nowrap; }
 .seg.sm .chip { padding: 6px 11px; font-size: 13.5px; }
-.seg-o input:checked + span, .chip.on { background: var(--card); color: var(--tx); font-weight: 700; box-shadow: 0 1px 2px rgba(10, 10, 10, .12), 0 0 0 1px var(--line); }
-[data-theme="dark"] .seg-o input:checked + span, [data-theme="dark"] .chip.on { background: #2e2e2e; box-shadow: none; }
+.seg-o input:checked + span, .chip.on { background: var(--acc-fill); color: var(--acc-on); font-weight: 700; }
 .form .seg { display: flex; }
 
-/* ranges: separate round chips, the chosen one volt with an ink rim */
+/* ranges: separate round chips, the chosen one solid */
 .seg.rng { background: none; border: 0; padding: 0; gap: 5px; flex-wrap: wrap; }
 .seg.rng .chip { border-radius: 99px; border: 1px solid var(--line2); background: var(--card); padding: 6px 11px; color: var(--tx2); }
-.seg.rng .chip.on { background: var(--volt); color: var(--ink); border: 1.5px solid var(--ink); box-shadow: none; padding: 5.5px 10.5px; }
-[data-theme="dark"] .seg.rng .chip.on { border-color: var(--volt); }
+.seg.rng .chip.on { background: var(--acc-fill); color: var(--acc-on); border-color: var(--acc-fill); }
 
 .controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .custom-range { display: flex; align-items: center; gap: 6px; }
@@ -41,7 +38,7 @@
 .cr-pill:focus-within { border-color: var(--acc); }
 .cr-arrow { color: var(--mu); font-weight: 700; flex: none; }
 .cr-now { flex: none; padding: 13px 12px; border: 1px solid var(--line2); border-radius: 12px; font-size: 13px; background: var(--card); }
-.cr-now.on { background: var(--volt); color: var(--ink); border: 1.5px solid var(--ink); }
+.cr-now.on { background: var(--acc-fill); color: var(--acc-on); border-color: var(--acc-fill); }
 .presets { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
 .presets::-webkit-scrollbar { display: none; }
 .preset { flex: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--mu); border: 1px dashed var(--line2); }

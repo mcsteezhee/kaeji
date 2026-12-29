@@ -2,13 +2,10 @@
 
 Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work through these before the App Store or Google Play release.
 
-## New look: black and white, lime number (chosen 27 Dec 2026, not built)
+## New look: icon, opening screen and blob
 
-- **Wait for the owner:** they will list all the features first, then ask for this. Don't start it before.
-- **What:** a black header on Home with the main number in lime, off-white pages, white cards, solid black or outlined buttons, and lime only in small details. Fonts stay the same. It replaces the lime header, thick outlines, meal tags and glow, which felt kiddish.
-- **Everything needed:** `docs/handoff/look/`. Start with `look.md` (rules and colours), then `light.webp` and `dark.webp` (seven screens each) and `theme.css` (exact values, a mockup to copy from, not to ship).
-- **Applies to new features too:** give anything added before then the same rules when the look is built.
-- **Still to design:** the app icon, opening screen, Settings and the other sheets. **Still to decide:** whether the blob character stays.
+- The black and white look with lime details was built in 1.56.0. Its rules are in `docs/handoff/look/look.md`; follow them for new features.
+- **Still to design:** the app icon and opening screen, which are still the earlier lime. **Still to decide:** whether the blob character stays.
 
 ## Backup and CSV export do nothing in the store apps
 
