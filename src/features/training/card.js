@@ -49,7 +49,10 @@ function numbers({ a, b }) {
 function liveCard() {
   const L = state.live, at = current(), done = setsDone(L), all = setsAll(L), rest = restLeft(L, Date.now()), off = !!L.pausedAt;
   const bar = all <= 24 ? Array.from({ length: all }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('') : `<i class="on" style="flex:${done}"></i><i style="flex:${all - done}"></i>`;
-  const last = L.exs[L.open], more = !off && last?.sets.every((s) => s.done) ? `<button class="tr-link th-more" data-act="trAddSet" data-a="${L.open}">${I.plus}<span>Another set of ${esc(liveEx(L.open).name)}</span></button>` : '';
+  const last = L.exs[L.open], after = !off && last?.sets.every((s) => s.done), name = after ? esc(liveEx(L.open).name) : '';
+  // The exercise that was just finished: one more set, or a note about it.
+  const more = after ? `<div class="th-after"><span class="th-s">${name} done</span><div><button class="tr-link" data-act="trAddSet" data-a="${L.open}" aria-label="Another set of ${name}">${I.plus}Another set</button><button class="tr-link" data-act="trNote" data-a="${L.open}" data-of="note" aria-label="${last.note ? 'Edit' : 'Add'} note for ${name}">${I.pen}${last.note ? 'Edit note' : 'Add note'}</button></div></div>` : '';
+  const skip = at && !off && all > 1 ? `<button class="tr-link th-skip" data-act="trSkipSet" data-a="${at.a}">Skip set ${at.b + 1}</button>` : '';
   let row, foot;
   if (at) {
     const e = L.exs[at.a], x = liveEx(at.a), each = x.count === 'side' ? ', each side' : x.kit === 'Dumbbells' ? ', each hand' : '', set = `set ${at.b + 1} of ${e.sets.length}${each}`;
@@ -63,7 +66,7 @@ function liveCard() {
   return `<section class="card th th-live"><div class="th-h"><button class="th-top" data-act="trLog" aria-label="Open ${esc(L.name)}"><h2>${esc(L.name)}</h2>${I.chev}</button>
     <button class="th-clock ${off ? 'off' : ''}" data-act="trPause" aria-label="${off ? 'Go on with' : 'Pause'} the timer">${off ? I.play : I.pause}<span data-clock>${clock(elapsed(L, Date.now()))}</span></button></div>
     <div class="th-prog" role="img" aria-label="${done} of ${count(all, 'set')} done">${bar}</div>
-    <div class="th-row">${row}</div>${foot}${more}</section>`;
+    <div class="th-row">${row}</div>${foot}${skip}${more}</section>`;
 }
 
 /* ---------- the two lists ---------- */

@@ -157,6 +157,13 @@ export function swapExercise(live, a, e, routine) {
   if (plan && plan.ex !== e.id) next.instead = plan;
   if (did.length) { old.sets = did; live.exs.splice(a + 1, 0, next); live.open = a + 1; } else live.exs[a] = next;
 }
+// Leaves out the next set of an exercise for today, and the exercise with it when that was its only one.
+export function skipSet(live, a) {
+  const { exs } = live, { sets } = exs[a];
+  sets.splice(sets.findIndex((s) => !s.done), 1);
+  if (!sets.length) { exs.splice(a, 1); if (live.open > a || live.open === exs.length) live.open--; }
+  if (exs.every((e) => e.sets.every((s) => s.done))) live.restEnd = null; // nothing left to rest for
+}
 export function startWorkout(st, routine, now, id) {
   return {
     id, routine: routine.id, name: routine.name.trim() || 'Untitled', note: '',
