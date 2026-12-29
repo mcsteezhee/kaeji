@@ -3,7 +3,7 @@
 import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { amount, exerciseOf, setsAll, showWeight } from '../../lib/training.js';
+import { amount, exerciseOf, perOf, setsAll, showWeight } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { esc, ui } from '../../app/state.js';
 import { mU } from '../../app/units.js';
@@ -13,6 +13,13 @@ export const atRoot = () => (ui.tr || []).length < 2;
 const show = (y = 0) => { render(); window.scrollTo(0, y); };
 export function go(p) { page().y = window.scrollY; ui.tr.push(p); show(); }
 export function goTab(p) { ui.tab = 'training'; ui.tr = [{ p }]; tidy(); show(); }
+// The tabs of the running workout: they take each other's place, so Back leaves the workout as before. The sets are where they were left.
+export const inSession = () => !!state.live && (page().p === 'log' || !!page().live);
+export function sessionTab(p) {
+  const { home, y } = page(), at = page().p === 'log' ? window.scrollY : y;
+  ui.tr[ui.tr.length - 1] = p === 'log' ? { p, home } : { p, home, y: at, live: true, routine: state.live.routine };
+  show(p === 'log' ? at : 0);
+}
 // A routine that got no name and no exercises was never really made.
 function tidy() {
   const n = state.routines.length;
@@ -42,7 +49,8 @@ export const whole = (n) => Math.round(n).toLocaleString('en');
 // "90 × 8", "12 reps" without weight, "45 s" for a hold.
 export const setText = (s) => { const n = amount(s); return +s.w ? `${kgText(s.w)} × ${n}${s.t != null ? ' s' : ''}` : s.t != null ? `${n} s` : count(n, 'rep'); };
 export const amountOf = (e) => (e.count === 't' ? 't' : 'r'); // where a set of this exercise keeps its number
-export const unitOf = (e) => (e.count === 'side' ? `${mU()} a side` : e.kit === 'Dumbbells' ? `${mU()} each` : mU());
+export const unitOf = (e) => mU() + { side: ' a side', hand: ' each', total: '' }[perOf(e)];
+export const eachOf = (e) => ({ side: ', each side', hand: ', each hand', total: '' }[perOf(e)]);
 // What the routine asked for, under an exercise that was swapped in.
 export const insteadOf = (e) => (e.instead ? `<span class="tr-s tr-inst">Instead of ${esc(exerciseOf(e.instead.ex, state, e.instead.name).name)}</span>` : '');
 export const bestTag = '<span class="tr-best"><i></i>New best</span>';
@@ -51,7 +59,8 @@ export const progress = (live) => `${live.exs.reduce((n, e) => n + e.sets.filter
 const edge = '<div class="tr-edge"></div>';
 export const head = (title, { sub = '', right = '', cls = '', back = 'Back', edgeMore = '' } = {}) => `<header class="tr-h ${cls}"><button class="tr-back" data-act="trBack" aria-label="${back}">${I.back}</button>
   <div class="tr-ht"><h1>${title}</h1>${sub ? `<span class="tr-s">${sub}</span>` : ''}</div>${right}${edge}${edgeMore}</header>`;
+export const tabs = (list, label) => `<nav class="tr-tabs" aria-label="${label}">${list.map(([p, l]) => `<button data-act="trTab" data-p="${p}" ${page().p === p ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
 export const rootHead = (right = '') => `<header class="tr-h tr-root"><div class="tr-r1"><button class="tr-back" data-act="trBack" aria-label="Back to Home">${I.back}</button><h1>Training</h1>${right}</div>
-  <nav class="tr-tabs" aria-label="Training">${[['home', 'Workouts'], ['book', 'Logbook'], ['muscles', 'Muscles']].map(([p, l]) => `<button data-act="trTab" data-p="${p}" ${page().p === p ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>${edge}</header>`;
+  ${tabs([['home', 'Workouts'], ['book', 'Logbook'], ['muscles', 'Muscles']], 'Training')}${edge}</header>`;
 export const chips = (list, act, on, cls = '') => `<div class="tr-chips ${cls}">${list.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`).join('')}</div>`;
 export const sheetTop = (title, sub = '', right = '') => `<div class="tr-sh"><div><h2>${title}</h2>${sub ? `<span class="tr-s">${sub}</span>` : ''}</div>${right}<button class="tr-x" data-act="closeSheet" aria-label="Close">${I.x}</button></div>`;

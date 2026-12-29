@@ -37,12 +37,13 @@
 .tr-h > .tr-s { flex: none; }
 .tr-back { flex: none; width: 44px; height: 44px; margin-left: -10px; display: grid; place-items: center; }
 .tr-back .ic { width: 22px; height: 22px; stroke-width: 2.2; }
-.tr-root { display: block; padding: 12px 20px 19px; } /* the lit tab's line stays clear of the tape marks */
+.tr-root { display: block; padding: 12px 20px 13px; } /* the lit tab's line stays clear of the tape marks */
 .tr-r1 { display: flex; align-items: center; min-height: 44px; }
 .tr-root h1 { flex: 1; font-size: 26px; }
 .tr-tabs { display: flex; gap: 24px; }
-.tr-tabs button { min-height: 44px; font-size: 15px; font-weight: 500; color: var(--mu); border-bottom: 2px solid transparent; }
-.tr-tabs [aria-current] { font-weight: 650; color: var(--tx); border-color: var(--tx); }
+.tr-tabs button { min-height: 44px; font-size: 15px; font-weight: 500; color: var(--mu); }
+.tr-tabs [aria-current] { position: relative; font-weight: 650; color: var(--tx); }
+.tr-tabs [aria-current]::after { content: ""; position: absolute; inset: auto 0 7px; height: 2px; background: currentColor; }
 .tr-h2 { font-size: 16px; margin: 26px 0 8px; }
 .tr-num, .tr-big b, .tr-week b, .tr-step b, .tr-clock, .tr-bar b, .tr-box b, .tr-fr > b, .tr-c b { font-stretch: 82%; font-weight: 650; font-variant-numeric: tabular-nums; }
 
@@ -181,7 +182,8 @@
 .tr-chips + .tr-btn2.tr-wide { margin: 24px 0 16px; }
 
 /* ---------- logging ---------- */
-.tr-lh { position: sticky; z-index: 3; top: var(--safe-t); padding-bottom: 18px; }
+.tr-lh { position: sticky; z-index: 3; top: var(--safe-t); flex-wrap: wrap; padding-bottom: 14px; }
+.tr-lh .tr-tabs { flex-basis: 100%; }
 .tr-lh h1 { font-size: 18px; -webkit-line-clamp: 1; }
 .tr-clock { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; margin-right: 10px; font-size: 21px; }
 .tr-clock .ic { width: 14px; height: 14px; }
@@ -189,7 +191,8 @@
 .tr-clock.off span { color: var(--mu); }
 .tr-prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--volt); transition: width .2s; }
 .tr-log { padding-top: 4px; padding-bottom: 76px; }
-.tr-ex { border-top: 1px solid var(--line); scroll-margin: calc(var(--safe-t) + 86px) 0 100px; }
+.tr:has(.tr-bar) > .tr-b { padding-bottom: 76px; }
+.tr-ex { border-top: 1px solid var(--line); scroll-margin: calc(var(--safe-t) + 128px) 0 100px; }
 .tr-log > .tr-ex:first-child { border-top: 0; }
 .tr-eh { position: relative; display: flex; align-items: center; gap: 12px; min-height: 68px; }
 .tr-eh .tr-n > b { font-size: 15.5px; font-weight: 650; }
@@ -215,7 +218,7 @@
 .tr-done span { width: 30px; height: 30px; display: grid; place-items: center; border: 1.5px solid var(--line2); border-radius: 50%; color: transparent; }
 .tr-done .ic { width: 17px; height: 17px; stroke-width: 2.4; }
 .tr-done[aria-pressed="true"] span { background: var(--volt); border-color: var(--ring); color: var(--ink); }
-.tr-acts { display: flex; align-items: center; gap: 24px; padding-bottom: 6px; }
+.tr-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding-bottom: 6px; }
 .tr-acts .tr-ib { margin-left: auto; width: 44px; }
 .tr-after { padding: 8px 0 16px; }
 .tr-after > div { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
@@ -372,7 +375,23 @@ textarea.tr-in { min-height: 48px; margin: 14px 0 12px; padding: 12px 14px; font
 .tr-book td { padding: 0 6px 14px 0; }
 .tr-book td b { display: block; font-size: 21px; font-stretch: 82%; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .tr-book td .tr-s { display: block; overflow-wrap: anywhere; }
-.tr-book .tr-best { margin-top: 3px; }
+.tr-book th > .tr-inst { margin-top: -8px; padding-bottom: 8px; }
+.tr-mark { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 4px; border-radius: 50%; vertical-align: 6px; color: var(--mu); }
+.tr-mark svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tr-mark.up { color: var(--good); }
+.tr-mark.best { background: var(--volt); color: #111111; }
+.tr-sw { position: relative; }
+.tr-swd { display: flex; flex-direction: column; align-items: flex-start; min-height: 58px; margin-bottom: -15px; text-align: left; vertical-align: top; white-space: nowrap; }
+.tr-swd span { display: flex; align-items: center; gap: 3px; font-size: 13.5px; font-weight: 650; }
+.tr-swd .ic { width: 13px; height: 13px; stroke-width: 2.4; }
+.tr-swd[aria-expanded="true"] .ic { transform: rotate(180deg); }
+.tr-pop { position: absolute; z-index: 2; scroll-margin: 0 0 calc(var(--safe-b) + 112px); top: 54px; left: -12px; width: max-content; min-width: 150px; max-width: min(260px, calc(100vw - 110px)); padding: 2px 14px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line2); box-shadow: 0 10px 28px rgba(0, 0, 0, .16); }
+.tr-pop::before { content: ""; position: absolute; top: -6px; left: 30px; width: 10px; height: 10px; background: inherit; border: solid var(--line2); border-width: 1px 0 0 1px; transform: rotate(45deg); }
+.end .tr-pop { left: auto; right: 0; }
+.end .tr-pop::before { left: auto; right: 44px; }
+.tr-pop button { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 44px; font-size: 14.5px; font-weight: 650; text-align: left; }
+.tr-pop button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tr-pop .ic { width: 15px; height: 15px; }
 .tr-past { margin-top: 22px; }
 .tr-past h2 { font-size: 16px; overflow-wrap: anywhere; }
 .tr-past .tr-set { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 44px; }
@@ -396,5 +415,5 @@ textarea.tr-in { min-height: 48px; margin: 14px 0 12px; padding: 12px 14px; font
 .tr-lr > .tr-s { width: 60px; }
 .tr-lr > b { min-width: 72px; font-size: 17px; font-stretch: 82%; font-weight: 650; }
 .tr-lr > .tr-n { font-size: 14.5px; color: var(--tx2); }
-@media (max-width: 360px) { .tr-book td b { font-size: 18px; } .tr-book .tr-best { font-size: 12.5px; white-space: normal; align-items: baseline; } .tr-now-n b { font-size: 46px; } }
+@media (max-width: 360px) { .tr-book td b { font-size: 18px; } .tr-swd span { font-size: 12.5px; gap: 1px; } .tr-mark { margin-left: 2px; } .tr-now-n b { font-size: 46px; } }
 .tr-credit { margin-top: 18px; font-size: 12px; line-height: 1.45; }

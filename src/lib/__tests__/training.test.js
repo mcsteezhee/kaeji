@@ -113,9 +113,32 @@ test('a workout starts from its routine, and only ticked sets are saved', () => 
   const w = T.finishWorkout(live, live.start + 90e3);
   assert.equal(w.secs, 90);
   assert.deepEqual(w.exs.map((e) => e.sets), [[{ w: 50, r: 8 }], [{ w: 0, t: 45 }]]);
-  assert.equal(T.routineChanged(st.routines[0], live), false);
+  live.exs[0].sets[1] = { w: 50, r: 8, done: true }; assert.equal(T.routineChanged(st.routines[0], live), false);
   live.exs.reverse(); assert.equal(T.routineChanged(st.routines[0], live), true);
   assert.deepEqual(T.routineFrom(live)[1], { ex: LAT, sets: 2, rest: 90, note: 'Slow' });
+});
+
+test('a set left unticked counts as skipped, but an exercise that was not started keeps its sets', () => {
+  const st = mk({ routines: [{ id: 'r1', name: 'Back day', exs: [LAT, ROW].map((ex) => ({ ex, sets: 3, rest: 90, note: '' })) }] }), [r] = st.routines, live = T.startWorkout(st, r, 0, 'w1');
+  assert.equal(T.routineChanged(r, live), false);
+  for (const i of [0, 1]) Object.assign(live.exs[0].sets[i], { w: 50, r: 8, done: true });
+  assert.equal(T.routineChanged(r, live), true); assert.deepEqual(T.routineFrom(live).map((e) => e.sets), [2, 3]);
+});
+
+test('the logbook marks each step up or down, and only one session as the best so far', () => {
+  const at = (...l) => T.withSteps(l.map((x) => ({ sets: s(...x) }))).map((x) => (x.top ? 'best' : x.step));
+  assert.deepEqual(at([[52.5, 10]], [[55, 10]], [[52.5, 10]], [[57.5, 10]]), [0, 1, -1, 'best']);
+  assert.deepEqual(at([[50, 8]], [[50, 9]], [[50, 9]], [[50, 8]]), [0, 'best', 0, -1]); // matched is not beaten
+  assert.deepEqual(at([[60, 8]], [[55, 8]], [[60, 8]]), [0, -1, 1]); assert.deepEqual(at([[60, 8]]), [0]);
+  assert.deepEqual(T.withSteps([{ sets: s([0, 12]) }, { sets: [{ w: 0, t: 30 }] }]).map((x) => x.step), [0, 0]); // counted another way
+});
+
+test('a weight is each hand with dumbbells and all of it otherwise, unless it was said', () => {
+  const e = (kit, more) => ({ kit, count: 'wr', ...more }), per = (x) => T.perOf(x);
+  assert.deepEqual([e('Dumbbells'), e('Barbell'), e('Dumbbells', { per: 'total' }), e('Kettlebell', { per: 'hand' }), e('Machine', { count: 'side' })].map(per), ['hand', 'total', 'total', 'hand', 'side']);
+  assert.deepEqual(T.withPer(e('Dumbbells', { per: 'total' }), 'hand'), e('Dumbbells')); assert.deepEqual(T.withPer(e('Cable', { count: 'side' }), 'hand'), e('Cable', { per: 'hand' }));
+  assert.deepEqual(T.withPer(e('Cable', { per: 'hand' }), 'side'), { kit: 'Cable', count: 'side' });
+  const base = T.originalOf(LAT); assert.deepEqual(T.exerciseEdit(base, T.withPer(base, 'hand')), { per: 'hand' }); assert.equal(T.exerciseEdit(base, T.withPer(base, 'total')), null);
 });
 
 test('up next is the routine done longest ago, one never done first', () => {

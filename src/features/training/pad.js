@@ -6,14 +6,14 @@ import { openSheet } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
 import { mU } from '../../app/units.js';
 import { I } from '../../components/icons.js';
-import { kgText, pastWorkout, setText, sheetTop } from './pages.js';
+import { eachOf, kgText, pastWorkout, setText, sheetTop } from './pages.js';
 import { NUMBER, lastOf, liveEx, shown } from './workout.js';
 
 const padEx = () => { const p = ui.pad; if (!p.past) return liveEx(p.a); const e = pastWorkout().exs[p.a]; return exerciseOf(e.ex, state, e.name); };
 const steps = (p) => (p.f === 'w' ? (mU() === 'lb' ? [-10, -5, 5, 10] : [-5, -2.5, 2.5, 5]) : p.k === 't' ? [-5, 5] : [-1, 1]);
 
 function padHTML() {
-  const p = ui.pad, x = padEx(), { k } = p, was = !p.past && lastOf(x)?.sets[p.b], each = x.count === 'side' ? ', each side' : x.kit === 'Dumbbells' ? ', each hand' : '';
+  const p = ui.pad, x = padEx(), { k } = p, was = !p.past && lastOf(x)?.sets[p.b], each = eachOf(x);
   const box = (f, label) => `<button class="tr-box" data-act="padBox" data-f="${f}" aria-pressed="${p.f === f}"><span class="tr-s">${label}</span><b class="${p.fresh && p.f === f ? 'fresh' : ''}">${p[f] || '0'}</b></button>`;
   return `${sheetTop(esc(x.name), `Set ${p.b + 1}${was ? `, last time ${setText(was)}` : ''}`)}
     <div class="tr-boxes" aria-live="polite">${box('w', mU() + each)}${box('n', NUMBER[k])}</div>

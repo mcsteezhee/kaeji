@@ -1,6 +1,6 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
-import { PART, changeRest, dayOf, exerciseEdit, exerciseOf, finishWorkout, liveExercise, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, skipSet, startWorkout, swapExercise, trainingCsv } from '../../lib/training.js';
+import { PART, changeRest, dayOf, exerciseEdit, exerciseOf, finishWorkout, liveExercise, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, skipSet, startWorkout, swapExercise, trainingCsv, withPer } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { closeSheet } from '../../app/sheets.js';
 import * as C from '../../lib/calc.js';
@@ -11,7 +11,7 @@ import { openExport } from './book.js';
 import { openExs, openNextUp } from './card.js';
 import { formOf } from './exercise.js';
 import { openPad, padBox, padKey, padSet, padStep } from './pad.js';
-import { amountOf, atRoot, count, go, goBack, goTab, page, pastWorkout } from './pages.js';
+import { amountOf, atRoot, count, go, goBack, goTab, inSession, page, pastWorkout, sessionTab } from './pages.js';
 import { drawPick } from './pick.js';
 import { MAX_SETS, openReNote, openRoutineEx, routineAt, saveReNote } from './routine.js';
 import { ask, openDay, openMore, openNote, openRest, restText, saveNote } from './sheets.js';
@@ -136,7 +136,7 @@ function saveExercise() {
   if (!e.main.length) { toast('Pick at least one main muscle'); return; }
   const base = id && originalOf(id), own = byId(state.exOwn, id);
   if (base) { const x = exerciseEdit(base, e); if (x) state.exEdits[id] = x; else delete state.exEdits[id]; }
-  else if (own) Object.assign(own, e);
+  else if (own) { delete own.per; Object.assign(own, e); }
   else {
     const made = { id: newId('own'), ...e }; state.exOwn.unshift(made);
     page().changed = false;
@@ -157,7 +157,7 @@ function form(fn) { fn(page().d); page().changed = true; render(); }
 
 export const trainingActions = {
   training: () => goTab('home'), // from the + menu
-  trTab: (b) => goTab(b.dataset.p),
+  trTab: (b) => (inSession() ? sessionTab : goTab)(b.dataset.p),
   trBack: () => goBack(),
 
   trNew: () => { const r = { id: newId('r'), name: '', exs: [] }; state.routines.push(r); save(); go({ p: 'routine', id: r.id }); },
@@ -207,8 +207,9 @@ export const trainingActions = {
     form((x) => { x.main = [...main]; x.help = [...help]; });
     toast(`Muscles copied from ${name}`, () => { if (page().d === d) form((x) => { [x.main, x.help] = was; }); });
   },
-  trKit: (b) => form((d) => { d.kit = b.dataset.v; }),
-  trCount: (b) => form((d) => { d.count = b.dataset.v; }),
+  trKit: (b) => form((d) => { d.kit = b.dataset.v; delete d.per; }), // new equipment, its usual weight
+  trCount: (b) => form((d) => { if (b.dataset.v !== 'wr' || d.count !== 'side') d.count = b.dataset.v; if (d.count !== 'wr') delete d.per; }),
+  trPer: (b) => form(() => { const p = page(); p.d = withPer(p.d, b.dataset.v); }),
   trSaveEx: () => saveExercise(),
   trOriginal: () => {
     const { id } = page(), was = state.exEdits[id]; delete state.exEdits[id]; page().changed = false; save(); goBack();
@@ -222,7 +223,7 @@ export const trainingActions = {
   trNextPick: (b) => { state.ui.next = b.dataset.id; closeSheet(); draw(); },
   trExs: () => openExs(),
   trGoEx: (b) => { state.live.open = num(b, 'a'); closeSheet(); draw(); },
-  trContinue: () => { closeSheet(); if (page().p !== 'log') go({ p: 'log' }); },
+  trContinue: () => { closeSheet(); if (page().live) sessionTab('log'); else if (page().p !== 'log') go({ p: 'log' }); },
   trFinishFirst: () => { closeSheet(); finish(); },
   trPause: () => { pauseWorkout(state.live, Date.now()); draw(); },
   trFinish: () => finish(),
@@ -290,6 +291,7 @@ export const trainingActions = {
   trAllEx: () => { page().all = true; render(); },
 
   trBook: (b) => { Object.assign(page(), { routine: b.dataset.v, from: 0 }); render(); },
+  trSwapped: (b) => { const { k } = b.dataset; page().open = page().open === k ? null : k; render(); $('.tr-pop')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, // clear of the bar at the bottom
   trOlder: (b) => { page().from = num(b, 'n'); render(); },
   trLift: (b) => go({ p: 'lift', id: b.dataset.id, name: b.dataset.name }),
   trLiftBy: (b) => { page().by = b.dataset.v; render(); },
@@ -339,6 +341,14 @@ export function submitTraining(kind, f) {
   if (kind === 'trReNote') { saveReNote(+f.dataset.i, f.elements.text.value); closeSheet(); draw(); return true; }
   return false;
 }
+
+// What was done instead (in the logbook) closes on a touch anywhere else, and on Escape.
+function closeSwapped() {
+  const el = $('.tr-pop'); if (!el) return;
+  page().open = null; el.previousElementSibling.setAttribute('aria-expanded', false); el.remove();
+}
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.tr-pop, .tr-swd')) closeSwapped(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSwapped(); });
 
 document.addEventListener('input', ({ target: el }) => {
   if (el.id === 'trName') { routineAt().name = el.value; save(); }

@@ -6,7 +6,7 @@ import { clock, elapsed, exerciseOf, lastTime, restLeft, setsAll, setsDone, sugg
 import { $, P, esc, toast, ui } from '../../app/state.js';
 import { beep, keepAwake } from './alert.js';
 import { redrawCard } from './card.js';
-import { amountOf, head, insteadOf, kgText, page, progress, setText, unitOf } from './pages.js';
+import { amountOf, head, insteadOf, inSession, kgText, page, progress, rootHead, setText, tabs, unitOf } from './pages.js';
 
 export const liveEx = (a) => { const e = state.live.exs[a]; return exerciseOf(e.ex, state, e.name); };
 export const lastOf = (x) => lastTime(state, x);
@@ -33,7 +33,7 @@ const notes = (a, e, all) => `${e.keep ? note(a, 'keep', esc(e.keep)) : ''}${e.n
 // Under the sets. Once all are ticked: one more, a note, and on to the next exercise.
 function under(a, e, all, n) {
   const dots = `<button class="tr-ib" data-act="trMore" data-a="${a}" aria-label="More for ${n}">${I.dots}</button>`;
-  if (!all) return `<div class="tr-acts"><button class="tr-link" data-act="trAddSet" data-a="${a}">${I.plus}Add set</button><button class="tr-link" data-act="trSwap" data-a="${a}">${I.swap}Swap exercise</button>${dots}</div>`;
+  if (!all) return `<div class="tr-acts"><button class="tr-link" data-act="trAddSet" data-a="${a}">${I.plus}Add set</button>${setsAll(state.live) > 1 ? `<button class="tr-link" data-act="trSkipSet" data-a="${a}">${I.minus}Skip set ${e.sets.findIndex((s) => !s.done) + 1}</button>` : ''}<button class="tr-link" data-act="trSwap" data-a="${a}" aria-label="Swap exercise">${I.swap}Swap</button>${dots}</div>`;
   const next = nextOpen(a);
   return `<div class="tr-after"><div><button class="tr-btn2" data-act="trAddSet" data-a="${a}">${I.plus}Another set</button><button class="tr-btn2" data-act="trNote" data-a="${a}" data-of="note">${e.note ? 'Edit note' : 'Add note'}</button>${dots}</div>
     ${next < 0 ? '<button class="tr-btn" data-act="trFinish">Finish workout</button>' : `<button class="tr-btn" data-act="trNext" data-a="${next}"><span>Next: ${esc(liveEx(next).name)}</span></button>`}</div>`;
@@ -52,13 +52,22 @@ function exercise(a) {
     ${under(a, e, all, n)}` : ''}</section>`;
 }
 
-export function logPage() {
+// The header of the running workout, over its sets and over the logbook and the muscles.
+function liveHead() {
   const L = state.live; const done = setsDone(L), all = setsAll(L);
   const right = `<button class="tr-clock ${L.pausedAt ? 'off' : ''}" data-act="trPause" aria-label="${L.pausedAt ? 'Go on with' : 'Pause'} the timer">${L.pausedAt ? I.play : I.pause}<span data-clock>${clock(elapsed(L, Date.now()))}</span></button><button class="tr-btn tr-hb" data-act="trFinish">Finish</button>`;
-  return `${head(esc(L.name), { sub: progress(L), right, cls: 'tr-lh', back: 'Back to Training. The workout keeps running', edgeMore: `<div class="tr-prog" style="width:${all ? (done / all) * 100 : 0}%"></div>` })}<div class="tr-b tr-log">
+  return head(esc(L.name), { sub: progress(L), right, cls: 'tr-lh', back: `Back to ${page().home ? 'Home' : 'Training'}. The workout keeps running`, edgeMore: `${tabs([['log', 'Workout'], ['book', 'Logbook'], ['muscles', 'Muscles']], 'Workout')}<div class="tr-prog" style="width:${all ? (done / all) * 100 : 0}%"></div>` });
+}
+// For a page that is also a tab of the running workout.
+export const tabHead = (right) => (inSession() ? liveHead() : rootHead(right));
+export const tabRest = () => (inSession() && restLeft(state.live, Date.now()) ? restBar() : '');
+
+export function logPage() {
+  const L = state.live;
+  return `${liveHead()}<div class="tr-b tr-log">
     ${L.exs.map((e, a) => exercise(a)).join('')}
     <div class="tr-end"><button class="tr-link" data-act="trPick" data-live="1">${I.plus}Add exercise</button></div></div>
-    ${restLeft(L, Date.now()) ? restBar() : ''}`;
+    ${tabRest()}`;
 }
 const restBar = () => `<div class="tr-bar" role="timer" aria-label="Rest"><button class="tr-bar-t" data-act="trRestNow" aria-label="Change the rest time"><span class="tr-bar-l">Rest</span><b data-rest>${clock(restLeft(state.live, Date.now()))}</b>${I.chevD}</button><button data-act="trRestBy" data-n="-15" aria-label="15 seconds less">−15</button><button data-act="trRestBy" data-n="15" aria-label="15 seconds more">+15</button><button data-act="trRestBy" data-n="0">Skip</button></div>`;
 
@@ -71,7 +80,7 @@ function tick() {
   const t = clock(elapsed(L, Date.now())), put = (el, s) => { if (el.textContent !== s) el.textContent = s; };
   document.querySelectorAll('[data-clock]').forEach((el) => put(el, t));
   // If Kaeji is closed now, it opens on the page in use: the card on Home or the whole workout.
-  const home = ui.tab === 'home' || (ui.tab === 'training' && page().p === 'log' ? false : !!L.home);
+  const home = ui.tab === 'home' || (ui.tab === 'training' && inSession() ? false : !!L.home);
   if (home !== !!L.home) { L.home = home; save(); }
   const left = restLeft(L, Date.now()), drain = $('[data-drain]');
   keepAwake(left > 0 && !L.pausedAt);
