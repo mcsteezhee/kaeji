@@ -46,14 +46,14 @@
   --bad: #b4232c;
   --good-bg: rgba(19, 112, 58, .10);
   --bad-bg: rgba(180, 35, 44, .09);
-  --band: #f0f0f0;          /* the header; black on Home (.band-home in 02-layout.css) */
-  --band-tx: #111111;
-  --band-tx2: #636363;
-  --band-3: rgba(17, 17, 17, .09);
-  --band-on: #111111;
-  --band-on-tx: #fcfcfc;
-  --fat: #b23a0c;
-  --lean: #1d4ed8;
+  --band: #111111;          /* the header: black in both modes, so what is on it is light in both */
+  --band-tx: #f3f3f3;
+  --band-tx2: #bcbcbc;
+  --band-3: rgba(243, 243, 243, .14);
+  --band-on: #f3f3f3;
+  --band-on-tx: #111111;
+  --fat: #f3f3f3;           /* on Home's header; the charts' own are in PAL (src/app/metrics.js) */
+  --lean: #bcff00;
   --strip: #111111;         /* behind the iOS status bar, whose text is always white */
   --shadow: none;
   color-scheme: light;
@@ -82,13 +82,6 @@
   --good-bg: rgba(95, 224, 143, .11);
   --bad-bg: rgba(255, 129, 112, .11);
   --band: #0c0c0c;
-  --band-tx: #f3f3f3;
-  --band-tx2: #969696;
-  --band-3: rgba(243, 243, 243, .12);
-  --band-on: #f3f3f3;
-  --band-on-tx: #111111;
-  --fat: #e76624;
-  --lean: #338ced;
   --strip: #0c0c0c;
   --shadow: none;
   color-scheme: dark;
