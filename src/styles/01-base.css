@@ -52,8 +52,8 @@
   --band-3: rgba(243, 243, 243, .14);
   --band-on: #f3f3f3;
   --band-on-tx: #111111;
-  --fat: #e76624;           /* on Home's header; the charts' own are in PAL (src/app/metrics.js) */
-  --lean: #338ced;
+  --fat: #f3f3f3;           /* on Home's header; the charts' own are in PAL (src/app/metrics.js) */
+  --lean: #bcff00;
   --strip: #111111;         /* behind the iOS status bar, whose text is always white */
   --shadow: none;
   color-scheme: light;

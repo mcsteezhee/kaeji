@@ -44,7 +44,7 @@ export function mountWeek() {
   });
   const name = eU() === 'kJ' ? 'Energy' : 'Calories';
   const series = [mk('kcal', name, name, theme() === 'dark' ? '#f2f2f2' : '#0a0a0a', toEnergy(wk.g), eU()),
-    ...macs.map(([k, l]) => mk(k, l, l, macColor(k), p[k + 'Goal'], 'g'))];
+    ...macs.map(([k, l]) => mk(k, l, l, macColor(k), p[k + 'Goal'], 'g')).map((s) => (s.key === 'f' ? { ...s, dash: '1 5' } : s))]; // dotted: fat has the colour of the calories line
   // Goal as a dashed volt line (value boxed in volt like ‘Left’), drawn first so the data lines sit on top of it.
   if (wk.g) series.unshift({ key: 'goal', label: 'Goal', short: 'Goal', color: '#bcff00', dash: '4 4', box: '#bcff00',
     pts: [{ t: t0, v: pct ? 100 : toEnergy(wk.g) }, { t: t1, v: pct ? 100 : toEnergy(wk.g) }], tip: () => (pct ? '100%' : `${kc(wk.g)} ${eU()}`),

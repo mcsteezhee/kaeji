@@ -14,9 +14,10 @@ export const M = {
   hip: { label: 'Hip', short: 'Hip', group: 'len', good: 'down', dash: '7 5', female: true },
 };
 // One categorical set per theme, each validated (lightness band, CVD separation, 3:1 contrast) against its own card surface.
+// Fat is white and lean is lime on black; neither shows on a white card, so there they are black and a darker lime.
 export const PAL = {
-  light: { bf: '#7a68e0', fm: '#e05a1a', lbm: '#2a7de1', w: '#00967a', waist: '#b57800', neck: '#d63f80', hip: '#0a9a20' },
-  dark: { bf: '#9887ef', fm: '#e76624', lbm: '#338ced', w: '#00a888', waist: '#d28e05', neck: '#e24d8b', hip: '#0aac23' },
+  light: { bf: '#7a68e0', fm: '#111111', lbm: '#6b9400', w: '#00967a', waist: '#b57800', neck: '#d63f80', hip: '#0a9a20' },
+  dark: { bf: '#9887ef', fm: '#f3f3f3', lbm: '#bcff00', w: '#00a888', waist: '#d28e05', neck: '#e24d8b', hip: '#0aac23' },
 };
 export const theme = () => (state.ui.theme === 'dark' ? 'dark' : 'light');
 for (const k of Object.keys(M)) Object.defineProperty(M[k], 'color', { get: () => PAL[theme()][k], enumerable: true });

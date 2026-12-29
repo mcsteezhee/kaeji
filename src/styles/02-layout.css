@@ -1,11 +1,11 @@
 /* Header band, Home hero, floating buttons, cards, call-to-action. Files load in number order; later files may override earlier ones. */
 /* ---------- band: header (and on Home the body-fat headline) ---------- */
 .band { position: relative; margin: var(--safe-t) -14px 14px; padding: 4px 18px 16px; background: var(--band); color: var(--band-tx); }
-.band::after { /* tape-measure edge */
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 7px; pointer-events: none; opacity: .28;
+.band::after, .tr-edge { /* tape-measure edge */
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 9px; pointer-events: none;
   background:
-    repeating-linear-gradient(90deg, var(--band-tx) 0 1px, transparent 1px 40px) 0 100% / 100% 7px no-repeat,
-    repeating-linear-gradient(90deg, var(--band-tx) 0 1px, transparent 1px 8px) 0 100% / 100% 3px no-repeat;
+    repeating-linear-gradient(90deg, var(--volt) 0 1px, transparent 1px 40px) 0 100% / 100% 9px no-repeat,
+    repeating-linear-gradient(90deg, var(--volt) 0 1px, transparent 1px 8px) 0 100% / 100% 4px no-repeat;
 }
 .band-home { padding-bottom: 22px; }
 .band .muted { color: var(--band-tx2); }
