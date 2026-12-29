@@ -3,6 +3,8 @@ export const K = '#0a0a0a', V = '#bcff00';
 const W = '#ffffff';
 export const mix = (a, b, t) => a + (b - a) * t;
 export const line = (d, w, c = K) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+// Its arms, legs and what it holds: lime with a black edge like its body, so they show on the black header and on a white card.
+export const lit = (d, w) => line(d, w + 4.5) + line(d, w, V);
 const both = (f) => [38, 62].map(f).join('');
 
 const LENS = 'M26 48h48v3c0 7-4 11-10 11s-9-4-10-9h-8c-1 5-4 9-10 9s-10-4-10-11z', SIDES = 'M20 47 28 50M80 47 72 50';
@@ -27,8 +29,8 @@ const ARMS = {
 };
 // mood: [eyes, mouth, arms, extra]
 const HAT = `<path d="M38 26 51 0l12 26c-8 4-17 4-25 0z" fill="${W}" stroke="${K}" stroke-width="4.5" stroke-linejoin="round"/>${line('M45 15l10 6', 3.4)}<circle cx="51" cy="1" r="4" fill="${V}" stroke="${K}" stroke-width="3"/>`;
-const BAR = `${line('M4 19H96', 5, 'var(--pet-line)')}<rect x="2" y="7" width="9" height="24" rx="3" fill="${V}" stroke="${K}" stroke-width="4"/><rect x="89" y="7" width="9" height="24" rx="3" fill="${V}" stroke="${K}" stroke-width="4"/>`;
-const ZZ = '<g class="pb-z" fill="var(--pet-line)" font-family="monospace" font-weight="800"><text x="80" y="24" font-size="17">z</text><text x="92" y="10" font-size="12">z</text></g>';
+const BAR = `${lit('M4 19H96', 5)}<rect x="2" y="7" width="9" height="24" rx="3" fill="${V}" stroke="${K}" stroke-width="4"/><rect x="89" y="7" width="9" height="24" rx="3" fill="${V}" stroke="${K}" stroke-width="4"/>`;
+const ZZ = `<g class="pb-z" fill="${V}" stroke="${K}" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke" font-family="monospace" font-weight="800"><text x="80" y="24" font-size="17">z</text><text x="92" y="10" font-size="12">z</text></g>`;
 // Flexing: a black arm with a volt one on top, so the bicep swells as one shape.
 const flexArm = (flip) => `<g${flip ? ' transform="translate(100 0) scale(-1 1)"' : ''}>${line('M24 65H0L-1 43', 15)}<circle cx="0" cy="40" r="10" fill="${K}"/><ellipse class="pb-bi" cx="12" cy="58" rx="11" ry="11" fill="${K}"/>${line('M24 65H0L-1 43', 7.5, V)}<circle cx="0" cy="40" r="6" fill="${V}"/><ellipse class="pb-bi" cx="12" cy="59" rx="7" ry="7.5" fill="${V}"/>${line('M-3 40h5', 2.4)}</g>`;
 
@@ -37,10 +39,10 @@ export const FLAME = 'M20 45C9.5 45 3 38 3 28.5 3 21 7.5 17 10 11.5c2 1.5 3.2 3.
 // In the colours of the streak now, see heatFor() in lib/streak.js.
 export const fire = `<path d="${FLAME}" fill="var(--fire)" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><path class="core" transform="translate(8.5 18) scale(.57)" d="${FLAME}" fill="var(--core)"/>`;
 const WOOD = '#a5642e';
-const STICK = `${line('M20 62-34 46', 3.6, 'var(--pet-line)')}<rect class="pb-mallow" x="-47" y="36" width="16" height="14" rx="5" fill="${W}" stroke="${K}" stroke-width="3.5" transform="rotate(16 -39 43)"/>`;
-const HAMMER = `<g class="pb-swing">${line('M22 61-16 36', 6.5, 'var(--pet-line)')}${line('M-2 45-18 34', 5, WOOD)}<rect x="-37" y="22" width="32" height="17" rx="3" fill="#b9bec6" stroke="${K}" stroke-width="4" transform="rotate(-57 -21 30.5)"/></g>`;
+const STICK = `${lit('M20 62-34 46', 3.6)}<rect class="pb-mallow" x="-47" y="36" width="16" height="14" rx="5" fill="${W}" stroke="${K}" stroke-width="3.5" transform="rotate(16 -39 43)"/>`;
+const HAMMER = `<g class="pb-swing">${lit('M22 61-16 36', 6.5)}${line('M-2 45-18 34', 5, WOOD)}<rect x="-37" y="22" width="32" height="17" rx="3" fill="#b9bec6" stroke="${K}" stroke-width="4" transform="rotate(-57 -21 30.5)"/></g>`;
 // Held low and out behind it: on Today there are only 39px between the card it runs on and the numbers above.
-const TORCH = `${line('M21 60-2 55', 6.5, 'var(--pet-line)')}${line('M3 65-14 38', 11)}${line('M3 65-14 38', 5, WOOD)}<g transform="translate(-32 4) scale(.8)"><g class="pet-fk">${fire}</g></g>`;
+const TORCH = `${lit('M21 60-2 55', 6.5)}${line('M3 65-14 38', 11)}${line('M3 65-14 38', 5, WOOD)}<g transform="translate(-32 4) scale(.8)"><g class="pet-fk">${fire}</g></g>`;
 
 /* outfits */
 // The cape, for any moment of it. flare: how far the hem is thrown out, lean: how far it trails the turn, size: 0 to 1 as it grows
@@ -104,7 +106,7 @@ export function bed(k, wear = {}) {
   const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, lie = ease(k / 0.5), up = ease((k - 0.42) / 0.58);
   const limb = (x1, y1, x2, y2) => `M${x1} ${y1} ${mix(x2, x1, lie)} ${mix(y2, y1, lie)}`; // tucked in
   return `<svg viewBox="${CANVAS}" class="pb pb-bed" aria-hidden="true">${lie > 0 ? `<g transform="translate(20 94) scale(${lie}) translate(-20 -94)">${PILLOW}</g>` : ''}<g class="pb-all">
-    <g transform="translate(${mix(50, 47, lie)} ${mix(59, 64, lie)}) scale(${mix(1, 1.08, lie)} ${mix(1, 0.8, lie)}) rotate(${-42 * lie}) translate(-50 -59)">${wear.cape && up < 1 ? cape(0, 0, 1 - ease((k - 0.2) / 0.4)) : ''}${line(limb(38, 84, 38, 94) + limb(62, 84, 62, 94), 7, 'var(--pet-line)')}${line(limb(23, 62, 12, 73) + limb(77, 62, 88, 73), 6.5, 'var(--pet-line)')}
+    <g transform="translate(${mix(50, 47, lie)} ${mix(59, 64, lie)}) scale(${mix(1, 1.08, lie)} ${mix(1, 0.8, lie)}) rotate(${-42 * lie}) translate(-50 -59)">${wear.cape && up < 1 ? cape(0, 0, 1 - ease((k - 0.2) / 0.4)) : ''}${lit(limb(38, 84, 38, 94) + limb(62, 84, 62, 94), 7)}${lit(limb(23, 62, 12, 73) + limb(77, 62, 88, 73), 6.5)}
     <path d="${BODY}" fill="${V}" stroke="${K}" stroke-width="5"/><g class="pb-face">${NAP}${MOUTH.o}</g>${wear.cape && up < 0.5 ? TIE : ''}${wear.crown ? CROWN : ''}${wear.shades ? glasses(1, 'doze') : ''}</g>
     ${up > 0 ? blanket(up, wear.cape) : ''}</g>${k === 1 ? ZZ : ''}</svg>`;
 }
@@ -112,8 +114,8 @@ export function bed(k, wear = {}) {
 // wear: { shades, cape, crown }. off: how far the sunglasses are off (see glasses), pose: the mood they came off for.
 export function blob(mood = 'idle', wear = {}, off = takesOff(mood) ? 1 : 0, pose = mood) {
   const [eyes, mouth, arms, extra = ''] = MOODS[mood] || MOODS.idle, hand = wear.shades && (off > 0 || takesOff(mood)), busy = hand && !(off === 1 && letsGo(pose));
-  const limbs = arms === 'flex' ? flexArm() + flexArm(true) : line(busy ? ARMS[arms].slice(0, ARMS[arms].lastIndexOf('M')) || ARMS.down.slice(0, 11) : ARMS[arms], 6.5, 'var(--pet-line)');
-  return `<svg viewBox="${CANVAS}" class="pb pb-${mood}" aria-hidden="true">${wear.cape ? `<g class="pb-all"><g class="pb-cape">${cape()}</g></g>` : ''}<g class="pb-legs">${line('M38 86v8M62 86v8', 7, 'var(--pet-line)')}</g><g class="pb-all">
+  const limbs = arms === 'flex' ? flexArm() + flexArm(true) : lit(busy ? ARMS[arms].slice(0, ARMS[arms].lastIndexOf('M')) || ARMS.down.slice(0, 11) : ARMS[arms], 6.5);
+  return `<svg viewBox="${CANVAS}" class="pb pb-${mood}" aria-hidden="true">${wear.cape ? `<g class="pb-all"><g class="pb-cape">${cape()}</g></g>` : ''}<g class="pb-legs">${lit('M38 86v8M62 86v8', 7)}</g><g class="pb-all">
     <g class="pb-arms">${limbs}</g>
     <path d="${BODY}" fill="${V}" stroke="${K}" stroke-width="5"/>
     <g class="pb-face"><g class="pb-eyes">${wear.shades && !hand ? EYES.shades : EYES[eyes]}</g>${MOUTH[mouth]}</g>${wear.cape ? TIE : ''}${wear.crown && mood !== 'party' ? CROWN : ''}${mood === 'doze' && hand && off < 1 ? '' : extra}${hand ? `<g class="pb-gl">${glasses(off, pose)}</g>` : ''}</g></svg>`;

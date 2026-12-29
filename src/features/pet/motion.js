@@ -1,6 +1,6 @@
 // Moves that redraw the blob frame by frame: the twirl it does when it gets its cape, how the cape hangs and flies as it
 // moves, its hand taking the sunglasses off and putting them back on, and going to bed. Drawn from numbers (no state), so any moment of them can be drawn on its own.
-import { BODY, CANVAS, FACE, K, V, bed, blob, cape, glasses, letsGo, line, mix, takesOff } from './art.js';
+import { BODY, CANVAS, FACE, K, V, bed, blob, cape, glasses, letsGo, lit, mix, takesOff } from './art.js';
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
@@ -68,7 +68,7 @@ export function twirl(ms) {
     if (speed > 0.5) for (const [rx, ry, y] of [[93, 16, 60], [91, 14, 76]]) air += `<ellipse cx="50" cy="${y}" rx="${rx}" ry="${ry}" fill="none" stroke="#fff" stroke-width="2" opacity="${clamp(speed - 0.5) * 0.45}" stroke-dasharray="70 190" stroke-dashoffset="${-turn * 46}" stroke-linecap="round"/>`;
   }
   return `<svg viewBox="${CANVAS}" class="pb" aria-hidden="true"><defs><clipPath id="pb-body"><path d="${BODY}"/></clipPath></defs>
-    <g transform="translate(50 ${94 - hop}) rotate(${spinning ? sin * 4 : 0}) scale(${1 + crouch * 0.14 + land * 0.9} ${1 - crouch * 0.2 - land}) translate(-50 -94)">${back ? '' : cloth}${line('M38 86v8M62 86v8', 7, 'var(--pet-line)')}${line(arms, 6.5, 'var(--pet-line)')}
+    <g transform="translate(50 ${94 - hop}) rotate(${spinning ? sin * 4 : 0}) scale(${1 + crouch * 0.14 + land * 0.9} ${1 - crouch * 0.2 - land}) translate(-50 -94)">${back ? '' : cloth}${lit('M38 86v8M62 86v8', 7)}${lit(arms, 6.5)}
     <path d="${BODY}" fill="${V}" stroke="${K}" stroke-width="5"/>${face}${back ? cloth : ''}</g>${air}</svg>`;
 }
 

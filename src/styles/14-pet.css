@@ -1,6 +1,4 @@
 /* The blob. It sits inside #app, under the tab bar and the chart tooltip, and only its own body can be tapped. */
-:root { --pet-line: #0a0a0a; }
-[data-theme="dark"] { --pet-line: var(--volt); }
 #app { overflow-x: clip; } /* nothing the blob does may make the page wider */
 #pet { position: absolute; z-index: 2; left: 0; top: 0; width: 36px; height: 36px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 #pet[hidden] { display: none; }
@@ -65,7 +63,7 @@
 @keyframes pet-press { 0%, 100% { transform: scale(1.08, .86); } 50% { transform: none; } }
 @keyframes pet-glance { 0%, 100% { transform: none; } 20%, 42% { transform: translateX(-7px); } 58%, 80% { transform: translateX(7px); } }
 
-.pet-say { position: absolute; z-index: 2; left: 0; top: 0; width: max-content; max-width: 210px; padding: 5px 9px; border-radius: 10px; border: 1.5px solid var(--pet-line); background: #0a0a0a; color: var(--volt);
+.pet-say { position: absolute; z-index: 2; left: 0; top: 0; width: max-content; max-width: 210px; padding: 5px 9px; border-radius: 10px; border: 1.5px solid var(--volt); background: #0a0a0a; color: var(--volt);
   font-size: 12.5px; font-weight: 700; line-height: 1.25; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .pet-say.on { opacity: 1; }
 
@@ -92,7 +90,7 @@
 .pet-puff { width: 9px; height: 9px; border-radius: 50%; background: #b9bec6; box-shadow: 0 0 0 1.5px #0a0a0a; }
 
 /* a new outfit: the one moment that takes the whole screen. A tap skips it. */
-.pet-evo { position: fixed; inset: 0; z-index: 99; overflow: hidden; --pet-line: var(--volt); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pet-evo { position: fixed; inset: 0; z-index: 99; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .pet-evo > * { pointer-events: none; }
 .pet-evo .big { position: absolute; } .pet-evo .bb { width: 100%; height: 100%; transform-origin: 50% 92%; } .pet-evo .bb.sil svg { filter: brightness(0) invert(1); }
 .pet-evo .item { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1px #fff); }

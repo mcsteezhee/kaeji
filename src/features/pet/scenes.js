@@ -3,7 +3,7 @@
 // Each scene says where it wants to happen: place(g, clear) gives the blob's starting x, or null when the space it needs
 // isn't clear. g: { f: the flame, c: its card, y: the card's top }. play(s, n, x) then runs it; `s` is the stage made by
 // pet.js. Every s.wait and s.to throws once the scene is stopped, and the stage clears up, so scenes don't have to.
-import { PIECE, blob, fire } from './art.js';
+import { PIECE, blob, fire, lit } from './art.js';
 import { TWIRL, flow, twirl } from './motion.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -104,7 +104,7 @@ export const SCENES = {
     async play(s, n, x) {
       const cx = x + 18, y = s.y, size = String(n).length > 2 ? 14 : 18;
       const plate = (px) => `<circle cx="${px}" cy="20" r="17" fill="${V}" stroke="${K}" stroke-width="4"/><text x="${px}" y="${20 + size * 0.36}" text-anchor="middle" font-size="${size}" font-weight="800" letter-spacing="-1" font-family="Inter, sans-serif" fill="${K}">${n}</text>`;
-      const bar = s.add(`<svg viewBox="0 0 150 40" style="left:${cx - 37.5}px;top:${y - 20}px;width:75px;height:20px"><path d="M4 20H146" stroke="var(--pet-line)" stroke-width="6" stroke-linecap="round"/>${plate(20)}${plate(130)}</svg>`, true);
+      const bar = s.add(`<svg viewBox="0 0 150 40" style="left:${cx - 37.5}px;top:${y - 20}px;width:75px;height:20px">${lit('M4 20H146', 6)}${plate(20)}${plate(130)}</svg>`, true);
       s.look('wow');
       await s.to(bar, [{ transform: up(20), opacity: 0 }, { transform: up(0), opacity: 1, offset: 0.6 }, { transform: up(5), offset: 0.78 }, { transform: up(0) }], 460, 'ease-in'); s.play('squash', 500);
       await s.wait(550);
