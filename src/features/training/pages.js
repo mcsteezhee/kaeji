@@ -67,7 +67,7 @@ const edge = '<div class="tr-edge"></div>';
 export const head = (title, { sub = '', right = '', cls = '', back = 'Back', edgeMore = '' } = {}) => `<header class="tr-h ${cls}"><button class="tr-back" data-act="trBack" aria-label="${back}">${I.back}</button>
   <div class="tr-ht"><h1>${title}</h1>${sub ? `<span class="tr-s">${sub}</span>` : ''}</div>${right}${edge}${edgeMore}</header>`;
 export const tabs = (list, label) => `<nav class="tr-tabs" aria-label="${label}">${list.map(([p, l]) => `<button data-act="trTab" data-p="${p}" ${page().p === p ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
-export const rootHead = (right = '') => `<header class="tr-h tr-root"><div class="tr-r1"><button class="tr-back" data-act="trBack" aria-label="Back to Home">${I.back}</button><h1>Training</h1>${right}</div>
-  ${tabs([['home', 'Workouts'], ['book', 'Logbook'], ['muscles', 'Muscles']], 'Training')}${edge}</header>`;
+// Training's first three pages are under the header they share with Today and Food (render.js), so their own tabs are small.
+export const rootHead = (right = '') => `<header class="tr-root"><h1 class="sr-only">Training</h1>${tabs([['home', 'Workouts'], ['book', 'Logbook'], ['muscles', 'Muscles']], 'Training')}${right}</header>`;
 export const chips = (list, act, on, cls = '') => `<div class="tr-chips ${cls}">${list.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`).join('')}</div>`;
 export const sheetTop = (title, sub = '', right = '') => `<div class="tr-sh"><div><h2>${title}</h2>${sub ? `<span class="tr-s">${sub}</span>` : ''}</div>${right}<button class="tr-x" data-act="closeSheet" aria-label="Close">${I.x}</button></div>`;

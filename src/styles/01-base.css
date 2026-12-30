@@ -55,6 +55,7 @@
   --fat: #f3f3f3;           /* on Home's header; the charts' own are in PAL (src/app/metrics.js) */
   --lean: #bcff00;
   --strip: #111111;         /* behind the iOS status bar, whose text is always white */
+  --stone: #dcdcdb;         /* the block at the top of Gym */
   --shadow: none;
   color-scheme: light;
 }
@@ -83,6 +84,7 @@
   --bad-bg: rgba(255, 129, 112, .11);
   --band: #0c0c0c;
   --strip: #0c0c0c;
+  --stone: #232323;
   --shadow: none;
   color-scheme: dark;
 }

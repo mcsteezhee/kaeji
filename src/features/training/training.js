@@ -1,7 +1,6 @@
 // Training: draws the page that is open (pages.js has the way there and back).
 import { state } from '../../lib/store.js';
 import { mountFigures } from '../../components/figure.js';
-import { navHTML } from '../../app/render.js';
 import { $, ui } from '../../app/state.js';
 import { bookPage, sessionPage } from './book.js';
 import { editPage, guidePage } from './exercise.js';
@@ -27,7 +26,7 @@ export function trainingHTML() {
   const el = document.activeElement;
   used = el?.dataset?.act && $('#app').contains(el) ? nameOf(el) : null;
   const { p } = page();
-  return `<main class="view tr tr-p-${p}">${(PAGES[p] || homePage)()}</main>${atRoot() ? navHTML() : ''}`;
+  return `<main class="view tr tr-p-${p}">${(PAGES[p] || homePage)()}</main>`;
 }
 export function mountTraining() {
   mountFigures();

@@ -23,7 +23,7 @@
 
 /* ---------- page, header, text ---------- */
 .tr { display: block; margin: var(--safe-t) -14px 0; line-height: 1.35; animation: none; }
-.update-bar + .tr { margin-top: 0; }
+.update-bar + .tr, .pgs > .tr { margin-top: 0; }
 .tr button, .th button, .tr-sheet button, .tr-pad button { touch-action: manipulation; }
 .tr button:disabled { cursor: default; }
 .tr-b { padding: 18px 20px 0; }
@@ -37,13 +37,18 @@
 .tr-h > .tr-s { flex: none; }
 .tr-back { flex: none; width: 44px; height: 44px; margin-left: -10px; display: grid; place-items: center; }
 .tr-back .ic { width: 22px; height: 22px; stroke-width: 2.2; }
-.tr-root { display: block; padding: 12px 20px 13px; } /* the lit tab's line stays clear of the tape marks */
-.tr-r1 { display: flex; align-items: center; min-height: 44px; }
-.tr-root h1 { flex: 1; font-size: 26px; }
 .tr-tabs { display: flex; gap: 24px; }
 .tr-tabs button { min-height: 44px; font-size: 15px; font-weight: 500; color: var(--mu); }
 .tr-tabs [aria-current] { position: relative; font-weight: 650; color: var(--tx); }
 .tr-tabs [aria-current]::after { content: ""; position: absolute; inset: auto 0 7px; height: 2px; background: currentColor; }
+/* The tabs of its first three pages: small, as they sit right under Today, Food and Gym. */
+.tr-root { position: relative; z-index: 1; padding: 2px 20px 0; }
+.tr-root .tr-tabs { justify-content: center; gap: 8px; }
+.tr-root .tr-tabs button { position: relative; min-height: 28px; padding: 0 12px; border-radius: 99px; font-size: 12.5px; font-weight: 600; background: var(--card); color: var(--tx2); }
+.tr-root .tr-tabs button::before { content: ""; position: absolute; inset: -4px 0 -12px; } /* 44px for a thumb */
+.tr-root .tr-tabs [aria-current] { background: var(--acc-fill); color: var(--acc-on); }
+.tr-root .tr-tabs [aria-current]::after { display: none; }
+.tr-root > .tr-link { margin: 8px 0 -12px auto; }
 .tr-h2 { font-size: 16px; margin: 26px 0 8px; }
 .tr-num, .tr-big b, .tr-week b, .tr-step b, .tr-clock, .tr-bar b, .tr-box b, .tr-fr > b, .tr-c b { font-stretch: 82%; font-weight: 650; font-variant-numeric: tabular-nums; }
 
@@ -90,10 +95,9 @@
 .down { color: var(--bad); }
 
 /* ---------- Training's first page ---------- */
-.tr-hero { --bg: #dcdcdb; --mu: #505050; --go: #111111; --go-tx: #fff; --soft: #fcfcfc; overflow: hidden; padding-bottom: 20px; border-radius: 0 0 32px 32px; background: var(--bg); color: var(--tx); }
-[data-theme="dark"] .tr-hero { --bg: #232323; --mu: #b4b4b4; --go: #f3f3f3; --go-tx: #111111; --soft: rgba(255, 255, 255, .14); }
-.tr-hero .tr-h { z-index: 1; }
-.tr-body { position: relative; pointer-events: none; width: min(100%, 440px); margin: -6px auto 0; }
+.tr-hero { --bg: var(--stone); --mu: #505050; --go: #111111; --go-tx: #fff; --soft: #fcfcfc; overflow: hidden; padding-bottom: 20px; border-radius: 0 0 32px 32px; background: var(--bg); color: var(--tx); }
+[data-theme="dark"] .tr-hero { --mu: #b4b4b4; --go: #f3f3f3; --go-tx: #111111; --soft: rgba(255, 255, 255, .14); }
+.tr-body { position: relative; pointer-events: none; width: min(100%, 440px); margin: -14px auto 0; }
 .tr-body .fig { width: 100%; height: auto; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 58%, transparent 93%); mask-image: linear-gradient(transparent, #000 9%, #000 58%, transparent 93%); }
 .tr-two { display: flex; }
 .tr-two .fig { flex: 1 1 0; min-width: 0; }

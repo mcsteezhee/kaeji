@@ -1,6 +1,7 @@
 // Renders the current screen, the header band and the floating buttons at the bottom.
 import { I, NAV } from '../components/icons.js';
 import * as C from '../lib/calc.js';
+import { PAGES } from '../lib/pager.js';
 import { needsSetup, theme } from './metrics.js';
 import { plusOpen } from './plus-menu.js';
 import { $, esc, rt, ui } from './state.js';
@@ -13,6 +14,7 @@ import { heatFlames } from '../features/streak/streak.js';
 import { bandHero, homeHTML } from '../features/today/today.js';
 import { historyHTML } from '../features/trends/history.js';
 import { mountCard } from '../features/training/card.js';
+import { atRoot } from '../features/training/pages.js';
 import { mountTraining, trainingHTML } from '../features/training/training.js';
 import { mountTrends, trendsHTML } from '../features/trends/trends.js';
 import { clock, elapsed } from '../lib/training.js';
@@ -20,22 +22,34 @@ import { state } from '../lib/store.js';
 
 /* ============================== render ============================== */
 
+const view = (tab, html) => `<main class="view view-${tab}">${html}</main>`;
+const BODY = { trends: () => view('trends', trendsHTML()), history: () => view('history', historyHTML()), settings: () => view('settings', settingsHTML() + petCard()) };
+// The pages side by side, in the order of PAGES. They share the header, and a row with their names under it.
+const SIDE = { home: () => view('home', homeHTML()), food: () => view('food', `<h1 class="sr-only">Food</h1>${foodHTML()}`), training: trainingHTML };
+const rowHTML = (body) => `<nav class="pgt ${body.includes('class="tr-hero"') ? 'on-hero' : ''}" aria-label="Pages">${PAGES.map(([t, l]) => `<button data-act="page" data-tab="${t}" ${ui.tab === t ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
+// One of them as it looks when it is opened, to slide in beside the open one (pager.js).
+export function pageHTML(tab) {
+  const was = [ui.tab, ui.tr, ui.wkBack];
+  ui.tab = tab; ui.tr = null; ui.wkBack = 0;
+  try { return SIDE[tab](); } finally { [ui.tab, ui.tr, ui.wkBack] = was; }
+}
+
 export function render() {
   if (rt.disposeChart) { rt.disposeChart(); rt.disposeChart = null; }
   const app = $('#app');
   heatFlames();
   if (needsSetup()) { app.innerHTML = onboardingHTML(); return; }
-  if (ui.tab === 'training') { app.innerHTML = updateBar() + trainingHTML(); mountTraining(); mountPet(); return; } // it has its own header
-  const body = { home: homeHTML, trends: trendsHTML, history: historyHTML, food: foodHTML, settings: () => settingsHTML() + petCard() }[ui.tab]();
-  const titles = { home: '', trends: 'Trends', history: 'History', food: 'Food', settings: 'Settings' };
-  // Food and Settings have no tab of their own, so they get a way back to Home instead of the wordmark.
-  const inner = ui.tab === 'food' || ui.tab === 'settings';
+  const body = (BODY[ui.tab] || SIDE[ui.tab])();
+  if (ui.tab === 'training' && !atRoot()) { app.innerHTML = updateBar() + body; mountTraining(); mountPet(); return; } // the pages further in have their own header
+  const side = !!SIDE[ui.tab], titles = { trends: 'Trends', history: 'History', settings: 'Settings' };
+  // Settings has no tab of its own, so it gets a way back to Home instead of the wordmark.
+  const inner = ui.tab === 'settings';
   const brand = inner
     ? `<button class="icon-btn top-back" data-act="tab" data-tab="home" aria-label="Back to Home">${I.back}</button><h1>${titles[ui.tab]}</h1>`
     : `${wordmark()}${titles[ui.tab] ? `<span class="crumb">${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}`;
   app.innerHTML = `
     ${updateBar()}
-    <div class="band ${ui.tab === 'home' ? 'band-home' : ''}">
+    <div class="band ${side ? 'band-side' : ''} ${ui.tab === 'home' ? 'band-home' : ''}">
       <header class="top">
         <div class="brand ${inner ? 'inner' : ''}">${brand}</div>
         <div class="top-r">
@@ -45,11 +59,12 @@ export function render() {
       </header>
       ${ui.tab === 'home' ? bandHero() : ''}
     </div>
-    <main class="view view-${ui.tab}">${body}</main>
+    ${side ? `${rowHTML(body)}<div class="pgs">${body}</div>` : body}
     ${navHTML()}`;
   if (ui.tab === 'trends') mountTrends();
   if (ui.tab === 'food') mountWeek();
   if (ui.tab === 'home') mountCard();
+  if (ui.tab === 'training') mountTraining();
   mountPet();
   fadeNames(); document.fonts?.ready.then(fadeNames); // widths settle once the fonts load
 }
