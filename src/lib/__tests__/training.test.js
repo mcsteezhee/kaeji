@@ -125,12 +125,13 @@ test('a set left unticked counts as skipped, but an exercise that was not starte
   assert.equal(T.routineChanged(r, live), true); assert.deepEqual(T.routineFrom(live).map((e) => e.sets), [2, 3]);
 });
 
-test('the logbook marks each step up or down, and only one session as the best so far', () => {
-  const at = (...l) => T.withSteps(l.map((x) => ({ sets: s(...x) }))).map((x) => (x.top ? 'best' : x.step));
-  assert.deepEqual(at([[52.5, 10]], [[55, 10]], [[52.5, 10]], [[57.5, 10]]), [0, 1, -1, 'best']);
-  assert.deepEqual(at([[50, 8]], [[50, 9]], [[50, 9]], [[50, 8]]), [0, 'best', 0, -1]); // matched is not beaten
-  assert.deepEqual(at([[60, 8]], [[55, 8]], [[60, 8]]), [0, -1, 1]); assert.deepEqual(at([[60, 8]]), [0]);
-  assert.deepEqual(T.withSteps([{ sets: s([0, 12]) }, { sets: [{ w: 0, t: 30 }] }]).map((x) => x.step), [0, 0]); // counted another way
+test('the logbook has one best: the first time of the heaviest set', () => {
+  const at = (...l) => { const all = l.map((x) => ({ sets: s(...x) })); return all.indexOf(T.topSession(all)); };
+  assert.equal(at([[52.5, 10]], [[55, 10]], [[52.5, 10]], [[57.5, 10]]), 3);
+  assert.equal(at([[50, 8]], [[50, 9]], [[50, 9]], [[50, 8]]), 1); // matched is not beaten
+  assert.equal(at([[60, 8]]), 0); assert.equal(T.topSession([]), null);
+  const a = { sets: s([100, 5]), unit: 'none' }, b = { sets: s([40, 5]), unit: 'kg' }, held = { sets: [{ w: 0, t: 30 }], unit: 'kg' };
+  assert.equal(T.topSession([a, b]), b); assert.equal(T.topSession([b, held]), held); // only what can be compared with the latest
 });
 
 test('a weight is each hand with dumbbells and all of it otherwise, unless it was said', () => {
@@ -215,9 +216,9 @@ test('an exercise in another unit keeps its numbers, and one without a unit is n
   const two = go(at(1), '100', 'lb');
   assert.deepEqual([two.exs[0].unit, two.exs[0].sets[0].w, two.exs[1].unit, T.nextUnit(st, LAT)], ['lb', 45.3592, undefined, 'lb']);
   assert.equal(go(at(2), '110').exs[0].unit, 'lb'); // it starts as last time
-  assert.deepEqual(T.withSteps(T.sessionsOf(st, LAT)).map((x) => x.step), [0, -1, 1]); // 100 lb is less than 80 kg
+  assert.equal(T.topSession(T.sessionsOf(st, LAT)).id, `w${at(0)}`); // 80 kg is more than 100 and 110 lb
   const four = go(at(3), '12', 'none');
-  assert.deepEqual(T.withSteps(T.sessionsOf(st, LAT)).map((x) => [x.step, x.top]).at(-1), [0, false]);
+  assert.equal(T.topSession(T.sessionsOf(st, LAT)).id, four.id); // the only one of its kind
   assert.equal(T.lifted(four.exs), 12 * 8); // only the row
   T.switchUnit(st, four, LAT, 'kg');
   assert.deepEqual([four.exs[0].unit, four.exs[0].sets[0].w], [undefined, 12]);

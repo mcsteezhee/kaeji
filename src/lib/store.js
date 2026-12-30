@@ -39,7 +39,7 @@ const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf'
 
 function fresh() {
   return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, burn: {}, meals: [], foodEdits: {},
-    routines: [], workouts: {}, exOwn: [], exEdits: {}, gyms: [], live: null, ui: { ...DEFAULT_UI } };
+    routines: [], workouts: {}, exOwn: [], exEdits: {}, gyms: [], trainCycles: [], live: null, ui: { ...DEFAULT_UI } };
 }
 
 function load() {
@@ -64,7 +64,7 @@ export function replaceAll(next) {
   state.burn = next.burn || {};
   state.meals = next.meals || [];
   state.foodEdits = next.foodEdits || {};
-  for (const k of ['routines', 'workouts', 'exOwn', 'exEdits', 'gyms', 'live']) state[k] = next[k] || f[k];
+  for (const k of ['routines', 'workouts', 'exOwn', 'exEdits', 'gyms', 'trainCycles', 'live']) state[k] = next[k] || f[k];
   state.ui = { ...f.ui, ...(next.ui || {}) };
   save();
 }
@@ -130,6 +130,7 @@ export function deleteBurn(date, id) {
    started. A set held for time has t (seconds) in place of r. name is kept as it was, so a renamed or deleted exercise still reads right.
    instead: { ex, name } on a workout's exercise is what the routine asked for, when it was swapped that day.
    exOwn: [{ id: 'own-…', name, kit, main, help, count, per? }]. exEdits: { [exercise id]: what was changed }. gyms: names from before 1.53.0, kept but not used.
+   trainCycles: [{ id, name, start, end }], newest first. end is null without an end date. See lib/cycles.js.
    live: the workout that is running, or null. See startWorkout() in lib/training.js. */
 export const newId = (kind) => `${kind}-${Math.random().toString(36).slice(2, 9)}`;
 export function addWorkout(date, w, at = Infinity) {
