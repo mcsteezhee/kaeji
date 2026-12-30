@@ -52,6 +52,7 @@ src/
     render.js           header band, current screen, bottom nav
     events.js           every tap / change / submit, through one actions table
     sheets.js           bottom sheets
+    pager.js            swiping between Today, Food and Gym
     android.js          Android app only: Back button, system bar colours
     metrics.js          the charted metrics, colours per theme, theme switch
     units.js            metric / imperial conversion and number formatting
@@ -59,6 +60,7 @@ src/
     calc.js             US Navy maths, weekly averages, trends, dates
     store.js            localStorage (the only storage)
     foods.js            food list search, portions and the user's calorie edits
+    pager.js            which page a swipe ends on
     training.js         exercises, sets, bests, timers and the training spreadsheet
   components/
     chart.js            the line-chart engine used by Trends, the week chart and Training

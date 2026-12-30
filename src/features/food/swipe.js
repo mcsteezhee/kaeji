@@ -5,11 +5,13 @@
 
 const FIRE = 0.38; // share of the row's width to pass before letting go repeats the meal
 
-// A drag shouldn't also count as a tap on whatever was under the finger.
-function noTap() {
+// A drag shouldn't also count as a tap on whatever was under the finger. The next touch is a new one, and counts.
+export function noTap() {
   const eat = (c) => { c.stopPropagation(); c.preventDefault(); };
+  const stop = () => { window.removeEventListener('click', eat, { capture: true }); window.removeEventListener('pointerdown', stop, { capture: true }); };
   window.addEventListener('click', eat, { capture: true, once: true });
-  setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 350);
+  window.addEventListener('pointerdown', stop, { capture: true });
+  setTimeout(stop, 350);
 }
 
 export function initMealSwipe(onRepeat) {

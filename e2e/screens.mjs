@@ -107,7 +107,7 @@ test('protein, carbs and fat each have a colour of their own, not the black of t
   assert.deepEqual(colours, ['rgb(0, 150, 122)', 'rgb(196, 125, 0)', 'rgb(122, 90, 240)']);
 });
 
-test('Food opens from its card on Home without a calorie goal too, and the arrow goes back', async () => {
+test('Food opens from its card on Home without a calorie goal too, and Today is one tap away', async () => {
   const data = demo();
   delete data.profile.kcalGoal;
   await open(data);
@@ -116,8 +116,59 @@ test('Food opens from its card on Home without a calorie goal too, and the arrow
   await page.locator('.set-target').getByText('Set a calorie goal').waitFor();
   assert.equal(await page.locator('#sheets.on').count(), 0);
   assert.equal(await page.locator('.nav-b.on').innerText(), 'Home'); // Food belongs to Home
-  await page.getByRole('button', { name: 'Back to Home' }).click();
+  await turnTo('Today');
   await page.locator('.view-home').waitFor();
+});
+
+// A finger from x0 to x1, at the height of an element or in the middle of the screen. It lets go after ms.
+const swipe = async (x0, x1, { on, dy = 0, ms = 0, hold } = {}) => {
+  await page.evaluate(async ([a, b, sel, down, wait, keep]) => {
+    const r = sel && document.querySelector(sel).getBoundingClientRect(), y = r ? r.top + r.height / 2 : innerHeight / 2, el = document.elementFromPoint(a, y);
+    const send = (type, k) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, isPrimary: true, pointerType: 'touch', button: type === 'pointermove' ? -1 : 0, clientX: a + (b - a) * k, clientY: y + down * k }));
+    send('pointerdown', 0);
+    for (let i = 1; i <= 8; i++) { send('pointermove', i / 8); if (wait) await new Promise((ok) => { setTimeout(ok, wait / 8); }); }
+    if (!keep) send('pointerup', 1);
+  }, [x0, x1, on, dy, ms, hold]);
+  if (!hold) await settled();
+};
+const settled = () => page.waitForFunction(() => !document.querySelector('.pg-on, .pg-next'));
+const turnTo = async (name) => { await page.locator('.pgt').getByRole('button', { name, exact: true }).click(); await settled(); };
+const openPage = async () => [await page.locator('.pgt [aria-current="page"]').innerText(), await page.locator('.pgs > main').count()];
+
+test('Today, Food and Gym are a swipe apart, and nothing is past the ends', async () => {
+  await open(demo());
+  const names = await page.locator('.pgt button').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, mid: r.left + r.width / 2 }; }));
+  assert.ok(names.every((n) => n.h >= 44), 'big enough for a thumb'); assert.ok(Math.abs(names[1].mid - 195) < 1, 'in the middle');
+  for (const [a, b, want] of [[300, 90, 'Food'], [300, 90, 'Gym'], [300, 90, 'Gym'], [90, 300, 'Food'], [90, 300, 'Today'], [90, 300, 'Today']]) { await swipe(a, b); assert.deepEqual(await openPage(), [want, 1]); }
+  await swipe(300, 230, { ms: 400 }); assert.deepEqual(await openPage(), ['Today', 1], 'short and slow: it goes back');
+  await swipe(300, 220, { dy: 200 }); assert.deepEqual(await openPage(), ['Today', 1], 'up and down is scrolling');
+  await swipe(8, 300); await swipe(385, 90); assert.deepEqual(await openPage(), ['Today', 1], 'the edges are Safari’s');
+  await turnTo('Gym'); await page.locator('.tr-p-home').waitFor(); await turnTo('Today'); assert.deepEqual(await openPage(), ['Today', 1]);
+});
+
+test('the header shrinks on the way to Food, and is whole again when the swipe is taken back', async () => {
+  await open(demo());
+  const tall = () => page.locator('.band').evaluate((e) => e.offsetHeight), h = await tall();
+  await swipe(300, 100, { hold: true });
+  const mid = await tall(); assert.ok(mid < h - 60 && mid > 80, `${mid} of ${h}`); assert.equal(await page.locator('.pgs > main').count(), 2);
+  await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7, isPrimary: true })));
+  await settled(); assert.equal(await tall(), h); assert.equal(await page.locator('.hero').count(), 1);
+  await swipe(300, 90); assert.ok(await tall() < 80); assert.equal(await page.locator('.hero').count(), 0);
+});
+
+test('the names stay at the top while scrolling, also on the next page', async () => {
+  await open(demo());
+  await page.evaluate(() => window.scrollTo(0, 700));
+  const top = (sel) => page.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  assert.equal(await top('.pgt'), 0);
+  await swipe(300, 90); assert.deepEqual([await openPage(), await top('.pgt'), await top('.view-food')], [['Food', 1], 0, 32]);
+});
+
+test('on Food, a food and an empty meal keep their own swipe', async () => {
+  await open(demo()); await turnTo('Food');
+  await page.locator('.fi').first().scrollIntoViewIfNeeded();
+  await swipe(300, 60, { on: '.fi' }); await said('Removed'); assert.deepEqual(await openPage(), ['Food', 1]);
+  assert.equal((await stored()).food[key()].length, 1);
 });
 
 test('the gear opens Settings from every page, and the arrow goes back to Home', async () => {
@@ -1228,7 +1279,7 @@ test('a set is skipped and a note written on Home, and a routine has notes that 
   await openTraining(); await act('trRoutine', '.tr-btn2').click(); await act('trReEdit', '[data-i="1"]').click(); await act('trReNote').click();
   await page.locator('.sheet textarea').fill('Flat <b>shoes</b>'); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
   await page.locator('.tr-re-note', { hasText: 'Flat <b>shoes</b>' }).waitFor(); assert.deepEqual(await trMisfits(), []);
-  await act('trBack').click(); await act('trBack').click();
+  await act('trBack').click(); await turnTo('Today');
   await go.click(); await go.click();
   await page.getByRole('button', { name: 'Skip set 2' }).click(); await said('Lat pulldown, set 2 skipped');
   assert.deepEqual((await live()).exs.map((e) => e.sets.length), [1, 2]);
@@ -1447,7 +1498,8 @@ test('Muscles shows what was trained and what was not, and each one has its exer
 // What sticks out sideways, or is too low for a thumb, in Training and its sheets.
 const trMisfits = () => page.evaluate(() => [...document.querySelectorAll('.tr *, .sheet *')].filter((e) => {
   const r = e.getBoundingClientRect(); if (!r.width || e.closest('svg') || e.classList.contains('tr-rest') || e.classList.contains('tr-tog')) return false; // those two have a larger area around them
-  if (e.matches('button, input:not([type="checkbox"]), textarea') && r.height < 43.5 && !e.classList.contains('tr-hb')) return true;
+  const b = getComputedStyle(e, '::before'), more = b.content !== 'none' && b.position === 'absolute' ? Math.max(0, -parseFloat(b.top)) + Math.max(0, -parseFloat(b.bottom)) : 0; // a small one can have a taller area to tap
+  if (e.matches('button, input:not([type="checkbox"]), textarea') && r.height + more < 43.5 && !e.classList.contains('tr-hb')) return true;
   if (r.right <= innerWidth + 1 && r.left >= -1) return false;
   for (let p = e.parentElement; p && !p.matches('.tr, .sheet'); p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false;
   return true;

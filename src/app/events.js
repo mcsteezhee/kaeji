@@ -5,6 +5,7 @@ import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
 import { M, ORDER, PRESETS, applyTheme, metricKeys, needsSetup, theme, wo } from './metrics.js';
 import { render } from './render.js';
+import { initPager, turnTo as turnPage } from './pager.js';
 import { initPlusMenu } from './plus-menu.js';
 import { backUnder, closeSheet, openOver } from './sheets.js';
 import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
@@ -120,6 +121,7 @@ function removeFood(date, id) {
   deleteFood(date, id); commit(`Removed ${x.name || 'food'}`, () => putBack(date, before));
 }
 initFoodSwipe(removeFood);
+initPager();
 
 // Logs food to the day and meal on the sheet, closes it and says what the meal came to. Undo takes back only what was just added.
 // It ends on Home, or on the Food page for someone who started there.
@@ -163,6 +165,7 @@ function copyTargetPrompt(msg) {
 
 export const actions = {
   ...trainingActions,
+  page: (b) => turnPage(b.dataset.tab, document.activeElement === b), // a name that had the focus hands it to the page it opened
   tab: (b) => { ui.tab = b.dataset.tab; ui.wkBack = 0; ui.tr = null; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
   // "Log measurements" at the end of How to measure: back to the weight it was opened from, or a new one.

@@ -90,7 +90,7 @@ export function foodHTML() {
   return `
     <div class="fd-date">
       <button class="icon-btn sm" data-act="foodShift" data-n="-1" aria-label="Previous day">${I.chevL}</button>
-      <button class="fd-d" data-act="calOpen" aria-label="Pick a day"><b>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</b><small>${C.fmtDate(d, { year: true })} ${I.calendar}</small></button>
+      <button class="fd-d" data-act="calOpen" aria-label="${d === today ? 'Today' : C.fmtDate(d, { wd: true, year: true })}. Pick a day"><small>${C.fmtDate(d, { year: true })} ${I.calendar}</small></button>
       <button class="icon-btn sm" data-act="foodShift" data-n="1" aria-label="Next day" ${d >= today ? 'disabled' : ''}>${I.chev}</button>
     </div>
     ${!p.kcalGoal ? `<button class="set-target" data-act="target">

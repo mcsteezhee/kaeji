@@ -8,7 +8,21 @@
     repeating-linear-gradient(90deg, var(--volt) 0 1px, transparent 1px 8px) 0 100% / 100% 4px no-repeat;
 }
 .band-home { padding-bottom: 22px; }
+.band-side { margin-bottom: 0; padding-bottom: 8px; }
+.band-side.band-home { padding-bottom: 22px; }
 .band .muted { color: var(--band-tx2); }
+
+/* ---------- Today, Food and Gym side by side (app/pager.js) ---------- */
+.pgt { position: sticky; z-index: 3; top: var(--safe-t); display: flex; justify-content: center; height: 32px; margin: 0 -14px; background: var(--bg); transition: background .2s; }
+.pgt.on-hero { background: var(--stone); } /* the block at the top of Gym starts right under it */
+.pgt button { width: 76px; height: 44px; margin: -6px 0; font-size: 14px; font-weight: 500; color: var(--mu); } /* taller than the row, for a thumb */
+.on-hero button { color: var(--tx2); }
+.pgt [aria-current] { font-weight: 650; color: var(--tx); }
+.pgs { position: relative; }
+#app:has(.pgs) { touch-action: pan-y pinch-zoom; } /* up and down is the browser's, sideways is ours */
+.pgs > .pg-next { position: absolute; top: 0; left: 0; right: 0; animation: none; }
+.pg-on .pgs { pointer-events: none; }
+.pg-on :is(#pet, #pet-fx) { visibility: hidden; }
 
 .top { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 8px; }
 .brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; }

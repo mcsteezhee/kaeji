@@ -1,9 +1,11 @@
 /* Food: AI flow, budget, target sheet, week chart. Files load in number order; later files may override earlier ones. */
 /* ---------- food ---------- */
 .vsw { align-self: flex-start; }
-.fd-date { display: flex; align-items: center; gap: 8px; }
-.fd-d { flex: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
-.fd-d b { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.03em; }
+.fd-date { display: flex; align-items: center; gap: 8px; height: 28px; margin-bottom: -6px; }
+.fd-d { flex: 1; height: 100%; }
+.fd-date button { position: relative; }
+.fd-date button::before { content: ""; position: absolute; inset: -4px 0 -12px; } /* 44px for a thumb */
+.fd-date .icon-btn { height: 100%; background: none; border-color: transparent; }
 .fd-d small { font-family: var(--mono); font-size: 9.5px; color: var(--mu); text-transform: uppercase; letter-spacing: .03em; }
 
 
