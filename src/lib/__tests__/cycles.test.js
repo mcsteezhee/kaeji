@@ -11,6 +11,7 @@ test('a cycle counts both its first and its last day', () => {
   assert.deepEqual(['2026-12-06', '2026-12-07', '2027-01-31', '2027-02-01'].map((d) => Y.isIn(w, d)), [false, true, true, false]);
   assert.deepEqual(['2026-12-07', '2026-12-13', '2026-12-14', '2026-12-30'].map((d) => Y.weekOf(w, d)), [1, 1, 2, 4]);
   assert.equal(Y.isIn(c('2026-12-07'), '2030-01-01'), true); // no end date
+  assert.deepEqual([Y.weekText(w, '2026-12-30'), Y.weekText(c('2026-12-07'), '2026-12-30')], ['Week 4 of 8', 'Week 4']);
 });
 
 test('a length that is not whole weeks says the days too', () => {

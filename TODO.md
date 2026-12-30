@@ -76,7 +76,7 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 
 ## Training cycles, what is left
 
-- Built in 1.67.0: a name and dates, used to look through the logbook. Since 1.68.0 the one going on now is on the Gym page.
+- Built in 1.67.0: a name and dates, used to look through the logbook. The one going on now is on the Gym page (1.68.0) and the Training card on Home (1.69.0).
 - Still to do with the Gym trends: one lift with each cycle as a line of its own, all starting at week 1.
 
 ## If Training has to come out again
