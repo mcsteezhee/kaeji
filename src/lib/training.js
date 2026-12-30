@@ -239,14 +239,14 @@ export const readWeight = (text, unit) => +fromUnit(unit, parseFloat(text) || 0)
 
 /* ---------- spreadsheet ---------- */
 const q = (s) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-// One row per set.
+// One row per set. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
 export function trainingCsv(st) {
-  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note'];
+  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes'];
   for (const d of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[d]) {
       for (const e of w.exs) {
         const note = [e.note, w.note].filter(Boolean).join('; ');
-        e.sets.forEach((s, i) => lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w ? +kg(s).toFixed(2) : '', s.r, s.t, note].map((x) => q(String(x ?? ''))).join(',')));
+        e.sets.forEach((s, i) => lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : ''].map((x) => q(String(x ?? ''))).join(',')));
       }
     }
   }

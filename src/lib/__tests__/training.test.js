@@ -157,9 +157,9 @@ test('pounds come back as they were typed', () => {
 
 test('the spreadsheet has a row per set, and survives commas, quotes and new lines in a note', () => {
   const w = did(LAT, s([50, 8], [47.5, 9])); w.exs[0].note = 'Slow, "full" stretch\nthen drop'; w.exs[0].name = 'Lat pulldown';
-  const csv = T.trainingCsv(mk({ workouts: { '2026-12-01': [w], '2026-12-02': [did(PLANK, [{ w: 0, t: 45 }])] } }));
-  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,note\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,"Slow, ""full"" stretch\nthen drop"\n2026-12-01,'));
-  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,'));
+  const csv = T.trainingCsv(mk({ workouts: { '2026-12-01': [w], '2026-12-02': [did(PLANK, [{ w: 0, t: 45 }], { secs: 0 })] } }));
+  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,"Slow, ""full"" stretch\nthen drop",1\n2026-12-01,'));
+  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,,'));
 });
 
 test('another rest time changes the rest that is running, and only that one', () => {
