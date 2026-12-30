@@ -3,7 +3,7 @@ import { state } from '../../lib/store.js';
 import { figureHero, figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { cycleOn, weekOf, weeksIn } from '../../lib/cycles.js';
+import { cycleOn, weekText } from '../../lib/cycles.js';
 import { clock, elapsed, exerciseOf, groupNames, lastDone, mostTrained, nextUp, partsIn, workoutsIn } from '../../lib/training.js';
 import { P, esc } from '../../app/state.js';
 import { count, page, rootHead, shortDay } from './pages.js';
@@ -33,7 +33,7 @@ function hero(last) {
 // The training cycle going on now, beside This week. A tap opens it in the logbook.
 function cycleNow(today) {
   const c = cycleOn(state.trainCycles, today); if (!c) return '';
-  const at = `Week ${weekOf(c, today)}${c.end ? ` of ${weeksIn(c)}` : ''}`;
+  const at = weekText(c, today);
   return `<button class="tr-cy" data-act="trTab" data-p="book" aria-label="${esc(c.name)}, ${at.toLowerCase()}. Open the logbook"><span class="tr-cy-n"><b>${esc(c.name)}</b>${I.chev}</span><span class="tr-s">${at}</span></button>`;
 }
 

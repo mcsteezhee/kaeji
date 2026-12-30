@@ -1494,6 +1494,15 @@ test('the Gym page offers a training cycle under the routines, then has it besid
   await now.click(); assert.equal(await title(), 'Winter <b>strength</b> and powerlifting'); assert.equal(await offer.count(), 0);
 });
 
+test('the Training card on Home has the training cycle of today on one line, which opens the logbook', async () => {
+  const name = 'Winter <b>strength</b> and powerlifting', card = page.locator('.th'), line = card.locator('.th-cy'), high = async () => (await card.boundingBox()).height;
+  await page.setViewportSize({ width: 320, height: 568 }); await open(trained()); await card.waitFor(); assert.equal(await line.count(), 0); const before = await high();
+  await page.evaluate((c) => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); s.trainCycles = [c]; localStorage.setItem('kaeji:v1', JSON.stringify(s)); }, { id: 'c1', name, start: key(9), end: key(-46) }); await open(); await line.waitFor();
+  assert.equal(await line.locator('b').textContent(), name); assert.equal(await line.locator('.th-s').textContent(), 'Week 2 of 8'); assert.ok((await line.boundingBox()).height >= 44); assert.ok(await high() - before <= 26, 'one line more');
+  assert.equal(await line.locator('b').evaluate((e) => e.scrollWidth > e.clientWidth), true, 'cut'); assert.deepEqual(await tooWide(), []);
+  await line.click(); assert.equal(await title(), name);
+});
+
 test('a number in the logbook opens its sets and notes, and the note can be changed there', async () => {
   await open(cycled()); await toBook(); await routine('r1');
   const cell = (ex) => page.locator(`.tr-cell[data-ex="${ex}"]`), sheet = page.locator('.sheet');

@@ -5,6 +5,7 @@ import { addDays, daysBetween } from './calc.js';
 export const daysIn = (c) => daysBetween(c.start, c.end) + 1;
 export const weeksIn = (c) => Math.ceil(daysIn(c) / 7);
 export const weekOf = (c, day) => Math.floor(daysBetween(c.start, day) / 7) + 1;
+export const weekText = (c, day) => `Week ${weekOf(c, day)}${c.end ? ` of ${weeksIn(c)}` : ''}`; // "Week 4 of 8"
 export const endAfter = (start, weeks) => addDays(start, weeks * 7 - 1);
 export const isIn = (c, day) => day >= c.start && (!c.end || day <= c.end);
 export const newestFirst = (list) => [...list].sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0));
