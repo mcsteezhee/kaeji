@@ -1,52 +1,73 @@
-// First-run setup.
-import { I, NAV } from '../../components/icons.js';
-import * as C from '../../lib/calc.js';
-import { logo, wordmark } from '../../app/render.js';
-import { P } from '../../app/state.js';
-import { heightField, lU, mU } from '../../app/units.js';
+// The first page: pick what to keep track of. The units of each one show once it is picked, already filled in.
+import { I } from '../../components/icons.js';
+import { state, save } from '../../lib/store.js';
+import { PICKS, modeFor, startUnits } from '../../lib/start.js';
+import { UNITS, setUnit } from '../../lib/units.js';
+import { wordmark } from '../../app/render.js';
+import { $, P, commit, ui } from '../../app/state.js';
+import { eU, gU, lU, mU } from '../../app/units.js';
 
-/* ---------- onboarding ---------- */
-// The form's class says which mode is picked; CSS shows only that mode's fields and hints.
-export const modeClass = (m) => ({ weight: 'wo', device: 'dv' })[m] || 'tp';
-// Two questions make the mode: body fat or not, then how it's measured. Weight is always tracked.
-export const formMode = (fd) => (fd.get('track') === 'weight' ? 'weight' : fd.get('bfHow') === 'device' ? 'device' : 'full');
+// What is picked so far. Only kept when Start is tapped.
+const draft = () => {
+  if (!ui.start) {
+    ui.start = { picks: [], how: 'full' };
+    if (P().units === 'metric' && startUnits(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone) === 'imperial') P().units = 'imperial';
+  }
+  return ui.start;
+};
+const ROWS = {
+  weight: () => ['Weight', 'Your average each week', 'mass', mU()],
+  bf: (on, how) => (!on ? ['Body fat', 'From a tape, a scale or a scan']
+    : how === 'device' ? ['Body fat', 'Type in the number it gives you'] : ['Body fat', 'Worked out from your measurements', 'len', lU()]),
+  food: () => ['Food', 'Calories, with your own AI', 'energy', eU()],
+  gym: () => ['Gym', 'Your routines, sets and muscles', 'gym', gU()],
+};
+const SAY = { kg: 'kilograms', lb: 'pounds', cm: 'centimetres', in: 'inches', kcal: 'calories', kJ: 'kilojoules' };
 
 export function onboardingHTML() {
-  const p = P();
-  const seg = (name, opts, cur, cls = '') => `<div class="seg ${cls}" role="radiogroup">${opts.map(([v, l]) => `<label class="seg-o"><input type="radio" name="${name}" value="${v}" ${String(cur) === String(v) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
-  return `<div class="onb">
-    <div class="onb-hero">${logo()}<h1>${wordmark("wm-xl")}</h1></div>
-    <ul class="onb-what">
-      <li><span class="ow-ic">${I.tape}</span><span><b>Body fat from a tape measure</b><small>Weight, body fat, fat mass and lean mass with the US Navy method. Free, at home, no gadgets. Already use an InBody, a DEXA scan or a smart scale? Type in its reading instead.</small></span></li>
-      <li><span class="ow-ic">${NAV.food}</span><span><b>A calorie calculator that thinks in weeks</b><small>Set a daily goal, watch it count down as you eat, and see how your week adds up.</small></span></li>
-      <li><span class="ow-ic">${I.camera}</span><span><b>Your AI, not ours</b><small>Snap a meal in the AI you already use (ChatGPT, Claude, Gemini or any other) and paste the result in. Kaeji is not an AI wrapper: no extra subscription, and nothing is sent anywhere by kaeji.</small></span></li>
-      <li><span class="ow-ic">${I.user}</span><span><b>Your data stays on your phone</b><small>No sign-up, no servers, no tracking. Export a backup whenever you like.</small></span></li>
-    </ul>
-    <form class="card form ${modeClass(p.trackMode)}" data-form="onboard">
-      <div class="field"><span class="lab">What do you want to track?</span>${seg('track', [['weight', 'Just weight'], ['bf', 'Weight + body fat']], p.trackMode === 'weight' ? 'weight' : 'bf')}
-        <span class="hint om-weight">You can add body fat any time in Settings.</span></div>
-      <div class="field fo"><span class="lab">How will you measure body fat?</span>${seg('bfHow', [['full', 'Tape measure'], ['device', 'Scale or scan']], p.trackMode === 'device' ? 'device' : 'full')}
-        <span class="hint om-full">Neck and waist (plus hip for women) with a tape, once a week. Free, at home. Kaeji works out body fat with the US Navy method.</span>
-        <span class="hint om-device">Type in the body fat % from your InBody, DEXA scan, smart scale or calipers. Kaeji works out fat and lean mass.</span>
-        <span class="hint">You can switch any time in Settings.</span>
-        <button type="button" class="link om-full" data-act="guide">${I.info} What’s the US Navy method?</button></div>
-      <div class="field fo"><span class="lab">Sex</span>${seg('sex', [['male', 'Male'], ['female', 'Female']], p.sex || 'male')}
-        <span class="hint om-full">Women also measure the hip. The Navy formula differs by sex.</span>
-        <span class="hint om-device">Healthy body-fat ranges differ for men and women.</span></div>
-      <div class="field"><span class="lab">Weight in</span>${seg('uMass', [['kg', 'kg'], ['lb', 'lb']], mU())}</div>
-      <div class="field fo om-full"><span class="lab">Tape measure in</span>${seg('uLen', [['cm', 'cm'], ['in', 'inches']], lU())}
-        <span class="hint">Mix them however you like. You can switch any time by tapping the unit next to a number.</span></div>
-      <label class="field fo om-full"><span class="lab">Height</span>
-        ${heightField('name="height"', p.height)}
-        <span class="hint">You only enter this once. Change it in Settings if needed.</span></label>
-      <div class="field"><span class="lab">How often do you weigh in?</span>${seg('weighFreq', [['daily', 'Every day'], ['weekly', 'Once a week']], p.weighFreq)}</div>
-      <div class="field fo"><span class="lab">How often do you measure body fat?</span>${seg('measureFreq', [['weekly', 'Once a week'], ['daily', 'Every day']], p.measureFreq)}</div>
-      <label class="field fo"><span class="lab">Measurement day</span>
-        <select name="measureDay">${C.DOW.map((d, i) => `<option value="${i}" ${p.measureDay === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
-      <label class="field"><span class="lab">Weeks start on</span>
-        <select name="weekStart">${C.DOW.map((d, i) => `<option value="${i}" ${p.weekStart === i ? 'selected' : ''}>${d}</option>`).join('')}</select>
-        <span class="hint">Your weekly average weight runs over this 7-day week.</span></label>
-      <button class="btn primary big" type="submit">Start tracking</button>
-      <button class="btn ghost" type="button" data-act="import">Import existing data (CSV)</button>
-    </form></div>`;
+  const { picks, how } = draft(), n = picks.length, all = n === PICKS.length;
+  const row = (k) => {
+    const on = picks.includes(k), [name, sub, group, unit] = ROWS[k](on, how);
+    const by = k === 'bf' && on ? ` by <label class="ob-how">${how === 'device' ? 'scale or scan' : 'tape'}${I.chevD}<select data-ob-how aria-label="How do you measure body fat?">
+      ${[['full', 'Tape measure'], ['device', 'Scale or scan']].map(([v, l]) => `<option value="${v}" ${v === how ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : '';
+    const units = on && group ? `<span class="ob-u" role="group" aria-label="${name} in">${UNITS[group].map((u) => `<button data-act="obUnit" data-u="${group}" data-v="${u}" aria-label="${SAY[u]}" aria-pressed="${u === unit}">${u}</button>`).join('')}</span>` : '';
+    return `<li class="ob-row ${on ? 'on' : ''}"><button class="ob-go" role="checkbox" aria-checked="${on}" aria-label="${name}" data-act="obPick" data-v="${k}"></button>
+      <span class="ob-n"><b>${name}${by}</b><small>${sub}</small></span>${units}<i class="ob-t">${I.check}</i></li>`;
+  };
+  return `<main class="ob"><div>${wordmark()}</div><h1>What would you like to keep track of?</h1><p>You can add or change these any time.</p>
+    <div class="ob-all"><span aria-live="polite">${all ? 'All picked' : n ? `${n} picked` : 'Pick one or more'}</span><button data-act="obAll">${all ? 'Clear' : 'Select all'}</button></div>
+    <ul>${PICKS.map(row).join('')}</ul>
+    <div class="ob-end"><button class="tr-btn" data-act="obStart" ${n ? '' : 'disabled'}>Start</button>
+      <button class="ob-im" data-act="import">I have a backup or a spreadsheet</button><small>What you log stays on this phone. No account.</small></div></main>`;
 }
+
+// Draws the page again and gives the focus back to the button that had it. Never to the drop-down: on an iPhone that opens it.
+function draw() {
+  const { act, v, u } = document.activeElement?.dataset || {};
+  $('#app').innerHTML = onboardingHTML();
+  if (act) $(`.ob [data-act="${act}"]${v ? `[data-v="${v}"]` : ''}${u ? `[data-u="${u}"]` : ''}`)?.focus({ preventScroll: true });
+}
+export const startActions = {
+  obPick: (b) => { const d = draft(), k = b.dataset.v; d.picks = d.picks.includes(k) ? d.picks.filter((x) => x !== k) : [...d.picks, k]; draw(); },
+  obAll: () => { const d = draft(); d.picks = d.picks.length === PICKS.length ? [] : [...PICKS]; draw(); },
+  // The tape and the gym follow the weight's unit until they are picked themselves.
+  obUnit: (b) => { const { u, v } = b.dataset, p = P(); if (u === 'mass') p.units = v === 'lb' ? 'imperial' : 'metric'; else setUnit(p, u, v); save(); draw(); },
+  obStart: () => {
+    const { picks, how } = draft(), p = P(), mode = modeFor(picks, how);
+    if (!picks.length) return;
+    Object.assign(p, { ready: true, picks: PICKS.filter((k) => picks.includes(k)), trackMode: mode });
+    state.ui.metrics = mode === 'weight' ? ['w'] : ['bf', 'fm', 'lbm'];
+    ui.start = null; ui.tab = 'home';
+    commit('You’re all set'); window.scrollTo(0, 0);
+  },
+};
+// Tape, or scale or scan. The drop-down itself stays, only what is around it changes: iOS is still closing its menu.
+document.addEventListener('change', ({ target: el }) => {
+  if (!el.matches('[data-ob-how]')) return;
+  draft().how = el.value;
+  const row = el.closest('.ob-row'), t = document.createElement('template'); t.innerHTML = onboardingHTML();
+  const next = t.content.querySelector('[data-ob-how]').closest('.ob-row'), units = $('.ob-u', next);
+  $('.ob-how', row).firstChild.data = $('.ob-how', next).firstChild.data;
+  $('small', row).textContent = $('small', next).textContent;
+  $('.ob-u', row)?.remove(); if (units) $('.ob-t', row).before(units);
+});

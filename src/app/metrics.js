@@ -39,8 +39,9 @@ export const wo = () => P().trackMode === 'weight'; // weight-only mode hides ta
 export const dev = () => P().trackMode === 'device'; // body fat typed in from a scale or scan, not the tape
 // What a body-fat reading is called and shown with, in the current mode.
 export const measIcon = () => (dev() ? I.bolt : I.tape);
-// Tape mode needs sex and height for the formula; scale-or-scan mode only needs sex, for the body-fat ranges.
-export const needsSetup = () => { const p = P(); return p.trackMode === 'weight' ? false : !p.sex || (!dev() && !p.height); };
+// The first page shows until it is done. Profiles from before 1.70.0 don't have `ready`: having a sex or tracking only the weight says the same.
+// Sex and height are asked in the log sheet, the first time body fat is logged.
+export const needsSetup = () => { const p = P(); return !p.ready && p.trackMode !== 'weight' && (!p.sex || (!dev() && !p.height)); };
 export const metricKeys = () => (wo() ? ['w'] : dev() ? ['bf', 'fm', 'lbm', 'w', 'waist'] : ORDER.filter((k) => !M[k].female || P().sex === 'female'));
 export const PRESETS = [
   ['Composition', ['bf', 'fm', 'lbm']],

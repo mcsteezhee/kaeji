@@ -69,12 +69,106 @@ beforeEach(async () => {
 });
 afterEach(async () => { await context.close(); assert.deepEqual(errors, [], 'errors on the page'); });
 
-test('a new user can set up kaeji', async () => {
+const pick = (n) => page.getByRole('checkbox', { name: n, exact: true });
+const start = () => page.getByRole('button', { name: 'Start', exact: true }).click();
+const unit = (row, u) => page.getByRole('group', { name: `${row} in` }).getByRole('button', { name: u });
+// Everything on the first page that a thumb can't hit well, or that sticks out.
+const obBad = () => page.locator('.ob').evaluate((o) => [...o.querySelectorAll('button, small, b, h1')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1 || (e.matches('button') && r.height < 44); }).map((e) => e.textContent || e.ariaLabel));
+
+test('a new user picks everything, and the units follow', async () => {
   await open();
-  await page.locator('[name="height"]').fill('175');
-  await page.getByRole('button', { name: 'Start tracking' }).click();
-  await page.locator('.nav').waitFor();
-  assert.equal((await stored()).profile.height, 175);
+  assert.ok(await page.getByRole('button', { name: 'Start', exact: true }).isDisabled(), 'nothing is picked yet');
+  assert.equal(await page.locator('.ob-u').count(), 0, 'no units before something is picked');
+  await page.getByRole('button', { name: 'Select all' }).click();
+  await page.getByText('All picked').waitFor();
+  assert.deepEqual(await page.locator('.ob-u [aria-pressed="true"]').allTextContents(), ['kg', 'cm', 'kcal', 'kg']);
+  await unit('Weight', 'pounds').click();
+  assert.deepEqual(await page.locator('.ob-u [aria-pressed="true"]').allTextContents(), ['lb', 'in', 'kcal', 'lb'], 'the tape and the gym follow the weight');
+  await unit('Gym', 'kilograms').click(); await unit('Body fat', 'centimetres').click(); await unit('Food', 'kilojoules').click();
+  assert.deepEqual(await page.locator('.ob-u [aria-pressed="true"]').allTextContents(), ['lb', 'cm', 'kJ', 'kg']);
+  for (const [width, height] of [[390, 844], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    assert.deepEqual(await obBad(), [], `at ${width} wide`);
+  }
+  const how = await page.locator('[data-ob-how]').elementHandle();
+  await page.locator('[data-ob-how]').selectOption('device');
+  assert.ok(await how.evaluate((e) => e.isConnected), 'the drop-down stays: a new one with the focus opens its menu again on an iPhone');
+  await page.getByText('Body fat by scale or scan').waitFor();
+  assert.equal(await page.getByRole('group', { name: 'Body fat in' }).count(), 0, 'a scale has nothing to measure in cm');
+  assert.deepEqual(await obBad(), [], 'scale or scan at 320 wide');
+  await page.locator('[data-ob-how]').selectOption('full');
+  assert.deepEqual(await page.locator('.ob-u [aria-pressed="true"]').allTextContents(), ['lb', 'cm', 'kJ', 'kg'], 'cm is back in its place');
+  await start(); await page.locator('.nav').waitFor();
+  const { profile: p } = await stored();
+  assert.deepEqual([p.trackMode, p.units, p.lenUnit, p.gymUnit, p.energyUnit, p.picks.length], ['full', 'imperial', 'cm', 'kg', 'kJ', 4]);
+  for (const t of ['Log your first weigh-in', 'Set up your first routine', 'Kilojoules']) await page.getByRole('heading', { name: t }).waitFor();
+  assert.equal(await page.locator('.also').count(), 0);
+  assert.deepEqual(await tooWide(), []);
+  await page.reload(); await page.locator('.nav').waitFor(); // it doesn't ask again
+});
+
+test('someone who only trains is not asked to weigh in, and can add the rest later', async () => {
+  await open();
+  await pick('Gym').click(); await page.getByText('1 picked').waitFor();
+  await pick('Food').click(); await pick('Food').click();
+  await start();
+  await page.getByRole('heading', { name: 'Set up your first routine' }).waitFor();
+  assert.equal(await page.locator('.day, .kcal-today').count(), 0);
+  await page.locator('.also').getByRole('button', { name: 'Food' }).click();
+  await page.getByRole('heading', { name: 'Food', exact: true, level: 1 }).waitFor();
+  await turnTo('Today');
+  await page.locator('.also').getByRole('button', { name: 'Weight' }).click();
+  await page.locator('form[data-form="log"] [name="w"]').fill('70');
+  await page.locator('#wsGo').click(); await said('Logged');
+  await page.getByText('Weight this week').waitFor();
+  assert.deepEqual(await page.locator('.also b').allTextContents(), ['Food']);
+  await page.getByRole('button', { name: 'New routine' }).click();
+  assert.equal((await stored()).routines.length, 1);
+});
+
+test('the first weigh-in: tap a day, and sex and height are asked once, with the first body fat', async () => {
+  await open();
+  await pick('Body fat').click(); await start();
+  await page.setViewportSize({ width: 320, height: 568 });
+  assert.deepEqual(await tooWide(), []);
+  assert.equal(await page.locator('.first .day').count(), 7);
+  await page.locator('.first .day.today').click();
+  const f = page.locator('form[data-form="log"]');
+  await f.locator('[name="w"]').fill('72.4');
+  if (await page.locator('.ws-add').isVisible()) await page.locator('.ws-add').click(); // on other days than the measurement day
+  assert.equal(await f.locator('[name="neck"]').count(), 0, 'what to measure depends on the sex');
+  await f.getByRole('button', { name: 'Female' }).click();
+  assert.equal(await f.locator('[name="w"]').inputValue(), '72.4', 'what was typed is still there');
+  for (const [k, v] of [['neck', '32'], ['waist', '72'], ['hip', '98']]) { await f.locator(`.ws-row[data-k="${k}"]`).click({ position: { x: 40, y: 20 } }); await f.locator(`[name="${k}"]`).fill(v); }
+  await page.getByText('Add your height to see your body fat').waitFor();
+  await f.locator('[name="height"]').fill('165');
+  await page.locator('.ws-fat mark').waitFor();
+  await page.locator('#wsGo').click(); await said('Logged');
+  await page.locator('.hero').getByText('Body fat').waitFor();
+  const st = await stored();
+  assert.deepEqual([st.profile.sex, st.profile.height, st.entries[key()].w, st.entries[key()].height], ['female', 165, 72.4, undefined]);
+  await page.locator('.day.today').click();
+  assert.equal(await page.locator('.ws-sex').count(), 0, 'asked once');
+});
+
+test('the kg box in the logo is lime everywhere, light and dark', async () => {
+  await open();
+  const box = () => page.locator('.wm .tm').first().evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+  const lime = ['rgb(188, 255, 0)', 'rgb(17, 17, 17)'];
+  assert.deepEqual(await box(), lime);
+  await pick('Weight').click(); await start(); await page.locator('.nav').waitFor();
+  assert.deepEqual(await box(), lime);
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click(); assert.deepEqual(await box(), lime);
+  await tab('trends'); assert.deepEqual(await box(), lime);
+});
+
+test('Home stays as it was for someone from before the first page had picks', async () => {
+  const data = demo(); data.entries = {}; data.food = {}; delete data.profile.kcalGoal;
+  await open(data);
+  await page.getByRole('heading', { name: 'Log your first weigh-in' }).waitFor();
+  await page.locator('.kcal-today').waitFor();
+  assert.equal(await page.locator('.also').count(), 0);
+  assert.equal(await page.getByText('Set up your first routine').count(), 0);
 });
 
 test('every tab opens and fits the screen', async () => {

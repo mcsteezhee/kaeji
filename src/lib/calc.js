@@ -74,7 +74,7 @@ export const parseNum = (v) => { const s = String(v ?? '').trim().replace(',', '
 /* ---------- US Navy body-fat formula ---------- */
 // metric: Hodgdon & Beckett (cm).  imperial: the DoD tape-test form (inches). Both are "US Navy"; they differ by a few tenths.
 export function navyBF(sex, h, neck, waist, hip, formula = 'metric') {
-  if (!(h > 0 && neck > 0 && waist > 0)) return null;
+  if (!sex || !(h > 0 && neck > 0 && waist > 0)) return null;
   const L = Math.log10;
   let bf;
   if (sex === 'female') {

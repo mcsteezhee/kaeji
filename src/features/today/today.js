@@ -2,6 +2,7 @@
 import { sparkline } from '../../components/chart.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
+import { shownOn } from '../../lib/start.js';
 import { state } from '../../lib/store.js';
 import { M, dev, measIcon, wo } from '../../app/metrics.js';
 import { wordmark } from '../../app/render.js';
@@ -20,37 +21,52 @@ const methodCard = () => (dev() ? bfTipsCard() : navyCard());
 // Below the weights, and at the top while a workout runs.
 const training = (running) => (!!state.live === running ? trainingCard() : '');
 export function homeHTML() {
-  const p = P(), today = C.todayKey();
+  const today = C.todayKey();
   const MW = measured(), cur = MW.at(-1), prev = MW.at(-2), first = MW[0];
-  const hasAny = D.days.length > 0;
   if (wo()) return homeWeightHTML(today);
-  if (!hasAny) {
-    return `${training(true)}<section class="card empty">
-      <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
-      <p class="muted">Weigh in each morning after the bathroom, before food. On ${C.DOW[p.measureDay]}s ${dev() ? 'add your body fat % from your scale or scan' : `add neck and waist${p.sex === 'female' ? ' and hip' : ''} to calculate body fat`}.</p>
-      <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
-      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML() + training(false) + methodCard();
-  }
-  let h = training(true) + foodTodayHTML() + weekStripHTML(today) + training(false);
+  if (!D.days.length) return startHTML(today);
+  let h = training(true) + food() + weekStripHTML(today) + gym();
   h += tilesHTML(cur, prev);
   if (cur) h += progressHTML(cur, rangeBaseline(MW, cur) || first);
   if (cur) h += goalHTML(cur, MW);
-  return h + methodCard() + brandFoot();
+  return h + also() + methodCard() + brandFoot();
+}
+
+/* ---------- before the first weigh-in ---------- */
+// What was picked on the first page comes first. The rest is a line each, until it is used.
+function startHTML(today) {
+  return training(true) + (shownOn(state).weight ? firstWeighIn(today) : '') + food() + gym() + also() + (wo() ? '' : methodCard());
+}
+const food = () => (shownOn(state).food ? foodTodayHTML() : '');
+// Picked but not used yet: how to begin. Otherwise the card, where training is used (and at the top while a workout runs).
+const gym = () => training(false) || (P().picks && !state.live && shownOn(state).gym ? firstRoutine() : '');
+function also() {
+  const on = shownOn(state), line = (act, name, what) => `<button ${act}><b>${name}</b><span>${what}</span>${I.chev}</button>`;
+  const more = (on.weight ? '' : line('data-act="log"', 'Weight', 'Log your first weigh-in')) + (on.food ? '' : line('data-act="tab" data-tab="food"', 'Food', 'Log your first meal')) + (on.gym ? '' : line('data-act="training"', 'Gym', 'Set up a routine'));
+  return more && `<section class="also"><h2>Also in kaeji</h2>${more}</section>`;
+}
+function firstWeighIn(today) {
+  const p = P(), when = p.measureFreq === 'daily' ? 'Each time' : `On ${C.DOW[p.measureDay]}s`;
+  const tape = { male: 'your neck and waist', female: 'your neck, waist and hip' }[p.sex] || 'your tape measurements';
+  return `<section class="card first"><h2>Log your first weigh-in</h2>
+    <p>Tap a day to add your weight. Mornings are best, after the bathroom and before food.${wo() ? '' : ` ${when}, add ${dev() ? 'the body fat % from your scale or scan' : tape} too.`}</p>
+    ${daysHTML(C.weekStartOf(today, p.weekStart), today)}
+    <div class="first-l"><button data-act="week">${I.calendar}Add a past week</button><button data-act="import">${I.upload}Import a spreadsheet</button></div></section>`;
+}
+function firstRoutine() {
+  const r = state.routines[0]; // made, but nothing in it yet
+  return `<section class="card first"><h2>${r ? 'Add exercises to your routine' : 'Set up your first routine'}</h2>
+    <p>${r ? 'Then you can start it from here.' : 'Name a day, like Back day, and add its exercises. kaeji shows the muscles and remembers every set.'}</p>
+    <button class="tr-btn" ${r ? `data-act="trRoutine" data-id="${esc(r.id)}"` : 'data-act="trNew"'}>${I.plus}${r ? 'Add exercises' : 'New routine'}</button></section>`;
 }
 
 /* ---------- weight-only mode ---------- */
 export const weightWeeks = () => D.weeks.filter((w) => w.w != null);
 
 export function homeWeightHTML(today) {
-  if (!D.days.length) {
-    return `${training(true)}<section class="card empty">
-      <div class="empty-ic">${I.scale}</div><h2>Log your first weigh-in</h2>
-      <p class="muted">Weigh in each morning after the bathroom, before food. Kaeji shows your weekly average, which smooths out daily ups and downs.</p>
-      <div class="row-btns"><button class="btn primary" data-act="log">${I.plus} Log today</button><button class="btn" data-act="week">${I.calendar} Back-fill a week</button></div>
-      <button class="btn ghost" data-act="import">${I.upload} Import from a spreadsheet</button></section>` + foodTodayHTML() + training(false);
-  }
+  if (!D.days.length) return startHTML(today);
   const lw = weightWeeks();
-  return training(true) + foodTodayHTML() + weekStripHTML(today) + training(false) + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + methodCard() + brandFoot();
+  return training(true) + food() + weekStripHTML(today) + gym() + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + also() + methodCard() + brandFoot();
 }
 
 export function weightHeroHTML() {
@@ -166,7 +182,23 @@ export function heroHTML(cur, prev, first) {
   </section>`;
 }
 
-// Each day is a step as tall as its weight. The steps only compare days within the week, so small changes show.
+// The seven days from ws on. Each day is a step as tall as its weight. The steps only compare days within the week, so small changes show.
+function daysHTML(ws, today) {
+  const p = P(), days = [...Array(7)].map((_, i) => C.addDays(ws, i));
+  const weights = days.map((d) => D.byDate.get(d)?.w ?? null);
+  const steps = C.stepHeights(weights);
+  const digits = Math.max(...weights.map((w) => rawW(w).replace(/\D/g, '').length)); // 100.23 has five: the numbers get narrower to fit
+  return `<div class="days ${digits > 3 ? `d${Math.min(digits, 5)}` : ''}">${days.map((d, i) => {
+    const e = D.byDate.get(d), has = weights[i] != null, fut = d > today;
+    const mday = !wo() && p.measureFreq === 'weekly' && C.dow(d) === p.measureDay;
+    const label = `${C.DOW[C.dow(d)]} ${C.fmtDate(d)}: ${has ? `${rawW(weights[i])} ${mU()}` : fut ? 'not yet' : 'add weight'}${e?.meas ? ', measured' : mday ? ', measurement day' : ''}`;
+    return `<button class="day ${has ? 'has' : ''} ${d === today ? 'today' : ''}" ${fut ? 'disabled' : ''} data-act="log" data-date="${d}" aria-label="${label}">
+      <span class="ds" ${has ? `style="height:${Math.round(27 + steps[i] * 39)}px"` : ''}>${has ? rawW(weights[i]) : fut ? '' : '+'}</span>
+      <span class="dw">${C.DOW[C.dow(d)][0]}${mday || e?.meas ? `<span class="dm ${e?.meas ? 'done' : ''}">${e?.src === 'device' || (!e?.meas && dev()) ? I.bolt : I.tape}</span>` : ''}</span>
+      <span class="dn">${C.toDate(d).getUTCDate()}</span></button>`;
+  }).join('')}</div>`;
+}
+
 export function weekStripHTML(today) {
   const p = P();
   const now = C.weekStartOf(today, p.weekStart), oldest = C.weekStartOf(D.days[0]?.date || today, p.weekStart);
@@ -175,19 +207,6 @@ export function weekStripHTML(today) {
   const ws = C.addDays(now, -7 * back);
   const wk = D.weeks.find((w) => w.start === ws);
   const lastWk = D.weeks.filter((w) => w.start < ws && w.w != null).at(-1);
-  const days = [...Array(7)].map((_, i) => C.addDays(ws, i));
-  const weights = days.map((d) => D.byDate.get(d)?.w ?? null);
-  const steps = C.stepHeights(weights);
-  const digits = Math.max(...weights.map((w) => rawW(w).replace(/\D/g, '').length)); // 100.23 has five: the numbers get narrower to fit
-  const cells = days.map((d, i) => {
-    const e = D.byDate.get(d), has = weights[i] != null, fut = d > today;
-    const mday = !wo() && p.measureFreq === 'weekly' && C.dow(d) === p.measureDay;
-    const label = `${C.DOW[C.dow(d)]} ${C.fmtDate(d)}: ${has ? `${rawW(weights[i])} ${mU()}` : fut ? 'not yet' : 'add weight'}${e?.meas ? ', measured' : mday ? ', measurement day' : ''}`;
-    return `<button class="day ${has ? 'has' : ''} ${d === today ? 'today' : ''}" ${fut ? 'disabled' : ''} data-act="log" data-date="${d}" aria-label="${label}">
-      <span class="ds" ${has ? `style="height:${Math.round(27 + steps[i] * 39)}px"` : ''}>${has ? rawW(weights[i]) : fut ? '' : '+'}</span>
-      <span class="dw">${C.DOW[C.dow(d)][0]}${mday || e?.meas ? `<span class="dm ${e?.meas ? 'done' : ''}">${e?.src === 'device' || (!e?.meas && dev()) ? I.bolt : I.tape}</span>` : ''}</span>
-      <span class="dn">${C.toDate(d).getUTCDate()}</span></button>`;
-  }).join('');
   const avg = wk?.w;
   // Weight-only mode has this week's average and its change in the header already.
   const sum = wo() && !back ? '' : `<div class="week-sum">
@@ -197,7 +216,7 @@ export function weekStripHTML(today) {
   return `<section class="card week">
     <div class="card-h"><button class="wk-go" data-act="stripShift" data-n="1" aria-label="Previous week" ${ws <= oldest ? 'disabled' : ''}>${I.chevL}</button>
       <h2>${back > 1 ? C.fmtRange(ws, C.addDays(ws, 6)) : `<span class="wk-w">Weight </span>${back ? 'last' : 'this'} week`}</h2>${back ? `<button class="wk-go next" data-act="stripShift" data-n="-1" aria-label="Next week">${I.chev}</button>` : measureButton(today)}</div>
-    <div class="days ${digits > 3 ? `d${Math.min(digits, 5)}` : ''}">${cells}</div>${sum}</section>`;
+    ${daysHTML(ws, today)}${sum}</section>`;
 }
 
 export function tilesHTML(cur, prev) {

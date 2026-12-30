@@ -4,7 +4,9 @@ const KEY = 'kaeji:v1';
 
 export const DEFAULT_PROFILE = {
   name: '',
-  sex: null,              // 'male' | 'female'; null until onboarding is finished
+  ready: false,           // the first page is done
+  picks: null,            // what was picked on it, see lib/start.js; null = before there were picks, so everything
+  sex: null,              // 'male' | 'female'; null until body fat is first logged
   height: null,           // cm
   units: 'metric',        // 'metric' (kg) | 'imperial' (lb); the next two follow it while null, see lib/units.js
   lenUnit: null,          // tape measurements: 'cm' | 'in'

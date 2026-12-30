@@ -1,5 +1,5 @@
 // Log a day: weight, and tape measurements or body fat. One scale serves every number: it sits under the one that is open.
-import { state } from '../../lib/store.js';
+import { save, state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { inside } from '../../lib/scale.js';
@@ -20,7 +20,8 @@ const ROWS = {
   hip: () => ({ label: 'Hip', g: 'len', eg: ['98.0', '38.5'], tip: 'Around the widest part, feet together' }),
   bf: () => ({ label: 'Body fat', tip: 'From your scale or scan' }),
 };
-const rowKeys = () => (wo() ? ['w'] : dev() ? ['w', 'bf', 'waist'] : ['w', 'neck', 'waist', ...(fem() ? ['hip'] : [])]);
+// Until the sex is known there is only the weight: it decides what to measure (see setSex).
+const rowKeys = () => (wo() || !P().sex ? ['w'] : dev() ? ['w', 'bf', 'waist'] : ['w', 'neck', 'waist', ...(fem() ? ['hip'] : [])]);
 const dpOf = (k) => (k === 'w' ? dp() : 1);
 const toUnit = (k, v) => (k === 'w' ? toMass(v) : k === 'bf' ? v : toLen(v)), fromUnit = (k, v) => (k === 'w' ? fromMass(v) : k === 'bf' ? v : fromLen(v));
 
@@ -49,14 +50,16 @@ export function openLog(date, forceMeas) {
       <p class="ws-tip">${r.tip || ''}</p><button type="button" class="ws-open" tabindex="-1" data-act="wsOpen" data-k="${k}" aria-label="${r.label}"></button></div>`;
   };
   const height = e.height ?? p.height;
+  const ask = wo() || p.sex ? '' : `<div class="ws-sex"><div class="ws-hf"><span>Sex</span><span class="ob-u">${[['male', 'Male'], ['female', 'Female']].map(([v, l]) => `<button type="button" data-act="wsSex" data-v="${v}">${l}</button>`).join('')}</span></div>
+      <p>${dev() ? 'Healthy body fat' : 'Body fat is worked out differently, and what is healthy'} differs for men and women. Asked once.</p></div>`;
   if (!$('#sheets.on')) keepPage();
   openSheet(`<form class="ws ${tape ? 'tape' : ''}" data-form="log" autocomplete="off">
     <div class="ws-head"><div><h2 class="lf-meal">Weight</h2>
       <div class="lf-when"><span class="log-day"><label class="log-pick"><b>${dayFull(d)}</b>${I.chevD}<input type="date" name="date" value="${d}" max="${C.todayKey()}" data-act-change="logDate" aria-label="Pick a day"></label></span></div></div>
       <button type="button" class="lf-x" data-act="closeSheet" aria-label="Close">${I.x}</button></div>
-    <div class="lf-body">${keys.map(row).join('')}
+    <div class="lf-body">${keys.map(row).join('')}${ask}
       <p class="ws-hint">Slide the scale, or tap the number to type</p>
-      ${wo() || dev() ? '' : `<div class="ws-h ${height ? '' : 'open'}"><button type="button" data-act="wsHeight"><span id="wsHeight"></span> <b>Change</b></button><div class="ws-hf"><span>Height</span>${heightField('name="height"', height)}</div></div>`}
+      ${wo() || dev() || !p.sex ? '' : `<div class="ws-h ${height ? '' : 'open'}"><button type="button" data-act="wsHeight"><span id="wsHeight"></span> <b>Change</b></button><div class="ws-hf"><span>Height</span>${heightField('name="height"', height)}</div></div>`}
       <label class="ws-note">${I.edit}<input name="note" value="${esc(e.note || '')}" placeholder="Add a note (optional)" aria-label="Note, optional"></label>
       ${wo() ? '' : `<button type="button" class="ws-add" data-act="wsTape">Add ${dev() ? 'body fat' : 'tape measurements'}</button>`}
     </div>
@@ -88,6 +91,16 @@ export function openRow(k, el = $('.ws-scale')) {
 export function openTape() {
   form().classList.add('tape');
   if (openKey() === 'w' && rowKeys()[1]) openRow(rowKeys()[1]);
+}
+// Asked the first time body fat is logged. The sheet then opens again with what to measure, and what was typed stays.
+export function setSex(v) {
+  const f = form(), { value, dataset: { m } } = f.w, note = f.note.value;
+  P().sex = v; save();
+  openLog(ui.logDate, true);
+  $('.sheet').style.animation = 'none';
+  Object.assign(form().w, { value }); if (m) { form().w.dataset.m = m; form().w.defaultValue = value; }
+  form().note.value = note;
+  updatePreview();
 }
 export function openHeight() { $('.ws-h').classList.add('open'); $('.ws-hf input:not([data-g]), .ws-hf input').focus(); }
 
@@ -167,6 +180,7 @@ function bodyFat(f) {
   for (const [k, v] of Object.entries(r)) { if (v === undefined) continue; if (v === null) delete tmp.entries[d][k]; else tmp.entries[d][k] = v; }
   const x = C.derive(tmp).byDate.get(d);
   if (!x?.meas) return !dev() && ['neck', 'waist', 'hip'].some((k) => f[k]?.value) ? `<p class="ws-fat"><small>Add ${fem() ? 'neck, waist and hip' : 'neck and waist'} to see your body fat</small></p>` : '';
+  if (x.bf == null && !dev() && !fieldValue(f.height, parseNum(f.height.value))) return '<p class="ws-fat"><small>Add your height to see your body fat</small></p>';
   if (x.bf == null) return x.src === 'device' ? '' : '<p class="ws-fat"><small class="warn">These don’t give a valid result. Check that waist is larger than neck.</small></p>';
   if (x.src === 'device') return x.fm == null ? '' : `<p class="ws-fat"><small>Fat mass <b>${nd(toMass(x.fm))} ${mU()}</b>, lean mass <b>${nd(toMass(x.lbm))} ${mU()}</b></small></p>`;
   const last = D.days.filter((y) => y.date < d && y.meas && y.bf != null).at(-1), by = last && Math.round((x.bf - last.bf) * 10) / 10;

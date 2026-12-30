@@ -70,7 +70,21 @@
 
 /* ---------- empty ---------- */
 .empty { text-align: center; padding: 30px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.empty-ic { width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; background: var(--ink); color: var(--volt); }
-[data-theme="dark"] .empty-ic { background: #000; }
-.empty-ic .ic { width: 28px; height: 28px; }
 .empty p { margin: 0 0 6px; max-width: 420px; }
+
+/* ---------- before the first weigh-in or workout ---------- */
+.first { padding: 18px 18px 8px; }
+.first h2 { font-size: 20px; letter-spacing: -.025em; }
+.first p { margin: 5px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--mu); }
+.first .days { margin-top: 16px; }
+.first .day { min-height: 66px; } /* no weights yet, so no room for tall steps */
+.first-l { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 18px; margin-top: 8px; }
+.first-l button { display: flex; align-items: center; gap: 7px; min-height: 44px; font-size: 14.5px; font-weight: 600; }
+.first-l .ic { width: 17px; height: 17px; }
+.first > .tr-btn { margin: 16px 0 10px; }
+.also { padding: 8px 18px 0; }
+.also h2 { font-size: 13.5px; font-weight: 400; letter-spacing: 0; color: var(--mu); }
+.also button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; text-align: left; }
+.also b { font-size: 16px; font-weight: 650; }
+.also span { flex: 1; text-align: right; font-size: 14px; color: var(--mu); }
+.also .ic { flex: none; width: 16px; height: 16px; }

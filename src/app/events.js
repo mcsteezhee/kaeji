@@ -3,13 +3,13 @@ import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, dele
 import { cleanEdit, stepServings } from '../lib/foods.js';
 import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
-import { M, ORDER, PRESETS, applyTheme, metricKeys, needsSetup, theme, wo } from './metrics.js';
+import { M, ORDER, PRESETS, applyTheme, metricKeys, theme, wo } from './metrics.js';
 import { render } from './render.js';
 import { initPager, turnTo as turnPage } from './pager.js';
 import { initPlusMenu } from './plus-menu.js';
 import { backUnder, closeSheet, openOver } from './sheets.js';
 import { $, P, checkUpdate, commit, copyText, recompute, toast, ui } from './state.js';
-import { LIMITS, eName, eU, fieldValue, lU, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
+import { LIMITS, eName, eU, fieldValue, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
 import { drawDraft, openFoodAI, promptText, readReply, sizeText, syncDraft, wipeWords } from '../features/food/ai-flow.js';
 import { dayBurn, openBurn, stepBurn } from '../features/food/burn.js';
@@ -25,9 +25,9 @@ import { petReact, togglePet } from '../features/pet/pet.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, rateOptions, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
 import { openBfTips } from '../features/learn/bf-tips.js';
 import { openGuide } from '../features/learn/navy-guide.js';
-import { formMode, modeClass } from '../features/onboarding/onboarding.js';
+import { startActions } from '../features/onboarding/onboarding.js';
 import { importPreview, openImport, openTrainingImport } from '../features/log/import.js';
-import { openHeight, openLog, openRow, openTape, readLogForm, updatePreview } from '../features/log/log.js';
+import { openHeight, setSex, openLog, openRow, openTape, readLogForm, updatePreview } from '../features/log/log.js';
 import { openWeek, weekMeasKey } from '../features/log/week-entry.js';
 import { applyBackup, buildBackup, foodCsv } from '../lib/backup.js';
 import { csvText, download, openBackup } from '../features/settings/export.js';
@@ -160,6 +160,7 @@ function copyTargetPrompt(msg) {
 
 export const actions = {
   ...trainingActions,
+  ...startActions,
   page: (b) => turnPage(b.dataset.tab, document.activeElement === b), // a name that had the focus hands it to the page it opened
   tab: (b) => { ui.tab = b.dataset.tab; ui.wkBack = 0; ui.tr = null; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
@@ -168,6 +169,7 @@ export const actions = {
   wsOpen: (b) => openRow(b.dataset.k),
   wsTape: () => openTape(),
   wsHeight: () => openHeight(),
+  wsSex: (b) => setSex(b.dataset.v),
   // The + button. Away from the food screen it always means today, not the day last browsed there.
   foodLog: () => { if (ui.tab !== 'food') ui.foodDate = null; freeMeal(); startLog(); },
   mealAdd: (b) => { ui.draftMeal = b.dataset.meal; ui.mealLocked = true; if (b.dataset.date) ui.foodDate = b.dataset.date === C.todayKey() ? null : b.dataset.date; startLog(); }, // the + button: whichever tab was used last
@@ -338,7 +340,6 @@ export const actions = {
     if (edited) { showUnits(b.closest('.srow')); field.dispatchEvent(new Event('change', { bubbles: true })); return; } // Settings: saves the number just typed
     if (!form) { render(); return; }
     showUnits(form);
-    if (form.dataset.form === 'onboard') return;
     if (form.dataset.form === 'log') updatePreview();
     if (form.dataset.form === 'target') { if (g === 'mass') form.rate.innerHTML = rateOptions(+form.rate.value); drawTarget(); drawTargetPrompt(); }
     render(); // the screen behind the sheet
@@ -375,8 +376,8 @@ export const actions = {
   guide: () => openOver(openGuide),
   bfTips: () => openOver(openBfTips),
   enableBF: () => {
-    const p = P(); p.trackMode = 'full'; state.ui.metrics = ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
-    closeSheet(); commit(p.sex && p.height ? 'Body fat tracking on' : 'Add your sex and height to calculate body fat');
+    const p = P(); p.trackMode = 'full'; p.ready = true; state.ui.metrics = ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
+    closeSheet(); commit('Body fat tracking on');
   },
   import: () => openImport(),
   importTraining: () => openTrainingImport(),
@@ -443,8 +444,8 @@ document.addEventListener('change', (e) => {
     else if (k === 'goalW') { const kg = fieldValue(t, parseNum(v)); v = kg >= LIMITS.w[0] && kg <= LIMITS.w[1] ? Math.round(kg * 1000) / 1000 : null; }
     else if (k === 'trackMode') {
       state.ui.metrics = v === 'weight' ? ['w'] : ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
-      p[k] = v;
-      commit(v === 'weight' ? 'Weight only' : needsSetup() ? 'A couple of details first' : v === 'device' ? 'Log body fat from your scale or scan' : 'Body fat from the tape');
+      p[k] = v; p.ready = true;
+      commit(v === 'weight' ? 'Weight only' : v === 'device' ? 'Log body fat from your scale or scan' : 'Body fat from the tape');
       return;
     }
     else if (k === 'kcalWeekStart') v = v === 'auto' ? null : +v;
@@ -494,26 +495,12 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const kind = f.dataset.form;
   if (submitTraining(kind, f)) return;
-  if (kind === 'onboard') {
-    const fd = new FormData(f);
-    const p = P();
-    const mode = formMode(fd);
-    if (mode === 'full') {
-      const h = fieldValue(f.height, parseNum(fd.get('height')));
-      if (!(h >= LIMITS.height[0] && h <= LIMITS.height[1])) { toast('Enter your height'); return; }
-      p.height = Math.round(h * 10) / 10;
-    }
-    if (mode !== 'weight') { p.sex = fd.get('sex'); p.measureFreq = fd.get('measureFreq'); p.measureDay = +fd.get('measureDay'); }
-    p.trackMode = mode;
-    p.weighFreq = fd.get('weighFreq'); p.weekStart = +fd.get('weekStart');
-    state.ui.metrics = mode === 'weight' ? ['w'] : ['bf', 'fm', 'lbm'];
-    commit('You’re all set');
-  }
   if (kind === 'log') {
     const { r, errs } = readLogForm(f);
     if (errs.length) { toast(errs[0]); return; }
     const d = ui.logDate;
     const had = !!state.entries[d];
+    if (r.height && !P().height) { P().height = Math.round(r.height * 10) / 10; r.height = null; } // the first time: it is the profile's
     setEntry(d, r);
     ui.wkBack = C.daysBetween(C.weekStartOf(d, P().weekStart), C.weekStartOf(C.todayKey(), P().weekStart)) / 7; // Home shows the week it went into
     closeSheet();
@@ -617,17 +604,3 @@ document.addEventListener('focusout', (e) => {
 
 // Tapping a unit keeps the keyboard up and the cursor in its field.
 document.addEventListener('mousedown', (e) => { if (e.target.closest('.ubtn')) e.preventDefault(); });
-
-// Setup: the fields follow the choices live. Picking lb also moves the tape and height to inches, until they are picked too.
-document.addEventListener('change', (e) => {
-  if (['track', 'bfHow'].includes(e.target.name) && e.target.closest('form[data-form="onboard"]')) {
-    const f = e.target.closest('form');
-    f.classList.remove('wo', 'tp', 'dv'); f.classList.add(modeClass(formMode(new FormData(f))));
-  }
-  if (['uMass', 'uLen'].includes(e.target.name)) {
-    const f = e.target.closest('form'), p = P();
-    if (e.target.name === 'uMass') p.units = e.target.value === 'lb' ? 'imperial' : 'metric'; else setUnit(p, 'len', e.target.value);
-    f.querySelector(`[name="uLen"][value="${lU()}"]`).checked = true;
-    showUnits(f);
-  }
-});
