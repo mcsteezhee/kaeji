@@ -1,38 +1,45 @@
 /* Launch splash and weight-only mode. Files load in number order; later files may override earlier ones. */
-/* ---------- launch splash: draws the k, then "aeji" rises in, then the screen lifts away ---------- */
+/* ---------- launch splash: draws the k, then "aeji" rises in, the chip runs through what Kaeji counts, then the screen lifts away ---------- */
 #splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   --volt: #d4ff3a; --ink: #0a0a0a; /* the app icon and the phone's own launch screen are this lime, so one turns into the other */
   background: var(--volt); color: var(--ink);
-  animation: sp-out .55s cubic-bezier(.7, 0, .2, 1) 1.9s forwards; }
-.sp-word { margin-left: .59em; /* centres "kaeji" itself; the kg chip hangs off to the right */ display: flex; align-items: baseline; font-family: var(--display); font-size: 92px; font-weight: 800; letter-spacing: -.045em; line-height: 1; position: relative; z-index: 1;
-  animation: sp-lift .55s cubic-bezier(.7, 0, .2, 1) 1.9s forwards; }
+  animation: sp-out .55s cubic-bezier(.7, 0, .2, 1) 2.35s forwards; }
+.sp-word { display: flex; /* the chip hangs off to the right, out of the way, so it can change width */ align-items: baseline; font-family: var(--display); font-size: 92px; font-weight: 800; letter-spacing: -.045em; line-height: 1; position: relative; z-index: 1;
+  animation: sp-lift .55s cubic-bezier(.7, 0, .2, 1) 2.35s forwards; }
 .sp-word span { display: inline-block; }
 .sp-word .sp-k { clip-path: inset(0 0 100% 0); animation: sp-draw .5s cubic-bezier(.65, 0, .25, 1) .12s forwards; }
 .sp-word span:not(.sp-k):not(.sp-tm) { opacity: 0; transform: translateY(.32em) scale(.9); filter: blur(4px);
   animation: sp-letter .38s cubic-bezier(.2, 1.4, .4, 1) calc(.66s + var(--i) * .075s) forwards; }
-.sp-word .sp-tm { font-family: var(--mono); font-size: .26em; font-weight: 700; letter-spacing: 0; align-self: flex-start; margin: .3em 0 0 .14em; padding: .28em .36em .24em; border-radius: .26em;
-  background: var(--ink); color: var(--volt); opacity: 0; transform: translateY(.2em) scale(.4); transform-origin: left bottom;
-  animation: sp-letter .4s cubic-bezier(.2, 1.7, .4, 1) 1.15s forwards; }
-.sp-line { width: 193px; height: 18px; position: relative; z-index: 1; } /* a tape-measure scale under "kaeji" */
-.sp-line i { display: block; height: 100%; clip-path: inset(0 100% 0 0);
-  background:
-    linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 2px no-repeat,
-    repeating-linear-gradient(90deg, var(--ink) 0 1.5px, transparent 1.5px 48px) 0 100% / 100% 18px no-repeat,
-    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 24px) 0 100% / 100% 11px no-repeat,
-    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 6px) 0 100% / 100% 6px no-repeat;
+.sp-word .sp-tm { position: absolute; left: 100%; top: .3em; margin-left: .14em; font-family: var(--mono); font-size: .26em; font-weight: 700; letter-spacing: 0; line-height: 1; white-space: nowrap;
+  opacity: 0; transform: translateY(.2em) scale(.4); transform-origin: left top;
+  animation: sp-letter .35s cubic-bezier(.2, 1.7, .4, 1) .8s forwards; }
+/* One chip for each thing Kaeji counts, on top of each other. They take turns, and kg comes back at the end. */
+.sp-tm i { position: absolute; left: 0; top: 0; padding: .28em .36em .24em; border-radius: .26em; font-style: normal; background: var(--ink); color: var(--volt); opacity: 0;
+  animation: sp-turn .27s steps(1) calc(1.15s + var(--i) * .27s) forwards; }
+.sp-tm i:first-child { animation: sp-turn 1.15s steps(1) forwards; }
+.sp-tm i:last-child { animation: sp-stay .01s steps(1) 1.96s forwards; }
+/* A tape-measure scale under "kaeji", drawn so that the marks at both ends are the same. */
+.sp-line { display: block; width: 194px; height: auto; position: relative; z-index: 1; fill: none; stroke: currentColor; stroke-width: 2; clip-path: inset(0 100% 0 0);
   animation: sp-bar .75s cubic-bezier(.6, 0, .2, 1) .8s forwards; }
-.sp-tag { font-size: 10px; letter-spacing: .3em; margin-right: -.3em; opacity: 0; position: relative; z-index: 1;
+.sp-line .fine { stroke-width: 1.333; }
+.sp-tag { margin-top: 4px; font-family: var(--sans); font-size: 19px; font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none; opacity: 0; position: relative; z-index: 1;
   animation: sp-fade .4s ease 1.05s forwards; }
+@media (max-width: 374px) { .sp-word { font-size: 76px; } .sp-line { width: 160px; } } /* room for the widest chip */
+@keyframes sp-turn { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sp-stay { to { opacity: 1; } }
 @keyframes sp-draw { 0% { clip-path: inset(0 100% 100% 0); } 45% { clip-path: inset(0 55% 0 0); } 100% { clip-path: inset(0 -10% -10% 0); } }
 @keyframes sp-letter { to { opacity: 1; transform: none; filter: none; } }
 @keyframes sp-bar { to { clip-path: inset(0 0 0 0); } }
-@keyframes sp-fade { to { opacity: .75; } }
+@keyframes sp-fade { to { opacity: 1; } }
 @keyframes sp-lift { to { transform: translateY(-40px) scale(.92); opacity: 0; } }
 @keyframes sp-out { 0% { clip-path: inset(0 0 0 0 round 0); } 100% { clip-path: inset(0 0 100% 0 round 0 0 40px 40px); visibility: hidden; pointer-events: none; } }
 #splash.gone { display: none; }
 @media (prefers-reduced-motion: reduce) {
   #splash, .sp-word { animation: sp-fadeout .3s ease .6s forwards; }
-  .sp-word span, .sp-word .sp-tm, .sp-line i, .sp-tag { animation: none; opacity: 1; transform: none; filter: none; clip-path: none; }
+  .sp-word span, .sp-word span:not(.sp-k):not(.sp-tm), .sp-word .sp-k, .sp-word .sp-tm, .sp-line, .sp-tag { animation: none; opacity: 1; transform: none; filter: none; clip-path: none; }
+  .sp-tm i { animation: none; }
+  .sp-tm i:first-child { animation: none; opacity: 1; }
+  .sp-tm i:last-child { animation: none; }
   @keyframes sp-fadeout { to { opacity: 0; visibility: hidden; } }
 }
 

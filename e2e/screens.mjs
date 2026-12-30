@@ -1303,6 +1303,17 @@ test('a set is skipped and a note written on Home, and a routine has notes that 
   const st = await stored(); assert.deepEqual(st.workouts[key()][0].exs.map((e) => [e.note, e.sets.length]), [['Elbow hurt', 1]]); assert.deepEqual(st.routines[0].exs.map((e) => e.sets), [2, 2]);
 });
 
+test('the card on Home shows the same set last time, and finishes a workout with sets left', async () => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(trained()); const card = page.locator('.th'), go = page.locator('.th-go'), last = card.locator('.th-nums .th-s');
+  await go.click(); assert.equal(await last.textContent(), 'Last time 50 × 10');
+  await go.click(); assert.equal(await last.textContent(), 'Last time 50 × 8'); await page.locator('.th-rest').waitFor();
+  const end = card.getByRole('button', { name: 'Finish workout' }); assert.ok((await end.boundingBox()).height >= 44, 'big enough for a thumb');
+  assert.deepEqual(await tooWide(), []);
+  await end.click(); await act('trSave').click(); await page.getByRole('button', { name: 'No, only today' }).click(); await said('Workout saved');
+  const st = await stored(); assert.equal(st.live, null); assert.deepEqual(st.workouts[key()][0].exs.map((e) => e.sets.length), [1]);
+});
+
 test('earlier weeks are looked through, and a day opens its workout', async () => {
   const data = trained(), w = data.workouts[key(14)][0]; data.workouts[key(14)] = [w, { ...w, id: 'w1b', name: 'Evening <b>arms</b>' }];
   await open(data); await openTraining();
@@ -1323,7 +1334,7 @@ test('Training opens on the body with what is next in red, and a muscle can be t
   const hero = page.locator('.tr-hero');
   assert.equal(await hero.locator('h2').textContent(), 'Back day');
   assert.deepEqual(await hero.locator('.fg-main').evaluateAll((l) => l.map((e) => e.getAttribute('href')).sort()), ['#fg-glute-max', '#fg-lats']);
-  assert.equal(await page.locator('.tr-week .did .ic').count(), await page.locator('.tr-week .did').count());
+  for (const [label, date] of await page.locator('.tr-week .did button').evaluateAll((l) => l.map((e) => [e.getAttribute('aria-label'), e.querySelector('b').textContent]))) assert.match(label, new RegExp(`\\b${date} `), 'a day with a workout keeps its date');
   for (const f of ['front', 'front-red', 'back', 'back-red']) assert.equal(await page.evaluate((u) => fetch(u).then((r) => r.headers.get('content-type')), `/assets/body/${f}.webp`), 'image/webp');
   await page.locator('[data-act="trTab"][data-p="muscles"]').click();
   await page.getByText('BodyParts3D, © The Database Center for Life Science').waitFor();

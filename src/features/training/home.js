@@ -36,7 +36,7 @@ function week() {
   return `<section class="tr-sec"><div class="tr-wk-h"><button class="tr-ib" data-act="trWeek" data-n="${back + 1}" aria-label="Previous week" ${from <= oldest ? 'disabled' : ''}>${I.chevL}</button><h2 aria-live="polite">${name}</h2>${back ? `<button class="tr-ib" data-act="trWeek" data-n="${back - 1}" aria-label="Next week">${I.chev}</button>` : ''}
     ${now || back || before ? `<span class="tr-s">${now ? count(now, 'workout') : back ? 'No workouts' : `${count(before, 'workout')} last week`}</span>` : ''}</div>
     <ol class="tr-week">${[0, 1, 2, 3, 4, 5, 6].map((i) => {
-    const d = C.addDays(from, i), n = state.workouts[d]?.length, inner = `<span>${C.DOW[C.dow(d)][0]}</span><b>${n ? I.check : +d.slice(8)}</b>`, label = `${C.fmtDate(d, { wd: true })}${n ? `, ${count(n, 'workout')}` : ''}`;
+    const d = C.addDays(from, i), n = state.workouts[d]?.length, inner = `<span>${C.DOW[C.dow(d)][0]}</span><b>${+d.slice(8)}</b>`, label = `${C.fmtDate(d, { wd: true })}${n ? `, ${count(n, 'workout')}` : ''}`;
     return `<li class="${d === today ? 'now' : ''} ${n ? 'did' : ''}" ${d === today ? 'aria-current="date"' : ''} ${n ? '' : `aria-label="${label}"`}>${n ? `<button data-act="trDay" data-date="${d}" aria-label="${label}. Open">${inner}</button>` : inner}</li>`;
   }).join('')}</ol></section>`;
 }

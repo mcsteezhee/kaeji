@@ -5,9 +5,9 @@ import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { clock, elapsed, exerciseOf, lastDone, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, workoutsIn } from '../../lib/training.js';
 import { $, P, esc } from '../../app/state.js';
-import { after, count, day, eachOf, kgText, liveUnit, sheetTop } from './pages.js';
+import { after, count, day, eachOf, kgText, liveUnit, setText, sheetTop } from './pages.js';
 import { openSmall } from './sheets.js';
-import { liveEx, nextOpen, restShare, shown } from './workout.js';
+import { lastOf, liveEx, nextOpen, restShare, shown } from './workout.js';
 
 const nameOf = (r) => esc(r.name.trim() || 'Untitled');
 const mainOf = (exs) => partsIn(exs.map((e) => exerciseOf(e.ex, state, e.name))).main;
@@ -42,8 +42,10 @@ export function current() {
 }
 
 function numbers({ a, b }) {
-  const v = shown(a, b), n = v.n ?? '–', bare = v.w === 0, u = liveUnit(a);
-  return `<button class="th-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="${bare ? 'n' : 'w'}" aria-label="Change the weight or ${v.k === 't' ? 'time' : 'reps'}">${bare ? `${n}<small>${v.k === 't' ? 's' : 'reps'}</small>` : `${v.w == null ? '–' : kgText(v.w, u)}<small>${after(u)} ×</small>${n}`}</button>`;
+  const v = shown(a, b), n = v.n ?? '–', bare = v.w === 0, u = liveUnit(a), last = lastOf(liveEx(a)), was = last?.sets[b];
+  // The same set last time, as in the whole workout. Its unit only shows where it isn't today's.
+  const then = was ? `Last time ${setText(was, last.unit, last.unit === u ? '' : after(last.unit))}` : last ? '' : 'First time';
+  return `<button class="th-nums" data-act="trPad" data-a="${a}" data-b="${b}" data-f="${bare ? 'n' : 'w'}" aria-label="Change the weight or ${v.k === 't' ? 'time' : 'reps'}${then && `. ${then}`}"><span class="th-num">${bare ? `${n}<small>${v.k === 't' ? 's' : 'reps'}</small>` : `${v.w == null ? '–' : kgText(v.w, u)}<small>${after(u)} ×</small>${n}`}</span>${then && `<span class="th-s">${then}</span>`}</button>`;
 }
 function liveCard() {
   const L = state.live, at = current(), done = setsDone(L), all = setsAll(L), rest = restLeft(L, Date.now()), off = !!L.pausedAt;
@@ -52,6 +54,8 @@ function liveCard() {
   // The exercise that was just finished: one more set, or a note about it.
   const more = after ? `<div class="th-after"><span class="th-s">${name} done</span><div><button class="tr-link" data-act="trAddSet" data-a="${L.open}" aria-label="Another set of ${name}">${I.plus}Another set</button><button class="tr-link" data-act="trNote" data-a="${L.open}" data-of="note" aria-label="${last.note ? 'Edit' : 'Add'} note for ${name}">${I.pen}${last.note ? 'Edit note' : 'Add note'}</button></div></div>` : '';
   const skip = at && !off && all > 1 ? `<button class="tr-link th-skip" data-act="trSkipSet" data-a="${at.a}">Skip set ${at.b + 1}</button>` : '';
+  // With sets left, Finish is only words, across from Skip. Once all are done it is the big button.
+  const end = at ? `<div class="th-end">${skip}<button class="tr-link" data-act="trFinish">Finish workout</button></div>` : '';
   let row, foot;
   if (at) {
     const e = L.exs[at.a], x = liveEx(at.a), each = eachOf(x), set = `set ${at.b + 1} of ${e.sets.length}${each}`;
@@ -65,7 +69,7 @@ function liveCard() {
   return `<section class="card th th-live"><div class="th-h"><button class="th-top" data-act="trLog" aria-label="Open ${esc(L.name)}"><h2>${esc(L.name)}</h2>${I.chev}</button>
     <button class="th-clock ${off ? 'off' : ''}" data-act="trPause" aria-label="${off ? 'Go on with' : 'Pause'} the timer">${off ? I.play : I.pause}<span data-clock>${clock(elapsed(L, Date.now()))}</span></button></div>
     <div class="th-prog" role="img" aria-label="${done} of ${count(all, 'set')} done">${bar}</div>
-    <div class="th-row">${row}</div>${foot}${skip}${more}</section>`;
+    <div class="th-row">${row}</div>${foot}${end}${more}</section>`;
 }
 
 /* ---------- the two lists ---------- */
