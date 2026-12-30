@@ -34,7 +34,7 @@ export function openWeek(date) {
       <button type="button" class="icon-btn" data-act="weekShift" data-n="7" aria-label="Next week" ${days[6] >= today ? 'disabled' : ''}>${I.chev}</button>
     </div>
     <div class="wrows">${rows}</div>
-    ${wo() ? '' : `<div class="meas static"><div class="meas-h">${measIcon()}<b>${dev() ? 'Body fat' : 'Tape measurements'}</b>
+    ${wo() || !p.sex ? '' : `<div class="meas static"><div class="meas-h">${measIcon()}<b>${dev() ? 'Body fat' : 'Tape measurements'}</b>
       <select name="md">${days.filter((d) => d <= today).map((d) => `<option value="${d}" ${d === md ? 'selected' : ''}>${C.fmtDate(d, { wd: true })}</option>`).join('')}</select></div>
       <div class="grid2">${dev()
     ? `<label class="field"><span class="lab">Body fat</span><div class="inp"><input name="bf" inputmode="decimal" value="${me.bf != null ? n1(me.bf) : ''}"><span class="suf">%</span></div></label>${f('waist', 'Waist <small class="muted">(optional)</small>', me.waist)}`

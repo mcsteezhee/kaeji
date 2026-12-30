@@ -64,6 +64,12 @@
 .ws .ws-hf .hpt .suf { right: auto; }
 .ws .ws-hf .ubtn { right: auto; min-height: 44px; }
 
+/* asked once, the first time body fat is logged */
+.ws:not(.tape) .ws-sex { display: none; }
+.ws-sex p { margin: 0 0 10px; font-size: 14px; font-weight: 500; letter-spacing: -.01em; color: var(--tx2); }
+.ws-sex .ob-u { margin-right: -7px; }
+.ws-sex .ob-u button { color: var(--tx); font-weight: 650; }
+
 /* the bottom: body fat, and Save with the weight in it */
 .ws-fat { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 9px; min-height: 40px; margin: 0 0 10px; font-family: var(--display); letter-spacing: -.02em; }
 .ws-fat > b { font-size: 16px; font-weight: 700; }

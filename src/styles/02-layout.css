@@ -28,9 +28,7 @@
 .brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .wm { display: inline-flex; align-items: flex-start; font-family: var(--display); font-size: 25px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
 .wm .tm { font-family: var(--mono); font-size: .3em; font-weight: 700; letter-spacing: 0; text-transform: lowercase; line-height: 1; padding: .28em .36em .24em; margin: .06em 0 0 .12em; border-radius: .26em;
-  background: var(--acc-fill); color: var(--acc-on); }
-.band .wm .tm { background: var(--band-on); color: var(--band-on-tx); }
-.wm-xl { font-size: 52px; }
+  background: var(--volt); color: var(--ink); }
 .brand-foot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0 6px; text-align: center; }
 .brand-foot .wm { font-size: 26px; color: var(--tx2); }
 .kg-line { font-size: 13px; font-weight: 650; color: #a8801a; }
