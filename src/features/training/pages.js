@@ -3,10 +3,10 @@
 import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { amount, exerciseOf, perOf, setsAll, showWeight } from '../../lib/training.js';
+import { amount, exerciseOf, perOf, setsAll, showWeight, unitIn } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { esc, ui } from '../../app/state.js';
-import { mU } from '../../app/units.js';
+import { gU } from '../../app/units.js';
 
 export const page = () => (ui.tr ||= [{ p: 'home' }]).at(-1);
 export const atRoot = () => (ui.tr || []).length < 2;
@@ -44,12 +44,19 @@ export const pastWorkout = () => (state.workouts[page().date] || []).find((w) =>
 export const day = (d) => C.fmtDate(d, { wd: true }).replace(',', ''); // Mon 5 Jan
 export const shortDay = (d) => C.fmtDate(d, { year: d.slice(0, 4) !== C.todayKey().slice(0, 4) && C.daysBetween(d, C.todayKey()) > 180 });
 export const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-export const kgText = (w) => showWeight(w, mU());
+// In the gym's unit, or in the one an exercise was done in: 'kg', 'lb' or 'none'.
+export const kgText = (w, u = gU()) => showWeight(w, u);
+export const inUnit = (w, u) => +showWeight(w, u);
+export const unitName = (u) => (u === 'none' ? 'no unit' : u);
+export const after = (u) => (u === 'none' ? '' : ` ${u}`); // behind a number
+export const own = (u) => (u === gU() ? '' : after(u)); // only where it isn't the gym's
+export const liveUnit = (a) => unitIn(state, null, state.live.exs[a]);
 export const whole = (n) => Math.round(n).toLocaleString('en');
 // "90 × 8", "12 reps" without weight, "45 s" for a hold.
-export const setText = (s) => { const n = amount(s); return +s.w ? `${kgText(s.w)} × ${n}${s.t != null ? ' s' : ''}` : s.t != null ? `${n} s` : count(n, 'rep'); };
+// say: the unit to put behind the weight.
+export const setText = (s, u, say = '') => { const n = amount(s); return +s.w ? `${kgText(s.w, u)}${say} × ${n}${s.t != null ? ' s' : ''}` : s.t != null ? `${n} s` : count(n, 'rep'); };
 export const amountOf = (e) => (e.count === 't' ? 't' : 'r'); // where a set of this exercise keeps its number
-export const unitOf = (e) => mU() + { side: ' a side', hand: ' each', total: '' }[perOf(e)];
+export const unitOf = (e, u) => (u === 'none' ? 'Weight' : u) + { side: ' a side', hand: ' each', total: '' }[perOf(e)];
 export const eachOf = (e) => ({ side: ', each side', hand: ', each hand', total: '' }[perOf(e)]);
 // What the routine asked for, under an exercise that was swapped in.
 export const insteadOf = (e) => (e.instead ? `<span class="tr-s tr-inst">Instead of ${esc(exerciseOf(e.instead.ex, state, e.instead.name).name)}</span>` : '');

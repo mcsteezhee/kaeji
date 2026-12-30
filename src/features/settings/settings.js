@@ -8,7 +8,7 @@ import { CREDIT } from '../../data/exercises.js';
 import * as F from '../food/model.js';
 import { dev, theme, wo } from '../../app/metrics.js';
 import { APP_VERSION, D, P, measured } from '../../app/state.js';
-import { dp, eName, eU, heightField, heightText, lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
+import { dp, eName, eU, gU, heightField, heightText, lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
 
 /* ---------- settings ---------- */
 export function settingsHTML() {
@@ -61,6 +61,7 @@ export function settingsHTML() {
     </section>
     <section class="card set">
       <h2>${I.gym} Training</h2>
+      <div class="srow"><span>Weights in the gym</span>${pick('gym', gU())}</div>
       <div class="srow"><span>Rest timer</span>${onOff('restOn', 'Rest timer')}</div>
       ${p.restOn ? `<label class="srow"><span>Rest for <small class="muted">after each set</small></span>${sel('restSecs', [...new Set([30, 45, 60, 75, 90, 120, 150, 180, 240, 300, p.restSecs])].sort((a, b) => a - b).map((n) => [n, clock(n)]), p.restSecs)}</label>
       <div class="srow"><span>Alert when rest is over</span>${onOff('restAlert', 'Alert when rest is over')}</div>` : ''}

@@ -1406,6 +1406,49 @@ test('what a weight stands for is asked, and follows the equipment until it is s
   await act('trEdit').click(); await act('trPer', '[data-v="side"]').click(); await act('trCount', '[data-v="wr"]').click(); assert.equal(await on(), 'Each side'); await act('trSaveEx').click(); assert.deepEqual(await own(), ['side', undefined]);
 });
 
+// Lat pulldown in kg, leg curl in lb the last two times, and a fly on a machine that says nothing.
+function mixed() {
+  const lb = (w) => +(w / 2.2046226218).toFixed(4), ex = (id, name, w, unit) => ({ ex: id, name, note: '', ...(unit && { unit }), sets: [10, 9].map((r) => ({ w, r })) });
+  const w = (id, a, b, bu, c) => [{ id, routine: 'r1', name: 'Full Body', secs: 3000, note: '', unit: 'kg', exs: [ex('ex-0198', 'Lat pulldown', a), ex('ex-0599', 'Leg curl', b, bu), ex('ex-0596', 'Machine fly', c, 'none')] }];
+  return { ...demo(), routines: [{ id: 'r1', name: 'Full Body', exs: ['ex-0198', 'ex-0599', 'ex-0596'].map((id) => ({ ex: id, sets: 2, rest: 0, note: '' })) }],
+    workouts: { [key(16)]: w('w1', 50, 40, null, 6), [key(9)]: w('w2', 55, lb(80), 'lb', 7), [key(2)]: w('w3', 57.5, lb(95), 'lb', 7) } };
+}
+
+test('each exercise can be in kg, lb or no unit, and starts as it was last time', async () => {
+  await open(mixed()); await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click();
+  const pad = (a, b = 0) => act('trPad', `[data-a="${a}"][data-b="${b}"][data-f="w"]`), steps = () => act('padStep').allTextContents(), unit = page.locator('.tr-ub');
+  await pad(0).click(); assert.equal(await unit.textContent(), 'kg'); assert.deepEqual(await steps(), ['−5', '−2.5', '−1.25', '+1.25', '+2.5', '+5']);
+  await padType('8', '0'); await unit.click(); assert.deepEqual(await page.locator('.tr-um button').allTextContents(), ['kg', 'lb', 'No unit']);
+  const at = await page.locator('.sheet.tr-pad h2').boundingBox(); await page.mouse.click(at.x + 9, at.y + 9); assert.equal(await page.locator('.tr-um').count(), 0); assert.equal(await page.locator('.sheet.tr-pad').count(), 1); // a tap beside it only closes the menu
+  await unit.click(); await act('padUnit', '[data-v="lb"]').click();
+  assert.equal(await page.locator('.tr-box b').first().textContent(), '80'); assert.deepEqual(await steps(), ['−10', '−5', '−2.5', '+2.5', '+5', '+10']);
+  await act('padGo').click(); await act('padGo').click();
+  let e = (await stored()).live.exs[0]; assert.deepEqual([e.unit, e.sets[0].w, e.sets[0].r], ['lb', 36.2874, 10]);
+  assert.equal(await pad(0, 1).textContent(), '80'); assert.match(await page.locator('.tr-ex.open .tr-cols').textContent(), /lb/); assert.match(await page.locator('.tr-was').first().textContent(), /^57.5 kg × 10$/);
+  await act('trOpenEx', '[data-a="1"]').click(); assert.equal(await pad(1).textContent(), '95'); await act('trTick', '[data-a="1"][data-b="0"]').click();
+  await act('trOpenEx', '[data-a="2"]').click(); assert.equal(await pad(2).textContent(), '7'); await pad(2).click(); assert.deepEqual([await unit.textContent(), await steps()], ['No unit', ['−2', '−1', '+1', '+2']]);
+  await act('padGo').click(); await act('padGo').click(); await act('trFinish').first().click();
+  assert.match(await page.locator('.tr-big').textContent(), /794kg in total.*no unit aren’t included/); // (80 + 95) lb × 10
+  assert.match(await page.locator('.tr-fr').nth(0).textContent(), /80 lb × 10/);
+  await act('trSave').click(); await act('trSaveNo').click(); await page.waitForFunction(() => !JSON.parse(localStorage.getItem('kaeji:v1')).live);
+  const w = (await stored()).workouts[key()][0]; e = w.exs; assert.deepEqual([w.unit, ...e.map((x) => x.unit)], ['kg', 'lb', 'lb', 'none']);
+});
+
+test('the logbook, an exercise over time and a past workout say which unit, and Settings has the gym’s', async () => {
+  await open(mixed()); await openTraining(); await act('trTab', '[data-p="book"]').click();
+  const row = (n) => page.locator('.tr-book tbody').nth(n), cells = (n) => row(n).locator('td b').allTextContents();
+  assert.deepEqual(await cells(0), ['50', '55', '57.5']); assert.deepEqual(await cells(1), ['40', '80 lb', '95 lb']); assert.match(await row(2).locator('th').textContent(), /no unit/); assert.deepEqual(await cells(2), ['6', '7', '7']);
+  assert.deepEqual(await row(1).locator('.tr-mark').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label'))), ['Down', 'Best so far']); // 80 lb is less than 40 kg
+  await act('trLift', '[data-id="ex-0599"]').click(); assert.match(await page.locator('#trNow').textContent(), /43.09 kg/); assert.deepEqual(await page.locator('.tr-lr > b').allTextContents(), ['95 lb', '80 lb', '40 kg']);
+  await act('trBack').click(); await act('trPast').last().click(); await page.locator('.tr-past').first().waitFor();
+  await act('trPad', '[data-a="0"][data-b="0"][data-f="w"]').click(); await page.locator('.tr-ub').click(); await act('padUnit', '[data-v="none"]').click(); await act('padGo').click(); await act('padGo').click();
+  let e = (await stored()).workouts[key(2)][0].exs[0]; assert.deepEqual([e.unit, e.sets.map((s) => s.w)], ['none', [57.5, 57.5]]);
+  await act('trBack').click(); assert.deepEqual(await cells(0), ['50', '55', '57.5']); assert.match(await row(0).locator('td').nth(2).textContent(), /no unit/); assert.equal(await row(0).locator('td').nth(2).locator('.tr-mark').count(), 0);
+  await act('trBack').click(); await tab('settings'); await page.locator('[data-u="gym"][data-v="lb"]').click();
+  const p = (await stored()).profile; assert.equal(p.gymUnit, 'lb'); assert.equal(await page.locator('[data-u="mass"][data-v="kg"]').getAttribute('aria-pressed'), 'true');
+  await tab('home'); await openTraining(); await act('trTab', '[data-p="book"]').click(); assert.deepEqual(await cells(1), ['40 kg', '80', '95']); assert.match(await page.locator('.tr-hint').textContent(), /in lb unless/);
+});
+
 test('an imported workout without a time shows no minutes, and a timed one does', async () => {
   const data = trained(), [timed] = data.workouts[key(14)]; data.workouts = { [key(14)]: [timed], [key(7)]: [{ ...timed, id: 'imported', secs: 0 }] };
   await open(data); await openTraining(); await act('trTab', '[data-p="book"]').click();

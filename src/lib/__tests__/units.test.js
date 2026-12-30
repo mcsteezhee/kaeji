@@ -3,21 +3,21 @@ import assert from 'node:assert/strict';
 import { feetInches, fromUnit, otherUnit, setUnit, switchHeight, toUnit, unitsOf } from '../units.js';
 
 test('older profiles keep their units', () => {
-  assert.deepEqual(unitsOf({ units: 'metric' }), { mass: 'kg', len: 'cm', height: 'cm', energy: 'kcal' });
-  assert.deepEqual(unitsOf({ units: 'imperial', lenUnit: null, heightUnit: null }), { mass: 'lb', len: 'in', height: 'in', energy: 'kcal' });
+  assert.deepEqual(unitsOf({ units: 'metric' }), { mass: 'kg', len: 'cm', height: 'cm', energy: 'kcal', gym: 'kg' });
+  assert.deepEqual(unitsOf({ units: 'imperial', lenUnit: null, heightUnit: null }), { mass: 'lb', len: 'in', height: 'in', energy: 'kcal', gym: 'lb' });
 });
 
 test('changing one unit leaves the others alone', () => {
   const p = { units: 'imperial' };
-  setUnit(p, 'mass', 'kg'); assert.deepEqual(unitsOf(p), { mass: 'kg', len: 'in', height: 'in', energy: 'kcal' });
-  setUnit(p, 'height', 'cm'); assert.deepEqual(unitsOf(p), { mass: 'kg', len: 'in', height: 'cm', energy: 'kcal' });
-  setUnit(p, 'mass', 'lb'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'in', height: 'cm', energy: 'kcal' });
-  setUnit(p, 'len', 'cm'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'cm', height: 'cm', energy: 'kcal' });
+  setUnit(p, 'mass', 'kg'); assert.deepEqual(unitsOf(p), { mass: 'kg', len: 'in', height: 'in', energy: 'kcal', gym: 'kg' });
+  setUnit(p, 'height', 'cm'); assert.deepEqual(unitsOf(p), { mass: 'kg', len: 'in', height: 'cm', energy: 'kcal', gym: 'kg' });
+  setUnit(p, 'mass', 'lb'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'in', height: 'cm', energy: 'kcal', gym: 'lb' });
+  setUnit(p, 'len', 'cm'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'cm', height: 'cm', energy: 'kcal', gym: 'lb' });
 });
 
 test('energy is in kcal until kJ is picked, and the other units stay', () => {
   const p = { units: 'imperial', lenUnit: 'cm' };
-  setUnit(p, 'energy', 'kJ'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'cm', height: 'cm', energy: 'kJ' });
+  setUnit(p, 'energy', 'kJ'); assert.deepEqual(unitsOf(p), { mass: 'lb', len: 'cm', height: 'cm', energy: 'kJ', gym: 'lb' });
   setUnit(p, 'mass', 'kg'); assert.equal(unitsOf(p).energy, 'kJ');
   assert.equal(toUnit('kJ', 100).toFixed(1), '418.4');
   assert.equal(toUnit('kcal', 100), 100);
@@ -49,4 +49,11 @@ test('switching the unit of a height that was just typed', () => {
   assert.equal(switchHeight(172, 'cm'), 172);
   assert.equal(switchHeight(1, 'in'), null);
   assert.equal(switchHeight(NaN, 'cm'), null);
+});
+
+test('the gym has a unit of its own once it is picked, and follows the body weight until then', () => {
+  const p = { units: 'metric' };
+  setUnit(p, 'mass', 'lb'); assert.equal(unitsOf(p).gym, 'lb');
+  setUnit(p, 'gym', 'kg'); assert.deepEqual([unitsOf(p).gym, unitsOf(p).mass], ['kg', 'lb']);
+  setUnit(p, 'mass', 'kg'); setUnit(p, 'gym', 'lb'); assert.deepEqual([unitsOf(p).gym, unitsOf(p).mass], ['lb', 'kg']);
 });

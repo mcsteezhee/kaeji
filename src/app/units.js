@@ -10,7 +10,7 @@ import { P } from './state.js';
 export { CM_IN, KG_LB };
 const U = () => unitsOf(P());
 export const imp = () => U().mass === 'lb'; // weight in pounds
-export const mU = () => U().mass, lU = () => U().len, hU = () => U().height;
+export const mU = () => U().mass, lU = () => U().len, gU = () => U().gym, hU = () => U().height;
 export const toMass = (kg) => toUnit(mU(), kg), fromMass = (v) => fromUnit(mU(), v);
 export const toLen = (cm) => toUnit(lU(), cm), fromLen = (v) => fromUnit(lU(), v);
 // Energy: kcal or kJ. A kJ amount is kept to 2 decimals of a kcal, so what was typed comes back as typed.

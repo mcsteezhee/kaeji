@@ -1,6 +1,6 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
-import { PART, changeRest, dayOf, exerciseEdit, exerciseOf, finishWorkout, liveExercise, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, skipSet, startWorkout, swapExercise, trainingCsv, withPer } from '../../lib/training.js';
+import { PART, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, liveExercise, nextUnit, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, skipSet, startWorkout, swapExercise, trainingCsv, withPer } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { closeSheet } from '../../app/sheets.js';
 import * as C from '../../lib/calc.js';
@@ -10,7 +10,7 @@ import { readySound } from './alert.js';
 import { openExport } from './book.js';
 import { openExs, openNextUp } from './card.js';
 import { formOf } from './exercise.js';
-import { openPad, padBox, padKey, padSet, padStep } from './pad.js';
+import { openPad, padBox, padKey, padMenu, padSet, padStep, setPadUnit } from './pad.js';
 import { amountOf, atRoot, count, go, goBack, goTab, inSession, page, pastWorkout, sessionTab } from './pages.js';
 import { drawPick } from './pick.js';
 import { MAX_SETS, openReNote, openRoutineEx, routineAt, saveReNote } from './routine.js';
@@ -66,7 +66,7 @@ function finish() {
   ask('Nothing is ticked yet', 'Only ticked sets are saved, so there is nothing to keep.', [['trContinue', 'Keep going'], ['trDiscard', 'Discard workout']]);
 }
 function saveWorkout(update) {
-  const L = state.live, date = dayOf(L.start), w = finishWorkout(L, Date.now()), r = byId(state.routines, L.routine), exs = r && copy(r.exs), { next } = state.ui;
+  const L = state.live, date = dayOf(L.start), w = finishWorkout(L, Date.now(), gymUnit(state)), r = byId(state.routines, L.routine), exs = r && copy(r.exs), { next } = state.ui;
   if (update && r) r.exs = routineFrom(L);
   addWorkout(date, w); state.live = null; if (next === L.routine) delete state.ui.next;
   save();
@@ -108,7 +108,7 @@ function addPicked() {
   if (p.to === 'live') {
     const { exs } = state.live;
     if (exs.every((e) => e.sets.every((s) => s.done))) state.live.open = exs.length;
-    exs.push(...list.map((e) => liveExercise(e, { rest: state.profile.restSecs })));
+    exs.push(...list.map((e) => liveExercise(e, { rest: state.profile.restSecs, unit: nextUnit(state, e.id) })));
   } else byId(state.routines, p.id).exs.push(...list.map((e) => ({ ex: e.id, sets: SETS, rest: state.profile.restSecs, note: '' })));
   save(); goBack();
   if (p.to === 'live') showOpen();
@@ -118,7 +118,7 @@ function addPicked() {
 function swapIn(id) {
   const { to, swap: a, id: rid } = page(), e = exerciseOf(id, state), L = state.live, r = byId(state.routines, to === 'live' ? L.routine : rid), box = to === 'live' ? L : r;
   const { exs, open } = copy(box), was = exerciseOf(exs[a].ex, state, exs[a].name).name;
-  if (to === 'live') swapExercise(L, a, e, r); else r.exs[a] = { ...r.exs[a], ex: id, note: '' };
+  if (to === 'live') swapExercise(L, a, e, r, nextUnit(state, id)); else r.exs[a] = { ...r.exs[a], ex: id, note: '' };
   save(); goBack(); if (to === 'live') showOpen();
   toast(`${e.name} instead of ${was}`, () => {
     if (to === 'live' ? state.live !== L : !state.routines.includes(r)) return;
@@ -244,7 +244,7 @@ export const trainingActions = {
   trOpenEx: (b) => { const a = num(b, 'a'); state.live.open = state.live.open === a ? -1 : a; draw(); showOpen(); },
   trCopy: (b) => {
     const a = num(b, 'a'), s = state.live.exs[a].sets[num(b, 'b')], was = lastOf(liveEx(a))?.sets[num(b, 'b')]; if (!was) return;
-    delete s.t; s.r = null; s.w = +was.w || 0; s[was.t != null ? 't' : 'r'] = was.t ?? was.r; draw();
+    delete s.t; s.r = null; if (comparable(state.live.exs[a], lastOf(liveEx(a)))) s.w = +was.w || 0; s[was.t != null ? 't' : 'r'] = was.t ?? was.r; draw();
   },
   trNext: (b) => { state.live.open = num(b, 'a'); draw(); showOpen(); },
   trTick: (b) => { tick(num(b, 'a'), num(b, 'b')); },
@@ -318,6 +318,8 @@ export const trainingActions = {
   padBox: (b) => padBox(b.dataset.f),
   padKey: (b) => padKey(b.dataset.k),
   padStep: (b) => padStep(num(b, 'n')),
+  padMenu: () => padMenu(),
+  padUnit: (b) => { setPadUnit(b.dataset.v); draw(); },
   padGo: () => {
     const p = ui.pad; if (p.f === 'w') { padBox('n'); return; }
     const v = padSet(); if (!v.n) { toast(p.k === 't' ? 'How many seconds?' : 'How many reps?'); return; }
