@@ -135,8 +135,10 @@ const settled = () => page.waitForFunction(() => !document.querySelector('.pg-on
 const turnTo = async (name) => { await page.locator('.pgt').getByRole('button', { name, exact: true }).click(); await settled(); };
 const openPage = async () => [await page.locator('.pgt [aria-current="page"]').innerText(), await page.locator('.pgs > main').count()];
 
+// The blob keeps its own touches, and it can stand where the finger goes down.
+const noBlob = () => ({ ...demo(), ui: { pet: { off: true } } });
 test('Today, Food and Gym are a swipe apart, and nothing is past the ends', async () => {
-  await open(demo());
+  await open(noBlob());
   const names = await page.locator('.pgt button').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, mid: r.left + r.width / 2 }; }));
   assert.ok(names.every((n) => n.h >= 44), 'big enough for a thumb'); assert.ok(Math.abs(names[1].mid - 195) < 1, 'in the middle');
   for (const [a, b, want] of [[300, 90, 'Food'], [300, 90, 'Gym'], [300, 90, 'Gym'], [90, 300, 'Food'], [90, 300, 'Today'], [90, 300, 'Today']]) { await swipe(a, b); assert.deepEqual(await openPage(), [want, 1]); }
@@ -147,7 +149,7 @@ test('Today, Food and Gym are a swipe apart, and nothing is past the ends', asyn
 });
 
 test('the header shrinks on the way to Food, and is whole again when the swipe is taken back', async () => {
-  await open(demo());
+  await open(noBlob());
   const tall = () => page.locator('.band').evaluate((e) => e.offsetHeight), h = await tall();
   await swipe(300, 100, { hold: true });
   const mid = await tall(); assert.ok(mid < h - 60 && mid > 80, `${mid} of ${h}`); assert.equal(await page.locator('.pgs > main').count(), 2);
@@ -157,7 +159,7 @@ test('the header shrinks on the way to Food, and is whole again when the swipe i
 });
 
 test('the names stay at the top while scrolling, also on the next page', async () => {
-  await open(demo());
+  await open(noBlob());
   await page.evaluate(() => window.scrollTo(0, 700));
   const top = (sel) => page.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().top));
   assert.equal(await top('.pgt'), 0);
@@ -1418,7 +1420,8 @@ test('an extra exercise is only on its own day in the logbook, and only the best
   const row = (name) => page.locator('.tr-book tbody', { hasText: name });
   assert.deepEqual(await row('Lat pulldown').locator('td').evaluateAll((l) => l.map((e) => [e.querySelector('b').textContent, e.querySelector('.tr-mark')?.getAttribute('aria-label')])), [['52.5', 'Up'], ['55', 'Up'], ['52.5', 'Down'], ['57.5', 'Best so far']]);
   assert.match(await row('Squat').innerText(), /Added that day/); assert.deepEqual((await row('Squat').locator('td').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()), ['60 5', '', '', '']);
-  await act('trOlder').first().click(); assert.equal(await page.locator('.tr-mark.best').count(), 0); // it doesn't move to an older page
+  await act('trOlder').first().click(); assert.equal(await page.locator('.tr-book .tr-mark.best').count(), 0); // it doesn't move to an older page
+  assert.deepEqual(await page.locator('.tr-key span').allTextContents(), ['Best so far', 'Up', 'Down']); // what the arrows mean, below
 });
 
 test('the logbook and the muscles are tabs of a running workout, and Back goes where it was opened', async () => {
@@ -1454,6 +1457,57 @@ test('what a weight stands for is asked, and follows the equipment until it is s
   await page.getByRole('button', { name: 'Muscles for Zzyx squat' }).click(); await act('trEdit').click(); assert.equal(await on(), 'Total');
   await act('trPer', '[data-v="hand"]').click(); await act('trSaveEx').click(); assert.deepEqual(await own(), ['wr', undefined]);
   await act('trEdit').click(); await act('trPer', '[data-v="side"]').click(); await act('trCount', '[data-v="wr"]').click(); assert.equal(await on(), 'Each side'); await act('trSaveEx').click(); assert.deepEqual(await own(), ['side', undefined]);
+});
+
+// Lat pulldown in kg, leg curl in lb the last two times, and a fly on a machine that says nothing.
+function mixed() {
+  const lb = (w) => +(w / 2.2046226218).toFixed(4), ex = (id, name, w, unit) => ({ ex: id, name, note: '', ...(unit && { unit }), sets: [10, 9].map((r) => ({ w, r })) });
+  const w = (id, a, b, bu, c) => [{ id, routine: 'r1', name: 'Full Body', secs: 3000, note: '', unit: 'kg', exs: [ex('ex-0198', 'Lat pulldown', a), ex('ex-0599', 'Leg curl', b, bu), ex('ex-0596', 'Machine fly', c, 'none')] }];
+  return { ...demo(), routines: [{ id: 'r1', name: 'Full Body', exs: ['ex-0198', 'ex-0599', 'ex-0596'].map((id) => ({ ex: id, sets: 2, rest: 0, note: '' })) }],
+    workouts: { [key(16)]: w('w1', 50, 40, null, 6), [key(9)]: w('w2', 55, lb(80), 'lb', 7), [key(2)]: w('w3', 57.5, lb(95), 'lb', 7) } };
+}
+
+test('each exercise can be in kg, lb or no unit, and starts as it was last time', async () => {
+  await open(mixed()); await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click();
+  const pad = (a, b = 0) => act('trPad', `[data-a="${a}"][data-b="${b}"][data-f="w"]`), steps = () => act('padStep').allTextContents(), unit = page.locator('.tr-ub');
+  await pad(0).click(); assert.equal(await unit.textContent(), 'kg'); assert.deepEqual(await steps(), ['−5', '−2.5', '−1.25', '+1.25', '+2.5', '+5']);
+  await padType('8', '0'); await unit.click(); assert.deepEqual(await page.locator('.tr-um button').allTextContents(), ['kg', 'lb', 'No unit']);
+  const at = await page.locator('.sheet.tr-pad h2').boundingBox(); await page.mouse.click(at.x + 9, at.y + 9); assert.equal(await page.locator('.tr-um').count(), 0); assert.equal(await page.locator('.sheet.tr-pad').count(), 1); // a tap beside it only closes the menu
+  await unit.click(); await act('padUnit', '[data-v="lb"]').click();
+  assert.equal(await page.locator('.tr-box b').first().textContent(), '80'); assert.deepEqual(await steps(), ['−10', '−5', '−2.5', '+2.5', '+5', '+10']);
+  await act('padGo').click(); await act('padGo').click();
+  let e = (await stored()).live.exs[0]; assert.deepEqual([e.unit, e.sets[0].w, e.sets[0].r], ['lb', 36.2874, 10]);
+  assert.equal(await pad(0, 1).textContent(), '80'); assert.match(await page.locator('.tr-ex.open .tr-cols').textContent(), /lb/); assert.match(await page.locator('.tr-was').first().textContent(), /^57.5 kg × 10$/);
+  await act('trOpenEx', '[data-a="1"]').click(); assert.equal(await pad(1).textContent(), '95'); await act('trTick', '[data-a="1"][data-b="0"]').click();
+  await act('trOpenEx', '[data-a="2"]').click(); assert.equal(await pad(2).textContent(), '7'); await pad(2).click(); assert.deepEqual([await unit.textContent(), await steps()], ['No unit', ['−2', '−1', '+1', '+2']]);
+  await act('padGo').click(); await act('padGo').click(); await act('trFinish').first().click();
+  assert.match(await page.locator('.tr-big').textContent(), /794kg in total.*no unit aren’t included/); // (80 + 95) lb × 10
+  assert.match(await page.locator('.tr-fr').nth(0).textContent(), /80 lb × 10/);
+  await act('trSave').click(); await act('trSaveNo').click(); await page.waitForFunction(() => !JSON.parse(localStorage.getItem('kaeji:v1')).live);
+  const w = (await stored()).workouts[key()][0]; e = w.exs; assert.deepEqual([w.unit, ...e.map((x) => x.unit)], ['kg', 'lb', 'lb', 'none']);
+});
+
+test('the logbook, an exercise over time and a past workout say which unit, and Settings has the gym’s', async () => {
+  await open(mixed()); await openTraining(); await act('trTab', '[data-p="book"]').click();
+  const row = (n) => page.locator('.tr-book tbody').nth(n), cells = (n) => row(n).locator('td b').allTextContents();
+  assert.deepEqual(await cells(0), ['50', '55', '57.5']); assert.deepEqual(await cells(1), ['40', '80 lb', '95 lb']); assert.match(await row(2).locator('th').textContent(), /no unit/); assert.deepEqual(await cells(2), ['6', '7', '7']);
+  assert.deepEqual(await row(1).locator('.tr-mark').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label'))), ['Down', 'Best so far']); // 80 lb is less than 40 kg
+  await act('trLift', '[data-id="ex-0599"]').click(); assert.match(await page.locator('#trNow').textContent(), /43.09 kg/); assert.deepEqual(await page.locator('.tr-lr > b').allTextContents(), ['95 lb', '80 lb', '40 kg']);
+  await act('trBack').click(); await act('trPast').last().click(); await page.locator('.tr-past').first().waitFor();
+  await act('trPad', '[data-a="0"][data-b="0"][data-f="w"]').click(); await page.locator('.tr-ub').click(); await act('padUnit', '[data-v="none"]').click(); await act('padGo').click(); await act('padGo').click();
+  let e = (await stored()).workouts[key(2)][0].exs[0]; assert.deepEqual([e.unit, e.sets.map((s) => s.w)], ['none', [57.5, 57.5]]);
+  await act('trBack').click(); assert.deepEqual(await cells(0), ['50', '55', '57.5']); assert.match(await row(0).locator('td').nth(2).textContent(), /no unit/); assert.equal(await row(0).locator('td').nth(2).locator('.tr-mark').count(), 0);
+  await tab('settings'); await page.locator('[data-u="gym"][data-v="lb"]').click();
+  const p = (await stored()).profile; assert.equal(p.gymUnit, 'lb'); assert.equal(await page.locator('[data-u="mass"][data-v="kg"]').getAttribute('aria-pressed'), 'true');
+  await tab('home'); await openTraining(); await act('trTab', '[data-p="book"]').click(); assert.deepEqual(await cells(1), ['40 kg', '80', '95']); assert.match(await page.locator('.tr-hint').textContent(), /in lb unless/);
+});
+
+test('an imported workout without a time shows no minutes, and a timed one does', async () => {
+  const data = trained(), [timed] = data.workouts[key(14)]; data.workouts = { [key(14)]: [timed], [key(7)]: [{ ...timed, id: 'imported', secs: 0 }] };
+  await open(data); await openTraining(); await act('trTab', '[data-p="book"]').click();
+  await act('trPast').last().click(); await page.locator('.tr-big', { hasText: 'sets' }).waitFor();
+  assert.doesNotMatch(await page.locator('.tr-big').textContent(), /minute/);
+  await act('trBack').click(); await act('trPast').first().click(); await page.locator('.tr-big', { hasText: '58minutes' }).waitFor();
 });
 
 test('the dates under a lift stay apart, also for workouts of last year', async () => {

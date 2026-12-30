@@ -4,7 +4,7 @@ import { EXERCISES, POPULAR_COUNT } from '../data/exercises.js';
 import { GROUPS, MUSCLES } from '../data/muscles.js';
 import { addDays } from './calc.js';
 import { LIMIT, matchScore, norm } from './foods.js';
-import { fromUnit, toUnit } from './units.js';
+import { fromUnit, toUnit, unitsOf } from './units.js';
 
 export const PART = Object.fromEntries(MUSCLES.map((m) => [m.id, m]));
 export const KITS = ['Barbell', 'Dumbbells', 'Machine', 'Cable', 'Smith machine', 'Bodyweight', 'Kettlebell', 'Band', 'Other'];
@@ -90,6 +90,29 @@ export const amount = (s) => +(s.t ?? s.r) || 0; // reps, or seconds
 const more = (a, b) => kg(a) > kg(b) || (kg(a) === kg(b) && amount(a) > amount(b));
 // The heaviest set, and of those the one with the most reps. Without weight that is the most reps, or the longest.
 export const topSet = (sets) => sets.reduce((m, s) => (!m || more(s, m) ? s : m), null);
+// The unit an exercise was done in: 'kg', 'lb' or 'none', for a machine that doesn't say. Weights are kept in kg, and as the plain
+// number without a unit. A workout keeps the gym's unit of that day, and an exercise its own only where that is another one.
+const known = (u) => (['kg', 'lb', 'none'].includes(u) ? u : null);
+export const gymUnit = (st) => unitsOf(st.profile || {}).gym;
+export const unitIn = (st, w, e) => known(e.unit) || known(w?.unit) || gymUnit(st);
+const bare = (x) => x?.unit === 'none';
+// A weight without a unit can't be held against one in kg or lb.
+export const comparable = (a, b) => bare(a) === bare(b);
+// What an exercise starts in: as it is in the running workout, else as last time. undefined for the gym's unit.
+export function nextUnit(st, ex) {
+  const now = st.live?.exs.find((e) => e.ex === ex), u = known(now ? now.unit : sessionsOf(st, ex).at(-1)?.own);
+  return u && u !== gymUnit(st) ? u : undefined;
+}
+// Another unit for an exercise in one workout. The numbers stay as they were typed: 80 kg becomes 80 lb.
+export function switchUnit(st, w, ex, unit) {
+  for (const e of w.exs.filter((x) => x.ex === ex)) {
+    const was = unitIn(st, w, e);
+    for (const s of e.sets) if (s.w != null) s.w = readWeight(showWeight(s.w, was), unit);
+    if (unit === (known(w.unit) || gymUnit(st))) delete e.unit; else e.unit = unit;
+  }
+}
+// Everything lifted in some exercises, in kg. Those without a unit can't be added up.
+export const lifted = (exs) => volume(exs.filter((e) => !bare(e)).flatMap((e) => e.sets));
 export const volume = (sets) => sets.reduce((n, s) => n + (s.t == null ? kg(s) * amount(s) : 0), 0);
 export const oneRepMax = (w, r) => (r === 1 ? w : r > 0 ? Math.round(w * (1 + r / 30) * 2) / 2 : 0);
 
@@ -99,7 +122,7 @@ export function sessionsOf(st, ex) {
   for (const date of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[date]) {
       const its = (w.exs || []).filter((e) => e.ex === ex), sets = its.flatMap((e) => e.sets || []);
-      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), sets });
+      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), unit: unitIn(st, w, its[0]), own: its[0].unit, sets });
     }
   }
   return out;
@@ -109,7 +132,7 @@ export const lastTime = (st, ex) => sessionsOf(st, ex.id).at(-1) || null;
 // Heavier than ever before, or as heavy as the heaviest with more reps in one set. A first session is never a best.
 export function isBest(session, earlier) {
   const top = topSet(session.sets);
-  const old = top && topSet(earlier.flatMap((s) => s.sets).filter((s) => (s.t == null) === (top.t == null)));
+  const old = top && topSet(earlier.filter((s) => comparable(s, session)).flatMap((s) => s.sets).filter((s) => (s.t == null) === (top.t == null)));
   return !!old && more(top, old);
 }
 export const withBests = (sessions) => sessions.map((s, i) => ({ ...s, best: isBest(s, sessions.slice(0, i)) }));
@@ -118,7 +141,7 @@ export const withBests = (sessions) => sessions.map((s, i) => ({ ...s, best: isB
 export function withSteps(sessions) {
   const last = withBests(sessions).findLastIndex((s) => s.best);
   return sessions.map((s, i) => {
-    const now = topSet(s.sets), was = i ? topSet(sessions[i - 1].sets) : null, same = now && was && (now.t == null) === (was.t == null);
+    const now = topSet(s.sets), was = i ? topSet(sessions[i - 1].sets) : null, same = now && was && comparable(s, sessions[i - 1]) && (now.t == null) === (was.t == null);
     return { ...s, step: !same ? 0 : more(now, was) ? 1 : more(was, now) ? -1 : 0, top: i === last };
   });
 }
@@ -164,11 +187,11 @@ export const clock = (secs) => { const h = Math.floor(secs / 3600), m = Math.flo
 
 const blank = () => ({ w: null, r: null, done: false });
 // An exercise in the running workout. keep: its note that shows every time, note: today's.
-export const liveExercise = (e, { sets = SETS, rest = REST, note = '' } = {}) => ({ ex: e.id, name: e.name, note: '', keep: note, rest, sets: Array.from({ length: sets }, blank) });
+export const liveExercise = (e, { sets = SETS, rest = REST, note = '', unit } = {}) => ({ ex: e.id, name: e.name, note: '', keep: note, rest, ...(unit && { unit }), sets: Array.from({ length: sets }, blank) });
 // Another exercise in the place of one, for today. Sets already ticked were really done, so they stay with the one they were done on.
 // When the routine asked for the old one, the new one remembers it (instead), for the logbook.
-export function swapExercise(live, a, e, routine) {
-  const old = live.exs[a], did = old.sets.filter((s) => s.done), next = liveExercise(e, { sets: Math.max(1, old.sets.length - did.length), rest: old.rest });
+export function swapExercise(live, a, e, routine, unit) {
+  const old = live.exs[a], did = old.sets.filter((s) => s.done), next = liveExercise(e, { sets: Math.max(1, old.sets.length - did.length), rest: old.rest, unit });
   const plan = old.instead || (routine?.exs.some((x) => x.ex === old.ex) ? { ex: old.ex, name: old.name } : null);
   if (plan && plan.ex !== e.id) next.instead = plan;
   if (did.length) { old.sets = did; live.exs.splice(a + 1, 0, next); live.open = a + 1; } else live.exs[a] = next;
@@ -183,7 +206,7 @@ export function skipSet(live, a) {
 export function startWorkout(st, routine, now, id) {
   return {
     id, routine: routine.id, name: routine.name.trim() || 'Untitled', note: '',
-    exs: routine.exs.map((e) => liveExercise(exerciseOf(e.ex, st), e)), start: now, pausedAt: null, pausedMs: 0, restEnd: null, open: 0, at: null,
+    exs: routine.exs.map((e) => liveExercise(exerciseOf(e.ex, st), { ...e, unit: nextUnit(st, e.ex) })), start: now, pausedAt: null, pausedMs: 0, restEnd: null, open: 0, at: null,
   };
 }
 // Both in seconds, from the saved times. Counting ticks would stop when the phone locks.
@@ -214,16 +237,16 @@ export function pauseWorkout(live, now) {
 export function suggest(e, i, last, count) {
   const k = count === 't' ? 't' : 'r', was = last?.sets[i] || last?.sets.at(-1), prev = e.sets.slice(0, i).findLast((s) => s.w != null && s[k] != null);
   const n = was?.[k] ?? prev?.[k] ?? null;
-  return { w: prev?.w ?? was?.w ?? (count === 'r' || count === 't' ? 0 : null), n };
+  return { w: prev?.w ?? (comparable(e, last || e) ? was?.w : null) ?? (count === 'r' || count === 't' ? 0 : null), n };
 }
 export const setsDone = (live) => live.exs.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
 export const setsAll = (live) => live.exs.reduce((n, e) => n + e.sets.length, 0);
 // The workout to save: only what was ticked.
-export function finishWorkout(live, now) {
+export function finishWorkout(live, now, unit) {
   const keep = (s) => (s.t != null ? { w: kg(s), t: s.t } : { w: kg(s), r: s.r });
   return {
-    id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), note: live.note.trim(),
-    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(e.instead && { instead: e.instead }), sets: e.sets.filter((s) => s.done).map(keep) })).filter((e) => e.sets.length),
+    id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), note: live.note.trim(), ...(unit && { unit }),
+    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(e.unit && { unit: e.unit }), ...(e.instead && { instead: e.instead }), sets: e.sets.filter((s) => s.done).map(keep) })).filter((e) => e.sets.length),
   };
 }
 // How many sets an exercise came to. Sets that were not ticked were skipped, but one with nothing ticked keeps them all: the workout may just have ended early.
@@ -239,14 +262,14 @@ export const readWeight = (text, unit) => +fromUnit(unit, parseFloat(text) || 0)
 
 /* ---------- spreadsheet ---------- */
 const q = (s) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-// One row per set.
+// One row per set, with the weight in kg and as it was logged. One without a unit has no kg. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
 export function trainingCsv(st) {
-  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note'];
+  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit'];
   for (const d of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[d]) {
       for (const e of w.exs) {
-        const note = [e.note, w.note].filter(Boolean).join('; ');
-        e.sets.forEach((s, i) => lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w ? +kg(s).toFixed(2) : '', s.r, s.t, note].map((x) => q(String(x ?? ''))).join(',')));
+        const note = [e.note, w.note].filter(Boolean).join('; '), unit = unitIn(st, w, e);
+        e.sets.forEach((s, i) => lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : ''].map((x) => q(String(x ?? ''))).join(',')));
       }
     }
   }

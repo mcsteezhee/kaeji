@@ -157,9 +157,9 @@ test('pounds come back as they were typed', () => {
 
 test('the spreadsheet has a row per set, and survives commas, quotes and new lines in a note', () => {
   const w = did(LAT, s([50, 8], [47.5, 9])); w.exs[0].note = 'Slow, "full" stretch\nthen drop'; w.exs[0].name = 'Lat pulldown';
-  const csv = T.trainingCsv(mk({ workouts: { '2026-12-01': [w], '2026-12-02': [did(PLANK, [{ w: 0, t: 45 }])] } }));
-  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,note\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,"Slow, ""full"" stretch\nthen drop"\n2026-12-01,'));
-  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,'));
+  const csv = T.trainingCsv(mk({ workouts: { '2026-12-01': [w], '2026-12-02': [did(PLANK, [{ w: 0, t: 45 }], { secs: 0 })] } }));
+  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,"Slow, ""full"" stretch\nthen drop",1,50,kg\n2026-12-01,'));
+  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,,,,'));
 });
 
 test('another rest time changes the rest that is running, and only that one', () => {
@@ -200,4 +200,46 @@ test('skipping a set leaves out the next one, and the exercise when it was the o
   T.skipSet(live, 0); assert.deepEqual(live.exs[0].sets.map((x) => x.done), [true, false]); assert.equal(live.restEnd, 5);
   live.open = 1; T.skipSet(live, 1); assert.deepEqual([live.exs.map((e) => e.ex), live.open], [[LAT], 0]);
   T.skipSet(live, 0); assert.equal(live.restEnd, null); assert.equal(live.exs[0].sets.length, 1);
+});
+
+test('an exercise in another unit keeps its numbers, and one without a unit is never compared with kg', () => {
+  const st = mk({ profile: {}, routines: [{ id: 'r1', name: 'Day', exs: [LAT, ROW].map((ex) => ({ ex, sets: 1, rest: 90, note: '' })) }] });
+  const go = (now, w, unit) => {
+    const L = st.live = T.startWorkout(st, st.routines[0], now, `w${now}`);
+    if (unit) T.switchUnit(st, L, LAT, unit);
+    for (const e of L.exs) Object.assign(e.sets[0], { w: T.readWeight(w, T.unitIn(st, L, e)), r: 8, done: true });
+    const out = T.finishWorkout(L, now + 1000, T.gymUnit(st)); st.live = null; st.workouts[T.dayOf(now)] = [out]; return out;
+  };
+  const DAY = 864e5, at = (n) => Date.UTC(2026, 0, 5, 12) + n * DAY;
+  assert.deepEqual([go(at(0), '80').unit, T.nextUnit(st, LAT)], ['kg', undefined]);
+  const two = go(at(1), '100', 'lb');
+  assert.deepEqual([two.exs[0].unit, two.exs[0].sets[0].w, two.exs[1].unit, T.nextUnit(st, LAT)], ['lb', 45.3592, undefined, 'lb']);
+  assert.equal(go(at(2), '110').exs[0].unit, 'lb'); // it starts as last time
+  assert.deepEqual(T.withSteps(T.sessionsOf(st, LAT)).map((x) => x.step), [0, -1, 1]); // 100 lb is less than 80 kg
+  const four = go(at(3), '12', 'none');
+  assert.deepEqual(T.withSteps(T.sessionsOf(st, LAT)).map((x) => [x.step, x.top]).at(-1), [0, false]);
+  assert.equal(T.lifted(four.exs), 12 * 8); // only the row
+  T.switchUnit(st, four, LAT, 'kg');
+  assert.deepEqual([four.exs[0].unit, four.exs[0].sets[0].w], [undefined, 12]);
+});
+
+test('a new gym unit is for what comes next: a workout keeps the one it was done in', () => {
+  const day = (more, w = 50) => ({ ...did(LAT, s([w, 8])), ...more }), st = mk({ profile: { units: 'metric', gymUnit: 'lb' }, workouts: { '2026-01-05': [day({ unit: 'kg' })], '2026-01-06': [day({})] } });
+  assert.deepEqual(T.sessionsOf(st, LAT).map((x) => x.unit), ['kg', 'lb']); // from before it was kept: as the gym's
+  assert.equal(T.nextUnit(st, LAT), undefined);
+  st.workouts['2026-01-07'] = [day({ unit: '<b>' })];
+  assert.equal(T.sessionsOf(st, LAT).at(-1).unit, 'lb'); // nonsense from a file
+});
+
+test('a weight without a unit is only offered to a set without one', () => {
+  const last = { unit: 'none', sets: s([12, 8]) }, set = { sets: [{ w: null, r: null }] };
+  assert.deepEqual(T.suggest(set, 0, last, 'wr'), { w: null, n: 8 });
+  assert.deepEqual(T.suggest({ ...set, unit: 'none' }, 0, last, 'wr'), { w: 12, n: 8 });
+});
+
+test('the spreadsheet has the weight as logged too', () => {
+  const st = mk({ profile: {}, workouts: { '2026-01-05': [{ ...did(LAT, s([45.3592, 8])), unit: 'kg' }] } }), row = () => T.trainingCsv(st).split('\n')[1].split(',');
+  const e = st.workouts['2026-01-05'][0].exs[0];
+  e.unit = 'lb'; assert.deepEqual([row()[5], ...row().slice(-2)], ['45.36', '100', 'lb']);
+  e.unit = 'none'; e.sets[0].w = 12; assert.deepEqual([row()[5], ...row().slice(-2)], ['', '12', 'none']);
 });

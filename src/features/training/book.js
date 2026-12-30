@@ -1,11 +1,11 @@
 // The logbook: one routine's sessions side by side, and one saved workout to change or delete.
 import { state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
-import { amount, exerciseOf, sessionsOf, topSet, withSteps } from '../../lib/training.js';
+import { amount, comparable, exerciseOf, sessionsOf, topSet, unitIn, withSteps } from '../../lib/training.js';
 import { openSheet } from '../../app/sheets.js';
 import { esc, ui } from '../../app/state.js';
-import { mU, toMass } from '../../app/units.js';
-import { chips, count, day, head, insteadOf, kgText, page, pastWorkout, sheetTop, shortDay } from './pages.js';
+import { gU } from '../../app/units.js';
+import { after, chips, count, day, head, insteadOf, inUnit, kgText, own, page, pastWorkout, sheetTop, shortDay, unitName } from './pages.js';
 import { sumUp } from './finish.js';
 import { NUMBER, tabHead, tabRest } from './workout.js';
 
@@ -19,20 +19,24 @@ function kept() {
 }
 // One routine's workouts, newest first.
 const timesOf = (id) => Object.keys(state.workouts).sort().reverse().flatMap((date) => state.workouts[date].filter((w) => w.routine === id).map((w) => ({ date, w })).reverse());
-const signed = (d, unit) => `${d > 0 ? '+' : '−'}${Math.abs(d)} ${unit}`;
+const signed = (d, unit) => `${d > 0 ? '+' : '−'}${Math.abs(d)}${unit}`;
 
-function change(a, b) {
+// u: the unit to say it in.
+function change(a, b, u) {
   if (!a || !b || (a.t == null) !== (b.t == null)) return '';
-  const dw = +(toMass(+a.w || 0) - toMass(+b.w || 0)).toFixed(2), dn = amount(a) - amount(b), d = dw || dn;
-  return `<span class="tr-s ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${dw ? signed(dw, mU()) : !dn ? 'Steady' : a.t != null ? signed(dn, 's') : `${dn > 0 ? '+' : '−'}${count(Math.abs(dn), 'rep')}`}</span>`;
+  const dw = +(inUnit(a.w, u) - inUnit(b.w, u)).toFixed(2), dn = amount(a) - amount(b), d = dw || dn;
+  return `<span class="tr-s ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${dw ? signed(dw, after(u)) : !dn ? 'Steady' : a.t != null ? signed(dn, ' s') : `${dn > 0 ? '+' : '−'}${count(Math.abs(dn), 'rep')}`}</span>`;
 }
 // Beside a weight: better or worse than the time before, and the best so far.
 const MARK = { best: ['Best so far', 'M6 10V2M2.5 5.5 6 2l3.5 3.5'], up: ['Up', 'M6 10V2M2.5 5.5 6 2l3.5 3.5'], down: ['Down', 'M6 2v8M2.5 6.5 6 10l3.5-3.5'] };
+const arrow = (k, label) => `<i class="tr-mark ${k}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><svg viewBox="0 0 12 12"><path d="${MARK[k][1]}"/></svg></i>`;
 function mark({ top, step }) {
   const k = top ? 'best' : step > 0 ? 'up' : step < 0 ? 'down' : null;
-  return k ? `<i class="tr-mark ${k}" role="img" aria-label="${MARK[k][0]}"><svg viewBox="0 0 12 12"><path d="${MARK[k][1]}"/></svg></i>` : '';
+  return k ? arrow(k, MARK[k][0]) : '';
 }
-const best = (sets) => { const s = topSet(sets); return +s.w ? kgText(s.w) : s.t != null ? `${s.t} s` : amount(s); };
+// What the arrows mean, under the table.
+const markKey = () => `<p class="tr-s tr-key">${[['best', 'Best so far'], ['up', 'Up'], ['down', 'Down']].map(([k, text]) => `<span>${arrow(k)}${text}</span>`).join('')}</p>`;
+const best = ({ sets, unit }, say = '') => { const s = topSet(sets); return +s.w ? `${kgText(s.w, unit)}${say && `<small>${say}</small>`}` : s.t != null ? `${s.t} s` : amount(s); };
 const reps = (sets) => `<span class="tr-s">${sets.map(amount).join(' ')}</span>`;
 const has = (w, ex) => w.exs.some((e) => e.ex === ex);
 const standIns = (w, ex) => w.exs.filter((e) => e.instead?.ex === ex);
@@ -42,7 +46,7 @@ function swapped({ w }, ex, i) {
   const k = `${w.id} ${ex}`, on = page().open === k;
   return `<td class="tr-sw ${i > 1 ? 'end' : ''}"><button class="tr-swd" data-act="trSwapped" data-k="${esc(k)}" aria-expanded="${on}"><b>–</b><span>Swapped${I.chevD}</span></button>${on ? `<div class="tr-pop">${standIns(w, ex).map((e) => {
     const n = esc(exerciseOf(e.ex, state, e.name).name);
-    return `<button data-act="trLift" data-id="${esc(e.ex)}" data-name="${n}"><span>${n}</span>${I.chev}</button><b>${best(e.sets)}</b>${reps(e.sets)}`;
+    return `<button data-act="trLift" data-id="${esc(e.ex)}" data-name="${n}"><span>${n}</span>${I.chev}</button><b>${best({ sets: e.sets, unit: unitIn(state, w, e) }, own(unitIn(state, w, e)))}</b>${reps(e.sets)}`;
   }).join('')}</div>` : ''}</td>`;
 }
 // One exercise: its name over the row of what was done each time. cols: the days shown, oldest first. all: every one, newest first.
@@ -51,12 +55,15 @@ function row(ex, name, cols, all, routine) {
   const planned = !routine || routine.exs.some((e) => e.ex === ex), times = all.filter((c) => has(c.w, ex)).length;
   const first = all.findLastIndex((c) => c.w.exs.some((e) => e.ex === ex && !e.instead)); // before that it wasn't part of this day, nor when it only stood in for another
   const stood = cols.flatMap((c) => c.w.exs).find((e) => e.ex === ex && e.instead), why = planned ? '' : stood ? insteadOf(stood) : times === 1 ? '<span class="tr-s tr-inst">Added that day</span>' : '';
+  // Done in one other unit all along, the name says so. Else the days that differ do.
+  const units = [...new Set(did.filter((s) => s.sets.some((y) => +y.w)).map((s) => s.unit))], one = units.length === 1 ? units[0] : null, tag = one && one !== gU() ? `<small>${unitName(one)}</small>` : '';
+  const a = did.at(-1), b = did[0], moved = did.length > 1 && comparable(a, b) ? change(topSet(a.sets), topSet(b.sets), one || (a.unit === 'none' ? 'none' : gU())) : '';
   const cell = (s, c, i) => {
-    if (s) return `<td><b>${best(s.sets)}${mark(s)}</b>${reps(s.sets)}</td>`;
+    if (s) return `<td><b>${best(s, one ? '' : own(s.unit))}${mark(s)}</b>${reps(s.sets)}${!one && s.unit === 'none' && +topSet(s.sets).w ? '<span class="tr-s">no unit</span>' : ''}</td>`;
     if (standIns(c.w, ex).length) return swapped(c, ex, i);
     return planned ? `<td><b>–</b>${all.indexOf(c) < first ? '<span class="tr-s">skipped</span>' : ''}</td>` : '<td></td>'; // not in the routine: it wasn't due
   };
-  return `<tbody><tr><th colspan="${WIDE}" scope="rowgroup"><div><button data-act="trLift" data-id="${esc(ex)}" data-name="${esc(x.name)}">${esc(x.name)}</button>${did.length > 1 ? change(topSet(did.at(-1).sets), topSet(did[0].sets)) : ''}</div>${why}</th></tr>
+  return `<tbody><tr><th colspan="${WIDE}" scope="rowgroup"><div><button data-act="trLift" data-id="${esc(ex)}" data-name="${esc(x.name)}">${esc(x.name)}${tag}</button>${moved}</div>${why}</th></tr>
     <tr>${at.map((s, i) => cell(s, cols[i], i)).join('')}${'<td></td>'.repeat(WIDE - cols.length)}</tr></tbody>`;
 }
 // The exercises to show, in the order of the latest day. One that only stood in for another is behind that one's Swapped.
@@ -75,10 +82,11 @@ export function bookPage() {
   return `${tabHead(`<button class="tr-link" data-act="trExport">${I.download}Save a copy</button>`)}<div class="tr-b">
     ${chips(list.map(([v, n]) => [esc(v), esc(n)]), 'trBook', esc(id), 'tr-side tr-edgy')}
     <div class="tr-range"><span class="tr-s">${range}</span><button class="tr-ib" data-act="trOlder" data-n="${from + WIDE}" aria-label="Earlier workouts" ${from >= last ? 'disabled' : ''}>${I.chevL}</button><button class="tr-ib" data-act="trOlder" data-n="${Math.max(0, from - WIDE)}" aria-label="Later workouts" ${from ? '' : 'disabled'}>${I.chev}</button></div>
-    <table class="tr-book"><caption class="tr-hide">Heaviest weight in ${mU()}, and the reps of each set</caption>
+    <table class="tr-book"><caption class="tr-hide">Heaviest weight, in ${gU()} unless it says otherwise, and the reps of each set</caption>
     <thead><tr>${cols.map((c) => `<th scope="col"><button data-act="trPast" data-date="${c.date}" data-id="${esc(c.w.id)}" aria-label="Open the workout of ${shortDay(c.date)}">${shortDay(c.date)}</button></th>`).join('')}${'<td></td>'.repeat(WIDE - cols.length)}</tr></thead>
     ${rowsOf(cols, routine).map(([ex, name]) => row(ex, name, cols, all, routine)).join('')}</table>
-    <p class="tr-s tr-hint">The heaviest weight in ${mU()}, then the reps of each set. The lime arrow is your best so far. Tap a date to open that workout, or a name to see how it went over time.</p></div>${tabRest()}`;
+    ${markKey()}
+    <p class="tr-s tr-hint">The heaviest weight, in ${gU()} unless it says otherwise, then the reps of each set. Tap a date to open that workout, or a name to see how it went over time.</p></div>${tabRest()}`;
 }
 
 export function openExport() {
@@ -91,10 +99,10 @@ export function sessionPage() {
   const w = pastWorkout();
   return `${head(day(page().date), { sub: esc(w.name), right: '<span class="tr-s">Saves as you go</span>' })}<div class="tr-b">${sumUp(w)}
     ${w.exs.map((e, a) => {
-    const n = esc(exerciseOf(e.ex, state, e.name).name), k = e.sets[0].t != null ? 't' : 'r', noted = e.note || page().note === a;
+    const n = esc(exerciseOf(e.ex, state, e.name).name), k = e.sets[0].t != null ? 't' : 'r', noted = e.note || page().note === a, u = unitIn(state, w, e);
     return `<section class="tr-past"><div class="tr-sec-h"><h2>${n}</h2><button class="tr-ib tr-rm" data-act="trPastEx" data-a="${a}" aria-label="Remove ${n}">${I.x}</button></div>${insteadOf(e)}
-      <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>${mU()}</span><span>${NUMBER[k]}</span><span></span></div>
-      ${e.sets.map((s, b) => `<div class="tr-set mine"><span>${b + 1}</span><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" data-f="w" aria-label="Weight, ${n}, set ${b + 1}">${kgText(s.w)}</button><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" data-f="n" aria-label="${NUMBER[k]}, ${n}, set ${b + 1}">${amount(s)}</button><button class="tr-ib" data-act="trPastSet" data-a="${a}" data-b="${b}" aria-label="Remove set ${b + 1} of ${n}">${I.minus}</button></div>`).join('')}
+      <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>${u === 'none' ? 'Weight' : u}</span><span>${NUMBER[k]}</span><span></span></div>
+      ${e.sets.map((s, b) => `<div class="tr-set mine"><span>${b + 1}</span><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" data-f="w" aria-label="Weight, ${n}, set ${b + 1}">${kgText(s.w, u)}</button><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" data-f="n" aria-label="${NUMBER[k]}, ${n}, set ${b + 1}">${amount(s)}</button><button class="tr-ib" data-act="trPastSet" data-a="${a}" data-b="${b}" aria-label="Remove set ${b + 1} of ${n}">${I.minus}</button></div>`).join('')}
       <div class="tr-acts"><button class="tr-link" data-act="trPastAdd" data-a="${a}">${I.plus}Add set</button>${noted ? '' : `<button class="tr-link" data-act="trPastNote" data-a="${a}" aria-label="Add a note for ${n}">${I.pen}Add note</button>`}</div>
       ${noted ? `<textarea class="tr-in" data-past-note="${a}" rows="1" aria-label="Note for ${n}" placeholder="How it felt, what to watch for">${esc(e.note)}</textarea>` : ''}</section>`;
   }).join('')}

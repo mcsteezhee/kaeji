@@ -20,6 +20,8 @@ export function initAndroid(cap = window.Capacitor) {
   App?.addListener('backButton', () => goBack(() => App.minimizeApp()));
   // Some Android web views count a finger tap on + as a key press (detail 0), which closed its menu as soon as it opened.
   document.addEventListener('click', (e) => { if (e.detail === 0 && e.pointerType === 'touch' && e.target.closest('.nav-fab')) e.stopPropagation(); }, true);
+  // Its web view can draw pieces of the header again beside a body figure with half-lit muscles. Kept to itself, a figure does no harm.
+  document.head.insertAdjacentHTML('beforeend', '<style>.figs, .fig { isolation: isolate; }</style>');
   // Once its keyboard is up, Android scrolls a number to the middle, which hid the food's name behind the search box.
   document.addEventListener('focusin', (e) => {
     const row = e.target.matches('input') && e.target.closest('.lf-row'); if (!row) return;

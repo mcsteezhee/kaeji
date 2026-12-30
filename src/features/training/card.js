@@ -5,8 +5,7 @@ import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { clock, elapsed, exerciseOf, lastDone, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, workoutsIn } from '../../lib/training.js';
 import { $, P, esc } from '../../app/state.js';
-import { mU } from '../../app/units.js';
-import { count, day, eachOf, kgText, sheetTop } from './pages.js';
+import { after, count, day, eachOf, kgText, liveUnit, sheetTop } from './pages.js';
 import { openSmall } from './sheets.js';
 import { liveEx, nextOpen, restShare, shown } from './workout.js';
 
@@ -31,7 +30,7 @@ function idleCard() {
   const r = nextUp(state), today = C.todayKey(), from = C.weekStartOf(today, P().weekStart);
   if (!r?.exs.length && !Object.keys(state.workouts).length) return ''; // Training isn't used
   const n = workoutsIn(state, from, today), sets = setsIn(state, from, today), last = r && lastDone(state.workouts)[r.id];
-  return `<section class="card th"><button class="th-top" data-act="training"><h2>Training</h2><span class="th-s">${n ? `<b>${n}</b> workout${n === 1 ? '' : 's'}, <b>${sets}</b> set${sets === 1 ? '' : 's'}` : 'None this week yet'}</span>${I.chev}</button>
+  return `<section class="card th"><button class="th-top" data-act="training"><h2>Training</h2><span class="th-s">${n ? `This week: <b>${n}</b> workout${n === 1 ? '' : 's'}, <b>${sets}</b> set${sets === 1 ? '' : 's'}` : 'None this week yet'}</span>${I.chev}</button>
     ${r?.exs.length ? `<div class="th-row">${figureThumb(mainOf(r.exs))}<button class="th-name" data-act="trNextUp" aria-label="Next: ${nameOf(r)}. Choose another routine"><span class="th-n"><b>${nameOf(r)}</b>${I.chevD}</span><span class="th-s">Next. ${last ? `Last done ${day(last)}` : 'Not done yet'}</span></button>
     <button class="tr-btn th-go" data-act="trStart" data-id="${esc(r.id)}" data-home="1">Start</button></div>` : ''}</section>`;
 }
@@ -43,8 +42,8 @@ export function current() {
 }
 
 function numbers({ a, b }) {
-  const v = shown(a, b), n = v.n ?? '–', bare = v.w === 0;
-  return `<button class="th-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="${bare ? 'n' : 'w'}" aria-label="Change the weight or ${v.k === 't' ? 'time' : 'reps'}">${bare ? `${n}<small>${v.k === 't' ? 's' : 'reps'}</small>` : `${v.w == null ? '–' : kgText(v.w)}<small>${mU()} ×</small>${n}`}</button>`;
+  const v = shown(a, b), n = v.n ?? '–', bare = v.w === 0, u = liveUnit(a);
+  return `<button class="th-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="${bare ? 'n' : 'w'}" aria-label="Change the weight or ${v.k === 't' ? 'time' : 'reps'}">${bare ? `${n}<small>${v.k === 't' ? 's' : 'reps'}</small>` : `${v.w == null ? '–' : kgText(v.w, u)}<small>${after(u)} ×</small>${n}`}</button>`;
 }
 function liveCard() {
   const L = state.live, at = current(), done = setsDone(L), all = setsAll(L), rest = restLeft(L, Date.now()), off = !!L.pausedAt;

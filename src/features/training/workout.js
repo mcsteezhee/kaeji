@@ -6,7 +6,7 @@ import { clock, elapsed, exerciseOf, lastTime, restLeft, setsAll, setsDone, sugg
 import { $, P, esc, toast, ui } from '../../app/state.js';
 import { beep, keepAwake } from './alert.js';
 import { redrawCard } from './card.js';
-import { amountOf, head, insteadOf, inSession, kgText, page, progress, rootHead, setText, tabs, unitOf } from './pages.js';
+import { amountOf, head, insteadOf, inSession, after, kgText, liveUnit, page, progress, rootHead, setText, tabs, unitOf } from './pages.js';
 
 export const liveEx = (a) => { const e = state.live.exs[a]; return exerciseOf(e.ex, state, e.name); };
 export const lastOf = (x) => lastTime(state, x);
@@ -18,15 +18,14 @@ export function shown(a, b) {
 }
 
 function setRow(a, b, x, last, name) {
-  const s = state.live.exs[a].sets[b], v = shown(a, b), was = last?.sets[b], mine = s.done || s.w != null, l = `${name}, set ${b + 1}`;
+  const s = state.live.exs[a].sets[b], v = shown(a, b), was = last?.sets[b], mine = s.done || s.w != null, u = liveUnit(a), then = was && setText(was, last.unit, last.unit === u ? '' : after(last.unit)), l = `${name}, set ${b + 1}`;
   return `<div class="tr-set ${s.done ? 'done' : ''} ${mine ? 'mine' : ''}"><span>${b + 1}</span>
-    <button class="tr-was" data-act="trCopy" data-a="${a}" data-b="${b}" ${was ? `aria-label="Last time ${setText(was)}. Use it for ${l}"` : 'disabled'}>${was ? setText(was) : last ? '–' : 'New'}</button>
-    <button class="tr-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="w" aria-label="Weight, ${l}">${v.w == null ? '–' : kgText(v.w)}</button>
+    <button class="tr-was" data-act="trCopy" data-a="${a}" data-b="${b}" ${was ? `aria-label="Last time ${then}. Use it for ${l}"` : 'disabled'}>${was ? then : last ? '–' : 'New'}</button>
+    <button class="tr-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="w" aria-label="Weight, ${l}">${v.w == null ? '–' : kgText(v.w, u)}</button>
     <button class="tr-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="n" aria-label="${NUMBER[v.k]}, ${l}">${v.n ?? '–'}</button>
     <button class="tr-done" data-act="trTick" data-a="${a}" data-b="${b}" aria-pressed="${s.done}" aria-label="Done, ${l}"><span>${I.check}</span></button></div>`;
 }
 
-const withUnit = (s, x) => (+s.w ? setText(s).replace(' ×', ` ${unitOf(x).split(' ')[0]} ×`) : setText(s)); // 55 kg × 8
 // The notes of the open exercise: the one that shows every time, and today's.
 const note = (a, of, text) => `<button class="tr-note" data-act="trNote" data-a="${a}" data-of="${of}"><span>${text}</span></button>`;
 const notes = (a, e, all) => `${e.keep ? note(a, 'keep', esc(e.keep)) : ''}${e.note ? note(a, 'note', `<i>Today</i> ${esc(e.note)}`) : ''}${e.keep || e.note || all ? '' : note(a, 'note', 'Add a note')}`;
@@ -39,15 +38,15 @@ function under(a, e, all, n) {
     ${next < 0 ? '<button class="tr-btn" data-act="trFinish">Finish workout</button>' : `<button class="tr-btn" data-act="trNext" data-a="${next}"><span>Next: ${esc(liveEx(next).name)}</span></button>`}</div>`;
 }
 function exercise(a) {
-  const e = state.live.exs[a], x = liveEx(a), n = esc(x.name), last = lastOf(x), open = state.live.open === a, did = e.sets.filter((s) => s.done), all = did.length === e.sets.length;
-  const sub = did.length ? did.map(setText).join(', ') : last ? `Last time ${withUnit(last.sets.at(-1), x)}` : 'First time';
+  const e = state.live.exs[a], x = liveEx(a), n = esc(x.name), last = lastOf(x), open = state.live.open === a, did = e.sets.filter((s) => s.done), all = did.length === e.sets.length, u = liveUnit(a);
+  const sub = did.length ? did.map((s) => setText(s, u)).join(', ') : last ? `Last time ${setText(last.sets.at(-1), last.unit, after(last.unit))}` : 'First time';
   const tick = all ? `<span class="tr-tick on" role="img" aria-label="All sets done">${I.check}</span>` : `<span class="tr-s tr-of">${did.length} of ${e.sets.length}</span>`, tap = `data-act="trOpenEx" data-a="${a}" aria-expanded="${open}"`;
   // Open, the rest time under the name is a button of its own, so only the name opens and closes (over the whole line, see the styles).
   const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${esc(x.kit)}${P().restOn ? `${x.kit ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button>` : ''}</span>${insteadOf(e)}</span>${tick}</div>`
     : `<button class="tr-tap" ${tap}><span class="tr-n"><b>${n}</b><span class="tr-s">${sub}</span></span>${tick}</button>`;
   return `<section class="tr-ex ${open ? 'open' : ''}" data-ex="${a}"><div class="tr-eh"><button class="tr-th" data-act="trGuide" data-id="${esc(e.ex)}" data-name="${n}" aria-label="Muscles for ${n}">${figureThumb(x.main)}</button>${top}</div>
     ${open ? `${notes(a, e, all)}
-    <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>Last time</span><span>${unitOf(x)}</span><span>${NUMBER[amountOf(x)]}</span><span></span></div>
+    <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>Last time</span><span>${unitOf(x, u)}</span><span>${NUMBER[amountOf(x)]}</span><span></span></div>
     ${e.sets.map((s, b) => setRow(a, b, x, last, n)).join('')}
     ${under(a, e, all, n)}` : ''}</section>`;
 }
