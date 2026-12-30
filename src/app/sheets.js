@@ -19,7 +19,7 @@ export function closeSheet() {
   const root = $('#sheets');
   root.classList.remove('on'); root.innerHTML = '';
   document.body.classList.remove('noscroll');
-  ui.sheet = null; under = null;
+  ui.sheet = null; ui.sex = null; under = null;
 }
 // What scrolls in the open sheet.
 const scrolled = () => [...document.querySelectorAll('.sheet, .sheet .lf-body')];
