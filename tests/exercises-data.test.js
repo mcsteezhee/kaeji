@@ -23,6 +23,13 @@ test('every exercise has a unique id and name, equipment and a main muscle that 
   assert.deepEqual(KITS, script.KITS);
 });
 
+test('the list knows which lifts take one dumbbell', () => {
+  const one = (n) => !!EXERCISES.find((e) => e.name === n).one;
+  for (const n of ['Goblet squat', 'One-arm dumbbell row', 'Dumbbell pullover', 'Dumbbell seated triceps extension', 'Dumbbell concentration curl']) assert.ok(one(n), n);
+  for (const n of ['Dumbbell bench press', 'Lateral raise', 'Hammer curl', 'Dumbbell lunge', 'Dumbbell Romanian deadlift', 'Farmers walk']) assert.ok(!one(n), n);
+  assert.ok(EXERCISES.every((e) => !e.one || e.kit === 'Dumbbells'));
+});
+
 test('the figure has 30 parts, each in a group and on a side', () => {
   assert.equal(new Set(MUSCLES.map((m) => m.id)).size, 30);
   for (const m of MUSCLES) assert.ok(GROUPS.includes(m.group) && ['front', 'back'].includes(m.side) && /^M[\d.ML Z]+Z$/.test(SHAPES[m.side][m.id]), m.id);

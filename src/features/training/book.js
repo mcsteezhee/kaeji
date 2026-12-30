@@ -3,11 +3,11 @@ import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { isIn, weekOf } from '../../lib/cycles.js';
-import { amount, comparable, exerciseOf, notedIn, sessionsOf, topSession, topSet, unitIn } from '../../lib/training.js';
+import { SIDES, amount, comparable, exerciseOf, isSplit, notedIn, sessionsOf, sideOf, topSession, topSet, unitIn } from '../../lib/training.js';
 import { openSheet } from '../../app/sheets.js';
 import { esc, ui } from '../../app/state.js';
 import { gU } from '../../app/units.js';
-import { after, count, day, head, insteadOf, inUnit, kgText, own, page, pastWorkout, sheetTop, shortDay, unitName } from './pages.js';
+import { after, count, day, head, insteadOf, inUnit, kgText, own, page, pastWorkout, setText, sheetTop, shortDay, sideLines, unitName } from './pages.js';
 import { cycleAt, cycleSub } from './cycles.js';
 import { sumUp } from './finish.js';
 import { openSmall } from './sheets.js';
@@ -32,7 +32,8 @@ function gain(first, last, u) {
 }
 const dot = '<i class="tr-dot"></i>'; // something was written
 const best = ({ sets, unit }, say = '') => { const s = topSet(sets); return +s.w ? `${kgText(s.w, unit)}${say && `<small>${say}</small>`}` : s.t != null ? `${s.t} s` : amount(s); };
-const reps = (sets) => `<span class="tr-s">${sets.map(amount).join(' ')}</span>`;
+// With left and right apart, a line for each.
+const reps = (sets) => (sets.some(isSplit) ? Object.keys(SIDES).map((k) => [k, sets.map((s) => sideOf(s, k)).filter(Boolean)]).filter(([, l]) => l.length).map(([k, l]) => `<span class="tr-s">${k} ${l.map(amount).join(' ')}</span>`).join('') : `<span class="tr-s">${sets.map(amount).join(' ')}</span>`);
 const has = (w, ex) => w.exs.some((e) => e.ex === ex);
 const standIns = (w, ex) => w.exs.filter((e) => e.instead?.ex === ex);
 
@@ -55,7 +56,7 @@ function row(ex, name, cols, all, routine, c) {
   const span = c ? past : did, a = span[0], z = span.at(-1), same = span.every((s) => s.unit === z.unit); // in a cycle from its first time, also when that is on an earlier page
   const cell = (s, d, i) => {
     if (s) {
-      const n = topSet(s.sets), say = [x.name, shortDay(s.date), +n.w ? `${kgText(n.w, s.unit)}${after(s.unit)}` : '', `${s.sets.map(amount).join(', ')} ${n.t != null ? 'seconds' : 'reps'}`, s === top && 'your best here', s.note && 'has a note'].filter(Boolean).join(', ');
+      const n = topSet(s.sets), say = [x.name, shortDay(s.date), +n.w ? `${kgText(n.w, s.unit)}${after(s.unit)}` : '', `${sideLines(s.sets, s.unit).join('. ') || s.sets.map(amount).join(', ')} ${n.t != null ? 'seconds' : 'reps'}`, s === top && 'your best here', s.note && 'has a note'].filter(Boolean).join(', ');
       return `<td><button class="tr-cell ${s === top ? 'tr-cbest' : ''}" data-act="trCell" data-date="${s.date}" data-id="${esc(s.id)}" data-ex="${esc(ex)}" aria-label="${esc(say)}"><b>${best(s, one ? '' : own(s.unit))}${s.note ? dot : ''}</b>${reps(s.sets)}${!one && s.unit === 'none' && +n.w ? '<span class="tr-s">no unit</span>' : ''}</button></td>`;
     }
     if (standIns(d.w, ex).length) return swapped(d, ex, i);
@@ -108,12 +109,13 @@ export function bookPage() {
 
 /* ---------- one number of the logbook ---------- */
 const workoutOf = ({ date, id }) => (state.workouts[date] || []).find((w) => w.id === id);
+const sideSet = (y, u) => Object.entries(SIDES).filter(([k]) => y[k]).map(([k, name]) => `<span class="tr-s">${name}</span><b class="tr-did-s">${setText(y[k], u)}</b>`).join('');
 // What was done of one exercise that day, set by set, and what was written.
 export function openCell(at) {
   const w = workoutOf(at), s = sessionsOf(state, at.ex).find((x) => x.date === at.date && x.id === at.id), x = exerciseOf(at.ex, state, s.name), data = `data-date="${at.date}" data-id="${esc(at.id)}" data-ex="${esc(at.ex)}"`;
   const set = (y) => (+y.w ? `<b>${kgText(y.w, s.unit)}<small>${s.unit === 'none' ? '' : s.unit}</small></b><span class="tr-s">${y.t != null ? `${amount(y)} s` : count(amount(y), 'rep')}</span>` : `<b>${amount(y)}</b><span class="tr-s">${y.t != null ? 'seconds' : amount(y) === 1 ? 'rep' : 'reps'}</span>`);
   openSmall('trCell', `${sheetTop(esc(x.name), `${day(at.date)}, ${esc(w.name)}`)}
-    <ol class="tr-did">${s.sets.map((y) => `<li>${set(y)}</li>`).join('')}</ol>
+    <ol class="tr-did">${s.sets.map((y) => `<li>${isSplit(y) ? sideSet(y, s.unit) : set(y)}</li>`).join('')}</ol>
     ${s.note ? `<p class="tr-said">${esc(s.note)}</p>` : ''}${w.note ? `<p class="tr-said"><span class="tr-s">About the whole workout</span>${esc(w.note)}</p>` : ''}${s.note || w.note ? '' : '<p class="tr-s tr-said">Nothing written that day.</p>'}
     <div class="tr-acts"><button class="tr-link" data-act="trPast" ${data}>Open the workout</button><button class="tr-link" data-act="trCellNote" ${data}>${s.note ? 'Change the note' : 'Add a note'}</button></div>`);
 }
@@ -134,10 +136,10 @@ export function sessionPage() {
   const w = pastWorkout();
   return `${head(day(page().date), { sub: esc(w.name), right: '<span class="tr-s">Saves as you go</span>' })}<div class="tr-b">${sumUp(w)}
     ${w.exs.map((e, a) => {
-    const n = esc(exerciseOf(e.ex, state, e.name).name), k = e.sets[0].t != null ? 't' : 'r', noted = e.note || page().note === a, u = unitIn(state, w, e);
-    return `<section class="tr-past"><div class="tr-sec-h"><h2>${n}</h2><button class="tr-ib tr-rm" data-act="trPastEx" data-a="${a}" aria-label="Remove ${n}">${I.x}</button></div>${insteadOf(e)}
-      <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>${u === 'none' ? 'Weight' : u}</span><span>${NUMBER[k]}</span><span></span></div>
-      ${e.sets.map((s, b) => `<div class="tr-set mine"><span>${b + 1}</span><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" data-f="w" aria-label="Weight, ${n}, set ${b + 1}">${kgText(s.w, u)}</button><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" data-f="n" aria-label="${NUMBER[k]}, ${n}, set ${b + 1}">${amount(s)}</button><button class="tr-ib" data-act="trPastSet" data-a="${a}" data-b="${b}" aria-label="Remove set ${b + 1} of ${n}">${I.minus}</button></div>`).join('')}
+    const n = esc(exerciseOf(e.ex, state, e.name).name), num = e.sets[0].t != null ? 't' : 'r', noted = e.note || page().note === a, u = unitIn(state, w, e);
+    return `<section class="tr-past ${e.sets.some(isSplit) ? 'apart' : ''}"><div class="tr-sec-h"><h2>${n}</h2><button class="tr-ib tr-rm" data-act="trPastEx" data-a="${a}" aria-label="Remove ${n}">${I.x}</button></div>${insteadOf(e)}
+      <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>${u === 'none' ? 'Weight' : u}</span><span>${NUMBER[num]}</span><span></span></div>
+      ${e.sets.map((set, b) => { const ks = ['L', 'R'].filter((k) => set[k]), rows = (ks.length ? ks : ['']).map((k, i) => { const s = set[k] || set, side = k ? `data-side="${k}"` : '', of = `${n}, set ${b + 1}${k ? `, ${SIDES[k].toLowerCase()}` : ''}`; return `<div class="tr-set mine"><span>${i ? '' : b + 1}${k ? `<em>${SIDES[k]}</em>` : ''}</span><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" ${side} data-f="w" aria-label="Weight, ${of}">${kgText(s.w, u)}</button><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" ${side} data-f="n" aria-label="${NUMBER[num]}, ${of}">${amount(s)}</button>${i ? '<span></span>' : `<button class="tr-ib" data-act="trPastSet" data-a="${a}" data-b="${b}" aria-label="Remove set ${b + 1} of ${n}">${I.minus}</button>`}</div>`; }).join(''); return ks.length ? `<div class="tr-pair">${rows}</div>` : rows; }).join('')}
       <div class="tr-acts"><button class="tr-link" data-act="trPastAdd" data-a="${a}">${I.plus}Add set</button>${noted ? '' : `<button class="tr-link" data-act="trPastNote" data-a="${a}" aria-label="Add a note for ${n}">${I.pen}Add note</button>`}</div>
       ${noted ? `<textarea class="tr-in" data-past-note="${a}" rows="1" aria-label="Note for ${n}" placeholder="How it felt, what to watch for">${esc(e.note)}</textarea>` : ''}</section>`;
   }).join('')}

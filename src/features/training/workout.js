@@ -2,29 +2,36 @@
 import { state, save } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
-import { clock, elapsed, exerciseOf, lastTime, restLeft, setsAll, setsDone, suggest } from '../../lib/training.js';
+import { SIDES, clock, elapsed, exerciseOf, lastTime, nextAt, restLeft, setsAll, setsDone, sideOf, sidesOf, suggest, ticked } from '../../lib/training.js';
 import { $, P, esc, toast, ui } from '../../app/state.js';
 import { beep, keepAwake } from './alert.js';
 import { redrawCard } from './card.js';
-import { amountOf, head, insteadOf, inSession, after, kgText, liveUnit, page, progress, rootHead, setText, tabs, unitOf } from './pages.js';
+import { amountOf, head, insteadOf, inSession, after, kgText, liveUnit, page, progress, rootHead, setText, sideLines, tabs, unitOf } from './pages.js';
 
 export const liveEx = (a) => { const e = state.live.exs[a]; return exerciseOf(e.ex, state, e.name); };
 export const lastOf = (x) => lastTime(state, x);
 export const NUMBER = { r: 'Reps', t: 'Seconds' };
 // What a set shows: its own numbers, or what it offers in grey.
-export function shown(a, b) {
-  const e = state.live.exs[a], s = e.sets[b], x = liveEx(a), k = amountOf(x), g = suggest(e, b, lastOf(x), x.count);
+export function shown(a, b, side) {
+  const e = state.live.exs[a], s = side ? e.sets[b][side] : e.sets[b], x = liveEx(a), k = amountOf(x), g = suggest(e, b, lastOf(x), x.count, side);
   return { w: s.w ?? g.w, n: s[k] ?? g.n, k };
 }
 
-function setRow(a, b, x, last, name) {
-  const s = state.live.exs[a].sets[b], v = shown(a, b), was = last?.sets[b], mine = s.done || s.w != null, u = liveUnit(a), then = was && setText(was, last.unit, last.unit === u ? '' : after(last.unit)), l = `${name}, set ${b + 1}`;
-  return `<div class="tr-set ${s.done ? 'done' : ''} ${mine ? 'mine' : ''}"><span>${b + 1}</span>
-    <button class="tr-was" data-act="trCopy" data-a="${a}" data-b="${b}" ${was ? `aria-label="Last time ${then}. Use it for ${l}"` : 'disabled'}>${was ? then : last ? '–' : 'New'}</button>
-    <button class="tr-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="w" aria-label="Weight, ${l}">${v.w == null ? '–' : kgText(v.w, u)}</button>
-    <button class="tr-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="n" aria-label="${NUMBER[v.k]}, ${l}">${v.n ?? '–'}</button>
-    <button class="tr-done" data-act="trTick" data-a="${a}" data-b="${b}" aria-pressed="${s.done}" aria-label="Done, ${l}"><span>${I.check}</span></button></div>`;
+// The set to do next, in the order this exercise is done.
+export const nextOf = (a) => nextAt(state.live.exs[a], liveEx(a).sides || state.live.exs[a].sides);
+export const skipText = (a) => { const { b, side } = nextOf(a); return ticked(state.live.exs[a].sets[b]) ? `Skip ${SIDES[side].toLowerCase()}` : `Skip set ${b + 1}`; };
+
+// side: with left and right apart, one of a set's two lines. num: the first of them has the number.
+function setRow(a, b, x, last, name, side, num = true) {
+  const set = state.live.exs[a].sets[b], s = side ? set[side] : set, v = shown(a, b, side), was = last?.sets[b] && (side ? sideOf(last.sets[b], side) : last.sets[b]), mine = s.done || s.w != null, u = liveUnit(a), then = was && setText(was, last.unit, last.unit === u ? '' : after(last.unit)), l = `${name}, set ${b + 1}${side ? `, ${SIDES[side].toLowerCase()}` : ''}`, data = `data-a="${a}" data-b="${b}"${side ? ` data-side="${side}"` : ''}`, old = was ? then : last ? '–' : 'New';
+  return `<div class="tr-set ${s.done ? 'done' : ''} ${mine ? 'mine' : ''}"><span>${num ? b + 1 : ''}</span>
+    <button class="tr-was" data-act="trCopy" ${data} ${was ? `aria-label="Last time ${then}. Use it for ${l}"` : 'disabled'}>${side ? `<b>${SIDES[side]}</b><span>${old}</span>` : old}</button>
+    <button class="tr-num" data-act="trPad" ${data} data-f="w" aria-label="Weight, ${l}">${v.w == null ? '–' : kgText(v.w, u)}</button>
+    <button class="tr-num" data-act="trPad" ${data} data-f="n" aria-label="${NUMBER[v.k]}, ${l}">${v.n ?? '–'}</button>
+    <button class="tr-done" data-act="trTick" ${data} aria-pressed="${s.done}" aria-label="Done, ${l}"><span>${I.check}</span></button></div>`;
 }
+
+const setRows = (a, b, x, last, n) => { const e = state.live.exs[a]; return e.sides ? `<div class="tr-pair">${sidesOf(e.sides).filter((k) => e.sets[b][k]).map((k, i) => setRow(a, b, x, last, n, k, !i)).join('')}</div>` : setRow(a, b, x, last, n); };
 
 // The notes of the open exercise: the one that shows every time, and today's.
 const note = (a, of, text) => `<button class="tr-note" data-act="trNote" data-a="${a}" data-of="${of}"><span>${text}</span></button>`;
@@ -32,22 +39,23 @@ const notes = (a, e, all) => `${e.keep ? note(a, 'keep', esc(e.keep)) : ''}${e.n
 // Under the sets. Once all are ticked: one more, a note, and on to the next exercise.
 function under(a, e, all, n) {
   const dots = `<button class="tr-ib" data-act="trMore" data-a="${a}" aria-label="More for ${n}">${I.dots}</button>`;
-  if (!all) return `<div class="tr-acts"><button class="tr-link" data-act="trAddSet" data-a="${a}">${I.plus}Add set</button>${setsAll(state.live) > 1 ? `<button class="tr-link" data-act="trSkipSet" data-a="${a}">${I.minus}Skip set ${e.sets.findIndex((s) => !s.done) + 1}</button>` : ''}<button class="tr-link" data-act="trSwap" data-a="${a}" aria-label="Swap exercise">${I.swap}Swap</button>${dots}</div>`;
+  if (!all) return `<div class="tr-acts"><button class="tr-link" data-act="trAddSet" data-a="${a}">${I.plus}Add set</button>${setsAll(state.live) > 1 ? `<button class="tr-link" data-act="trSkipSet" data-a="${a}">${I.minus}${skipText(a)}</button>` : ''}<button class="tr-link" data-act="trSwap" data-a="${a}" aria-label="Swap exercise">${I.swap}Swap</button>${dots}</div>`;
   const next = nextOpen(a);
   return `<div class="tr-after"><div><button class="tr-btn2" data-act="trAddSet" data-a="${a}">${I.plus}Another set</button><button class="tr-btn2" data-act="trNote" data-a="${a}" data-of="note">${e.note ? 'Edit note' : 'Add note'}</button>${dots}</div>
     ${next < 0 ? '<button class="tr-btn" data-act="trFinish">Finish workout</button>' : `<button class="tr-btn" data-act="trNext" data-a="${next}"><span>Next: ${esc(liveEx(next).name)}</span></button>`}</div>`;
 }
+const didOf = (s) => (s.L || s.R ? { ...s, L: s.L?.done && s.L, R: s.R?.done && s.R } : s); // without a side that is still to do
 function exercise(a) {
   const e = state.live.exs[a], x = liveEx(a), n = esc(x.name), last = lastOf(x), open = state.live.open === a, did = e.sets.filter((s) => s.done), all = did.length === e.sets.length, u = liveUnit(a);
-  const sub = did.length ? did.map((s) => setText(s, u)).join(', ') : last ? `Last time ${setText(last.sets.at(-1), last.unit, after(last.unit))}` : 'First time';
+  const some = e.sets.filter(ticked), apart = sideLines(some.map(didOf), u), sub = some.length ? (+some[0].w && apart.length && !/×/.test(apart[0]) ? `${kgText(some[0].w, u)}${after(u)}. ` : '') + (apart.join('. ') || some.map((s) => setText(s, u)).join(', ')) : last ? `Last time ${setText(last.sets.at(-1), last.unit, after(last.unit))}` : 'First time';
   const tick = all ? `<span class="tr-tick on" role="img" aria-label="All sets done">${I.check}</span>` : `<span class="tr-s tr-of">${did.length} of ${e.sets.length}</span>`, tap = `data-act="trOpenEx" data-a="${a}" aria-expanded="${open}"`;
   // Open, the rest time under the name is a button of its own, so only the name opens and closes (over the whole line, see the styles).
-  const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${esc(x.kit)}${P().restOn ? `${x.kit ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button>` : ''}</span>${insteadOf(e)}</span>${tick}</div>`
+  const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${e.sides ? 'Left and right' : esc(x.kit)}${P().restOn ? `${x.kit || e.sides ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button>` : ''}</span>${insteadOf(e)}</span>${tick}</div>`
     : `<button class="tr-tap" ${tap}><span class="tr-n"><b>${n}</b><span class="tr-s">${sub}</span></span>${tick}</button>`;
   return `<section class="tr-ex ${open ? 'open' : ''}" data-ex="${a}"><div class="tr-eh"><button class="tr-th" data-act="trGuide" data-id="${esc(e.ex)}" data-name="${n}" aria-label="Muscles for ${n}">${figureThumb(x.main)}</button>${top}</div>
     ${open ? `${notes(a, e, all)}
-    <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>Last time</span><span>${unitOf(x, u)}</span><span>${NUMBER[amountOf(x)]}</span><span></span></div>
-    ${e.sets.map((s, b) => setRow(a, b, x, last, n)).join('')}
+    <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>Last time</span><span>${e.sides ? unitOf({ kit: '' }, u) : unitOf(x, u)}</span><span>${NUMBER[amountOf(x)]}</span><span></span></div>
+    ${e.sets.map((s, b) => setRows(a, b, x, last, n)).join('')}
     ${under(a, e, all, n)}` : ''}</section>`;
 }
 

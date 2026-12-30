@@ -3,7 +3,7 @@
 import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { amount, exerciseOf, perOf, setsAll, showWeight, unitIn } from '../../lib/training.js';
+import { SIDES, amount, exerciseOf, isSplit, saidPer, setsAll, showWeight, sideOf, unitIn } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { esc, ui } from '../../app/state.js';
 import { gU } from '../../app/units.js';
@@ -56,9 +56,15 @@ export const whole = (n) => Math.round(n).toLocaleString('en');
 // "90 × 8", "12 reps" without weight, "45 s" for a hold.
 // say: the unit to put behind the weight.
 export const setText = (s, u, say = '') => { const n = amount(s); return +s.w ? `${kgText(s.w, u)}${say} × ${n}${s.t != null ? ' s' : ''}` : s.t != null ? `${n} s` : count(n, 'rep'); };
+// With left and right apart: ["Left 10, 9", "Right 9, 9"], with the weights where they aren't all the same. Else nothing.
+export function sideLines(sets, u) {
+  if (!sets.some(isSplit)) return [];
+  const one = new Set(sets.flatMap((s) => (isSplit(s) ? [s.L, s.R].filter(Boolean) : [s])).map((s) => +s.w || 0)).size < 2;
+  return Object.entries(SIDES).map(([k, name]) => [name, sets.map((s) => sideOf(s, k)).filter(Boolean)]).filter(([, l]) => l.length).map(([name, l]) => `${name} ${l.map((s) => (one ? amount(s) : setText(s, u))).join(', ')}`);
+}
 export const amountOf = (e) => (e.count === 't' ? 't' : 'r'); // where a set of this exercise keeps its number
-export const unitOf = (e, u) => (u === 'none' ? 'Weight' : u) + { side: ' a side', hand: ' each', total: '' }[perOf(e)];
-export const eachOf = (e) => ({ side: ', each side', hand: ', each hand', total: '' }[perOf(e)]);
+export const unitOf = (e, u) => (u === 'none' ? 'Weight' : u) + { side: ' a side', hand: ' each', total: '' }[saidPer(e)];
+export const eachOf = (e) => ({ side: ', each side', hand: ', each hand', total: '' }[saidPer(e)]);
 // What the routine asked for, under an exercise that was swapped in.
 export const insteadOf = (e) => (e.instead ? `<span class="tr-s tr-inst">Instead of ${esc(exerciseOf(e.instead.ex, state, e.instead.name).name)}</span>` : '');
 export const bestTag = '<span class="tr-best"><i></i>New best</span>';

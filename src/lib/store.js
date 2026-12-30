@@ -130,8 +130,9 @@ export function deleteBurn(date, id) {
    Routines: [{ id, name, exs: [{ ex, sets, rest, note }] }]. ex: an exercise id, rest: seconds, note: shown every time.
    Workouts: { 'YYYY-MM-DD': [{ id, routine, name, secs, note, exs: [{ ex, name, note, sets: [{ w, r }] }] }] }, on the day they
    started. A set held for time has t (seconds) in place of r. name is kept as it was, so a renamed or deleted exercise still reads right.
+   With left and right apart it also has L and R, each { w, r }, and its own w and r are the weaker side's. See lib/training.js.
    instead: { ex, name } on a workout's exercise is what the routine asked for, when it was swapped that day.
-   exOwn: [{ id: 'own-…', name, kit, main, help, count, per? }]. exEdits: { [exercise id]: what was changed }. gyms: names from before 1.53.0, kept but not used.
+   exOwn: [{ id: 'own-…', name, kit, main, help, count, per?, sides? }]. exEdits: { [exercise id]: what was changed }. gyms: names from before 1.53.0, kept but not used.
    trainCycles: [{ id, name, start, end }], newest first. end is null without an end date. See lib/cycles.js.
    live: the workout that is running, or null. See startWorkout() in lib/training.js. */
 export const newId = (kind) => `${kind}-${Math.random().toString(36).slice(2, 9)}`;

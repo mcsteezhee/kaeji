@@ -19,11 +19,17 @@ const HOLD = /plank|^[lv]-sit|lever$|^flag$|^handstand$|^side bridge$|^isometric
 // How an exercise from the list is counted until someone changes it.
 const countOf = (e) => (HOLD.test(e.name) && !MOVES.test(e.name) ? 't' : e.kit === 'Bodyweight' ? 'r' : 'wr');
 
-// What the weight of an exercise stands for. Each side is a count of its own ('side'), from before this was asked.
-// per is only kept where it isn't what the equipment says: each hand with dumbbells, else all of it.
-const usualPer = (kit) => (kit === 'Dumbbells' ? 'hand' : 'total');
-export const perOf = (e) => (e.count === 'side' ? 'side' : e.count === 'wr' && ['hand', 'total'].includes(e.per) ? e.per : usualPer(e.kit));
-export const withPer = ({ per: _, ...e }, per) => (per === 'side' ? { ...e, count: 'side' } : { ...e, count: 'wr', ...(per !== usualPer(e.kit) && { per }) });
+// Done with one arm or leg at a time, as the list says or by its name. One logged set is then both sides.
+export const oneSided = (e) => !!e.sided || /\b(one|single)[- ](arm|leg|hand)|unilateral/i.test(e.name || '');
+// What the weight of an exercise stands for. Each side can also be a count of its own ('side'), from before this was asked.
+// per is only kept where it isn't the usual: each hand with two dumbbells, each side with one arm or leg at a time, else all of it.
+const usualPer = (e) => (e.kit === 'Dumbbells' && !e.one && !/\b(one|single)[- ](arm|hand)/i.test(e.name || '') ? 'hand' : oneSided(e) ? 'side' : 'total');
+export const perOf = (e) => (e.count === 'side' ? 'side' : e.count === 'wr' && ['hand', 'total'].includes(e.per) ? e.per : usualPer(e));
+// How many times the weight of a set was lifted: twice when it is only one hand's or one side's.
+export const timesOf = (e) => (perOf(e) === 'total' ? 1 : 2);
+export const withPer = ({ per: _, ...e }, per) => ({ ...e, count: 'wr', ...(per !== usualPer(e) && (per === 'side' ? { count: 'side' } : { per })) });
+// For the unit of a weight: "kg a side" is only said of a machine or cable set to it. One dumbbell, or a one-arm lift, needs no word for it.
+export const saidPer = (e) => (perOf(e) === 'side' && (e.kit === 'Dumbbells' || e.count !== 'side') ? 'total' : perOf(e));
 
 function edited(st, base) {
   const x = st.exEdits?.[base.id], e = { ...base, count: countOf(base) };
@@ -45,7 +51,7 @@ const same = (a, b) => (Array.isArray(a) ? a.length === b.length && a.every((x) 
 // Only what differs from the list, or null when nothing does.
 export function exerciseEdit(base, e) {
   const out = {};
-  for (const k of ['name', 'kit', 'main', 'help', 'count', 'per']) if (!same(base[k], e[k])) out[k] = e[k];
+  for (const k of ['name', 'kit', 'main', 'help', 'count', 'per', 'sides']) if (!same(base[k], e[k])) out[k] = e[k];
   return Object.keys(out).length ? out : null;
 }
 
@@ -94,6 +100,22 @@ export function partsIn(list) {
 const kg = (s) => +s.w || 0;
 export const amount = (s) => +(s.t ?? s.r) || 0; // reps, or seconds
 const more = (a, b) => kg(a) > kg(b) || (kg(a) === kg(b) && amount(a) > amount(b));
+/* Left and right logged apart. Such a set is still one set: { w, r, L: { w, r }, R: { w, r } }, where its own w and r are the weaker
+   side's, so bests and charts go by that one. A side that was skipped isn't there. An exercise has sides when this is on for it:
+   the side to start with, 'L' or 'R', and twice ('LL') for someone who does all sets of one side first. */
+export const SIDES = { L: 'Left', R: 'Right' };
+export const otherSide = (k) => (k === 'L' ? 'R' : 'L');
+export const sidesOf = (sides) => [sides[0], otherSide(sides[0])];
+export const isSplit = (s) => !!(s.L || s.R);
+export const sideOf = (s, k) => s[k] || (isSplit(s) ? null : s); // one from before is the same on both
+// Makes a set's own numbers those of its weaker side again.
+export function syncSides(s) {
+  const all = [s.L, s.R].filter(Boolean), did = all.filter((x) => x.done !== false), low = did.reduce((m, x) => (!m || more(m, x) ? x : m), null);
+  s.w = low?.w ?? null; delete s.t; s.r = null;
+  if (low?.t != null) { s.t = low.t; delete s.r; } else if (low) s.r = low.r;
+  if ('done' in s) s.done = all.every((x) => x.done);
+}
+export const ticked = (s) => !!(s.done || s.L?.done || s.R?.done); // also when only one side is
 // The heaviest set, and of those the one with the most reps. Without weight that is the most reps, or the longest.
 export const topSet = (sets) => sets.reduce((m, s) => (!m || more(s, m) ? s : m), null);
 // The unit an exercise was done in: 'kg', 'lb' or 'none', for a machine that doesn't say. Weights are kept in kg, and as the plain
@@ -113,13 +135,14 @@ export function nextUnit(st, ex) {
 export function switchUnit(st, w, ex, unit) {
   for (const e of w.exs.filter((x) => x.ex === ex)) {
     const was = unitIn(st, w, e);
-    for (const s of e.sets) if (s.w != null) s.w = readWeight(showWeight(s.w, was), unit);
+    for (const s of e.sets.flatMap((x) => [x, x.L, x.R])) if (s?.w != null) s.w = readWeight(showWeight(s.w, was), unit);
     if (unit === (known(w.unit) || gymUnit(st))) delete e.unit; else e.unit = unit;
   }
 }
-// Everything lifted in some exercises, in kg. Those without a unit can't be added up.
-export const lifted = (exs) => volume(exs.filter((e) => !bare(e)).flatMap((e) => e.sets));
-export const volume = (sets) => sets.reduce((n, s) => n + (s.t == null ? kg(s) * amount(s) : 0), 0);
+// Everything lifted in some exercises of a workout, in kg, with both dumbbells. Those without a unit can't be added up.
+export const lifted = (st, exs) => exs.reduce((n, e) => n + (bare(e) ? 0 : volume(e.sets, timesOf(exerciseOf(e.ex, st, e.name)))), 0);
+// times: see timesOf. With left and right apart, it is what each side did.
+export const volume = (sets, times = 1) => sets.reduce((n, s) => n + (isSplit(s) ? volume([s.L, s.R].filter(Boolean)) : s.t == null ? kg(s) * amount(s) * times : 0), 0);
 export const oneRepMax = (w, r) => (r === 1 ? w : r > 0 ? Math.round(w * (1 + r / 30) * 2) / 2 : 0);
 
 // Every time an exercise was done, oldest first.
@@ -191,20 +214,44 @@ export const dayOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()
 export const clock = (secs) => { const h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60; return `${h ? `${h}:${pad(m)}` : m}:${pad(secs % 60)}`; };
 
 const blank = () => ({ w: null, r: null, done: false });
+export const blankSet = (sides) => (sides ? { ...blank(), L: blank(), R: blank() } : blank());
 // An exercise in the running workout. keep: its note that shows every time, note: today's.
-export const liveExercise = (e, { sets = SETS, rest = REST, note = '', unit } = {}) => ({ ex: e.id, name: e.name, note: '', keep: note, rest, ...(unit && { unit }), sets: Array.from({ length: sets }, blank) });
+export const liveExercise = (e, { sets = SETS, rest = REST, note = '', unit } = {}) => ({ ex: e.id, name: e.name, note: '', keep: note, rest, ...(unit && { unit }), ...(e.sides && { sides: e.sides }), sets: Array.from({ length: sets }, () => blankSet(e.sides)) });
 // Another exercise in the place of one, for today. Sets already ticked were really done, so they stay with the one they were done on.
 // When the routine asked for the old one, the new one remembers it (instead), for the logbook.
 export function swapExercise(live, a, e, routine, unit) {
-  const old = live.exs[a], did = old.sets.filter((s) => s.done), next = liveExercise(e, { sets: Math.max(1, old.sets.length - did.length), rest: old.rest, unit });
+  const old = live.exs[a], did = old.sets.filter(ticked), next = liveExercise(e, { sets: Math.max(1, old.sets.length - did.length), rest: old.rest, unit });
   const plan = old.instead || (routine?.exs.some((x) => x.ex === old.ex) ? { ex: old.ex, name: old.name } : null);
   if (plan && plan.ex !== e.id) next.instead = plan;
+  for (const s of did) if (!s.done) { for (const k of ['L', 'R']) if (!s[k].done) delete s[k]; syncSides(s); } // the side that wasn't done is left out
   if (did.length) { old.sets = did; live.exs.splice(a + 1, 0, next); live.open = a + 1; } else live.exs[a] = next;
 }
-// Leaves out the next set of an exercise for today, and the exercise with it when that was its only one.
-export function skipSet(live, a) {
-  const { exs } = live, { sets } = exs[a];
-  sets.splice(sets.findIndex((s) => !s.done), 1);
+// The set to do next, and which side of it: { b, side }. b is -1 when all are done.
+export function nextAt(e, sides = e.sides) {
+  if (!e.sides) return { b: e.sets.findIndex((s) => !s.done) };
+  const order = sidesOf(sides), open = (b, side) => e.sets[b][side] && !e.sets[b][side].done, all = e.sets.map((_, b) => b);
+  const ways = sides[1] ? order.flatMap((side) => all.map((b) => ({ b, side }))) : all.flatMap((b) => order.map((side) => ({ b, side })));
+  return ways.find((x) => open(x.b, x.side)) || { b: -1 };
+}
+// One side of a set is done. Gives the exercise's sides from now on, and whether the rest starts: after both, or after each for one side first.
+export function tickSide(e, b, side, set, sides = e.sides) {
+  const s = e.sets[b], o = otherSide(side), waits = (x) => x[o] && !x[o].done, first = e.sets.some(ticked) ? sides[0] : side;
+  Object.assign(s[side], set, { done: true }); syncSides(s);
+  let stay = !!sides[1];
+  if (waits(s)) stay ||= e.sets.some((x) => x !== s && x[side]?.done && waits(x));
+  else if (!b && e.sets.length > 1 && !e.sets.slice(1).some(ticked)) stay = false;
+  return { sides: first.repeat(stay ? 2 : 1), rest: s.done || stay };
+}
+// Turns left and right on (sides) or off for an exercise in the running workout. What was ticked stays ticked.
+export function splitLive(e, sides) {
+  if (!!e.sides === !!sides) return;
+  if (sides) e.sides = sides; else delete e.sides;
+  for (const s of e.sets) { if (sides) { const x = { ...s }; s.L = { ...x }; s.R = { ...x }; } else { const did = ticked(s); syncSides(s); delete s.L; delete s.R; s.done = did; } }
+}
+// Leaves out the next set of an exercise for today, and the exercise with it when that was its only one. With one side done, only the other.
+export function skipSet(live, a, sides) {
+  const { exs } = live, { sets } = exs[a], { b, side } = nextAt(exs[a], sides), s = sets[b];
+  if (ticked(s)) { delete s[side]; syncSides(s); } else sets.splice(b, 1);
   if (!sets.length) { exs.splice(a, 1); if (live.open > a || live.open === exs.length) live.open--; }
   if (exs.every((e) => e.sets.every((s) => s.done))) live.restEnd = null; // nothing left to rest for
 }
@@ -239,7 +286,12 @@ export function pauseWorkout(live, now) {
   live.pausedMs += gone; live.pausedAt = null;
 }
 // What an untouched set offers: the weight of today's set before it, else last time's, with last time's reps. null where there is nothing to go by.
-export function suggest(e, i, last, count) {
+// side: for one side, by what that side did. The weight of the other side just now goes for it too, unless they differed before.
+export function suggest(e, i, last, count, side) {
+  if (side) {
+    const of = (x, k) => x && { ...x, sets: x.sets.map((s) => sideOf(s, k) || s) }, o = otherSide(side), v = suggest(of(e, side), i, of(last, side), count), now = e.sets[i][o]?.w;
+    return now != null && (v.w == null || v.w === suggest(of(e, o), i, of(last, o), count).w) ? { ...v, w: now } : v;
+  }
   const k = count === 't' ? 't' : 'r', was = last?.sets[i] || last?.sets.at(-1), prev = e.sets.slice(0, i).findLast((s) => s.w != null && s[k] != null);
   const n = was?.[k] ?? prev?.[k] ?? null;
   return { w: prev?.w ?? (comparable(e, last || e) ? was?.w : null) ?? (count === 'r' || count === 't' ? 0 : null), n };
@@ -248,14 +300,15 @@ export const setsDone = (live) => live.exs.reduce((n, e) => n + e.sets.filter((s
 export const setsAll = (live) => live.exs.reduce((n, e) => n + e.sets.length, 0);
 // The workout to save: only what was ticked.
 export function finishWorkout(live, now, unit) {
-  const keep = (s) => (s.t != null ? { w: kg(s), t: s.t } : { w: kg(s), r: s.r });
+  const one = (s) => (s.t != null ? { w: kg(s), t: s.t } : { w: kg(s), r: s.r });
+  const keep = (s) => ({ ...one(s), ...(s.L?.done && { L: one(s.L) }), ...(s.R?.done && { R: one(s.R) }) });
   return {
     id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), note: live.note.trim(), ...(unit && { unit }),
-    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(e.unit && { unit: e.unit }), ...(e.instead && { instead: e.instead }), sets: e.sets.filter((s) => s.done).map(keep) })).filter((e) => e.sets.length),
+    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(e.unit && { unit: e.unit }), ...(e.instead && { instead: e.instead }), sets: e.sets.filter(ticked).map(keep) })).filter((e) => e.sets.length),
   };
 }
 // How many sets an exercise came to. Sets that were not ticked were skipped, but one with nothing ticked keeps them all: the workout may just have ended early.
-const cameTo = (e) => e.sets.filter((s) => s.done).length || e.sets.length;
+const cameTo = (e) => e.sets.filter(ticked).length || e.sets.length;
 // Were exercises, their order or their sets changed on the way?
 export const routineChanged = (routine, live) => routine.exs.map((e) => `${e.ex} ${e.sets}`).join() !== live.exs.map((e) => `${e.ex} ${cameTo(e)}`).join();
 export const routineFrom = (live) => live.exs.map((e) => ({ ex: e.ex, sets: cameTo(e), rest: e.rest, note: e.keep }));
@@ -267,14 +320,14 @@ export const readWeight = (text, unit) => +fromUnit(unit, parseFloat(text) || 0)
 
 /* ---------- spreadsheet ---------- */
 const q = (s) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-// One row per set, with the weight in kg and as it was logged. One without a unit has no kg. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
+// One row per set, or two with left and right apart, with the weight in kg and as it was logged. One without a unit has no kg. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
 export function trainingCsv(st) {
-  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit'];
+  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side'];
   for (const d of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[d]) {
       for (const e of w.exs) {
         const note = [e.note, w.note].filter(Boolean).join('; '), unit = unitIn(st, w, e);
-        e.sets.forEach((s, i) => lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : ''].map((x) => q(String(x ?? ''))).join(',')));
+        e.sets.forEach((set, i) => (isSplit(set) ? ['L', 'R'].filter((k) => set[k]) : ['']).forEach((k) => { const s = set[k] || set; lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : '', SIDES[k]?.toLowerCase()].map((x) => q(String(x ?? ''))).join(',')); }));
       }
     }
   }

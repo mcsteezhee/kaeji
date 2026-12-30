@@ -36,7 +36,9 @@ export function openRest(a) {
 
 export function openMore(a) {
   const e = state.live.exs[a], all = e.sets.every((s) => s.done), row = (act, icon, label, off) => `<button class="tr-row tr-line" data-act="${act}" data-a="${a}" ${off ? 'disabled' : ''}>${icon}<span class="tr-n">${label}</span></button>`;
-  openSmall('trMore', `${sheetTop(esc(liveEx(a).name))}${row('trNote', I.pen, e.note ? 'Change today’s note' : 'Add a note for today')}${row('trExUp', I.chevU, 'Move up', !a)}${row('trExDown', I.chevD, 'Move down', a === state.live.exs.length - 1)}${all ? row('trLessSet', I.minus, 'Remove the last set', e.sets.length < 2) : ''}${row('trExOff', I.x, 'Remove from this workout')}`);
+  // Left and right apart is kept for the exercise, not only for today.
+  const sides = liveEx(a).gone ? '' : `<div class="tr-row tr-sides"><span class="tr-n"><b>Log left and right separately</b><span class="tr-s">For when your sides differ</span></span><span class="seg sm" role="group" aria-label="Log left and right separately">${[['1', 'On'], ['', 'Off']].map(([v, l]) => `<button class="chip ${!!v === !!e.sides ? 'on' : ''}" data-act="trSides" data-a="${a}" data-v="${v}" aria-pressed="${!!v === !!e.sides}">${l}</button>`).join('')}</span></div>`;
+  openSmall('trMore', `${sheetTop(esc(liveEx(a).name))}${sides}${row('trNote', I.pen, e.note ? 'Change today’s note' : 'Add a note for today')}${row('trExUp', I.chevU, 'Move up', !a)}${row('trExDown', I.chevD, 'Move down', a === state.live.exs.length - 1)}${all ? row('trLessSet', I.minus, 'Remove the last set', e.sets.length < 2) : ''}${row('trExOff', I.x, 'Remove from this workout')}`);
 }
 
 // A day with more than one workout: which one to open.
