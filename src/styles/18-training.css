@@ -126,9 +126,7 @@
 .tr-week span { font-size: 13px; color: var(--mu); }
 .tr-week b { display: grid; place-items: center; width: 36px; height: 36px; margin: 6px auto 0; border: 1.5px solid transparent; border-radius: 12px; font-size: 17px; color: var(--mu); }
 .tr-week .now b { border-color: var(--tx); color: var(--tx); }
-.tr-week .did b { border-color: transparent; background: var(--ink); color: var(--volt); }
-[data-theme="dark"] .tr-week .did b { background: var(--volt); color: var(--ink); }
-.tr-week .ic { width: 18px; height: 18px; stroke-width: 2.6; }
+.tr-week .did b { background: linear-gradient(var(--volt), var(--volt)) 50% calc(100% - 3px) / 26px 7px no-repeat; color: var(--tx); } /* a workout: the date gets a highlighter line */
 .tr-rt { gap: 14px; min-height: 52px; border-top: 0; }
 .tr-rt b { font-size: 16px; font-weight: 650; }
 
@@ -258,6 +256,8 @@ body:has(.tr-bar) #toast { bottom: calc(max(20px, calc(var(--safe-b) + 6px)) + 7
 .th-row .th-go { flex: none; width: auto; padding: 0 18px; }
 .th-num { flex: none; display: flex; align-items: baseline; gap: 4px; min-height: 44px; padding: 11px 0 11px 12px; font-size: 20px; line-height: 22px; }
 .th-num, .th-clock, .th-rest b, .tr-own-t b { font-weight: 800; font-stretch: 74%; font-variant-numeric: tabular-nums; }
+.th-nums { flex: none; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; min-height: 48px; padding-left: 12px; text-align: right; }
+.th-nums .th-num { display: flex; min-height: 0; padding: 0; }
 .th-num small { font-size: 13px; font-weight: 500; font-stretch: 100%; color: var(--mu); }
 .th-h { display: flex; align-items: center; gap: 10px; }
 .th-live .th-top { flex: 1; width: auto; min-width: 0; gap: 4px; }
@@ -269,7 +269,9 @@ body:has(.tr-bar) #toast { bottom: calc(max(20px, calc(var(--safe-b) + 6px)) + 7
 .th-prog i { flex: 1; height: 6px; border-radius: 3px; background: var(--line2); }
 .th-prog .on { background: var(--tx); }
 .th-live > .th-go, .th-rest { margin-top: 12px; }
-.th-skip { margin: 4px 0 -10px; color: var(--mu); }
+.th-end { display: flex; justify-content: space-between; gap: 16px; margin: 4px 0 -10px; }
+.th-end > :last-child { margin-left: auto; }
+.th-skip { color: var(--mu); }
 .th-after { margin: 14px 0 -10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .th-after > span { display: block; overflow-wrap: anywhere; }
 .th-after > div { display: flex; flex-wrap: wrap; gap: 0 24px; }
