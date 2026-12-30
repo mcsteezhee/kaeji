@@ -19,8 +19,8 @@ const HOLD = /plank|^[lv]-sit|lever$|^flag$|^handstand$|^side bridge$|^isometric
 // How an exercise from the list is counted until someone changes it.
 const countOf = (e) => (HOLD.test(e.name) && !MOVES.test(e.name) ? 't' : e.kit === 'Bodyweight' ? 'r' : 'wr');
 
-// Done with one arm or leg at a time, as the list says or by its name. One logged set is then both sides.
-export const oneSided = (e) => !!e.sided || /\b(one|single)[- ](arm|leg|hand)|unilateral/i.test(e.name || '');
+// Done with one arm or leg at a time: as someone said (sided), as the list says, or by its name. One logged set is then both sides.
+export const oneSided = (e) => e.sided ??  /\b(one|single)[- ](arm|leg|hand)|unilateral/i.test(e.name || '');
 // What the weight of an exercise stands for. Each side can also be a count of its own ('side'), from before this was asked.
 // per is only kept where it isn't the usual: each hand with two dumbbells, each side with one arm or leg at a time, else all of it.
 const usualPer = (e) => (e.kit === 'Dumbbells' && !e.one && !/\b(one|single)[- ](arm|hand)/i.test(e.name || '') ? 'hand' : oneSided(e) ? 'side' : 'total');
@@ -28,12 +28,19 @@ export const perOf = (e) => (e.count === 'side' ? 'side' : e.count === 'wr' && [
 // How many times the weight of a set was lifted: twice when it is only one hand's or one side's.
 export const timesOf = (e) => (perOf(e) === 'total' ? 1 : 2);
 export const withPer = ({ per: _, ...e }, per) => ({ ...e, count: 'wr', ...(per !== usualPer(e) && (per === 'side' ? { count: 'side' } : { per })) });
+// Both sides together, or one at a time? Asked for everything but dumbbells, where it is how many of them.
+export const byDumbbells = (e) => e.kit === 'Dumbbells' && ['wr', 'side'].includes(e.count);
+export const oneWay = (e) => e.count === 'side' || oneSided(e);
+export const withWay = ({ per: _, ...e }, one) => ({ ...e, count: e.count === 'side' ? 'wr' : e.count, sided: one });
+// Left and right can only differ where each has a weight of its own, or its own turn.
+export const canSplit = (e) => (byDumbbells(e) ? perOf(e) !== 'total' : oneWay(e));
 // For the unit of a weight: "kg a side" is only said of a machine or cable set to it. One dumbbell, or a one-arm lift, needs no word for it.
 export const saidPer = (e) => (perOf(e) === 'side' && (e.kit === 'Dumbbells' || e.count !== 'side') ? 'total' : perOf(e));
 
 function edited(st, base) {
   const x = st.exEdits?.[base.id], e = { ...base, count: countOf(base) };
   if (!x) return e;
+  if (oneSided(base)) e.sided = true; // still so with a name that doesn't say it
   // The list's name still finds it after it was renamed.
   return { ...e, ...x, edited: true, aka: x.name ? [...(base.aka || []), base.name] : base.aka };
 }
@@ -52,6 +59,7 @@ const same = (a, b) => (Array.isArray(a) ? a.length === b.length && a.every((x) 
 export function exerciseEdit(base, e) {
   const out = {};
   for (const k of ['name', 'kit', 'main', 'help', 'count', 'per', 'sides']) if (!same(base[k], e[k])) out[k] = e[k];
+  if (oneSided(base) !== oneSided(e)) out.sided = oneSided(e);
   return Object.keys(out).length ? out : null;
 }
 

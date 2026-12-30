@@ -105,7 +105,8 @@ export function usesOne(name, how = '') { return ONE_NAME.test(name) || (!TWO_TE
 
 // Done with one arm or leg and then the other, where the name doesn't say so. Picked by hand from how the dataset says to do it.
 const SIDED = new Set(('0976 2414 1631 0152 0297 0403 0418 ' // concentration curls and extensions
-  + '0860 0202 0216 0222 0221 0223 0228 1437 0863 1735 1673 0402 0407 3664 1742 0517 0524 0525 0544 0551 0554 3007 0850').split(' '));
+  + '0860 0202 0216 0222 0221 0223 0228 1437 0863 1735 1673 0402 0407 3664 1742 0517 0524 0525 0544 0551 0554 3007 0850 '
+  + '0007 0023 0148 0149 0518 0519 0520 0521 0522 0526 0571 0968 1332 2287').split(' ')); // alternating ones
 
 export function buildExercise(x, popular = POPULAR.find((p) => p[0] === x.id)) {
   const name = popular ? popular[1] : tidyName(x.name);

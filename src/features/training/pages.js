@@ -29,11 +29,11 @@ function tidy() {
 // Back one page, and from the first to Home. False when the page would rather stay.
 export function goBack() {
   if (['edit', 'cycle'].includes(page().p) && page().changed && !confirm(`Leave without saving this ${page().p === 'cycle' ? 'training cycle' : 'exercise'}?`)) return false;
-  if (page().step) { Object.assign(page(), { step: null, wrong: null }); Object.assign(state.ui.exAsk, { sent: null, reply: '' }); save(); show(); return true; } // back to the words of a new exercise
+  if (page().step) { Object.assign(page(), { step: null, wrong: null }); Object.assign(state.ui.exAsk, { sent: null }); save(); show(); return true; } // back to the words of a new exercise
   if (atRoot()) { ui.tab = 'home'; ui.tr = null; show(); return true; }
   const left = ui.tr.pop();
-  if (left.home) { ui.tab = 'home'; ui.tr = null; show(); return true; } // it was opened from Home
   if (left.p === 'routine') tidy();
+  if (left.home) { ui.tab = 'home'; ui.tr = null; show(); return true; } // it was opened from Home
   show(page().y);
   return true;
 }

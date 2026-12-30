@@ -17,7 +17,7 @@ function rows() {
     return `<div class="tr-row tr-pk"><button class="tr-th" data-act="trGuide" data-id="${esc(e.id)}" aria-label="Muscles for ${n}">${figureThumb(e.main)}</button>
       <button class="tr-tap" data-act="${from ? 'trCopyPick' : swap ? 'trSwapPick' : 'trTickEx'}" data-id="${esc(e.id)}" ${one ? '' : `aria-pressed="${on}"`} ${old ? 'disabled' : ''}><span class="tr-n"><b>${n}</b><span class="tr-s">${old ? 'Already in' : from ? partNames([...e.main, ...e.help], 3) : `${e.kit}, ${partNames(e.main, 2).toLowerCase()}`}</span></span>${one ? '' : `<span class="tr-tick">${I.check}</span>`}</button></div>`;
   }).join('')}
-    ${total ? '' : from || !q ? '<p class="tr-none">Nothing on the list matches.</p>' : `<p class="tr-none"><b>“${esc(q)}” isn’t on the list.</b></p><p class="tr-s tr-new">Say how you do it, and your AI finds the muscles.</p><button class="tr-btn2" data-act="trOwn">Create it</button>`}
+    ${total ? '' : from || !q ? '<p class="tr-none">Nothing on the list matches.</p>' : `<p class="tr-none"><b>“${esc(q)}” isn’t on the list.</b></p><p class="tr-s tr-new">You can add it as your own.</p><button class="tr-btn2" data-act="trOwn">Create it</button>`}
     ${total > list.length ? `<p class="tr-s tr-more">Showing ${list.length} of ${total.toLocaleString('en')}. Search or pick a part to narrow it down.</p>` : ''}
     ${from || !q || !total ? '' : `<button class="tr-link tr-own" data-act="trOwn">${I.plus}<span>Create “${esc(q)}”</span></button>`}`;
 }
