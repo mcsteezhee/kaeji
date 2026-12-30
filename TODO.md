@@ -74,10 +74,10 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - The beeps only work while Kaeji is on screen: a phone pauses it once it locks. The store apps can set a notification on the phone itself with `@capacitor/local-notifications` when a rest starts, and cancel it on skip, pause or a new time. Nothing leaves the device.
 - It is a new package and needs permission to notify, so ask before adding it. The website can't do this without a server.
 
-## Training cycles (idea, 30 Dec 2026)
+## Training cycles, what is left
 
-- The lime arrow in the logbook is the best so far, of everything ever logged. After a break or a lighter phase, "best this cycle" would say more.
-- It needs a way to say when a cycle starts ("Start a new cycle"), and a decision on what else starts over with it. The arrow can stay as it looks.
+- Built in 1.67.0: a name and dates, used to look through the logbook.
+- Still to do with the Gym trends: one lift with each cycle as a line of its own, all starting at week 1.
 
 ## If Training has to come out again
 

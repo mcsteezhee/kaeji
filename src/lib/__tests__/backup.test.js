@@ -103,6 +103,16 @@ test('merging workouts and routines adds what is missing without doubling', () =
   assert.deepEqual(Object.keys(s.workouts), ['2026-12-09']);
 });
 
+test('training cycles go with the workouts, and an older file leaves them alone', () => {
+  const c = (id, start, end = null, name = id) => ({ id, name, start, end }), s = { ...mk(), workouts: { '2026-12-01': [day('w1')] }, trainCycles: [c('c1', '2026-12-07', '2027-01-31')] };
+  const file = JSON.parse(JSON.stringify(buildBackup(s, ['workouts']))); assert.equal(describeBackup(file)[0].detail, '1 workout · 1 training cycle');
+  const t = { ...mk(), trainCycles: [c('c0', '2026-10-05', '2026-11-29'), c('c1', '2026-12-07', null, 'Mine')] };
+  for (let i = 0; i < 2; i++) applyBackup(t, file, ['workouts'], 'merge');
+  assert.deepEqual(t.trainCycles.map((x) => [x.id, x.name]), [['c1', 'Mine'], ['c0', 'c0']]);
+  applyBackup(t, { workouts: file.workouts }, ['workouts'], 'replace'); assert.equal(t.trainCycles.length, 2);
+  applyBackup(t, { ...file, trainCycles: [...file.trainCycles, c('x', 'soon'), c('y', '2026-02-01', '2026-01-01'), null] }, ['workouts'], 'replace'); assert.deepEqual(t.trainCycles, s.trainCycles); // broken ones stay out
+});
+
 test('a backup from before training leaves workouts and routines alone', () => {
   const s = { ...mk(), workouts: { '2026-12-01': [day('w1')] }, routines: [{ id: 'r1' }] }, old = { app: 'kaeji', v: 1, entries: {}, food: {}, profile: {} };
   assert.ok(!describeBackup(old).some((p) => ['workouts', 'routines'].includes(p.id)));

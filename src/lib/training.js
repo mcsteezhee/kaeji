@@ -137,14 +137,13 @@ export function isBest(session, earlier) {
 }
 export const withBests = (sessions) => sessions.map((s, i) => ({ ...s, best: isBest(s, sessions.slice(0, i)) }));
 
-// For the logbook. step: 1 when it went better than the time before, -1 when it went worse. top: the best so far, on one session only.
-export function withSteps(sessions) {
-  const last = withBests(sessions).findLastIndex((s) => s.best);
-  return sessions.map((s, i) => {
-    const now = topSet(s.sets), was = i ? topSet(sessions[i - 1].sets) : null, same = now && was && comparable(s, sessions[i - 1]) && (now.t == null) === (was.t == null);
-    return { ...s, step: !same ? 0 : more(now, was) ? 1 : more(was, now) ? -1 : 0, top: i === last };
-  });
+// The best of some sessions, for the logbook: the first one with the heaviest set. Only those that can be held against the latest.
+export function topSession(sessions) {
+  const last = sessions.at(-1), timed = (s) => topSet(s.sets).t != null;
+  return sessions.filter((s) => comparable(s, last) && timed(s) === timed(last)).reduce((m, s) => (!m || more(topSet(s.sets), topSet(m.sets)) ? s : m), null);
 }
+// A workout's exercise that has the note, or the one a new note goes to.
+export const notedIn = (w, ex) => w.exs.find((e) => e.ex === ex && e.note) || w.exs.find((e) => e.ex === ex);
 
 /* ---------- sets per muscle ---------- */
 // { part id: sets }, from one day to another. A set counts 1 for every main part and a half for every helping one.

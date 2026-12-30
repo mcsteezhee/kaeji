@@ -17,8 +17,8 @@ export function routinePage() {
     ${figure(112, main, help)}<p class="tr-sum">${exs.length ? `${partNames(main, 5)}` : 'Add exercises to see what this day trains.'}</p>
     ${r.exs.map((e, i) => {
     const x = exs[i], n = esc(x.name);
-    return `<div class="tr-row tr-re"><button class="tr-re-n" data-act="trReEdit" data-i="${i}" aria-label="Edit ${n}">${figureThumb(x.main)}<span class="tr-n"><b>${n}</b>${e.note ? `<span class="tr-s tr-re-note">${esc(e.note)}</span>` : ''}<span class="tr-s">Edit${I.chevD}</span></span></button>
-      <span class="tr-step"><button data-act="trSets" data-i="${i}" data-n="-1" aria-label="One set fewer, ${n}" ${e.sets < 2 ? 'disabled' : ''}>${I.minus}</button><b aria-label="${e.sets} sets">${e.sets}</b><button data-act="trSets" data-i="${i}" data-n="1" aria-label="One set more, ${n}" ${e.sets >= MAX_SETS ? 'disabled' : ''}>${I.plus}</button></span></div>`;
+    return `<div class="fi-sw tr-resw"><div class="fi-rev" aria-hidden="true">Remove${I.trash}</div><div class="tr-row tr-re" data-row="${i}"><button class="tr-re-n" data-act="trReEdit" data-i="${i}" aria-label="Edit ${n}">${figureThumb(x.main)}<span class="tr-n"><b>${n}</b>${e.note ? `<span class="tr-s tr-re-note">${esc(e.note)}</span>` : ''}<span class="tr-s">Edit${I.chevD}</span></span></button>
+      <span class="tr-step"><button data-act="trSets" data-i="${i}" data-n="-1" aria-label="One set fewer, ${n}" ${e.sets < 2 ? 'disabled' : ''}>${I.minus}</button><b aria-label="${e.sets} sets">${e.sets}</b><button data-act="trSets" data-i="${i}" data-n="1" aria-label="One set more, ${n}" ${e.sets >= MAX_SETS ? 'disabled' : ''}>${I.plus}</button></span></div></div>`;
   }).join('')}
     <button class="tr-btn" data-act="trPick" data-id="${esc(r.id)}">${I.plus}Add exercises</button>
     ${r.exs.length ? `<button class="tr-btn2 tr-wide" data-act="trStart" data-id="${esc(r.id)}">Start workout</button>` : ''}

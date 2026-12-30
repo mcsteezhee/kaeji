@@ -19,7 +19,7 @@ import { openWriteIn } from '../features/food/item.js';
 import { addTick, drawFoodPick, drawFoodResults, foodById, onList, openFoodEdit, openFoodList, openAmountOf, pickedItem, setTickRaw, showFound, showOpen, syncFoodPick, syncLabel } from '../features/food/list.js';
 import { dayLabel, loggedMessage, mealTick, pageTop, syncLog, tickOf, tickedItems, ticks, untick } from '../features/food/log-sheet.js';
 import { openCalendar } from '../features/food/calendar.js';
-import { initMealSwipe, initFoodSwipe } from '../features/food/swipe.js';
+import { initMealSwipe, initRowSwipe } from '../features/food/swipe.js';
 import { commitSavedEdit, deleteSaved, leaveMeal, mealChanged, nameSize, openNewSaved, openSaved, openSavedEdit } from '../features/food/saved.js';
 import { petReact, togglePet } from '../features/pet/pet.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, rateOptions, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
@@ -35,7 +35,7 @@ import { keepFeedback, openFeedback, pickFeedback, sendFeedback } from '../featu
 import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.js';
 import { openStreak, streakMonth } from '../features/streak/streak.js';
 import { setUsualRest } from '../lib/training.js';
-import { leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
+import { dropFromRoutine, leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
 import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
@@ -120,7 +120,7 @@ function removeFood(date, id) {
   const before = dayFood(date), x = before.find((i) => i.id === id); if (!x) { removeBurn(date, id); return; } // its rows swipe the same way
   deleteFood(date, id); commit(`Removed ${x.name || 'food'}`, () => putBack(date, before));
 }
-initFoodSwipe(removeFood);
+initRowSwipe(({ date, id, row }) => { if (row != null) dropFromRoutine(+row); else removeFood(date, id); });
 initPager();
 
 // Logs food to the day and meal on the sheet, closes it and says what the meal came to. Undo takes back only what was just added.

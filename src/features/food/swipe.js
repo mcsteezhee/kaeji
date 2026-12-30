@@ -1,4 +1,4 @@
-// Two swipes on the food page: a food to the left to delete it (at the end of this file), and an empty meal to the right.
+// Two swipes: a food, or an exercise in a routine, to the left to delete it (at the end of this file), and an empty meal to the right.
 // Swipe an empty meal to the right to repeat the same meal from the day before.
 // There's no visible hint: a tap or press on the meal makes it peek right to show the option.
 // Vertical drags are left to the page so scrolling still works.
@@ -70,9 +70,9 @@ export function initMealSwipe(onRepeat) {
   document.addEventListener('pointercancel', (e) => { if (row && e.pointerId === id) { clearTimeout(hold); reset(true); } });
 }
 
-// Swipe a food to the left to delete it. A name too long for its row is moved by the finger first, so it can still be read:
+// Swipe a row to the left to delete it. onDelete gets what the row is for, from its data. A name too long for its row is moved by the finger first, so it can still be read:
 // only a new swipe, once its end is showing, moves the row.
-export function initFoodSwipe(onDelete) {
+export function initRowSwipe(onDelete) {
   let row = null, inner = null, name = null, from = 0, x0 = 0, y0 = 0, dx = 0, mode = null, id = null, w = 1;
 
   const slide = (el, x) => { el.style.transition = 'transform .2s cubic-bezier(.2, .8, .2, 1)'; el.style.transform = x; };
@@ -82,7 +82,7 @@ export function initFoodSwipe(onDelete) {
   document.addEventListener('pointerdown', (e) => {
     const r = e.target.closest('.fi-sw');
     if (!r || e.button > 0 || !e.isPrimary || r.classList.contains('gone')) return;
-    row = r; inner = r.querySelector('.fi'); name = e.target.closest('.fi-t'); from = name?.scrollLeft || 0;
+    row = r; inner = r.querySelector('.fi, .tr-re'); name = e.target.closest('.fi-t'); from = name?.scrollLeft || 0;
     x0 = e.clientX; y0 = e.clientY; dx = 0; mode = null; id = e.pointerId; w = r.offsetWidth || 1;
   });
 
@@ -112,12 +112,12 @@ export function initFoodSwipe(onDelete) {
     if (was === 'name') return;
     if (dx <= w * FIRE) { back(r, i); return; }
     navigator.vibrate?.(10);
-    const { date, id: food } = i.dataset;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { onDelete(date, food); return; }
+    const data = { ...i.dataset };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { onDelete(data); return; }
     // It slides out and the rows below close the gap, then it is deleted.
     r.style.height = `${r.offsetHeight}px`; void r.offsetHeight;
     r.classList.remove('sw-on'); r.classList.add('gone'); r.style.setProperty('--dx', `${w + 10}px`); slide(i, 'translateX(-100%)');
-    setTimeout(() => onDelete(date, food), 260);
+    setTimeout(() => onDelete(data), 260);
   });
   document.addEventListener('pointercancel', (e) => {
     if (!row || e.pointerId !== id) return;

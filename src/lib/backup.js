@@ -1,5 +1,7 @@
 // Backups you can pick apart: choose which parts to save, and which to restore. Pure logic, no DOM.
 
+import { newestFirst } from './cycles.js';
+
 export const PARTS = [
   ['entries', 'Body measurements'],
   ['food', 'Food logs'],
@@ -10,9 +12,12 @@ export const PARTS = [
   ['profile', 'Profile & settings'],
 ];
 
+const DAY = /^\d{4}-\d\d-\d\d$/;
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 // The workouts in a file: days that hold a list, and only what is one.
 const workoutDays = (x) => Object.entries(isObj(x) ? x : {}).map(([d, l]) => [d, (Array.isArray(l) ? l : []).filter((w) => isObj(w) && Array.isArray(w.exs))]).filter(([, l]) => l.length);
+// Training cycles go with the workouts. Only what has a first day, and no end before it.
+const cyclesIn = (j) => (Array.isArray(j.trainCycles) ? j.trainCycles : []).filter((c) => isObj(c) && c.id && DAY.test(c.start) && (c.end == null || (DAY.test(c.end) && c.end >= c.start)));
 const LISTS = ['routines', 'exOwn', 'gyms']; // with exEdits, the part called 'routines'
 const hasRoutines = (j) => LISTS.some((k) => Array.isArray(j[k]) && j[k].length) || (isObj(j.exEdits) && Object.keys(j.exEdits).length > 0);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -29,7 +34,8 @@ export function describeBackup(j) {
   if (Array.isArray(j.meals)) parts.push({ id: 'meals', detail: plural(j.meals.length, 'meal') });
   if (isObj(j.foodEdits) && Object.keys(j.foodEdits).length) parts.push({ id: 'foodEdits', detail: plural(Object.keys(j.foodEdits).length, 'food') });
   const days = workoutDays(j.workouts);
-  if (days.length) parts.push({ id: 'workouts', detail: plural(days.reduce((n, [, l]) => n + l.length, 0), 'workout') });
+  const cycles = cyclesIn(j).length;
+  if (days.length || cycles) parts.push({ id: 'workouts', detail: [plural(days.reduce((n, [, l]) => n + l.length, 0), 'workout'), cycles && plural(cycles, 'training cycle')].filter(Boolean).join(' · ') });
   if (hasRoutines(j)) {
     const own = (j.exOwn || []).length + Object.keys(j.exEdits || {}).length;
     parts.push({ id: 'routines', detail: [plural((j.routines || []).length, 'routine'), own && `${plural(own, 'exercise')} of your own or changed`].filter(Boolean).join(' · ') });
@@ -45,7 +51,7 @@ export function buildBackup(state, parts) {
   if (parts.includes('food')) { out.food = state.food; out.burn = state.burn || {}; } // extra burn goes with the food
   if (parts.includes('meals')) out.meals = state.meals || [];
   if (parts.includes('foodEdits')) out.foodEdits = state.foodEdits || {};
-  if (parts.includes('workouts')) out.workouts = state.workouts || {}; // never the one still running
+  if (parts.includes('workouts')) { out.workouts = state.workouts || {}; out.trainCycles = state.trainCycles || []; } // never the one still running
   if (parts.includes('routines')) { for (const k of LISTS) out[k] = state[k] || []; out.exEdits = state.exEdits || {}; }
   if (parts.includes('profile')) { out.profile = state.profile; out.ui = { ...state.ui }; delete out.ui.aiWeights; delete out.ui.aiReply; delete out.ui.exAsk; } // not the half-typed AI text
   return out;
@@ -89,6 +95,8 @@ export function applyBackup(state, j, parts, mode) {
       if (add.length) all[d] = [...(all[d] || []), ...add];
     }
     state.workouts = all;
+    const now = mode === 'replace' && Array.isArray(j.trainCycles) ? [] : state.trainCycles || []; // a file from before 1.67.0 has none
+    state.trainCycles = newestFirst([...now, ...cyclesIn(j).filter((c) => !now.some((x) => x.id === c.id)).map((c) => ({ id: c.id, name: String(c.name || 'Training cycle').slice(0, 40), start: c.start, end: c.end || null }))]);
     done.push('workouts');
   }
   if (parts.includes('routines') && hasRoutines(j)) {

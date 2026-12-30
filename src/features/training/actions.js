@@ -7,8 +7,9 @@ import * as C from '../../lib/calc.js';
 import { $, esc, toast, ui } from '../../app/state.js';
 import { download, openBackup } from '../settings/export.js';
 import { readySound } from './alert.js';
-import { openExport } from './book.js';
+import { openCell, openCellNote, openExport, saveCellNote } from './book.js';
 import { openExs, openNextUp } from './card.js';
+import { cycleActions } from './cycles.js';
 import { describeActions } from './describe.js';
 import { formOf } from './exercise.js';
 import { openPad, padBox, padKey, padMenu, padSet, padStep, setPadUnit } from './pad.js';
@@ -156,6 +157,11 @@ function deleteExercise() {
   render(); window.scrollTo(0, 0);
   toast(`${e.name} deleted`, () => { state.exOwn.splice(i, 0, e); for (const [r, exs] of had) r.exs = exs; draw(); });
 }
+// From its sheet, or swiped away.
+export function dropFromRoutine(i) {
+  const r = routineAt(), [e] = r.exs.splice(i, 1); closeSheet(); draw();
+  toast(`${exerciseOf(e.ex, state).name} removed`, () => { r.exs.splice(i, 0, e); draw(); });
+}
 function form(fn) { fn(page().d); page().changed = true; render(); }
 
 export const trainingActions = {
@@ -173,10 +179,7 @@ export const trainingActions = {
   trReInfo: (b) => { closeSheet(); go({ p: 'edit', id: b.dataset.id, d: formOf(b.dataset.id) }); },
   trUp: (b) => { const i = num(b, 'i'); move(routineAt().exs, i, i - 1); closeSheet(); draw(); },
   trDown: (b) => { const i = num(b, 'i'); move(routineAt().exs, i, i + 1); closeSheet(); draw(); },
-  trRemove: (b) => {
-    const i = num(b, 'i'), r = routineAt(), [e] = r.exs.splice(i, 1); closeSheet(); draw();
-    toast(`${exerciseOf(e.ex, state).name} removed`, () => { r.exs.splice(i, 0, e); draw(); });
-  },
+  trRemove: (b) => dropFromRoutine(num(b, 'i')),
   trDelRoutine: () => {
     const r = routineAt(), i = state.routines.indexOf(r); state.routines.splice(i, 1); save(); goBack();
     toast(`${r.name.trim() || 'Untitled'} deleted. Past workouts stay`, () => { state.routines.splice(i, 0, r); draw(); });
@@ -293,7 +296,11 @@ export const trainingActions = {
   trMuscle: (b) => go({ p: 'muscle', id: b.dataset.id, span: page().span }), // over the time that is shown
   trAllEx: () => { page().all = true; render(); },
 
-  trBook: (b) => { Object.assign(page(), { routine: b.dataset.v, from: 0 }); render(); },
+  ...cycleActions,
+  trView: (b) => { page().view = b.dataset.v; render(); },
+  trMoreDays: (b) => { page().upto = num(b, 'n'); render(); },
+  trCell: (b) => openCell({ ...b.dataset }),
+  trCellNote: (b) => openCellNote({ ...b.dataset }),
   trSwapped: (b) => { const { k } = b.dataset; page().open = page().open === k ? null : k; render(); $('.tr-pop')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, // clear of the bar at the bottom
   trOlder: (b) => { page().from = num(b, 'n'); render(); },
   trLift: (b) => go({ p: 'lift', id: b.dataset.id, name: b.dataset.name }),
@@ -343,6 +350,7 @@ export function leaveSheet() {
 
 export function submitTraining(kind, f) {
   if (kind === 'trNote') { saveNote(+f.dataset.a, f.dataset.of, f.elements.text.value, f.elements.keep.checked); closeSheet(); draw(); return true; }
+  if (kind === 'trCellNote') { const at = { ...f.dataset }; saveCellNote(at, f.elements.text.value); closeSheet(); render(); openCell(at); return true; }
   if (kind === 'trReNote') { saveReNote(+f.dataset.i, f.elements.text.value); closeSheet(); draw(); return true; }
   return false;
 }
@@ -355,6 +363,7 @@ function closeSwapped() {
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.tr-pop, .tr-swd')) closeSwapped(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSwapped(); });
 
+document.addEventListener('change', ({ target: el }) => { if (el.dataset?.trBook != null) { Object.assign(page(), { routine: el.value, from: 0 }); render(); } });
 document.addEventListener('input', ({ target: el }) => {
   if (el.id === 'trName') { routineAt().name = el.value; save(); }
   if (el.id === 'trQ') { page().q = el.value; drawPick(); }

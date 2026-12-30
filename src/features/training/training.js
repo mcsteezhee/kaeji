@@ -3,6 +3,7 @@ import { state } from '../../lib/store.js';
 import { mountFigures } from '../../components/figure.js';
 import { $, ui } from '../../app/state.js';
 import { bookPage, sessionPage } from './book.js';
+import { cyclePage, cyclesPage, drawCycle } from './cycles.js';
 import { editPage, guidePage } from './exercise.js';
 import { describePage } from './describe.js';
 import { finishPage } from './finish.js';
@@ -14,9 +15,9 @@ import { pickPage } from './pick.js';
 import { routineAt, routinePage } from './routine.js';
 import { logPage } from './workout.js';
 
-const PAGES = { home: homePage, routine: routinePage, pick: pickPage, guide: guidePage, edit: editPage, describe: describePage, log: logPage, finish: finishPage, muscles: musclesPage, muscle: musclePage, book: bookPage, session: sessionPage, lift: liftPage };
+const PAGES = { home: homePage, routine: routinePage, pick: pickPage, guide: guidePage, edit: editPage, describe: describePage, log: logPage, finish: finishPage, muscles: musclesPage, muscle: musclePage, book: bookPage, session: sessionPage, lift: liftPage, cycles: cyclesPage, cycle: cyclePage };
 // Is what a page shows still there? It may be gone after an Undo or a restored backup.
-const gone = (p) => ((['log', 'finish'].includes(p.p) || p.live) && !state.live) || (p.p === 'pick' && p.to === 'live' && !state.live) || (p.p === 'routine' && !routineAt()) || (p.p === 'session' && !pastWorkout());
+const gone = (p) => ((['log', 'finish'].includes(p.p) || p.live) && !state.live) || (p.p === 'pick' && p.to === 'live' && !state.live) || (p.p === 'routine' && !routineAt()) || (p.p === 'session' && !pastWorkout()) || (p.p === 'cycle' && p.id && !state.trainCycles.some((c) => c.id === p.id));
 
 // The button in use, so it can have the focus back once the page is drawn again: VoiceOver would start over at the top.
 let used = null;
@@ -33,9 +34,7 @@ export function mountTraining() {
   mountFigures();
   if (used) [...document.querySelectorAll('.tr [data-act]')].find((el) => nameOf(el) === used)?.focus({ preventScroll: true });
   document.querySelectorAll('.tr textarea').forEach(grow);
-  mountLift();
-  const on = $('.tr-edgy [aria-pressed="true"]'), bar = on?.parentElement; // the chosen routine is never slid out of sight
-  if (bar && on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = on.offsetLeft - 20;
+  mountLift(); drawCycle();
 }
 // A note gets taller as it is written.
 export function grow(el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; }

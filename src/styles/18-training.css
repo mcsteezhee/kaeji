@@ -136,15 +136,17 @@
 .tr input.tr-name { height: 46px; margin-bottom: 20px; padding: 0; border: 0; border-bottom: 1.5px solid var(--tx); border-radius: 0; font-family: var(--display); font-size: 25px; font-weight: 700; letter-spacing: -.025em; }
 .tr-name::placeholder { color: var(--mu); opacity: 1; }
 .tr-sum { margin: 12px 0 18px; text-align: center; font-size: 14.5px; color: var(--tx2); }
-.tr-re { gap: 10px; min-height: 70px; }
-.tr-re-n { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 58px; text-align: left; }
+.tr-re { gap: 10px; min-height: 58px; padding: 4px 0; border-top: 0; }
+.tr-resw, .tr-resw + .tr-resw { border-top: 1px solid var(--line); }
+.tr-resw .fi-rev { inset: calc(50% - 16px) 0 auto auto; height: 32px; } /* as slim as on Food, whatever the height of the row */
+.tr-re-n { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; text-align: left; }
 .tr-re-n .fig { border-radius: 10px; }
 .tr-re-n .tr-s { display: flex; align-items: center; gap: 3px; }
 .tr-re-n .ic { width: 13px; height: 13px; stroke-width: 2.4; }
 .tr-n > .tr-re-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--tx2); }
 .tr-inst { display: block; }
 .tr-rests { margin-bottom: 14px; }
-.tr-re + .tr-btn { margin-top: 14px; }
+.tr-resw + .tr-btn { margin-top: 14px; }
 .tr-step { flex: none; display: flex; align-items: center; }
 .tr-step button { width: 38px; height: 44px; display: grid; place-items: center; }
 .tr-step .ic { width: 14px; height: 14px; stroke-width: 2.4; }
@@ -451,34 +453,54 @@ textarea.tr-in { min-height: 48px; margin: 14px 0 12px; padding: 12px 14px; font
 .tr-big-row { flex-direction: row; gap: 34px; margin-top: 16px; }
 
 /* ---------- the logbook ---------- */
-.tr-edgy { margin: 0 -20px; }
-.tr-range { display: flex; align-items: center; margin-top: 8px; }
-.tr-range > .tr-s { flex: 1; font-size: 14.5px; color: var(--tx2); }
+.tr-title { display: flex; align-items: center; gap: 7px; max-width: 100%; min-height: 44px; text-align: left; }
+.tr-title h2 { min-width: 0; font-size: 25px; line-height: 1.15; overflow-wrap: anywhere; }
+.tr-title .ic { flex: none; width: 19px; height: 19px; stroke-width: 2.4; }
+.tr-sub { margin: 0; }
+.tr-range { display: flex; align-items: center; min-height: 44px; }
+.tr-which { position: relative; min-width: 0; margin-right: auto; display: flex; align-items: center; gap: 5px; min-height: 44px; font-size: 15px; font-weight: 400; color: var(--tx2); }
+.tr-which b { min-width: 0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+b.tr-which { display: block; line-height: 44px; }
+.tr-which .ic { flex: none; width: 15px; height: 15px; stroke-width: 2.2; }
+.tr-which select { position: absolute; inset: 0; width: 100%; height: 44px; min-height: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+@media (hover: hover) { .tr-which:focus-within { outline: 2px solid var(--tx); outline-offset: 2px; border-radius: 4px; } }
 .tr-range .tr-ib { width: 44px; }
 .tr-range .tr-ib:last-child { margin-right: -12px; }
 .tr-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tr-book { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
 .tr-book th, .tr-book td { padding: 0; font-weight: 400; vertical-align: top; }
 .tr-book thead button { min-height: 44px; width: 100%; font-size: 13.5px; color: var(--mu); text-align: left; }
-.tr-book tbody { border-top: 1px solid var(--line); }
 .tr-book th > div { display: flex; align-items: center; gap: 10px; }
 .tr-book th > div button { flex: 1; min-width: 0; min-height: 46px; padding-top: 4px; font-size: 15px; font-weight: 650; text-align: left; overflow-wrap: anywhere; }
-.tr-book th .up { color: var(--good); }
-.tr-book th .down { color: var(--bad); }
+.tr-gain { flex: none; padding-top: 4px; white-space: nowrap; }
+.tr-gain b { font-weight: 650; color: var(--tx); }
+.tr-gain .up { color: var(--good); }
 .tr-book td { padding: 0 6px 14px 0; }
 .tr-book td b { display: block; font-size: 21px; font-stretch: 82%; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .tr-book small { font-size: 13px; font-weight: 600; font-stretch: 100%; color: var(--tx2); white-space: nowrap; }
 .tr-book th small { margin-left: 7px; padding: 1px 7px 2px; border-radius: 8px; background: var(--card2); font-size: 12.5px; }
 .tr-book td .tr-s { display: block; overflow-wrap: anywhere; }
 .tr-book th > .tr-inst { margin-top: -8px; padding-bottom: 8px; }
-.tr-mark { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 4px; border-radius: 50%; vertical-align: 6px; color: var(--mu); }
-.tr-mark svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.tr-mark.up { color: var(--good); }
-.tr-mark.best { background: var(--volt); color: #111111; }
-.tr-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 16px 0 0; }
-.tr-key span { display: inline-flex; align-items: center; gap: 6px; }
-.tr-key .tr-mark { flex: none; margin: 0; }
-.tr-key + .tr-hint { margin-top: 8px; }
+.tr-cell { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; min-height: 52px; text-align: left; }
+.tr-cell b { font-weight: 500 !important; color: var(--mu); }
+.tr-cbest b { font-weight: 700 !important; color: var(--tx); }
+.tr-dot { display: inline-block; width: 5px; height: 5px; margin-left: 4px; border-radius: 50%; vertical-align: .55em; background: var(--tx); }
+.tr-save { margin-top: 10px; }
+.tr-did { display: flex; flex-wrap: wrap; gap: 14px 28px; margin: 8px 0 0; padding: 0; list-style: none; }
+.tr-did > li > * { display: block; }
+.tr-did b { font-size: 26px; font-stretch: 82%; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tr-did small { margin-left: 3px; font-size: 13px; font-weight: 500; font-stretch: 100%; color: var(--mu); }
+.tr-said { margin: 18px 0 0; font-size: 16px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.tr-said > .tr-s { display: block; }
+.tr-said.tr-s { font-size: 14px; }
+.tr-said + .tr-acts { margin-top: 12px; }
+.tr-days { margin-top: 16px; }
+.tr .tr-days h2 { margin: 0; font-weight: 400; letter-spacing: 0; }
+.tr-days > button { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; padding: 9px 0; text-align: left; }
+.tr-days-d { flex: none; width: 54px; color: var(--mu); }
+.tr-wrote { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; line-height: 1.4; color: var(--tx2); }
+.tr-wrote i { font-style: normal; font-weight: 550; }
+.tr-wrote i::after { content: ":"; }
 .tr-sw { position: relative; }
 .tr-swd { display: flex; flex-direction: column; align-items: flex-start; min-height: 58px; margin-bottom: -15px; text-align: left; vertical-align: top; white-space: nowrap; }
 .tr-swd span { display: flex; align-items: center; gap: 3px; font-size: 13.5px; font-weight: 650; }
@@ -498,6 +520,35 @@ textarea.tr-in { min-height: 48px; margin: 14px 0 12px; padding: 12px 14px; font
 .tr-past .tr-cols span:nth-child(2) { text-align: center; }
 .tr-past .tr-cols { margin-bottom: 4px; }
 
+/* ---------- training cycles ---------- */
+.cy-row { display: flex; align-items: center; gap: 12px; }
+.cy-row > button:first-child { flex: 1; min-width: 0; min-height: 70px; text-align: left; }
+.cy-row b, .cy-row .tr-s { display: block; }
+.cy-row b { font-family: var(--display); font-size: 20px; font-weight: 700; letter-spacing: -.03em; line-height: 1.25; overflow-wrap: anywhere; }
+.cy-row b .ic { width: 18px; height: 18px; margin: 0 0 -2px 8px; stroke-width: 2.8; }
+.cy-new { margin-top: 10px; }
+.tr.tr-p-cycle { display: flex; flex-direction: column; gap: 0; min-height: calc(100dvh - var(--safe-t)); }
+#app:has(.tr-p-cycle):not(:has(.nav)) { padding-bottom: 0; }
+.cy { flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding-top: 24px; padding-bottom: calc(var(--safe-b) + 24px); }
+.cy-v, .tr input.cy-v { min-height: 44px; font-family: var(--display); font-size: 26px !important; font-weight: 700; letter-spacing: -.035em; line-height: 1.2; color: var(--tx); } /* !important: over the 16px that text boxes get on an iPhone */
+.tr input.cy-v { width: 100%; height: 44px; margin: 0 0 22px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.tr input.cy-v::placeholder { color: var(--mu); opacity: .6; }
+.cy-day { position: relative; display: flex; align-items: center; gap: 7px; }
+.cy-day .ic { flex: none; width: 19px; height: 19px; stroke-width: 2.4; }
+.cy-day input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
+@media (hover: hover) { .cy-day:focus-within { outline: 2px solid var(--tx); outline-offset: 2px; border-radius: 4px; } }
+.cy-day + .tr-s { margin-top: 22px; }
+.cy .tr-words { margin: 0; }
+.cy-len { display: flex; align-items: center; width: 100%; }
+.cy-len b { flex: 1; }
+.cy-len button { width: 48px; height: 44px; display: grid; place-items: center; }
+.cy-len button:last-child { margin-right: -12px; }
+.cy-len .ic { width: 21px; height: 21px; stroke-width: 2.2; }
+.cy-len button:disabled { color: var(--line2); }
+.cy-end { font-size: 15px; color: var(--tx2); }
+.cy-foot { width: 100%; margin-top: auto; padding-top: 32px; }
+.cy-foot p { margin: 0 0 14px; }
+
 /* ---------- one lift ---------- */
 .tr-now { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .tr-now-n { font-size: 22px; font-weight: 600; font-stretch: 82%; }
@@ -514,5 +565,5 @@ textarea.tr-in { min-height: 48px; margin: 14px 0 12px; padding: 12px 14px; font
 .tr-lr > .tr-s { width: 60px; }
 .tr-lr > b { min-width: 72px; font-size: 17px; font-stretch: 82%; font-weight: 650; }
 .tr-lr > .tr-n { font-size: 14.5px; color: var(--tx2); }
-@media (max-width: 360px) { .tr-book td b { font-size: 18px; } .tr-swd span { font-size: 12.5px; gap: 1px; } .tr-mark { margin-left: 2px; } .tr-now-n b { font-size: 46px; } }
+@media (max-width: 360px) { .tr-book td b { font-size: 18px; } .tr-swd span { font-size: 12.5px; gap: 1px; } .tr-now-n b { font-size: 46px; } }
 .tr-credit { margin-top: 18px; font-size: 12px; line-height: 1.45; }
