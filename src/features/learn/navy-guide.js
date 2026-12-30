@@ -3,12 +3,12 @@ import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { wo } from '../../app/metrics.js';
 import { openSheet } from '../../app/sheets.js';
-import { P } from '../../app/state.js';
+import { P, ui } from '../../app/state.js';
 
 /* ---------- guide ---------- */
 // Body figure for the method page: neck, waist and (dashed) hip bands cut out of a solid silhouette.
 export function navyFigure(withLabels = true) {
-  const fem = P().sex === 'female';
+  const fem = (ui.sex || P().sex) === 'female';
   // Athletic figure, double-biceps flex, about 8 heads tall: V-taper torso, arms up.
   const arm = (m) => { const X = (x) => (m ? 140 - x : x); return `
     <path d="M${X(32)} 70 L${X(3)} 78 L${X(7)} 40" class="nf-l"/>

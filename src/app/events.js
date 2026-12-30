@@ -27,7 +27,7 @@ import { openBfTips } from '../features/learn/bf-tips.js';
 import { openGuide } from '../features/learn/navy-guide.js';
 import { startActions } from '../features/onboarding/onboarding.js';
 import { importPreview, openImport, openTrainingImport } from '../features/log/import.js';
-import { openHeight, setSex, openLog, openRow, openTape, readLogForm, updatePreview } from '../features/log/log.js';
+import { openHeight, openSex, saveSex, setSex, openLog, openRow, openTape, readLogForm, updatePreview } from '../features/log/log.js';
 import { openWeek, weekMeasKey } from '../features/log/week-entry.js';
 import { applyBackup, buildBackup, foodCsv } from '../lib/backup.js';
 import { csvText, download, openBackup } from '../features/settings/export.js';
@@ -170,6 +170,7 @@ export const actions = {
   wsTape: () => openTape(),
   wsHeight: () => openHeight(),
   wsSex: (b) => setSex(b.dataset.v),
+  wsSexOpen: () => openSex(),
   // The + button. Away from the food screen it always means today, not the day last browsed there.
   foodLog: () => { if (ui.tab !== 'food') ui.foodDate = null; freeMeal(); startLog(); },
   mealAdd: (b) => { ui.draftMeal = b.dataset.meal; ui.mealLocked = true; if (b.dataset.date) ui.foodDate = b.dataset.date === C.todayKey() ? null : b.dataset.date; startLog(); }, // the + button: whichever tab was used last
@@ -501,6 +502,7 @@ document.addEventListener('submit', (e) => {
     const d = ui.logDate;
     const had = !!state.entries[d];
     if (r.height && !P().height) { P().height = Math.round(r.height * 10) / 10; r.height = null; } // the first time: it is the profile's
+    saveSex();
     setEntry(d, r);
     ui.wkBack = C.daysBetween(C.weekStartOf(d, P().weekStart), C.weekStartOf(C.todayKey(), P().weekStart)) / 7; // Home shows the week it went into
     closeSheet();

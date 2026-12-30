@@ -148,7 +148,43 @@ test('the first weigh-in: tap a day, and sex and height are asked once, with the
   const st = await stored();
   assert.deepEqual([st.profile.sex, st.profile.height, st.entries[key()].w, st.entries[key()].height], ['female', 165, 72.4, undefined]);
   await page.locator('.day.today').click();
-  assert.equal(await page.locator('.ws-sex').count(), 0, 'asked once');
+  await page.getByRole('button', { name: 'Sex: Female. Change' }).waitFor();
+  assert.equal(await page.locator('.ws-two').isVisible(), false, 'asked once');
+});
+
+test('the sex is kept with Save, can be put right, and is asked again once the only body fat is deleted', async () => {
+  await open();
+  await pick('Body fat').click(); await start();
+  await page.setViewportSize({ width: 320, height: 568 });
+  const f = page.locator('form[data-form="log"]'), sex = (n) => f.locator('.ws-two').getByRole('button', { name: n, exact: true });
+  const openIt = async () => { await page.locator('.day.today').click(); if (await page.locator('.ws-add').isVisible()) await page.locator('.ws-add').click(); };
+  const type = async (k, v) => { await f.locator(`.ws-row[data-k="${k}"]`).click({ position: { x: 40, y: 20 } }); await f.locator(`[name="${k}"]`).fill(v); };
+  await openIt();
+  assert.deepEqual(await tooWide(), []);
+  assert.ok(await sex('Male').evaluate((e) => e.getBoundingClientRect().bottom < document.querySelector('.lf-foot').getBoundingClientRect().top), 'the question is in view');
+  await f.getByRole('button', { name: 'How to measure' }).click(); await page.getByRole('heading', { name: 'The US Navy method' }).waitFor();
+  await page.locator('.learn').getByRole('button', { name: 'Got it' }).click();
+  await sex('Male').click();
+  await page.locator('.lf-x').click();
+  assert.equal((await stored())?.profile?.sex ?? null, null, 'closing keeps nothing');
+  await openIt();
+  assert.equal(await sex('Male').getAttribute('aria-pressed'), 'false');
+  await sex('Male').click();
+  await type('w', '72.4'); await type('neck', '32'); await type('waist', '72');
+  await f.locator('[name="height"]').fill('165');
+  await sex('Female').click();
+  assert.deepEqual(await f.evaluate((e) => ['w', 'neck', 'waist', 'height'].map((k) => e[k].value)), ['72.4', '32', '72', '165'], 'what was typed stays');
+  await type('hip', '98'); await page.locator('.ws-fat mark').waitFor();
+  await page.locator('#wsGo').click(); await said('Logged');
+  assert.deepEqual((({ sex: s, height }) => [s, height])((await stored()).profile), ['female', 165]);
+  await page.locator('.day.today').click();
+  await f.getByRole('button', { name: 'Sex: Female. Change' }).click();
+  assert.equal(await sex('Female').getAttribute('aria-pressed'), 'true');
+  page.once('dialog', (d) => d.accept());
+  await page.locator('.lf-del').click(); await said('Entry deleted');
+  await openIt();
+  assert.ok(await sex('Female').isVisible(), 'asked again');
+  assert.equal(await sex('Female').getAttribute('aria-pressed'), 'true', 'with the last answer marked');
 });
 
 test('the kg box in the logo is lime everywhere, light and dark', async () => {
@@ -404,7 +440,7 @@ test('the weight sheet fits the smallest phones, in pounds with two decimals', a
     assert.deepEqual(await misfits(), [], k);
     assert.equal(await form.locator(`[name="${k}"]`).evaluate((e) => e.scrollWidth > e.clientWidth + 1), false, `${k} is cut off`);
   }
-  await form.getByRole('button', { name: 'Change' }).click();
+  await form.getByRole('button', { name: /^Height/ }).click();
   assert.deepEqual(await misfits(), [], 'height');
 });
 

@@ -1,17 +1,20 @@
 // Log a day: weight, and tape measurements or body fat. One scale serves every number: it sits under the one that is open.
-import { save, state } from '../../lib/store.js';
+import { state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { inside } from '../../lib/scale.js';
 import { M, dev, wo } from '../../app/metrics.js';
 import { openSheet } from '../../app/sheets.js';
+import { navyFigure } from '../learn/navy-guide.js';
 import { $, D, P, esc, ui } from '../../app/state.js';
 import { LIMITS, dp, fieldValue, fromLen, fromMass, heightField, heightText, lU, mU, massText, n1, nd, parseNum, toLen, toMass, unitAttrs, unitBtn } from '../../app/units.js';
 import { dayFull, fitKeyboard, keepPage } from '../food/log-sheet.js';
 import { mountScale, scaleHTML } from './scale.js';
 
 /* ---------- the numbers ---------- */
-const fem = () => P().sex === 'female';
+// The sex picked on this sheet counts here at once. It is kept with Save (see saveSex).
+const sex = () => ui.sex || P().sex;
+const fem = () => sex() === 'female';
 // eg: what to start from the first time, [cm, in].
 const ROWS = {
   w: () => ({ label: 'Weight', g: 'mass', eg: ['80.0', '180.0'] }),
@@ -20,8 +23,8 @@ const ROWS = {
   hip: () => ({ label: 'Hip', g: 'len', eg: ['98.0', '38.5'], tip: 'Around the widest part, feet together' }),
   bf: () => ({ label: 'Body fat', tip: 'From your scale or scan' }),
 };
-// Until the sex is known there is only the weight: it decides what to measure (see setSex).
-const rowKeys = () => (wo() || !P().sex ? ['w'] : dev() ? ['w', 'bf', 'waist'] : ['w', 'neck', 'waist', ...(fem() ? ['hip'] : [])]);
+// Until the sex is known there is only the weight: it decides what to measure (see sexHTML).
+const rowKeys = () => (wo() || !sex() ? ['w'] : dev() ? ['w', 'bf', 'waist'] : ['w', 'neck', 'waist', ...(fem() ? ['hip'] : [])]);
 const dpOf = (k) => (k === 'w' ? dp() : 1);
 const toUnit = (k, v) => (k === 'w' ? toMass(v) : k === 'bf' ? v : toLen(v)), fromUnit = (k, v) => (k === 'w' ? fromMass(v) : k === 'bf' ? v : fromLen(v));
 
@@ -50,16 +53,14 @@ export function openLog(date, forceMeas) {
       <p class="ws-tip">${r.tip || ''}</p><button type="button" class="ws-open" tabindex="-1" data-act="wsOpen" data-k="${k}" aria-label="${r.label}"></button></div>`;
   };
   const height = e.height ?? p.height;
-  const ask = wo() || p.sex ? '' : `<div class="ws-sex"><div class="ws-hf"><span>Sex</span><span class="ob-u">${[['male', 'Male'], ['female', 'Female']].map(([v, l]) => `<button type="button" data-act="wsSex" data-v="${v}">${l}</button>`).join('')}</span></div>
-      <p>${dev() ? 'Healthy body fat' : 'Body fat is worked out differently, and what is healthy'} differs for men and women. Asked once.</p></div>`;
   if (!$('#sheets.on')) keepPage();
   openSheet(`<form class="ws ${tape ? 'tape' : ''}" data-form="log" autocomplete="off">
     <div class="ws-head"><div><h2 class="lf-meal">Weight</h2>
       <div class="lf-when"><span class="log-day"><label class="log-pick"><b>${dayFull(d)}</b>${I.chevD}<input type="date" name="date" value="${d}" max="${C.todayKey()}" data-act-change="logDate" aria-label="Pick a day"></label></span></div></div>
       <button type="button" class="lf-x" data-act="closeSheet" aria-label="Close">${I.x}</button></div>
-    <div class="lf-body">${keys.map(row).join('')}${ask}
+    <div class="lf-body">${keys.map(row).join('')}${wo() ? '' : sexHTML()}
       <p class="ws-hint">Slide the scale, or tap the number to type</p>
-      ${wo() || dev() || !p.sex ? '' : `<div class="ws-h ${height ? '' : 'open'}"><button type="button" data-act="wsHeight"><span id="wsHeight"></span> <b>Change</b></button><div class="ws-hf"><span>Height</span>${heightField('name="height"', height)}</div></div>`}
+      ${wo() || dev() || !sex() ? '' : `<div class="ws-h ws-ht ${height ? '' : 'open'}"><button type="button" data-act="wsHeight"><span id="wsHeight"></span> <b>Change</b></button><div class="ws-hf"><span>Height</span>${heightField('name="height"', height)}</div></div>`}
       <label class="ws-note">${I.edit}<input name="note" value="${esc(e.note || '')}" placeholder="Add a note (optional)" aria-label="Note, optional"></label>
       ${wo() ? '' : `<button type="button" class="ws-add" data-act="wsTape">Add ${dev() ? 'body fat' : 'tape measurements'}</button>`}
     </div>
@@ -76,6 +77,7 @@ export function openLog(date, forceMeas) {
   // A tap on a grey number keeps it. It is all selected then, so typing replaces it (see AMOUNTS in events.js).
   f.addEventListener('click', (ev) => { if (ev.target.closest('.ws-row.on') && ev.target.matches('input') && !ev.target.value.trim() && takeLast(ev.target)) updatePreview(); });
   f.addEventListener('focusin', (ev) => { const r = ev.target.matches('input') && ev.target.closest('.ws-row:not(.on)'); if (r) openRow(r.dataset.k); });
+  if (tape) showSex();
   openRow(keys[1] && (forceMeas || (due && e.w != null && !has)) ? keys[1] : 'w', box.firstChild);
   fitKeyboard();
 }
@@ -91,18 +93,43 @@ export function openRow(k, el = $('.ws-scale')) {
 export function openTape() {
   form().classList.add('tape');
   if (openKey() === 'w' && rowKeys()[1]) openRow(rowKeys()[1]);
+  showSex();
 }
-// Asked the first time body fat is logged. The sheet then opens again with what to measure, and what was typed stays.
+
+/* ---------- the sex ---------- */
+// Asked with the first body fat. Until one is saved the choice stays here, so a wrong tap is easy to put right. After that it is one line.
+const settled = () => !!P().sex && D.days.some((x) => x.meas);
+function sexHTML() {
+  const v = sex(), opt = (k, l) => `<button type="button" data-act="wsSex" data-v="${k}" aria-pressed="${v === k}">${l}</button>`;
+  return `<div class="ws-h ws-sex ${settled() && !ui.sex ? '' : 'open'}"><button type="button" data-act="wsSexOpen">Sex: ${fem() ? 'Female' : 'Male'}. <b>Change</b></button>
+    <div class="ws-sx"><div class="ws-hf"><span id="wsSx">Sex</span><span class="ws-two" role="group" aria-labelledby="wsSx">${opt('male', 'Male')}${opt('female', 'Female')}</span></div>
+      <p>Male and female bodies store fat differently, so ${dev() ? 'the healthy range differs' : 'each has its own formula'}.</p>
+      ${v || dev() ? '' : `<button type="button" class="ws-how" data-act="guide"><span class="ln-card-f">${navyFigure(false)}</span><span><b>How to measure</b><small>Where the tape goes, step by step</small></span>${I.chev}</button>`}</div></div>`;
+}
+// On a short phone the question can be under Save: brings it into view.
+function showSex() { if (!sex()) $('.ws-sx')?.scrollIntoView({ block: 'nearest' }); }
+export function openSex() { $('.ws-sex').classList.add('open'); $('.ws-two [aria-pressed="true"]').focus({ preventScroll: true }); }
+// The sheet opens again with what to measure, and what was typed stays.
 export function setSex(v) {
-  const f = form(), { value, dataset: { m } } = f.w, note = f.note.value;
-  P().sex = v; save();
+  if (v === sex()) return;
+  const f = form(), k = openKey(), top = $('.lf-body').scrollTop, first = !sex();
+  const old = rowKeys().map((n) => [n, f[n]]), height = $('.ws-ht'), note = f.note.value;
+  ui.sex = v;
   openLog(ui.logDate, true);
   $('.sheet').style.animation = 'none';
-  Object.assign(form().w, { value }); if (m) { form().w.dataset.m = m; form().w.defaultValue = value; }
+  for (const [n, el] of old) {
+    const to = form()[n]; if (!to) continue;
+    if (el.dataset.m) to.dataset.m = el.dataset.m;
+    to.defaultValue = el.defaultValue; to.value = el.value;
+  }
+  if (height) $('.ws-ht').replaceWith(height);
   form().note.value = note;
-  updatePreview();
+  if (!first && rowOf(k)) { openRow(k); $('.lf-body').scrollTop = top; } else updatePreview();
+  $(`.ws-two [data-v="${v}"]`).focus({ preventScroll: true });
 }
-export function openHeight() { $('.ws-h').classList.add('open'); $('.ws-hf input:not([data-g]), .ws-hf input').focus(); }
+// Save was pressed: the choice is kept.
+export function saveSex() { if (ui.sex) P().sex = ui.sex; }
+export function openHeight() { $('.ws-ht').classList.add('open'); $('.ws-ht input:not([data-g]), .ws-ht input').focus(); }
 
 // A number from the scale. It is kept as a saved one is, so changing its unit converts it.
 function put(k, v) {
@@ -176,7 +203,7 @@ export function updatePreview() {
 
 function bodyFat(f) {
   const { r } = readLogForm(f), d = ui.logDate;
-  const tmp = { profile: P(), entries: { ...state.entries, [d]: { ...(state.entries[d] || {}) } } };
+  const tmp = { profile: { ...P(), sex: sex() }, entries: { ...state.entries, [d]: { ...(state.entries[d] || {}) } } };
   for (const [k, v] of Object.entries(r)) { if (v === undefined) continue; if (v === null) delete tmp.entries[d][k]; else tmp.entries[d][k] = v; }
   const x = C.derive(tmp).byDate.get(d);
   if (!x?.meas) return !dev() && ['neck', 'waist', 'hip'].some((k) => f[k]?.value) ? `<p class="ws-fat"><small>Add ${fem() ? 'neck, waist and hip' : 'neck and waist'} to see your body fat</small></p>` : '';
