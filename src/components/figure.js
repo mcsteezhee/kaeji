@@ -36,10 +36,10 @@ export function heroView(main) {
   const known = main.filter((m) => PART[m]), hips = (m) => PART[m].group === 'Glutes and hips', legs = known.some((m) => LEGS.includes(PART[m].group) || m === 'inner-thigh');
   return known.length && known.every((m) => hips(m) || LEGS.includes(PART[m].group)) ? 'legs' : legs ? 'all' : 'top';
 }
-export function figureHero(main, label) {
+export function figureHero(main, label, help = []) {
   const on = SIDES.filter((s) => main.some((m) => PART[m]?.side === s)), view = heroView(main);
-  if (on.length < 2) return side(on[0] || 'front', 350, HERO[view], lit(main), { label });
-  return `<div class="tr-two ${view === 'all' ? '' : 'short'}" role="img" aria-label="${label}">${SIDES.map((s) => side(s, 195, TWO[view], lit(main))).join('')}</div>`;
+  if (on.length < 2) return side(on[0] || 'front', 350, HERO[view], lit(main, help), { label });
+  return `<div class="tr-two ${view === 'all' ? '' : 'short'}" role="img" aria-label="${label}">${SIDES.map((s) => side(s, 195, TWO[view], lit(main, help))).join('')}</div>`;
 }
 // Close up on the first main muscle's part of the body, with only the main muscles lit.
 const CLOSE = { Chest: '96 120 160 160', Back: '86 130 180 180', Shoulders: '66 112 220 220', Arms: '24 166 160 160', Core: '91 205 170 170', Quads: '81 362 190 190', Hamstrings: '81 380 190 190', 'Glutes and hips': '81 292 190 190', Calves: '96 524 160 160' };

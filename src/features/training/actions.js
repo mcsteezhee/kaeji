@@ -9,6 +9,7 @@ import { download, openBackup } from '../settings/export.js';
 import { readySound } from './alert.js';
 import { openExport } from './book.js';
 import { openExs, openNextUp } from './card.js';
+import { describeActions } from './describe.js';
 import { formOf } from './exercise.js';
 import { openPad, padBox, padKey, padMenu, padSet, padStep, setPadUnit } from './pad.js';
 import { amountOf, atRoot, count, go, goBack, goTab, inSession, page, pastWorkout, sessionTab } from './pages.js';
@@ -139,8 +140,10 @@ function saveExercise() {
   else if (own) { delete own.per; Object.assign(own, e); }
   else {
     const made = { id: newId('own'), ...e }; state.exOwn.unshift(made);
-    page().changed = false;
+    const at = page(), add = at.p === 'describe'; at.changed = false; at.step = null; delete state.ui.exAsk;
+    ui.tr = ui.tr.filter((x) => x === at || x.p !== 'describe'); // when its muscles were fixed by hand
     const p = ui.tr.at(-2); if (p.p === 'pick') { p.q = ''; p.group = p.part = null; p.y = 0; if (p.swap == null) p.picked = [...p.picked, made.id]; else { save(); goBack(); swapIn(made.id); return; } }
+    if (add) { save(); goBack(); addPicked(); toast(`${made.name} is yours, and in your ${p.to === 'live' ? 'workout' : 'routine'}`); return; }
   }
   page().changed = false; save(); goBack(); if (id) toast('Saved'); // a new one shows ticked on the list
 }
@@ -195,7 +198,7 @@ export const trainingActions = {
   trAdd: () => addPicked(),
   trGuide: (b) => go({ p: 'guide', id: b.dataset.id, name: b.dataset.name }),
   trEdit: (b) => go({ p: 'edit', id: b.dataset.id, d: formOf(b.dataset.id) }),
-  trOwn: () => go({ p: 'edit', id: null, d: { name: page().q.trim(), kit: 'Machine', main: [], help: [], count: 'wr' } }),
+  ...describeActions,
   trTapPart: (b) => form((d) => {
     const m = b.dataset.id, off = (l) => l.filter((x) => x !== m);
     if (d.main.includes(m)) { d.main = off(d.main); d.help = [...d.help, m]; } else if (d.help.includes(m)) d.help = off(d.help); else d.main = [...d.main, m];

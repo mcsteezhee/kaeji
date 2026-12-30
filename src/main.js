@@ -8,6 +8,7 @@ import { openFoodAI } from './features/food/ai-flow.js';
 import { greet } from './features/pet/pet.js';
 import { openTarget } from './features/food/target.js';
 import { resumeWorkout } from './features/training/actions.js';
+import { resumeDescribe } from './features/training/describe.js';
 
 render();
 // Came back from the AI app (or iOS restarted kaeji meanwhile)? Pick up at the paste step.
@@ -19,6 +20,7 @@ export const resumeAI = () => {
 };
 resumeAI();
 if (!$('#sheets').classList.contains('on')) resumeWorkout(); // closed in the middle of a workout: straight back to it
+if (!$('#sheets').classList.contains('on')) resumeDescribe(); // or while the AI looked up a new exercise's muscles
 greet();
 initAndroid();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(resumeAI, 50); });

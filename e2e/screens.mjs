@@ -1377,7 +1377,7 @@ test('the muscles of a listed exercise can be changed, seen on the figure, and p
   assert.equal(await page.locator('.tr-h h1').textContent(), name);
   // One that is not on the list, from what was searched.
   const lat = page.locator('.tr-parts [data-id="lats"]');
-  await act('trBack').click(); await page.locator('#trQ').fill('Zzyx press'); await act('trOwn').click();
+  await act('trBack').click(); await page.locator('#trQ').fill('Zzyx press'); await page.getByRole('button', { name: 'Create it' }).click(); await act('trSayMap').click();
   assert.equal(await page.locator('#trEx').inputValue(), 'Zzyx press');
   await act('trSaveEx').click(); await said('Pick at least one main muscle');
   // Its muscles can come from another one, without losing what is typed.
@@ -1457,9 +1457,50 @@ test('the logbook and the muscles are tabs of a running workout, and Back goes w
   assert.deepEqual((await stored()).routines[0].exs.map((e) => e.sets), [2, 1]); // one was ticked, the other exercise was not started
 });
 
+const FACE = 'KAEJI EXERCISE\nName: Face pull\nMain: Rear delts, Middle traps\nHelping: Rhomboids, Serratus\nWith: Cable\nCount: Weight and reps\nMain words: pull a rope to my face\nHelping words: elbows high';
+const clipboard = (text) => page.evaluate((t) => { window.clip = t; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (x) => { window.clip = x; }, readText: async () => { if (window.clip == null) throw new Error('refused'); return window.clip; } } }); }, text);
+const toCreate = async () => { await openTraining(); await act('trRoutine', '.tr-btn2').click(); await act('trPick').click(); };
+
+test('an exercise is made from a description and the reply of your own AI', async () => {
+  await open(trained()); await clipboard(''); await toCreate();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  assert.equal(await page.locator('.ai-names').isVisible(), false); // first the words
+  await page.locator('#trSay').fill('Standing at the cable, I pull a rope to my face with my elbows high.');
+  assert.equal(await act('trSayGo').getAttribute('href'), 'https://chatgpt.com/'); assert.deepEqual(await trMisfits(), []);
+  await act('trSayAI', '[data-v="other"]').click(); assert.equal(await act('trSayGo').count(), 0); await act('trSayAI', '[data-v="claude"]').click();
+  await act('trSayCopy').click(); await said('Copied');
+  assert.match(await page.evaluate(() => window.clip), /I pull a rope to my face[^]*Rear delts[^]*KAEJI EXERCISE/);
+  await act('trSayPaste').click(); await page.getByRole('alert').filter({ hasText: 'Kaeji’s own prompt. Copy the reply Claude' }).waitFor();
+  // iOS closed kaeji meanwhile: it comes back to the same place, with the routine behind it.
+  await page.reload(); await clipboard(`It is a face pull.\n\n${FACE}`); await act('trSayPaste').click();
+  await page.locator('.say-m', { hasText: 'Rear delts, middle traps' }).waitFor(); await page.getByText('Kaeji doesn’t have Serratus').waitFor();
+  assert.deepEqual([await page.locator('.say-said .main').textContent(), await page.locator('.say-said .help').textContent()], ['pull a rope to my face', 'elbows high']);
+  assert.equal(await page.locator('.say-on .fg-main').count(), 2); assert.equal(await page.locator('.say-on .fg-help').count(), 1); assert.deepEqual(await trMisfits(), []);
+  await page.locator('#sayKit').selectOption('Band'); await page.locator('#trEx').fill('Band face pull');
+  await page.getByRole('button', { name: 'Save and add' }).click(); await said('Band face pull is yours, and in your routine');
+  await page.locator('.tr-re', { hasText: 'Band face pull' }).waitFor();
+  const s = await stored(), [own] = s.exOwn; assert.deepEqual([own.name, own.kit, own.main, own.help, own.count], ['Band face pull', 'Band', ['rear-delts', 'mid-traps'], ['rhomboids'], 'wr']);
+  assert.equal(s.routines[0].exs.at(-1).ex, own.id); assert.equal(s.ui.exAsk, undefined);
+});
+
+test('a reply can be pasted by hand on a small screen, its muscles fixed, and the words changed', async () => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(trained()); await clipboard(''); await toCreate(); await page.locator('#trQ').fill('zzyx pull'); await page.getByRole('button', { name: 'Create it' }).click();
+  assert.deepEqual(await trMisfits(), []); await act('trSayTry').first().click(); assert.deepEqual(await trMisfits(), []);
+  await page.evaluate(() => document.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); })); // don't really open it
+  await act('trSayGo').click(); await act('trSayPaste').waitFor(); assert.match(await page.evaluate(() => window.clip), /I call it "zzyx pull"/);
+  await clipboard(null); await act('trSayPaste').click(); await page.locator('#trReply').fill('hello'); await page.getByRole('alert').waitFor(); assert.deepEqual(await trMisfits(), []);
+  await page.locator('#trReply').fill(FACE); await page.locator('.say-m').waitFor(); assert.deepEqual(await trMisfits(), []);
+  await act('trBack').click(); assert.match(await page.locator('#trSay').inputValue(), /^Standing/); // back to the words
+  await act('trSayCopy').click(); await clipboard(FACE); await act('trSayPaste').click();
+  await act('trSayFix').click(); await page.locator('.tr-parts [data-id="lats"]').click(); await act('trSaveEx').click();
+  await page.getByRole('button', { name: 'Add 1 exercise' }).waitFor(); assert.deepEqual((await stored()).exOwn[0].main, ['rear-delts', 'mid-traps', 'lats']);
+  await act('trBack').click(); await page.locator('.tr-re').first().waitFor(); // the description isn't in between any more
+});
+
 test('what a weight stands for is asked, and follows the equipment until it is said', async () => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await open(trained()); await openTraining(); await act('trRoutine', '.tr-btn2').click(); await act('trPick').click(); await page.locator('#trQ').fill('Zzyx squat'); await act('trOwn').click();
+  await open(trained()); await openTraining(); await act('trRoutine', '.tr-btn2').click(); await act('trPick').click(); await page.locator('#trQ').fill('Zzyx squat'); await page.getByRole('button', { name: 'Create it' }).click(); await act('trSayMap').click();
   const on = () => act('trPer', '[aria-pressed="true"]').textContent(), own = async () => { const [{ count, per }] = (await stored()).exOwn; return [count, per]; };
   assert.equal(await on(), 'Total'); await act('trKit', '[data-v="Dumbbells"]').click(); assert.equal(await on(), 'Each hand');
   await act('trCount', '[data-v="r"]').click(); assert.equal(await act('trPer').count(), 0); await act('trCount', '[data-v="wr"]').click();

@@ -3,7 +3,7 @@ import { state, save } from '../lib/store.js';
 import * as C from '../lib/calc.js';
 import { render } from './render.js';
 
-export const APP_VERSION = '1.65.0';
+export const APP_VERSION = '1.66.0';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const P = () => state.profile;
@@ -37,6 +37,12 @@ export function toast(msg, undo) {
   }
   t.classList.toggle('has-undo', !!undo); t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), undo ? 6000 : 2400);
+}
+
+// failed: shows the text, so it can be copied by hand.
+export function copyText(text, msg, failed) {
+  const no = () => { failed(); toast('Couldn’t copy automatically. Copy the text by hand.'); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast(msg), no); else no();
 }
 
 /* ---------- updates ---------- */
