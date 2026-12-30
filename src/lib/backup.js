@@ -47,7 +47,7 @@ export function buildBackup(state, parts) {
   if (parts.includes('foodEdits')) out.foodEdits = state.foodEdits || {};
   if (parts.includes('workouts')) out.workouts = state.workouts || {}; // never the one still running
   if (parts.includes('routines')) { for (const k of LISTS) out[k] = state[k] || []; out.exEdits = state.exEdits || {}; }
-  if (parts.includes('profile')) { out.profile = state.profile; out.ui = { ...state.ui }; delete out.ui.aiWeights; delete out.ui.aiReply; } // not the half-typed AI text
+  if (parts.includes('profile')) { out.profile = state.profile; out.ui = { ...state.ui }; delete out.ui.aiWeights; delete out.ui.aiReply; delete out.ui.exAsk; } // not the half-typed AI text
   return out;
 }
 

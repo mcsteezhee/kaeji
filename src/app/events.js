@@ -8,7 +8,7 @@ import { render } from './render.js';
 import { initPager, turnTo as turnPage } from './pager.js';
 import { initPlusMenu } from './plus-menu.js';
 import { backUnder, closeSheet, openOver } from './sheets.js';
-import { $, P, checkUpdate, commit, recompute, toast, ui } from './state.js';
+import { $, P, checkUpdate, commit, copyText, recompute, toast, ui } from './state.js';
 import { LIMITS, eName, eU, fieldValue, lU, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
 import { drawDraft, openFoodAI, promptText, readReply, sizeText, syncDraft, wipeWords } from '../features/food/ai-flow.js';
@@ -149,11 +149,6 @@ const openFoodLog = () => {
 const startLog = () => { ui.flPick = null; ui.aiView = null; openFoodLog(); };
 
 const aiName = () => (F.AIS.find((a) => a.id === P().ai) || F.AIS[0]).name;
-// failed: shows the text, so it can be copied by hand.
-function copyText(text, msg, failed) {
-  const no = () => { failed(); toast('Couldn’t copy automatically. Copy the text by hand.'); };
-  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast(msg), no); else no();
-}
 function copyFoodPrompt(msg) {
   state.ui.aiPendingAt = Date.now(); save();
   copyText(promptText(), msg, () => { if ($('.sheet.lf')) { ui.aiView = 'how'; openFoodAI(); } });

@@ -17,9 +17,9 @@ function rows() {
     return `<div class="tr-row tr-pk"><button class="tr-th" data-act="trGuide" data-id="${esc(e.id)}" aria-label="Muscles for ${n}">${figureThumb(e.main)}</button>
       <button class="tr-tap" data-act="${from ? 'trCopyPick' : swap ? 'trSwapPick' : 'trTickEx'}" data-id="${esc(e.id)}" ${one ? '' : `aria-pressed="${on}"`} ${old ? 'disabled' : ''}><span class="tr-n"><b>${n}</b><span class="tr-s">${old ? 'Already in' : from ? partNames([...e.main, ...e.help], 3) : `${e.kit}, ${partNames(e.main, 2).toLowerCase()}`}</span></span>${one ? '' : `<span class="tr-tick">${I.check}</span>`}</button></div>`;
   }).join('')}
-    ${total ? '' : '<p class="tr-none">Nothing on the list matches.</p>'}
+    ${total ? '' : from || !q ? '<p class="tr-none">Nothing on the list matches.</p>' : `<p class="tr-none"><b>“${esc(q)}” isn’t on the list.</b></p><p class="tr-s tr-new">Say how you do it, and your AI finds the muscles.</p><button class="tr-btn2" data-act="trOwn">Create it</button>`}
     ${total > list.length ? `<p class="tr-s tr-more">Showing ${list.length} of ${total.toLocaleString('en')}. Search or pick a part to narrow it down.</p>` : ''}
-    ${from ? '' : `<button class="tr-link tr-own" data-act="trOwn">${I.plus}<span>${q ? `Create “${esc(q)}”` : 'Create your own exercise'}</span></button>`}`;
+    ${from || !q || !total ? '' : `<button class="tr-link tr-own" data-act="trOwn">${I.plus}<span>Create “${esc(q)}”</span></button>`}`;
 }
 const goText = (p) => (p.picked.length ? `Add ${count(p.picked.length, 'exercise')}` : 'Pick one or more');
 
@@ -28,7 +28,7 @@ const swapping = (p) => { const e = (p.to === 'live' ? state.live : state.routin
 export function pickPage() {
   const p = page(), parts = partsByGroup(), group = parts.find(([g]) => g === p.group);
   const title = p.to === 'muscles' ? 'Copy muscles from' : p.swap != null ? `Instead of ${esc(swapping(p).toLowerCase())}` : 'Add exercises';
-  return `<div class="tr-pkh">${head(title)}<label class="tr-find">${I.search}<input id="trQ" type="search" aria-label="Search exercises" placeholder="Search exercises" value="${esc(p.q)}" autocomplete="off" enterkeyhint="search"></label></div>
+  return `<div class="tr-pkh">${head(title, { right: p.to === 'muscles' ? '' : `<button class="tr-link" data-act="trOwn">${I.plus}Create</button>` })}<label class="tr-find">${I.search}<input id="trQ" type="search" aria-label="Search exercises" placeholder="Search exercises" value="${esc(p.q)}" autocomplete="off" enterkeyhint="search"></label></div>
     <div class="tr-pkc">${chips([['', 'All'], ...parts.map(([g]) => [g, g])], 'trGroup', p.group || '', 'tr-side')}
     ${group && group[1].length > 1 ? chips([['', 'Any part'], ...group[1].map((m) => [m.id, m.name])], 'trPartOf', p.part || '', 'tr-side tr-words') : ''}</div>
     <div class="tr-b tr-pkl" id="trList">${rows()}</div>

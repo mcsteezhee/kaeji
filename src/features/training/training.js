@@ -4,6 +4,7 @@ import { mountFigures } from '../../components/figure.js';
 import { $, ui } from '../../app/state.js';
 import { bookPage, sessionPage } from './book.js';
 import { editPage, guidePage } from './exercise.js';
+import { describePage } from './describe.js';
 import { finishPage } from './finish.js';
 import { homePage } from './home.js';
 import { liftPage, mountLift } from './lift.js';
@@ -13,7 +14,7 @@ import { pickPage } from './pick.js';
 import { routineAt, routinePage } from './routine.js';
 import { logPage } from './workout.js';
 
-const PAGES = { home: homePage, routine: routinePage, pick: pickPage, guide: guidePage, edit: editPage, log: logPage, finish: finishPage, muscles: musclesPage, muscle: musclePage, book: bookPage, session: sessionPage, lift: liftPage };
+const PAGES = { home: homePage, routine: routinePage, pick: pickPage, guide: guidePage, edit: editPage, describe: describePage, log: logPage, finish: finishPage, muscles: musclesPage, muscle: musclePage, book: bookPage, session: sessionPage, lift: liftPage };
 // Is what a page shows still there? It may be gone after an Undo or a restored backup.
 const gone = (p) => ((['log', 'finish'].includes(p.p) || p.live) && !state.live) || (p.p === 'pick' && p.to === 'live' && !state.live) || (p.p === 'routine' && !routineAt()) || (p.p === 'session' && !pastWorkout());
 
