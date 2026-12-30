@@ -28,10 +28,13 @@ function change(a, b) {
 }
 // Beside a weight: better or worse than the time before, and the best so far.
 const MARK = { best: ['Best so far', 'M6 10V2M2.5 5.5 6 2l3.5 3.5'], up: ['Up', 'M6 10V2M2.5 5.5 6 2l3.5 3.5'], down: ['Down', 'M6 2v8M2.5 6.5 6 10l3.5-3.5'] };
+const arrow = (k, label) => `<i class="tr-mark ${k}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><svg viewBox="0 0 12 12"><path d="${MARK[k][1]}"/></svg></i>`;
 function mark({ top, step }) {
   const k = top ? 'best' : step > 0 ? 'up' : step < 0 ? 'down' : null;
-  return k ? `<i class="tr-mark ${k}" role="img" aria-label="${MARK[k][0]}"><svg viewBox="0 0 12 12"><path d="${MARK[k][1]}"/></svg></i>` : '';
+  return k ? arrow(k, MARK[k][0]) : '';
 }
+// What the arrows mean, under the table.
+const markKey = () => `<p class="tr-s tr-key">${[['best', 'Best so far'], ['up', 'Up'], ['down', 'Down']].map(([k, text]) => `<span>${arrow(k)}${text}</span>`).join('')}</p>`;
 const best = (sets) => { const s = topSet(sets); return +s.w ? kgText(s.w) : s.t != null ? `${s.t} s` : amount(s); };
 const reps = (sets) => `<span class="tr-s">${sets.map(amount).join(' ')}</span>`;
 const has = (w, ex) => w.exs.some((e) => e.ex === ex);
@@ -78,7 +81,8 @@ export function bookPage() {
     <table class="tr-book"><caption class="tr-hide">Heaviest weight in ${mU()}, and the reps of each set</caption>
     <thead><tr>${cols.map((c) => `<th scope="col"><button data-act="trPast" data-date="${c.date}" data-id="${esc(c.w.id)}" aria-label="Open the workout of ${shortDay(c.date)}">${shortDay(c.date)}</button></th>`).join('')}${'<td></td>'.repeat(WIDE - cols.length)}</tr></thead>
     ${rowsOf(cols, routine).map(([ex, name]) => row(ex, name, cols, all, routine)).join('')}</table>
-    <p class="tr-s tr-hint">The heaviest weight in ${mU()}, then the reps of each set. The lime arrow is your best so far. Tap a date to open that workout, or a name to see how it went over time.</p></div>${tabRest()}`;
+    ${markKey()}
+    <p class="tr-s tr-hint">The heaviest weight in ${mU()}, then the reps of each set. Tap a date to open that workout, or a name to see how it went over time.</p></div>${tabRest()}`;
 }
 
 export function openExport() {

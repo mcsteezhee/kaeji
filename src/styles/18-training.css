@@ -241,6 +241,8 @@ body:has(.tr-bar) #toast { bottom: calc(max(20px, calc(var(--safe-b) + 6px)) + 7
 .th { padding: 10px 16px 16px 18px; }
 .th-top { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; text-align: left; }
 .th-top h2 { flex: 1; font-size: 18px; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
+.th:not(.th-live) .th-top h2 { flex: 1 0 auto; }
+.th-top .th-s { text-align: right; }
 .th-top > .ic { flex: none; width: 18px; height: 18px; color: var(--mu); }
 .th-s { font-size: 13.5px; line-height: 1.35; color: var(--mu); }
 .th-s b { font-size: 17px; font-weight: 800; font-stretch: 74%; color: var(--tx); }
@@ -380,6 +382,10 @@ textarea.tr-in { min-height: 48px; margin: 14px 0 12px; padding: 12px 14px; font
 .tr-mark svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .tr-mark.up { color: var(--good); }
 .tr-mark.best { background: var(--volt); color: #111111; }
+.tr-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 16px 0 0; }
+.tr-key span { display: inline-flex; align-items: center; gap: 6px; }
+.tr-key .tr-mark { flex: none; margin: 0; }
+.tr-key + .tr-hint { margin-top: 8px; }
 .tr-sw { position: relative; }
 .tr-swd { display: flex; flex-direction: column; align-items: flex-start; min-height: 58px; margin-bottom: -15px; text-align: left; vertical-align: top; white-space: nowrap; }
 .tr-swd span { display: flex; align-items: center; gap: 3px; font-size: 13.5px; font-weight: 650; }

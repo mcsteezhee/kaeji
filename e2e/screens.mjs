@@ -1367,7 +1367,8 @@ test('an extra exercise is only on its own day in the logbook, and only the best
   const row = (name) => page.locator('.tr-book tbody', { hasText: name });
   assert.deepEqual(await row('Lat pulldown').locator('td').evaluateAll((l) => l.map((e) => [e.querySelector('b').textContent, e.querySelector('.tr-mark')?.getAttribute('aria-label')])), [['52.5', 'Up'], ['55', 'Up'], ['52.5', 'Down'], ['57.5', 'Best so far']]);
   assert.match(await row('Squat').innerText(), /Added that day/); assert.deepEqual((await row('Squat').locator('td').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()), ['60 5', '', '', '']);
-  await act('trOlder').first().click(); assert.equal(await page.locator('.tr-mark.best').count(), 0); // it doesn't move to an older page
+  await act('trOlder').first().click(); assert.equal(await page.locator('.tr-book .tr-mark.best').count(), 0); // it doesn't move to an older page
+  assert.deepEqual(await page.locator('.tr-key span').allTextContents(), ['Best so far', 'Up', 'Down']); // what the arrows mean, below
 });
 
 test('the logbook and the muscles are tabs of a running workout, and Back goes where it was opened', async () => {
@@ -1403,6 +1404,14 @@ test('what a weight stands for is asked, and follows the equipment until it is s
   await page.getByRole('button', { name: 'Muscles for Zzyx squat' }).click(); await act('trEdit').click(); assert.equal(await on(), 'Total');
   await act('trPer', '[data-v="hand"]').click(); await act('trSaveEx').click(); assert.deepEqual(await own(), ['wr', undefined]);
   await act('trEdit').click(); await act('trPer', '[data-v="side"]').click(); await act('trCount', '[data-v="wr"]').click(); assert.equal(await on(), 'Each side'); await act('trSaveEx').click(); assert.deepEqual(await own(), ['side', undefined]);
+});
+
+test('an imported workout without a time shows no minutes, and a timed one does', async () => {
+  const data = trained(), [timed] = data.workouts[key(14)]; data.workouts = { [key(14)]: [timed], [key(7)]: [{ ...timed, id: 'imported', secs: 0 }] };
+  await open(data); await openTraining(); await act('trTab', '[data-p="book"]').click();
+  await act('trPast').last().click(); await page.locator('.tr-big', { hasText: 'sets' }).waitFor();
+  assert.doesNotMatch(await page.locator('.tr-big').textContent(), /minute/);
+  await act('trBack').click(); await act('trPast').first().click(); await page.locator('.tr-big', { hasText: '58minutes' }).waitFor();
 });
 
 test('the dates under a lift stay apart, also for workouts of last year', async () => {
