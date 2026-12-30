@@ -100,7 +100,8 @@ export function bookPage() {
   if (!Object.keys(state.workouts).length && !state.trainCycles.length) return `${tabHead()}<div class="tr-b"><p class="tr-missed">No workouts yet. Once you have saved one, it shows here beside the ones before it.</p></div>${tabRest()}`;
   const views = [['side', 'Side by side'], ['days', 'Day by day']].map(([v, n]) => `<button data-act="trView" data-v="${v}" aria-pressed="${v === (view || 'side')}">${n}</button>`).join('');
   return `${tabHead()}<div class="tr-b">
-    <button class="tr-title" data-act="trCycles" aria-label="${c ? esc(c.name) : 'All workouts'}. Change training cycle"><h2>${c ? esc(c.name) : 'All workouts'}</h2>${I.chevD}</button><p class="tr-s tr-sub">${cycleSub(c)}</p>
+    ${state.trainCycles.length ? `<button class="tr-title" data-act="trCycles" aria-label="${c ? esc(c.name) : 'All workouts'}. Change training cycle"><h2>${c ? esc(c.name) : 'All workouts'}</h2>${I.chevD}</button><p class="tr-s tr-sub">${cycleSub(c)}</p>`
+    : `<div class="tr-title"><h2>All workouts</h2></div><div class="tr-cy-new"><span class="tr-s">${cycleSub(c)}</span><button class="tr-link" data-act="trCycleNew">${I.plus}Training cycle</button></div>`}
     ${all.length ? `<div class="tr-chips tr-words">${views}</div>${view === 'days' ? dayByDay(all, c) : sideBySide(all, c)}
     <button class="tr-link tr-save" data-act="trExport">${I.download}Save a copy</button>` : '<p class="tr-missed">No workouts in these dates yet. The ones you do show up here by themselves.</p>'}</div>${tabRest()}`;
 }

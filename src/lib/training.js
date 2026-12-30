@@ -77,6 +77,12 @@ export function partNames(ids, n = 99) {
   const x = lower([...new Set(known.map((m) => (whole.includes(PART[m].group) ? PART[m].group : PART[m].name)))]);
   return x.length > n + 1 ? `${x.slice(0, n).join(', ')} and ${x.length - n} more` : x.join(', ');
 }
+// A routine's main muscles, those of the group with the most sets first, so its small picture shows what it is mostly for.
+export function mostTrained(exs, find) {
+  const sets = {}, group = (m) => PART[m]?.group, all = exs.map((e) => [find(e).main, +e.sets || 0]);
+  for (const [main, n] of all) for (const g of new Set(main.map(group))) sets[g] = (sets[g] || 0) + n;
+  return [...new Set(all.flatMap(([main]) => main))].sort((a, b) => sets[group(b)] - sets[group(a)]);
+}
 export const groupNames = (ids) => lower([...new Set(ids.map((m) => PART[m]?.group).filter(Boolean))]).join(', ');
 // All parts of some exercises: main ones, and those that only help.
 export function partsIn(list) {

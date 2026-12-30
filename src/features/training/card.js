@@ -3,7 +3,7 @@ import { state } from '../../lib/store.js';
 import { figureThumb, mountFigures } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { clock, elapsed, exerciseOf, lastDone, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, workoutsIn } from '../../lib/training.js';
+import { clock, elapsed, exerciseOf, lastDone, mostTrained, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, workoutsIn } from '../../lib/training.js';
 import { $, P, esc } from '../../app/state.js';
 import { after, count, day, eachOf, kgText, liveUnit, setText, sheetTop } from './pages.js';
 import { openSmall } from './sheets.js';
@@ -31,7 +31,7 @@ function idleCard() {
   if (!r?.exs.length && !Object.keys(state.workouts).length) return ''; // Training isn't used
   const n = workoutsIn(state, from, today), sets = setsIn(state, from, today), last = r && lastDone(state.workouts)[r.id];
   return `<section class="card th"><button class="th-top" data-act="training"><h2>Training</h2><span class="th-s">${n ? `This week: <b>${n}</b> workout${n === 1 ? '' : 's'}, <b>${sets}</b> set${sets === 1 ? '' : 's'}` : 'None this week yet'}</span>${I.chev}</button>
-    ${r?.exs.length ? `<div class="th-row">${figureThumb(mainOf(r.exs))}<button class="th-name" data-act="trNextUp" aria-label="Next: ${nameOf(r)}. Choose another routine"><span class="th-n"><b>${nameOf(r)}</b>${I.chevD}</span><span class="th-s">Next. ${last ? `Last done ${day(last)}` : 'Not done yet'}</span></button>
+    ${r?.exs.length ? `<div class="th-row">${figureThumb(mostTrained(r.exs, (e) => exerciseOf(e.ex, state, e.name)))}<button class="th-name" data-act="trNextUp" aria-label="Next: ${nameOf(r)}. Choose another routine"><span class="th-n"><b>${nameOf(r)}</b>${I.chevD}</span><span class="th-s">Next. ${last ? `Last done ${day(last)}` : 'Not done yet'}</span></button>
     <button class="tr-btn th-go" data-act="trStart" data-id="${esc(r.id)}" data-home="1">Start</button></div>` : ''}</section>`;
 }
 

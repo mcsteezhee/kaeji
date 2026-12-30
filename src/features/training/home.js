@@ -1,9 +1,10 @@
 // Training's first page: what is up next, this week, and the routines.
 import { state } from '../../lib/store.js';
-import { figureHero } from '../../components/figure.js';
+import { figureHero, figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { clock, elapsed, exerciseOf, groupNames, lastDone, nextUp, partsIn, workoutsIn } from '../../lib/training.js';
+import { cycleOn, weekOf, weeksIn } from '../../lib/cycles.js';
+import { clock, elapsed, exerciseOf, groupNames, lastDone, mostTrained, nextUp, partsIn, workoutsIn } from '../../lib/training.js';
 import { P, esc } from '../../app/state.js';
 import { count, page, rootHead, shortDay } from './pages.js';
 
@@ -29,12 +30,19 @@ function hero(last) {
     <div class="tr-up"><h2>${name}</h2>${side ? `<span class="tr-s">${side}</span>` : ''}</div><div class="tr-btns">${btns}</div></section>`;
 }
 
+// The training cycle going on now, beside This week. A tap opens it in the logbook.
+function cycleNow(today) {
+  const c = cycleOn(state.trainCycles, today); if (!c) return '';
+  const at = `Week ${weekOf(c, today)}${c.end ? ` of ${weeksIn(c)}` : ''}`;
+  return `<button class="tr-cy" data-act="trTab" data-p="book" aria-label="${esc(c.name)}, ${at.toLowerCase()}. Open the logbook"><span class="tr-cy-n"><b>${esc(c.name)}</b>${I.chev}</span><span class="tr-s">${at}</span></button>`;
+}
+
 // One week, this one or an earlier one. A day with a workout opens it.
 function week() {
   const today = C.todayKey(), start = C.weekStartOf(today, P().weekStart), first = Object.keys(state.workouts).sort()[0], oldest = first && first < start ? C.weekStartOf(first, P().weekStart) : start;
   const back = Math.min(page().back || 0, C.daysBetween(oldest, start) / 7), from = C.addDays(start, -7 * back), name = back > 1 ? C.fmtRange(from, C.addDays(from, 6)) : back ? 'Last week' : 'This week', now = workoutsIn(state, from, C.addDays(from, 6)), before = workoutsIn(state, C.addDays(from, -7), C.addDays(from, -1));
   return `<section class="tr-sec"><div class="tr-wk-h"><button class="tr-ib" data-act="trWeek" data-n="${back + 1}" aria-label="Previous week" ${from <= oldest ? 'disabled' : ''}>${I.chevL}</button><h2 aria-live="polite">${name}</h2>${back ? `<button class="tr-ib" data-act="trWeek" data-n="${back - 1}" aria-label="Next week">${I.chev}</button>` : ''}
-    ${now || back || before ? `<span class="tr-s">${now ? count(now, 'workout') : back ? 'No workouts' : `${count(before, 'workout')} last week`}</span>` : ''}</div>
+    ${(!back && cycleNow(today)) || (now || back || before ? `<span class="tr-s">${now ? count(now, 'workout') : back ? 'No workouts' : `${count(before, 'workout')} last week`}</span>` : '')}</div>
     <ol class="tr-week">${[0, 1, 2, 3, 4, 5, 6].map((i) => {
     const d = C.addDays(from, i), n = state.workouts[d]?.length, inner = `<span>${C.DOW[C.dow(d)][0]}</span><b>${+d.slice(8)}</b>`, label = `${C.fmtDate(d, { wd: true })}${n ? `, ${count(n, 'workout')}` : ''}`;
     return `<li class="${d === today ? 'now' : ''} ${n ? 'did' : ''}" ${d === today ? 'aria-current="date"' : ''} ${n ? '' : `aria-label="${label}"`}>${n ? `<button data-act="trDay" data-date="${d}" aria-label="${label}. Open">${inner}</button>` : inner}</li>`;
@@ -42,8 +50,9 @@ function week() {
 }
 
 export function homePage() {
-  const last = lastDone(state.workouts);
+  const last = lastDone(state.workouts), today = C.todayKey(), free = !state.trainCycles.some((c) => !c.end || c.end >= today); // no cycle now or later
   return `${hero(last)}<div class="tr-b">${week()}
     ${state.routines.length ? `<section class="tr-sec"><div class="tr-sec-h"><h2>Routines</h2><button class="tr-link" data-act="trNew">${I.plus}New</button></div>
-    ${state.routines.map((r) => `<button class="tr-row tr-rt" data-act="trRoutine" data-id="${esc(r.id)}"><span class="tr-n"><b>${nameOf(r)}</b></span><span class="tr-s">${r.exs.length ? count(r.exs.length, 'exercise') : 'Nothing added yet'}</span>${I.chev}</button>`).join('')}</section>` : ''}</div>`;
+    ${state.routines.map((r) => `<button class="tr-row tr-rt" data-act="trRoutine" data-id="${esc(r.id)}">${figureThumb(mostTrained(r.exs, (e) => exerciseOf(e.ex, state, e.name)))}<span class="tr-n"><b>${nameOf(r)}</b></span><span class="tr-s">${r.exs.length ? count(r.exs.length, 'exercise') : 'Nothing added yet'}</span>${I.chev}</button>`).join('')}</section>
+    ${free ? `<div class="tr-cy-new"><span class="tr-s">Training in blocks of weeks?</span><button class="tr-link" data-act="trCycleNew">${I.plus}Training cycle</button></div>` : ''}` : ''}</div>`;
 }
