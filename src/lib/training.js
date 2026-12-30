@@ -8,6 +8,9 @@ import { fromUnit, toUnit, unitsOf } from './units.js';
 
 export const PART = Object.fromEntries(MUSCLES.map((m) => [m.id, m]));
 export const KITS = ['Barbell', 'Dumbbells', 'Machine', 'Cable', 'Smith machine', 'Bodyweight', 'Kettlebell', 'Band', 'Other'];
+// Other equipment can have a name of its own, which is then the kit. A name from the list is that one.
+export const namedKit = (text) => { const t = text.trim().replace(/\s+/g, ' ').slice(0, 30); return KITS.find((k) => k.toLowerCase() === t.toLowerCase()) || t || 'Other'; };
+export const kitOf = (e) => (KITS.includes(e.kit) ? e.kit : 'Other');
 export const COUNTS = [['wr', 'Weight and reps'], ['r', 'Reps only'], ['t', 'Time held']];
 export const PERS = [['total', 'Total'], ['hand', 'Each hand'], ['side', 'Each side']]; // what a weight stands for
 export const REST = 120, SETS = 3; // what an exercise starts with in a routine

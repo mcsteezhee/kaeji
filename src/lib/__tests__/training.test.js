@@ -347,3 +347,10 @@ test('an exercise can be changed to one side at a time and back, and keeps it un
   const both = T.exerciseEdit(T.originalOf(arm), T.withWay(T.originalOf(arm), false)); assert.deepEqual(both, { sided: false }); assert.equal(T.timesOf(T.exerciseOf(arm, st(both))), 1);
   assert.equal(T.withWay({ ...base, count: 'r' }, true).count, 'r', 'reps stay reps');
 });
+
+test('other equipment can have a name, and one from the list is that one', () => {
+  assert.deepEqual(['  Sled ', '', '   ', 'cable', 'DUMBBELLS', 'x'.repeat(40)].map(T.namedKit), ['Sled', 'Other', 'Other', 'Cable', 'Dumbbells', 'x'.repeat(30)]);
+  assert.deepEqual(['Sled', 'Other', 'Cable'].map((kit) => T.kitOf({ kit })), ['Other', 'Other', 'Cable']);
+  const st = mk({ exOwn: [{ id: 'own-1', name: 'Push', kit: 'Sled, "big"', main: ['glute-max'], help: [] }], workouts: { '2026-01-05': [did('own-1', s([50, 10]))] } });
+  assert.ok(T.searchExercises(st, { q: 'sled' }).list.some((e) => e.id === 'own-1')); assert.match(T.trainingCsv(st), /"Sled, ""big"""/);
+});

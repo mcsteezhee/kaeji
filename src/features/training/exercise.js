@@ -2,7 +2,7 @@
 import { state } from '../../lib/store.js';
 import { figure, figureKey, figureMap } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
-import { COUNTS, KITS, PART, PERS, byDumbbells, canSplit, exerciseEdit, exerciseOf, oneWay, originalOf, partNames, partsByGroup, perOf, splitLive, withPer, withWay } from '../../lib/training.js';
+import { COUNTS, KITS, PART, PERS, byDumbbells, canSplit, exerciseEdit, exerciseOf, kitOf, oneWay, originalOf, partNames, partsByGroup, perOf, splitLive, withPer, withWay } from '../../lib/training.js';
 import { esc } from '../../app/state.js';
 import { chips, head, page } from './pages.js';
 
@@ -50,7 +50,7 @@ export function editPage() {
   const { id, d } = page(), of = (m) => (d.main.includes(m) ? 'main' : d.help.includes(m) ? 'help' : ''), e = id && exerciseOf(id, state), weighed = ['wr', 'side'].includes(d.count);
   return `${head(id ? 'Edit exercise' : 'Create exercise', { right: '<button class="tr-btn tr-hb" data-act="trSaveEx">Save</button>' })}<div class="tr-b">
     <label class="tr-lab" for="trEx">Name</label><input id="trEx" class="tr-in" value="${esc(d.name)}" maxlength="60" autocomplete="off" enterkeyhint="done">
-    <h2 class="tr-lab">Done with</h2>${chips(KITS.map((k) => [k, k]), 'trKit', d.kit, 'tr-wrap')}
+    <h2 class="tr-lab">Done with</h2>${chips(KITS.map((k) => [k, k]), 'trKit', kitOf(d), 'tr-wrap')}${kitOf(d) === 'Other' ? `<input id="trKitName" class="tr-in tr-kit" aria-label="Name of the equipment" placeholder="What is it? Sled, rings, sandbag…" value="${d.kit === 'Other' ? '' : esc(d.kit)}" maxlength="30" autocomplete="off" enterkeyhint="done">` : ''}
     ${byDumbbells(d) ? dumbbells(d) : ways(d)}
     <h2 class="tr-lab">Muscles</h2><p class="tr-s tr-tip">Tap once for main, twice for helping.</p>
     <button class="tr-btn2 tr-wide tr-from" data-act="trCopyFrom">Copy from another exercise</button>${id ? '' : `<button class="tr-link tr-ask-ai" data-act="trAskAI">Not sure? Ask your AI${I.chev}</button>`}

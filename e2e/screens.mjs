@@ -1785,6 +1785,20 @@ test('a reply can be pasted by hand on a small screen, and the words changed', a
   await act('trBack').click(); await page.locator('.tr-re').first().waitFor();
 });
 
+test('other equipment can be named, for your own exercise and for one from the list', async () => {
+  await page.setViewportSize({ width: 320, height: 568 }); const kit = page.locator('#trKitName'), long = '<b>Sandbag</b> of sixty kilos';
+  await open(trained()); await toCreate(); await page.locator('#trQ').fill('zzyx push'); await page.getByRole('button', { name: 'Create it' }).click();
+  assert.equal(await kit.count(), 0); await act('trKit', '[data-v="Other"]').click(); assert.match(await kit.getAttribute('placeholder'), /^What is it/); assert.deepEqual(await trMisfits(), []);
+  await kit.fill(long); await act('trWay', '[data-v="1"]').click(); await act('trKit', '[data-v="Other"]').click(); assert.equal(await kit.inputValue(), long, 'it stays while the rest is chosen');
+  await page.locator('.tr-parts [data-id="lats"]').click(); await act('trSaveEx').click(); assert.match(await page.locator('.tr-pk', { hasText: 'zzyx push' }).textContent(), /<b>Sandbag<\/b> of sixty kilos, lats/); assert.deepEqual(await trMisfits(), []);
+  await page.locator('#trQ').fill('sandbag of sixty'); await page.locator('.tr-pk', { hasText: 'zzyx push' }).waitFor();
+  const [own] = (await stored()).exOwn; assert.deepEqual([own.kit, own.sided], [long, true]);
+  await page.getByRole('button', { name: 'Muscles for zzyx push' }).click(); assert.deepEqual(await trMisfits(), []); await act('trEdit').click(); assert.equal(await kit.inputValue(), long); await act('trKit', '[data-v="Cable"]').click(); assert.equal(await kit.count(), 0); await act('trSaveEx').click(); assert.equal((await stored()).exOwn[0].kit, 'Cable');
+  await act('trBack').click(); await act('trBack').click(); await act('trReEdit').first().click(); await act('trReInfo').click(); const id = (await stored()).routines[0].exs[0].ex;
+  await act('trKit', '[data-v="Other"]').click(); await kit.fill('Rings'); await act('trSaveEx').click(); await said('Saved'); assert.equal((await stored()).exEdits[id].kit, 'Rings');
+  await page.getByRole('button', { name: 'Start workout' }).click(); await page.locator('.tr-ex.open', { hasText: 'Rings' }).waitFor(); assert.deepEqual(await trMisfits(), []);
+});
+
 test('how an exercise is done is asked in a routine, and only then left and right', async () => {
   const exs = ['ex-0198', 'ex-0007', 'ex-1760', 'ex-0289'].map((ex) => ({ ex, sets: 2, rest: 0, note: '' })); // lat pulldown, the alternate one, goblet squat, dumbbell bench press
   await open({ ...demo(), routines: [{ id: 'r1', name: 'Pull', exs }] }); await openTraining(); await act('trRoutine', '.tr-btn2').click();

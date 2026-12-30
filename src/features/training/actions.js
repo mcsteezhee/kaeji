@@ -1,6 +1,6 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
-import { PART, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, liveExercise, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, SIDES, sideOf, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, withPer, withWay } from '../../lib/training.js';
+import { PART, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, SIDES, sideOf, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, withPer, withWay } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { closeSheet } from '../../app/sheets.js';
 import * as C from '../../lib/calc.js';
@@ -224,7 +224,7 @@ export const trainingActions = {
     form((x) => { x.main = [...main]; x.help = [...help]; });
     toast(`Muscles copied from ${name}`, () => { if (page().d === d) form((x) => { [x.main, x.help] = was; }); });
   },
-  trKit: (b) => form((d) => { d.kit = b.dataset.v; delete d.per; if (d.kit === 'Dumbbells' && d.count === 'side') d.count = 'wr'; }), // new equipment, its usual weight
+  trKit: (b) => form((d) => { if (b.dataset.v === kitOf(d)) return; d.kit = b.dataset.v; delete d.per; if (d.kit === 'Dumbbells' && d.count === 'side') d.count = 'wr'; }), // new equipment, its usual weight
   trCount: (b) => form((d) => { if (b.dataset.v !== 'wr' || d.count !== 'side') d.count = b.dataset.v; if (d.count !== 'wr') delete d.per; }),
   trPer: (b) => {
     const { id, v } = b.dataset; if (id) { again(id, () => setPer(id, v)); return; }
@@ -390,12 +390,13 @@ document.addEventListener('change', ({ target: el }) => { if (el.dataset?.trBook
 document.addEventListener('input', ({ target: el }) => {
   if (el.id === 'trName') { routineAt().name = el.value; save(); }
   if (el.id === 'trQ') { page().q = el.value; drawPick(); }
+  if (el.id === 'trKitName') { page().d.kit = namedKit(el.value); page().changed = true; }
   if (el.id === 'trEx') { page().d.name = el.value; page().changed = true; }
   if (el.dataset?.pastNote) { const w = pastWorkout(); (el.dataset.pastNote === 'all' ? w : w.exs[el.dataset.pastNote]).note = el.value; save(); grow(el); }
   if (el.id === 'trHow') { state.live.note = el.value; save(); grow(el); }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && ['trName', 'trQ', 'trEx'].includes(e.target.id)) e.target.blur();
+  if (e.key === 'Enter' && ['trName', 'trQ', 'trEx', 'trKitName'].includes(e.target.id)) e.target.blur();
   if (ui.sheet !== 'trPad') return; // a keyboard, on a computer or an iPad
   if (/^[\d.]$/.test(e.key)) padKey(e.key); else if (e.key === 'Backspace') padKey('del');
 });
