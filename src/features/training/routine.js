@@ -4,6 +4,7 @@ import { figure, figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import { exerciseOf, partNames, partsIn } from '../../lib/training.js';
 import { esc, ui } from '../../app/state.js';
+import { sidesHTML } from './exercise.js';
 import { chips, head, page, sheetTop } from './pages.js';
 import { RESTS, openSmall, restText } from './sheets.js';
 
@@ -32,6 +33,7 @@ export function openRoutineEx(i) {
   openSmall('trReEx', `${sheetTop(esc(x.name), partNames(x.main, 3))}
     <button class="tr-btn" data-act="trReSwap" data-i="${i}">${I.swap}Swap for another exercise</button>
     <b class="tr-lab">Rest after a set</b>${chips(rests.map((n) => [n, restText(n)]), 'trReRest', e.rest, 'tr-wrap tr-rests')}
+    ${sidesHTML(e.ex)}
     ${row('trReNote', I.pen, e.note ? 'Change the note' : 'Add a note')}${row('trUp', I.chevU, 'Move up', !i)}${row('trDown', I.chevD, 'Move down', i === exs.length - 1)}${x.gone ? '' : row('trReInfo', I.pen, 'Change its name or muscles')}${row('trRemove', I.x, 'Remove from this routine')}`);
   ui.trA = i;
 }

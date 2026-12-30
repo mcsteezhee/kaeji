@@ -529,6 +529,7 @@ document.addEventListener('submit', (e) => {
       if (Number.isNaN(v) || m < LIMITS[k][0] || m > LIMITS[k][1]) { toast(`${M[k].label} looks off`); return; }
       meas[k] = Math.round(m * 1000) / 1000;
     }
+    if (!n && !Object.keys(meas).length) { toast('Nothing filled in yet'); return; }
     if (Object.keys(meas).length && md) {
       // move the week's reading to the chosen day if it was on another day this week
       const key = weekMeasKey();

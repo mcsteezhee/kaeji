@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../training.js';
+import { EXERCISES } from '../../data/exercises.js';
 
 const LAT = 'ex-0198', ROW = 'ex-1350', PULL = 'ex-0652', PLANK = 'ex-2135'; // cable, machine, bodyweight, held
 const s = (...l) => l.map(([w, r]) => ({ w, r }));
@@ -327,4 +328,22 @@ test('the group with the most sets comes first for a routine, and a tie keeps th
   assert.deepEqual(of(['a', 3], ['b', 2], ['c', 2]), ['lats', 'outer-quad', 'biceps']);
   assert.deepEqual(of(['a', 3], ['c', 3]), ['outer-quad', 'lats']);
   assert.deepEqual(of(), []);
+});
+
+test('left and right is only offered where one side can differ from the other', () => {
+  const x = (e) => ({ name: 'Pull', kit: 'Cable', count: 'wr', main: ['lats'], help: [], ...e }), split = (e) => T.canSplit(x(e));
+  assert.deepEqual([{}, { sided: true }, { name: 'One-arm pull' }, { name: 'One-arm pull', sided: false }, { count: 'side' }].map(split), [false, true, true, false, true]);
+  const db = { kit: 'Dumbbells' }; assert.deepEqual([{ ...db, one: true }, db, { ...db, count: 'side' }, { ...db, per: 'total' }].map(split), [false, true, true, false]);
+  const named = (n) => EXERCISES.find((e) => e.name === n);
+  assert.deepEqual(['Lat pulldown', 'Alternate lat pulldown', 'Cable one-arm pulldown', 'Goblet squat', 'Dumbbell bench press', 'Dumbbell concentration curl'].map((n) => T.canSplit(T.originalOf(named(n).id))), [false, true, true, false, true, true]);
+});
+
+test('an exercise can be changed to one side at a time and back, and keeps it under another name', () => {
+  const id = EXERCISES.find((e) => e.name === 'Lat pulldown').id, base = T.originalOf(id), one = T.withWay(base, true);
+  assert.deepEqual([T.perOf(one), T.timesOf(one)], ['side', 2]); assert.deepEqual(T.exerciseEdit(base, one), { sided: true });
+  assert.equal(T.exerciseEdit(base, T.withWay(one, false)), null, 'back to how it was, so nothing is kept');
+  const arm = EXERCISES.find((e) => e.name === 'Cable one-arm pulldown').id, st = (x) => ({ exOwn: [], exEdits: { [arm]: x } });
+  assert.equal(T.timesOf(T.exerciseOf(arm, st({ name: 'Pulldown' }))), 2, 'a shorter name doesn’t halve its total');
+  const both = T.exerciseEdit(T.originalOf(arm), T.withWay(T.originalOf(arm), false)); assert.deepEqual(both, { sided: false }); assert.equal(T.timesOf(T.exerciseOf(arm, st(both))), 1);
+  assert.equal(T.withWay({ ...base, count: 'r' }, true).count, 'r', 'reps stay reps');
 });

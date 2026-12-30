@@ -1,27 +1,21 @@
-// Create exercise: say how you do it, copy that into your own AI, paste the reply, and the muscles light up.
-// The words are kept in state.ui.exAsk ({ text, name, at, from, sent, reply }), even if iOS shuts kaeji down while the AI app is open.
-// page().step: nothing (writing), 'wait' (for the reply), 'hand' (pasting by hand), 'copy' (copying by hand) or 'lit' (page().d is the exercise).
+// A helper on the Create exercise form: say how you do it, copy that into your own AI, paste the reply, and its muscles are filled in.
+// The words and the form are kept in state.ui.exAsk ({ text, at, sent, from, d }), even if iOS shuts kaeji down while the AI app is open.
+// page().step: nothing (writing), 'wait' (for the reply), 'hand' (pasting by hand) or 'copy' (copying by hand).
 import { state, save } from '../../lib/store.js';
-import { figure, figureHero } from '../../components/figure.js';
+import { figure } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
-import { exercisePrompt, markWords, readExercise } from '../../lib/exercise-ai.js';
-import { COUNTS, KITS, partNames, perOf, withPer } from '../../lib/training.js';
+import { exercisePrompt, readExercise } from '../../lib/exercise-ai.js';
 import { AIS } from '../food/model.js';
 import { render } from '../../app/render.js';
-import { $, P, copyText, esc, ui } from '../../app/state.js';
-import { go, head, page } from './pages.js';
+import { $, P, copyText, esc, toast, ui } from '../../app/state.js';
+import { go, goBack, head, page } from './pages.js';
 import { grow } from './training.js';
 
 const KEEP = 45 * 60e3; // how long an unfinished one waits
-const TRIES = ['Standing at the cable, I pull a rope to my face with my elbows high.', 'On my back, feet on the bench, I push my hips up.', 'Face down with a dumbbell between my feet, I bend my knees.'];
-const KIT_WORDS = { Barbell: 'a barbell', Machine: 'a machine', Cable: 'a cable', 'Smith machine': 'a Smith machine', Kettlebell: 'a kettlebell', Band: 'a band', Other: 'something else' };
-const kitWords = (k) => KIT_WORDS[k] || k.toLowerCase();
-// The equipment in the sentence. Dumbbells are there three times: one, two, and one on each side.
-const WITHS = KITS.flatMap((k) => (k === 'Dumbbells' ? [['one', 'One dumbbell'], ['two', 'Two dumbbells'], ['side', 'One dumbbell, each side']] : [[k, k]]));
-const withOf = (d) => (d.kit !== 'Dumbbells' ? d.kit : { total: 'one', hand: 'two', side: 'side' }[perOf(d)]), withWords = (d) => (d.kit !== 'Dumbbells' ? kitWords(d.kit) : { total: 'one dumbbell', hand: 'two dumbbells', side: 'one dumbbell on each side' }[perOf(d)]);
-const countOf = (d) => (d.count === 'side' ? 'wr' : d.count); // each side is weight and reps too
+const EXAMPLE = 'For example: sitting on a bench, elbow on my knee, I curl one dumbbell up.';
 const myAI = () => AIS.find((a) => a.id === P().ai) || AIS[0];
-const ask = () => (state.ui.exAsk ||= { text: '', name: '', at: Date.now() });
+const ask = () => (state.ui.exAsk ||= { text: '', at: Date.now() });
+const form = () => ui.tr.at(-2); // the page it helps with
 const top = () => { render(); window.scrollTo(0, 0); };
 
 const WRONG = {
@@ -35,15 +29,13 @@ const size = (text) => (text.length > 170 ? 3 : text.length > 90 ? 2 : 1);
 /* ---------- the page ---------- */
 function writing() {
   const { text } = ask(), ai = myAI();
-  return `<div class="say-w"><textarea id="trSay" rows="1" maxlength="400" enterkeyhint="done" aria-label="How do you do it?" placeholder="How do you do it?" data-size="${size(text)}">${esc(text)}</textarea><i class="ai-cur"></i></div>
-    <div class="say-tries"><p class="tr-s">What you hold, how you stand, which way it moves. Like:</p>${TRIES.map((t, i) => `<button data-act="trSayTry" data-i="${i}"><span>${t}</span>${I.chev}</button>`).join('')}</div>
-    <div class="say-know"><p class="tr-s">Already know the muscles?</p><div class="say-links"><button class="tr-link" data-act="trSayMap">Tap them on the body</button><button class="tr-link" data-act="trSayCopyEx">Copy an exercise</button></div></div>
-    <div class="say-fig" aria-hidden="true">${figure(156, [])}</div>
+  return `<div class="say-top"><h2>Your AI finds the muscles</h2><p class="tr-s">Say how you do it. Kaeji copies it with a prompt, you paste that into your AI, then paste its reply here.</p><label class="tr-lab" for="trSay">How do you do it?</label></div>
+    <div class="say-w"><textarea id="trSay" rows="1" maxlength="400" enterkeyhint="done" placeholder="${EXAMPLE}" data-size="${size(text)}">${esc(text)}</textarea></div>
     <div class="say-foot say-ask"><div class="ai-names" role="group" aria-label="Who do you want to ask?">${AIS.map((a) => `<button data-act="trSayAI" data-v="${a.id}" aria-pressed="${a === ai}"><span>${a.chip || a.name}</span></button>`).join('')}</div>
       <p class="tr-s">Copies your words and Kaeji’s prompt, ready to paste.</p>
-      <div class="say-btns">${ai.url ? `<button class="tr-btn2" data-act="trSayCopy">Copy</button><a class="tr-btn" data-act="trSayGo" href="${ai.url}" target="_blank" rel="noopener">Copy and open ${ai.name}${I.out}</a>` : '<button class="tr-btn" data-act="trSayCopy">Copy</button>'}</div></div>`;
+      <div class="say-btns" ${text.trim() ? '' : 'inert'}>${ai.url ? `<button class="tr-btn2" data-act="trSayCopy">Copy</button><a class="tr-btn" data-act="trSayGo" href="${ai.url}" target="_blank" rel="noopener">Copy and open ${ai.name}${I.out}</a>` : '<button class="tr-btn" data-act="trSayCopy">Copy</button>'}</div></div>`;
 }
-const said = (words) => `<button class="say-said" data-size="${size(ask().text)}" data-act="trSayAgain" aria-label="${esc(ask().text)} Change your words">${markWords(ask().text.trim(), words).map(([t, k]) => (k ? `<u class="${k}">${esc(t)}</u>` : esc(t))).join('')}</button>`;
+const said = () => `<button class="say-said" data-size="${size(ask().text)}" data-act="trSayAgain" aria-label="${esc(ask().text)} Change your words">${esc(ask().text.trim())}</button>`;
 const again = '<button class="tr-link" data-act="trSayAgain">Change my words</button>';
 function waiting() {
   return `${said()}<div class="say-fig" aria-hidden="true">${figure(156, [])}</div>
@@ -55,71 +47,58 @@ const byHand = () => `${said()}<div class="say-w say-r"><textarea id="trReply" r
 const copying = () => `${said()}<div class="tr-b"><p class="tr-s tr-tip">Your phone didn’t let Kaeji copy. Hold the text to copy it, and paste it into ${myAI().name}.</p><pre class="ai-pre">${esc(prompt())}</pre></div>
   <div class="say-foot"><button class="tr-btn" data-act="trSayCopied">I’ve copied it</button></div>`;
 
-const pickOf = (id, label, list, on, text) => `<span class="say-v">${text}<select id="${id}" aria-label="${label}">${list.map(([v, l]) => `<option value="${v}" ${v === on ? 'selected' : ''}>${l}</option>`).join('')}</select></span>`;
-function lit() {
-  const { d, words, unknown } = page(), low = (ids) => partNames(ids, 5).toLowerCase(), main = partNames(d.main, 4), swap = ui.tr.at(-2)?.swap != null;
-  return `${said(words)}<div class="say-fig say-on">${figureHero(d.main, `The body, with ${esc(low(d.main))} in red`, d.help)}</div>
-    <div class="say-foot say-lit"><p class="say-m"><i class="k-main"></i>${main}</p>${d.help.length ? `<p class="say-h"><i class="k-help"></i>Helped by ${low(d.help)}</p>` : ''}
-      ${unknown.length ? `<p class="tr-s">Kaeji doesn’t have ${esc(unknown.join(', '))}, so that’s left out.</p>` : ''}
-      <p class="say-as">Call it <span class="say-v say-name"><span id="sayName">${esc(d.name) || 'a name'}</span><input id="trEx" aria-label="Name" placeholder="a name" value="${esc(d.name)}" maxlength="60" autocomplete="off" enterkeyhint="done"></span>, done with ${pickOf('sayKit', 'Done with', WITHS, withOf(d), withWords(d))}, counted in ${pickOf('sayCount', 'What you count', COUNTS, countOf(d), COUNTS.find((c) => c[0] === countOf(d))[1].toLowerCase())}.</p>
-      <div class="say-btns"><button class="tr-link" data-act="trSayFix">Fix muscles</button><button class="tr-btn" data-act="trSaveEx">${swap ? 'Save and swap' : 'Save and add'}</button></div></div>`;
-}
 export function describePage() {
-  const p = page(), step = { wait: waiting, hand: byHand, copy: copying, lit }[p.step] || writing;
-  return `${head('Create exercise')}<div class="say ${p.step || ask().text.trim() ? '' : 'say-blank'}">${step()}</div>`;
+  const step = { wait: waiting, hand: byHand, copy: copying }[page().step] || writing;
+  return `${head('Ask your AI')}<div class="say">${step()}</div>`;
 }
 
 /* ---------- going there ---------- */
-// From the list. What was searched for is its name.
-export function openDescribe() {
-  const { q, to, id, swap } = page(), name = q.trim(), was = state.ui.exAsk;
-  if (!was || Date.now() - was.at > KEEP || (name && was.name !== name)) state.ui.exAsk = { text: '', name, at: Date.now() };
-  Object.assign(state.ui.exAsk, { from: { to, id, swap } }); save();
-  go({ p: 'describe', ...stepOf() });
+// Your own exercise, from the list. What was searched for is its name.
+export function openCreate() {
+  go({ p: 'edit', id: null, d: { name: page().q.trim(), kit: 'Machine', main: [], help: [], count: 'wr' } });
 }
-// How far it was: waiting for the reply, or with it.
-function stepOf() {
-  const { sent, reply } = ask(), r = reply && readExercise(reply);
-  return r?.ex ? shownAs(r) : { step: sent ? 'wait' : undefined };
+function openDescribe() {
+  const { to, id, swap } = ui.tr.at(-2), { d } = page(), was = state.ui.exAsk;
+  if (!was || Date.now() - was.at > KEEP) state.ui.exAsk = { text: '', at: Date.now() };
+  Object.assign(state.ui.exAsk, { from: { to, id, swap }, d, sent: null }); save();
+  go({ p: 'describe' });
 }
-const shownAs = ({ ex, words, unknown }) => ({ step: 'lit', wrong: null, d: { ...ex, name: ex.name || ask().name }, words, unknown });
-// iOS shut kaeji down while the AI app was open: back to the reply, with the list and the routine or workout behind it.
+// iOS shut kaeji down while the AI app was open: back to the reply, with the form, the list and the routine or workout behind it.
 export function resumeDescribe() {
   const a = state.ui.exAsk, { to, id, swap } = a?.from || {}, box = to === 'live' ? state.live : state.routines.find((r) => r.id === id);
-  if (!a?.sent || Date.now() - a.sent > KEEP || !box || (swap != null && !box.exs[swap])) return;
+  if (!a?.sent || !a.d || Date.now() - a.sent > KEEP || !box || (swap != null && !box.exs[swap])) return;
   ui.tab = 'training';
-  ui.tr = [{ p: 'home' }, to === 'live' ? { p: 'log' } : { p: 'routine', id }, { p: 'pick', to, id, swap, q: a.name, group: null, part: null, picked: [] }, { p: 'describe', ...stepOf() }];
+  ui.tr = [{ p: 'home' }, to === 'live' ? { p: 'log' } : { p: 'routine', id }, { p: 'pick', to, id, swap, q: a.d.name, group: null, part: null, picked: [] }, { p: 'edit', id: null, d: a.d, changed: true }, { p: 'describe', step: 'wait' }];
   top();
 }
 
 /* ---------- to the AI and back ---------- */
-const prompt = () => exercisePrompt(ask().text, ask().name);
+const prompt = () => exercisePrompt(ask().text, form().d.name.trim());
 const here = () => page().p === 'describe' && ui.tab === 'training';
 function setStep(step) { Object.assign(page(), { step, wrong: null }); top(); }
 function sendOff(msg) {
-  Object.assign(ask(), { sent: Date.now(), at: Date.now(), reply: '' }); save();
+  Object.assign(ask(), { sent: Date.now(), at: Date.now() }); save();
   copyText(prompt(), msg, () => { if (here()) setStep('copy'); });
 }
 function read(text) {
   const r = readExercise(text);
   if (r.error) { page().wrong = r.error; return false; }
-  ask().reply = text; save(); Object.assign(page(), shownAs(r)); delete page().text; top();
+  const { main, help, name } = r.ex, f = form(), { d } = f, was = { ...d };
+  Object.assign(d, { main, help, name: d.name.trim() ? d.name : name }); f.changed = true;
+  page().step = null; Object.assign(ask(), { sent: null }); goBack(); save();
+  toast(r.unknown.length ? `Muscles filled in. Kaeji doesn’t have ${r.unknown.join(', ')}` : 'Muscles filled in', () => { if (page() === f) { Object.assign(f.d, { main: was.main, help: was.help, name: was.name }); render(); } });
   return true;
 }
-const blankForm = () => ({ name: ask().name, kit: 'Machine', main: [], help: [], count: 'wr' });
 
 export const describeActions = {
-  trOwn: () => openDescribe(),
-  trSayTry: (b) => { Object.assign(ask(), { text: TRIES[+b.dataset.i], at: Date.now() }); save(); top(); },
+  trOwn: () => openCreate(),
+  trAskAI: () => openDescribe(),
   trSayAI: (b) => { P().ai = b.dataset.v; save(); render(); },
-  trSayMap: () => go({ p: 'edit', id: null, d: blankForm() }),
-  trSayCopyEx: () => { go({ p: 'edit', id: null, d: blankForm() }); go({ p: 'pick', to: 'muscles', q: '', group: null, part: null, picked: [] }); },
-  trSayFix: () => { const { d } = page(); go({ p: 'edit', id: null, d: { ...d, main: [...d.main], help: [...d.help] } }); },
   // A real link, so iOS hands it to the AI app. It needs its moment before the page changes.
   trSayGo: () => { sendOff(`Copied. Paste it in ${myAI().name} and send.`); setTimeout(() => { if (here() && !page().step) setStep('wait'); }, 500); },
   trSayCopy: () => { setStep('wait'); sendOff('Copied. Paste it into any chat and send.'); },
   trSayCopied: () => setStep('wait'),
-  trSayAgain: () => { Object.assign(ask(), { sent: null, reply: '' }); save(); setStep(); },
+  trSayAgain: () => { Object.assign(ask(), { sent: null }); save(); setStep(); },
   // Reads the clipboard in the tap itself, or iOS refuses. When it can't be read, there is room to paste by hand.
   trSayPaste: () => {
     const hand = () => { if (here()) { setStep('hand'); $('#trReply').focus(); } };
@@ -134,15 +113,8 @@ export const describeActions = {
 document.addEventListener('input', ({ target: el }) => {
   if (el.id === 'trSay') { // the page isn't drawn again while typing, so the keyboard stays up
     Object.assign(ask(), { text: el.value, at: Date.now() }); save();
-    el.dataset.size = size(el.value); el.closest('.say').classList.toggle('say-blank', !el.value.trim()); grow(el);
+    el.dataset.size = size(el.value); $('.say-btns').inert = !el.value.trim(); grow(el);
   }
   if (el.id === 'trReply') { page().text = el.value; if (!el.value.trim()) page().wrong = null; else if (read(el.value)) return; $('#sayNo').innerHTML = wrong(); }
-  if (el.id === 'trEx' && $('#sayName')) $('#sayName').textContent = el.value || 'a name';
-});
-document.addEventListener('change', ({ target: el }) => {
-  if (el.id === 'sayKit') { const { d } = page(), n = { one: 'total', two: 'hand', side: 'side' }[el.value]; delete d.per; if (d.count === 'side') d.count = 'wr';
-    d.kit = n ? 'Dumbbells' : el.value; if (n && d.count === 'wr') page().d = withPer(d, n);
-    render(); }
-  if (el.id === 'sayCount') { const { d } = page(); d.count = el.value; if (d.count !== 'wr') delete d.per; render(); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'trSay') { e.preventDefault(); e.target.blur(); } });

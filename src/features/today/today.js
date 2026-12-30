@@ -57,7 +57,7 @@ function firstRoutine() {
   const r = state.routines[0]; // made, but nothing in it yet
   return `<section class="card first"><h2>${r ? 'Add exercises to your routine' : 'Set up your first routine'}</h2>
     <p>${r ? 'Then you can start it from here.' : 'Name a day, like Back day, and add its exercises. kaeji shows the muscles and remembers every set.'}</p>
-    <button class="tr-btn" ${r ? `data-act="trRoutine" data-id="${esc(r.id)}"` : 'data-act="trNew"'}>${I.plus}${r ? 'Add exercises' : 'New routine'}</button></section>`;
+    <button class="tr-btn" ${r ? `data-act="trPick" data-id="${esc(r.id)}"` : 'data-act="trNew"'}>${I.plus}${r ? 'Add exercises' : 'New routine'}</button></section>`;
 }
 
 /* ---------- weight-only mode ---------- */
