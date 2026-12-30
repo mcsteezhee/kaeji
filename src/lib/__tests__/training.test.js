@@ -142,6 +142,82 @@ test('a weight is each hand with dumbbells and all of it otherwise, unless it wa
   const base = T.originalOf(LAT); assert.deepEqual(T.exerciseEdit(base, T.withPer(base, 'hand')), { per: 'hand' }); assert.equal(T.exerciseEdit(base, T.withPer(base, 'total')), null);
 });
 
+test('both dumbbells count in the total, and one dumbbell once', () => {
+  const id = (name) => T.allExercises({}).find((e) => e.name === name).id, [bench, goblet] = ['Dumbbell bench press', 'Goblet squat'].map(id), of = (ex, st = {}) => T.exerciseOf(ex, st);
+  const exs = [bench, goblet, LAT].map((ex) => ({ ex, name: '', sets: s([30, 10]) }));
+  assert.deepEqual([bench, goblet, LAT].map((x) => T.timesOf(of(x))), [2, 1, 1]);
+  assert.equal(T.lifted({}, exs), 600 + 300 + 300);
+  const two = T.exerciseEdit(T.originalOf(goblet), T.withPer(of(goblet), 'hand')); assert.deepEqual(two, { per: 'hand' });
+  assert.equal(T.lifted({ exEdits: { [goblet]: two } }, exs), 600 + 600 + 300); // also in what was done before
+  assert.equal(T.exerciseEdit(T.originalOf(goblet), T.withPer(of(goblet, { exEdits: { [goblet]: two } }), 'total')), null); // and back
+  assert.deepEqual(['wr', 'side'].map((count) => T.timesOf({ kit: 'Machine', count })), [1, 2]);
+  assert.equal(T.lifted({}, [{ ex: 'own-gone', name: 'Gone', sets: s([30, 10]) }]), 300);
+});
+
+const CURL = 'ex-0294', LR = (l, r, w = 12, wr = w) => ({ ...(w < wr || (w === wr && l <= r) ? { w, r: l } : { w: wr, r }), L: { w, r: l }, R: { w: wr, r } });
+const split = (sides = 'L', n = 2) => T.liveExercise({ id: CURL, name: 'Dumbbell curl', sides }, { sets: n });
+
+test('a one-arm lift logged once counts both sides, and left and right apart count what each did', () => {
+  const row = T.allExercises({}).find((e) => e.name === 'One-arm dumbbell row');
+  assert.equal(T.timesOf(row), 2); assert.equal(T.timesOf({ name: 'Single-leg press', kit: 'Machine', count: 'wr' }), 2); assert.equal(T.timesOf({ name: 'Legendary press', kit: 'Machine', count: 'wr' }), 1);
+  const of = (sets, ex = row.id) => T.lifted({}, [{ ex, name: '', sets }]);
+  assert.equal(of(s([20, 10])), 400); assert.equal(of([LR(10, 9, 20)]), 380); assert.equal(of([LR(10, 10, 20)]), 400);
+  assert.equal(of([LR(10, 9)], CURL), 12 * 19); assert.equal(of([{ w: 20, r: 10, L: { w: 20, r: 10 } }]), 200); // only one side done
+});
+
+test('one dumbbell on each side counts both, from the list or once someone says so', () => {
+  const find = (n) => T.allExercises({}).find((e) => e.name === n), curl = find('Dumbbell concentration curl'), goblet = find('Goblet squat');
+  assert.deepEqual([curl, find('Cable concentration curl'), find('One-arm dumbbell row'), goblet].map(T.perOf), ['side', 'side', 'side', 'total']);
+  const base = T.originalOf(curl.id), one = T.exerciseEdit(base, T.withPer(base, 'total')); assert.deepEqual(one, { per: 'total' });
+  assert.equal(T.timesOf(T.exerciseOf(curl.id, { exEdits: { [curl.id]: one } })), 1); assert.equal(T.exerciseEdit(base, T.withPer({ ...base, ...one }, 'side')), null);
+  const g = T.originalOf(goblet.id), side = T.exerciseEdit(g, T.withPer(g, 'side')); assert.deepEqual(side, { count: 'side' }); assert.equal(T.timesOf({ ...g, ...side }), 2);
+  assert.deepEqual([curl, { kit: 'Machine', count: 'side' }, find('Dumbbell bench press')].map(T.saidPer), ['total', 'side', 'hand']);
+  assert.equal(T.perOf({ name: 'My one-arm press', kit: 'Dumbbells', count: 'wr' }), 'side');
+});
+
+test('left, right, then the rest. One side first rests after every set, and is remembered', () => {
+  const v = { w: 12, r: 10 }, e = split();
+  assert.deepEqual(T.tickSide(e, 0, 'L', v), { sides: 'L', rest: false }); assert.equal(e.sets[0].done, false); assert.ok(T.ticked(e.sets[0]));
+  assert.deepEqual(T.nextAt(e), { b: 0, side: 'R' });
+  assert.deepEqual(T.tickSide(e, 0, 'R', { w: 12, r: 8 }), { sides: 'L', rest: true }); assert.deepEqual([e.sets[0].done, e.sets[0].w, e.sets[0].r], [true, 12, 8]); // the weaker side
+  assert.deepEqual(T.tickSide(split(), 0, 'R', v), { sides: 'R', rest: false }); // started with the right
+  const f = split(); T.tickSide(f, 0, 'L', v); assert.deepEqual(T.tickSide(f, 1, 'L', v), { sides: 'LL', rest: true });
+  assert.deepEqual(T.nextAt(f, 'LL'), { b: 0, side: 'R' }); assert.deepEqual(T.tickSide(f, 0, 'R', v, 'LL'), { sides: 'LL', rest: true });
+  const g = split('LL'); assert.equal(T.tickSide(g, 0, 'L', v).rest, true); assert.deepEqual(T.nextAt(g), { b: 1, side: 'L' });
+  assert.equal(T.tickSide(g, 0, 'R', v).sides, 'L'); // back to one after the other
+});
+
+test('a side offers what it did last time, and follows the other side’s weight unless they differed', () => {
+  const last = { unit: 'kg', sets: [LR(10, 9), LR(9, 8)] }, e = split(), at = (i, k, l = last) => { const { w, n } = T.suggest(e, i, l, 'wr', k); return [w, n]; };
+  assert.deepEqual([at(0, 'L'), at(0, 'R')], [[12, 10], [12, 9]]);
+  T.tickSide(e, 0, 'L', { w: 14, r: 10 }); assert.deepEqual([at(0, 'R'), at(1, 'L')], [[14, 9], [14, 9]]);
+  assert.deepEqual(at(0, 'R', { unit: 'kg', sets: [LR(10, 9, 12, 10)] }), [10, 9]);
+  assert.deepEqual(at(0, 'R', { unit: 'kg', sets: s([12, 11]) }), [14, 11]); // logged once before
+  assert.deepEqual(T.suggest(split(), 0, null, 'wr', 'L'), { w: null, n: null });
+});
+
+test('left and right are saved with the set, and turning it on or off keeps what was done', () => {
+  const live = T.startWorkout(mk({ exEdits: { [CURL]: { sides: 'R' } } }), { id: 'r', name: 'Arms', exs: [{ ex: CURL, sets: 3, rest: 60, note: '' }] }, 0, 'w'), [e] = live.exs;
+  assert.equal(e.sides, 'R'); T.tickSide(e, 0, 'R', { w: 12, r: 9 }); T.tickSide(e, 0, 'L', { w: 12, r: 10 }); T.tickSide(e, 1, 'R', { w: 12, r: 8 });
+  assert.deepEqual(T.finishWorkout(live, 1000).exs[0].sets, [LR(10, 9), { w: 12, r: 8, R: { w: 12, r: 8 } }]);
+  T.skipSet(live, 0); assert.deepEqual([e.sets.length, e.sets[1].done, 'L' in e.sets[1]], [3, true, false]); // only the left was left out
+  T.skipSet(live, 0); assert.equal(e.sets.length, 2);
+  T.splitLive(e, null); assert.deepEqual([e.sides, e.sets], [undefined, [{ w: 12, r: 9, done: true }, { w: 12, r: 8, done: true }]]);
+  T.splitLive(e, 'L'); assert.ok(e.sets.every((x) => x.done && x.L.done && x.R.done)); assert.deepEqual([e.sets[0].L.r, e.sets[0].R.r], [9, 9]);
+  const st = mk(), w = { unit: 'kg', exs: [{ ex: CURL, sets: [LR(10, 9, 20)] }] }; T.switchUnit(st, w, CURL, 'lb'); assert.equal(T.showWeight(w.exs[0].sets[0].L.w, 'lb'), '20');
+});
+
+test('swapping after one side keeps that side, and the old exercise is done', () => {
+  const live = { exs: [split()], open: 0 }; T.tickSide(live.exs[0], 0, 'L', { w: 12, r: 10 });
+  T.swapExercise(live, 0, { id: LAT, name: 'Lat pulldown' }); const [a, b] = live.exs;
+  assert.deepEqual([a.sets.length, a.sets[0].done, 'R' in a.sets[0], b.ex, b.sets.length], [1, true, false, LAT, 1]);
+});
+
+test('a new best goes by the weaker side', () => {
+  const was = [{ unit: 'kg', sets: [LR(9, 9)] }];
+  assert.equal(T.isBest({ unit: 'kg', sets: [LR(12, 9)] }, was), false); assert.equal(T.isBest({ unit: 'kg', sets: [LR(10, 10)] }, was), true);
+});
+
 test('up next is the routine done longest ago, one never done first', () => {
   const r = (id) => ({ id, name: id, exs: [{ ex: LAT, sets: 1 }] }), st = mk({ routines: [r('a'), r('b'), r('c'), { id: 'e', name: 'empty', exs: [] }], workouts: { '2026-12-01': [did(LAT, s([1, 1]), { routine: 'b' })], '2026-12-02': [did(LAT, s([1, 1]), { routine: 'a' })] } });
   assert.equal(T.nextUp(st).id, 'c');
@@ -159,8 +235,9 @@ test('pounds come back as they were typed', () => {
 test('the spreadsheet has a row per set, and survives commas, quotes and new lines in a note', () => {
   const w = did(LAT, s([50, 8], [47.5, 9])); w.exs[0].note = 'Slow, "full" stretch\nthen drop'; w.exs[0].name = 'Lat pulldown';
   const csv = T.trainingCsv(mk({ workouts: { '2026-12-01': [w], '2026-12-02': [did(PLANK, [{ w: 0, t: 45 }], { secs: 0 })] } }));
-  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,"Slow, ""full"" stretch\nthen drop",1,50,kg\n2026-12-01,'));
-  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,,,,'));
+  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,"Slow, ""full"" stretch\nthen drop",1,50,kg,\n2026-12-01,'));
+  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,,,,,'));
+  assert.ok(T.trainingCsv(mk({ workouts: { '2026-12-01': [did(LAT, [{ w: 12, r: 9, L: { w: 12, r: 10 }, R: { w: 12, r: 9 } }])] } })).includes(',1,12,10,,') && T.trainingCsv(mk({ workouts: { '2026-12-01': [did(LAT, [{ w: 12, r: 9, L: { w: 12, r: 10 }, R: { w: 12, r: 9 } }])] } })).endsWith('12,kg,right'));
 });
 
 test('another rest time changes the rest that is running, and only that one', () => {
@@ -219,7 +296,7 @@ test('an exercise in another unit keeps its numbers, and one without a unit is n
   assert.equal(T.topSession(T.sessionsOf(st, LAT)).id, `w${at(0)}`); // 80 kg is more than 100 and 110 lb
   const four = go(at(3), '12', 'none');
   assert.equal(T.topSession(T.sessionsOf(st, LAT)).id, four.id); // the only one of its kind
-  assert.equal(T.lifted(four.exs), 12 * 8); // only the row
+  assert.equal(T.lifted(mk(), four.exs), 12 * 8); // only the row
   T.switchUnit(st, four, LAT, 'kg');
   assert.deepEqual([four.exs[0].unit, four.exs[0].sets[0].w], [undefined, 12]);
 });
@@ -241,8 +318,8 @@ test('a weight without a unit is only offered to a set without one', () => {
 test('the spreadsheet has the weight as logged too', () => {
   const st = mk({ profile: {}, workouts: { '2026-01-05': [{ ...did(LAT, s([45.3592, 8])), unit: 'kg' }] } }), row = () => T.trainingCsv(st).split('\n')[1].split(',');
   const e = st.workouts['2026-01-05'][0].exs[0];
-  e.unit = 'lb'; assert.deepEqual([row()[5], ...row().slice(-2)], ['45.36', '100', 'lb']);
-  e.unit = 'none'; e.sets[0].w = 12; assert.deepEqual([row()[5], ...row().slice(-2)], ['', '12', 'none']);
+  e.unit = 'lb'; assert.deepEqual([row()[5], ...row().slice(-3, -1)], ['45.36', '100', 'lb']);
+  e.unit = 'none'; e.sets[0].w = 12; assert.deepEqual([row()[5], ...row().slice(-3, -1)], ['', '12', 'none']);
 });
 
 test('the group with the most sets comes first for a routine, and a tie keeps the order of the exercises', () => {

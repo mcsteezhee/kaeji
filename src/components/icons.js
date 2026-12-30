@@ -24,6 +24,7 @@ export const I = {
   check: ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   out: ic('<path d="M7 17 17 7M8.5 7H17v8.5"/>'),
   back: ic('<path d="M20 12H4"/><path d="m11 5-7 7 7 7"/>'),
+  dumbbell: '<svg class="ic" viewBox="0 0 60 24" aria-hidden="true"><g fill="currentColor" stroke="none"><rect x="3" y="2" width="9" height="20" rx="2.5"/><rect x="13" y="5" width="6" height="14" rx="2"/><rect x="19" y="10" width="22" height="4"/><rect x="41" y="5" width="6" height="14" rx="2"/><rect x="48" y="2" width="9" height="20" rx="2.5"/></g></svg>',
   gym: ic('<path d="M9 12h6"/><path d="M6.5 6.5v11M17.5 6.5v11" stroke-width="3"/><path d="M3 9.5v5M21 9.5v5"/>'),
   drop: ic('<path d="M12 3c3.5 4.2 6 7.4 6 10.8a6 6 0 0 1-12 0C6 10.4 8.5 7.2 12 3z"/>'),
   info: ic('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>'),

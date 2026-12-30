@@ -5,7 +5,7 @@ import { state, save } from '../../lib/store.js';
 import { figure, figureHero } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import { exercisePrompt, markWords, readExercise } from '../../lib/exercise-ai.js';
-import { COUNTS, KITS, partNames } from '../../lib/training.js';
+import { COUNTS, KITS, partNames, perOf, withPer } from '../../lib/training.js';
 import { AIS } from '../food/model.js';
 import { render } from '../../app/render.js';
 import { $, P, copyText, esc, ui } from '../../app/state.js';
@@ -16,6 +16,10 @@ const KEEP = 45 * 60e3; // how long an unfinished one waits
 const TRIES = ['Standing at the cable, I pull a rope to my face with my elbows high.', 'On my back, feet on the bench, I push my hips up.', 'Face down with a dumbbell between my feet, I bend my knees.'];
 const KIT_WORDS = { Barbell: 'a barbell', Machine: 'a machine', Cable: 'a cable', 'Smith machine': 'a Smith machine', Kettlebell: 'a kettlebell', Band: 'a band', Other: 'something else' };
 const kitWords = (k) => KIT_WORDS[k] || k.toLowerCase();
+// The equipment in the sentence. Dumbbells are there three times: one, two, and one on each side.
+const WITHS = KITS.flatMap((k) => (k === 'Dumbbells' ? [['one', 'One dumbbell'], ['two', 'Two dumbbells'], ['side', 'One dumbbell, each side']] : [[k, k]]));
+const withOf = (d) => (d.kit !== 'Dumbbells' ? d.kit : { total: 'one', hand: 'two', side: 'side' }[perOf(d)]), withWords = (d) => (d.kit !== 'Dumbbells' ? kitWords(d.kit) : { total: 'one dumbbell', hand: 'two dumbbells', side: 'one dumbbell on each side' }[perOf(d)]);
+const countOf = (d) => (d.count === 'side' ? 'wr' : d.count); // each side is weight and reps too
 const myAI = () => AIS.find((a) => a.id === P().ai) || AIS[0];
 const ask = () => (state.ui.exAsk ||= { text: '', name: '', at: Date.now() });
 const top = () => { render(); window.scrollTo(0, 0); };
@@ -57,7 +61,7 @@ function lit() {
   return `${said(words)}<div class="say-fig say-on">${figureHero(d.main, `The body, with ${esc(low(d.main))} in red`, d.help)}</div>
     <div class="say-foot say-lit"><p class="say-m"><i class="k-main"></i>${main}</p>${d.help.length ? `<p class="say-h"><i class="k-help"></i>Helped by ${low(d.help)}</p>` : ''}
       ${unknown.length ? `<p class="tr-s">Kaeji doesn’t have ${esc(unknown.join(', '))}, so that’s left out.</p>` : ''}
-      <p class="say-as">Call it <span class="say-v say-name"><span id="sayName">${esc(d.name) || 'a name'}</span><input id="trEx" aria-label="Name" placeholder="a name" value="${esc(d.name)}" maxlength="60" autocomplete="off" enterkeyhint="done"></span>, done with ${pickOf('sayKit', 'Done with', KITS.map((k) => [k, k]), d.kit, kitWords(d.kit))}, counted in ${pickOf('sayCount', 'What you count', COUNTS, d.count, COUNTS.find((c) => c[0] === d.count)[1].toLowerCase())}.</p>
+      <p class="say-as">Call it <span class="say-v say-name"><span id="sayName">${esc(d.name) || 'a name'}</span><input id="trEx" aria-label="Name" placeholder="a name" value="${esc(d.name)}" maxlength="60" autocomplete="off" enterkeyhint="done"></span>, done with ${pickOf('sayKit', 'Done with', WITHS, withOf(d), withWords(d))}, counted in ${pickOf('sayCount', 'What you count', COUNTS, countOf(d), COUNTS.find((c) => c[0] === countOf(d))[1].toLowerCase())}.</p>
       <div class="say-btns"><button class="tr-link" data-act="trSayFix">Fix muscles</button><button class="tr-btn" data-act="trSaveEx">${swap ? 'Save and swap' : 'Save and add'}</button></div></div>`;
 }
 export function describePage() {
@@ -136,7 +140,9 @@ document.addEventListener('input', ({ target: el }) => {
   if (el.id === 'trEx' && $('#sayName')) $('#sayName').textContent = el.value || 'a name';
 });
 document.addEventListener('change', ({ target: el }) => {
-  if (el.id === 'sayKit') { page().d.kit = el.value; render(); }
-  if (el.id === 'sayCount') { page().d.count = el.value; render(); }
+  if (el.id === 'sayKit') { const { d } = page(), n = { one: 'total', two: 'hand', side: 'side' }[el.value]; delete d.per; if (d.count === 'side') d.count = 'wr';
+    d.kit = n ? 'Dumbbells' : el.value; if (n && d.count === 'wr') page().d = withPer(d, n);
+    render(); }
+  if (el.id === 'sayCount') { const { d } = page(); d.count = el.value; if (d.count !== 'wr') delete d.per; render(); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'trSay') { e.preventDefault(); e.target.blur(); } });

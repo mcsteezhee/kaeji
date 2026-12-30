@@ -1,7 +1,7 @@
 // Finding an exercise's muscles with the user's own AI app: the prompt to copy, and reading the reply. Pure logic, no DOM.
 // The reply ends in a block of plain lines ("Main: Rear delts, Middle traps"), so people can read it too.
 import { GROUPS, MUSCLES } from '../data/muscles.js';
-import { COUNTS, KITS } from './training.js';
+import { COUNTS, KITS, withPer } from './training.js';
 
 const OPENING = 'I\'m adding an exercise to my workout tracker, kaeji.', START = 'KAEJI EXERCISE';
 
@@ -28,7 +28,7 @@ Main words: my words that point to the main muscles
 Helping words: my words that point to the helping ones, or none
 \`\`\`
 
-With is one of: ${KITS.join(', ')}. Count is one of: ${COUNTS.map((c) => c[1]).join(', ')}. For the last two lines, copy a few of my words exactly as I wrote them.`;
+With is one of: ${KITS.map((k) => (k === 'Dumbbells' ? 'One dumbbell, Two dumbbells, One dumbbell each side' : k)).join(', ')}. Count is one of: ${COUNTS.map((c) => c[1]).join(', ')}. For the last two lines, copy a few of my words exactly as I wrote them.`;
 }
 
 const plain = (s) => s.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
@@ -64,11 +64,13 @@ export function readExercise(text) {
   for (const block of blocks.reverse()) { // the last one: the AI may have corrected itself
     const p = partsOf(block), main = muscles(p.main), help = muscles(p.helping);
     if (!main.ids.length) continue;
+    const kit = p.with || '', single = /^(one|1|a|single) dumbbell/i.test(kit), pair = /^(two|2|(a )?pair of) dumbbell/i.test(kit);
+    const ex = {
+      name: unquote(p.name).slice(0, 60), kit: single || pair ? 'Dumbbells' : KITS.find((k) => one(k) === one(kit)) || 'Other',
+      main: main.ids, help: help.ids.filter((m) => !main.ids.includes(m)), count: COUNTS.find((c) => plain(c[1]) === plain(p.count || ''))?.[0] || 'wr',
+    };
     return {
-      ex: {
-        name: unquote(p.name).slice(0, 60), kit: KITS.find((k) => one(k) === one(p.with || '')) || 'Other',
-        main: main.ids, help: help.ids.filter((m) => !main.ids.includes(m)), count: COUNTS.find((c) => plain(c[1]) === plain(p.count || ''))?.[0] || 'wr',
-      },
+      ex: single && ex.count === 'wr' ? withPer(ex, /each (side|arm|hand|leg)/i.test(kit) ? 'side' : 'total') : ex,
       words: { main: p['main words'] || '', help: p['helping words'] || '' }, unknown: [...main.unknown, ...help.unknown].map((x) => x.slice(0, 40)),
     };
   }

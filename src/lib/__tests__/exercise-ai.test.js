@@ -50,6 +50,14 @@ test('unknown equipment and counting get something safe', () => {
   assert.deepEqual([kit, count], ['Other', 'wr']);
 });
 
+test('one dumbbell or two comes from the reply', () => {
+  const per = (w) => { const { ex } = readExercise(BLOCK.replace('With: Cable', `With: ${w}`)); return [ex.kit, ex.per]; };
+  assert.deepEqual(['One dumbbell', '1 dumbbell', 'a dumbbell.'].map(per), Array(3).fill(['Dumbbells', 'total']));
+  assert.deepEqual(['Two dumbbells', '2 dumbbells', 'Dumbbells'].map(per), Array(3).fill(['Dumbbells', undefined]));
+  assert.equal(readExercise(BLOCK.replace('With: Cable', 'With: One dumbbell each side')).ex.count, 'side');
+  assert.match(exercisePrompt(SAY), /Barbell, One dumbbell, Two dumbbells, One dumbbell each side, Machine/);
+});
+
 test('says what is wrong with anything else', () => {
   assert.equal(readExercise(exercisePrompt(SAY)).error, 'own');
   assert.equal(readExercise('Hello').error, 'none'); assert.equal(readExercise('').error, 'none');
