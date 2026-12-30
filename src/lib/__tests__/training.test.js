@@ -244,3 +244,10 @@ test('the spreadsheet has the weight as logged too', () => {
   e.unit = 'lb'; assert.deepEqual([row()[5], ...row().slice(-2)], ['45.36', '100', 'lb']);
   e.unit = 'none'; e.sets[0].w = 12; assert.deepEqual([row()[5], ...row().slice(-2)], ['', '12', 'none']);
 });
+
+test('the group with the most sets comes first for a routine, and a tie keeps the order of the exercises', () => {
+  const main = { a: ['outer-quad'], b: ['lats', 'biceps'], c: ['lats'] }, of = (...l) => T.mostTrained(l.map(([ex, sets]) => ({ ex, sets })), (e) => ({ main: main[e.ex] }));
+  assert.deepEqual(of(['a', 3], ['b', 2], ['c', 2]), ['lats', 'outer-quad', 'biceps']);
+  assert.deepEqual(of(['a', 3], ['c', 3]), ['outer-quad', 'lats']);
+  assert.deepEqual(of(), []);
+});

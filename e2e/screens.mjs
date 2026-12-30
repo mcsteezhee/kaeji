@@ -1459,7 +1459,7 @@ test('the logbook and the muscles are tabs of a running workout, and Back goes w
 
 // Two cycles: one that ended ten days ago with the older workout, and one going on now.
 const cycled = () => { const data = trained({ trainCycles: [{ id: 'c2', name: 'Winter <b>strength</b>', start: key(9), end: key(-46) }, { id: 'c1', name: 'Autumn', start: key(37), end: key(10) }] }); const w = data.workouts[key(7)][0]; w.note = 'Slept badly'; w.exs[0].note = 'Straps slipped'; return data; };
-const toBook = async () => { await openTraining(); await act('trTab', '[data-p="book"]').click(); };
+const toBook = async () => { await openTraining(); await page.locator('.tr-tabs [data-p="book"]').click(); };
 const title = () => page.locator('.tr-title h2').textContent();
 
 test('the logbook opens on the training cycle of today, and its name switches to another or to all', async () => {
@@ -1482,6 +1482,18 @@ test('in a cycle the gain counts from its first workout, also when that is off t
   await act('trOlder').first().click(); assert.match(await gained(), /^−15 kg since /); assert.equal(await up(), false);
 });
 
+test('the Gym page offers a training cycle under the routines, then has it beside This week, also with a long name', async () => {
+  await page.setViewportSize({ width: 320, height: 568 }); await open(trained()); await openTraining();
+  const now = page.locator('.tr-cy'), offer = page.locator('.tr-cy-new');
+  assert.equal(await now.count(), 0); assert.ok((await offer.boundingBox()).y > (await page.locator('.tr-rt').last().boundingBox()).y); assert.equal(await page.locator('.tr-rt .fig').count(), await page.locator('.tr-rt').count());
+  assert.deepEqual(await trMisfits(), []);
+  await act('trCycleNew').click(); await page.locator('#cyName').fill('Winter <b>strength</b> and powerlifting'); await act('trCycleSave').click(); await said('Saved');
+  assert.equal(await offer.count(), 0); assert.equal(await now.locator('b').textContent(), 'Winter <b>strength</b> and powerlifting'); assert.equal(await now.locator('.tr-s').textContent(), 'Week 1 of 8');
+  assert.ok((await now.boundingBox()).height >= 44); assert.equal(await now.locator('b').evaluate((e) => e.scrollWidth > e.clientWidth && e.offsetHeight < 24), true, 'cut on one line'); assert.deepEqual(await tooWide(), []);
+  await act('trWeek', '[aria-label="Previous week"]').click(); assert.equal(await now.count(), 0); await act('trWeek', '[aria-label="Next week"]').click(); // only beside the week it is about
+  await now.click(); assert.equal(await title(), 'Winter <b>strength</b> and powerlifting'); assert.equal(await offer.count(), 0);
+});
+
 test('a number in the logbook opens its sets and notes, and the note can be changed there', async () => {
   await open(cycled()); await toBook(); await routine('r1');
   const cell = (ex) => page.locator(`.tr-cell[data-ex="${ex}"]`), sheet = page.locator('.sheet');
@@ -1499,7 +1511,7 @@ test('a number in the logbook opens its sets and notes, and the note can be chan
 test('a training cycle lasts some weeks, until a date or without an end, and can be changed and deleted', async () => {
   const cycles = async () => (await stored()).trainCycles.map((c) => [c.name, c.start, c.end]), day = (k) => page.locator(`[data-cy-day="${k}"]`);
   await page.setViewportSize({ width: 320, height: 568 }); await open(trained()); await toBook(); assert.equal(await title(), 'All workouts');
-  const make = async () => { await act('trCycles').click(); await act('trCycleNew').click(); };
+  const make = async () => { if (await act('trCycles').count()) await act('trCycles').click(); await act('trCycleNew').click(); }; // the first one is made straight from the logbook
   await make(); await act('trCycleSave').click(); await said('Give it a name'); await page.locator('#cyName').fill('Base');
   assert.deepEqual(await trMisfits(), []);
   await day('start').fill(key(20)); await act('trCycleLen', '[data-n="1"]').click(); assert.equal(await page.locator('[data-cy="len"]').textContent(), '9 weeks');
