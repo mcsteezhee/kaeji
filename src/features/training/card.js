@@ -5,8 +5,7 @@ import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { clock, elapsed, exerciseOf, lastDone, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, workoutsIn } from '../../lib/training.js';
 import { $, P, esc } from '../../app/state.js';
-import { mU } from '../../app/units.js';
-import { count, day, eachOf, kgText, sheetTop } from './pages.js';
+import { after, count, day, eachOf, kgText, liveUnit, sheetTop } from './pages.js';
 import { openSmall } from './sheets.js';
 import { liveEx, nextOpen, restShare, shown } from './workout.js';
 
@@ -43,8 +42,8 @@ export function current() {
 }
 
 function numbers({ a, b }) {
-  const v = shown(a, b), n = v.n ?? '–', bare = v.w === 0;
-  return `<button class="th-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="${bare ? 'n' : 'w'}" aria-label="Change the weight or ${v.k === 't' ? 'time' : 'reps'}">${bare ? `${n}<small>${v.k === 't' ? 's' : 'reps'}</small>` : `${v.w == null ? '–' : kgText(v.w)}<small>${mU()} ×</small>${n}`}</button>`;
+  const v = shown(a, b), n = v.n ?? '–', bare = v.w === 0, u = liveUnit(a);
+  return `<button class="th-num" data-act="trPad" data-a="${a}" data-b="${b}" data-f="${bare ? 'n' : 'w'}" aria-label="Change the weight or ${v.k === 't' ? 'time' : 'reps'}">${bare ? `${n}<small>${v.k === 't' ? 's' : 'reps'}</small>` : `${v.w == null ? '–' : kgText(v.w, u)}<small>${after(u)} ×</small>${n}`}</button>`;
 }
 function liveCard() {
   const L = state.live, at = current(), done = setsDone(L), all = setsAll(L), rest = restLeft(L, Date.now()), off = !!L.pausedAt;

@@ -172,6 +172,9 @@ def half(v, part, body, view):
         v = v * (1 - soft) + full * soft
         part[bone & box(640, 900, 770, 1500)] = P('lower-back')
         part[tail & low] = np.where(out < vee, P('lower-back'), P('glute-max'))[tail & low]
+        # The lower back also shows through a small gap beside the shoulder blade. Lit up there, away from the rest, it looks like a stain.
+        lab, n = nd.label(part == P('lower-back')); size = np.bincount(lab.ravel()); size[0] = 0
+        part[(size[lab] < size.max() * .1) & (lab > 0)] = P('muscle')
     return np.clip(v, 0, 1), part, body
 
 

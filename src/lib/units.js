@@ -2,16 +2,18 @@
 // in inches with weight in kg, or a waist in inches and a height in cm. Everything is stored in kg, cm and
 // kcal whatever is picked, so switching only changes what is shown and typed.
 export const KG_LB = 2.2046226218, CM_IN = 2.54, KCAL_KJ = 4.184;
-export const UNITS = { mass: ['kg', 'lb'], len: ['cm', 'in'], height: ['cm', 'in'], energy: ['kcal', 'kJ'] };
+export const UNITS = { mass: ['kg', 'lb'], len: ['cm', 'in'], height: ['cm', 'in'], gym: ['kg', 'lb'], energy: ['kcal', 'kJ'] };
 
 // `units` is the older single setting ('metric' or 'imperial'). It is still the weight's, and the other two follow it
 // until they are picked, so profiles and backups from before keep working.
 export function unitsOf(p) {
   const old = p.units === 'imperial', len = p.lenUnit || (old ? 'in' : 'cm');
-  return { mass: old ? 'lb' : 'kg', len, height: p.heightUnit || len, energy: p.energyUnit || 'kcal' };
+  const mass = old ? 'lb' : 'kg';
+  return { mass, len, height: p.heightUnit || len, gym: UNITS.gym.includes(p.gymUnit) ? p.gymUnit : mass, energy: p.energyUnit || 'kcal' };
 }
-// Changes one and leaves the others as they are now.
+// Changes one and leaves the others as they are now. The gym's follows the body weight's until it is picked.
 export function setUnit(p, group, unit) {
+  if (group === 'gym') { p.gymUnit = unit; return; }
   const now = { ...unitsOf(p), [group]: unit };
   p.units = now.mass === 'lb' ? 'imperial' : 'metric'; p.lenUnit = now.len; p.heightUnit = now.height; p.energyUnit = now.energy;
 }
