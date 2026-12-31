@@ -1533,12 +1533,13 @@ test('a sheet makes room for the phone’s keyboard, and the page is where it wa
   await open(trained()); await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click();
   // There is no keyboard here, so the part above it is made smaller by hand.
   const keyboard = (h) => page.evaluate((kb) => { const v = window.visualViewport; Object.defineProperty(v, 'height', { configurable: true, get: () => innerHeight - kb }); v.dispatchEvent(new Event('resize')); }, h);
-  const fits = async (sel, h) => { await page.waitForTimeout(150); await page.locator('.sheet').evaluate((s) => Promise.all(s.getAnimations().map((a) => a.finished))); // it slides in first
-    const b = await page.locator(sel).boundingBox(), s = await page.locator('.sheet').boundingBox(), end = await page.evaluate(() => innerHeight) - h; assert.ok(b.y >= s.y && b.y + b.height <= end, `${sel} is under the keyboard`); assert.ok(s.y >= 0 && s.y + s.height <= end + 1, 'the sheet is under the keyboard'); };
+  // The sheet slides in, and is fitted once more 450 ms after a box gets the cursor (fitKeyboard). A tap before that can land beside its button.
+  const settled = () => page.waitForTimeout(700);
+  const fits = async (sel, h) => { await settled(); const b = await page.locator(sel).boundingBox(), s = await page.locator('.sheet').boundingBox(), end = await page.evaluate(() => innerHeight) - h; assert.ok(b.y >= s.y && b.y + b.height <= end, `${sel} is under the keyboard`); assert.ok(s.y >= 0 && s.y + s.height <= end + 1, 'the sheet is under the keyboard'); };
   await act('trGym').click(); await keyboard(400); await fits('#trPn0', 400);
   for (let i = 2; i < 5; i++) { await act('trPlaceMore').click(); await fits(`#trPn${i}`, 400); }
   await page.locator('#trPn0').fill('One'); await page.locator('#trPn1').fill('Two'); await keyboard(0); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
-  await page.keyboard.press('Escape'); await page.evaluate(() => scrollTo(0, 60)); await act('trNote').click(); const y = await page.evaluate(() => scrollY);
+  await page.keyboard.press('Escape'); await settled(); await page.evaluate(() => scrollTo(0, 60)); await act('trNote').click(); const y = await page.evaluate(() => scrollY);
   await page.locator('.sheet textarea').focus(); await keyboard(400); await fits('.sheet textarea', 400); await page.evaluate(() => scrollTo(0, 0)); // as iOS moves it
   await page.locator('.sheet').getByRole('button', { name: 'Save' }).click(); await keyboard(0); await page.waitForTimeout(600);
   assert.equal(await page.evaluate(() => scrollY), y); assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--kb')), '');
