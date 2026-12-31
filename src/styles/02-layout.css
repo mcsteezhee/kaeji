@@ -53,14 +53,15 @@ a.btn { text-decoration: none; }
 .update-bar + :is(.pgt, .top) { margin-top: 0; }
 
 /* ---------- the block at the top of Today, and its preview in Settings ---------- */
-.hero { --h-rest: rgba(255, 255, 255, .22); position: relative; padding: 6px 0 17px; color: var(--band-tx2); font-size: 12.5px; line-height: 16px; }
-.h-row { display: flex; align-items: baseline; height: 42px; }
-.h-num { flex: none; font-family: var(--sans); font-stretch: 78%; font-weight: 700; font-size: 42px; line-height: 42px; letter-spacing: -.01em; white-space: nowrap; color: var(--volt); }
-.h-num small { margin-left: 2px; font-size: .5em; }
-.h-roll { display: block; height: 84px; } .h-num:has(.h-roll) { height: 42px; overflow: hidden; } .h-roll span { display: block; }
-.h-lab { flex: 1 1 0; min-width: 0; height: 16px; margin: 0 8px; overflow: hidden; display: flex; flex-wrap: wrap; white-space: nowrap; } /* without room for all of it, it drops out of sight */
-.h-lab::before { content: "\200b"; }
-.h-pill { position: relative; flex: 0 1 auto; min-width: 0; max-width: 170px; align-self: center; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 9px; border-radius: 99px;
+.hero { --h-rest: rgba(255, 255, 255, .22); position: relative; padding: 7px 0 15px; color: var(--band-tx2); font-size: 12.5px; line-height: 16px; }
+.h-two { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; min-height: 66px; } /* the right takes what it needs, and the digits get smaller for it */
+.h-l, .h-r { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.h-num { display: flex; align-items: baseline; height: 46px; color: var(--volt); }
+.h-dg { flex: 0 1 auto; min-width: 0; }
+.h-num small { flex: none; margin-left: 7px; font-family: var(--sans); font-stretch: 78%; font-weight: 600; font-size: 17px; line-height: 1; }
+.h-lab { white-space: nowrap; }
+.h-r { align-items: flex-end; gap: 7px; }
+.h-pill { position: relative; z-index: 1; flex: none; max-width: 170px; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 9px; border-radius: 99px;
   background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .17), inset 0 1px 0 rgba(255, 255, 255, .22);
   font-size: 12px; font-weight: 600; line-height: 26px; color: #fff; white-space: nowrap; }
 .h-pill::after { content: ""; position: absolute; inset: -9px -6px; } /* a thumb needs 44 */
@@ -72,17 +73,17 @@ a.btn { text-decoration: none; }
 .h-lv { flex: none; display: flex; align-items: center; gap: 3px; margin-right: 1px; }
 .h-lv i { width: 3px; height: 6px; border-radius: 1px; background: rgba(255, 255, 255, .38); }
 .h-lv .on { height: 11px; background: var(--volt); }
-.h-bar { display: flex; gap: 3px; height: 4px; margin: 11px 0 9px; }
+.h-bar { display: flex; gap: 3px; height: 4px; margin-top: 12px; }
 .h-bar i { flex: 1 1 0; border-radius: 2px; background: var(--h-rest); }
 .h-bar .on { background: var(--band-tx); }
 .h-bar .cf { background: var(--fat); }
 .h-bar .cl { background: var(--lean); }
-.h-row + .h-line { margin-top: 7px; }
-.h-line { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; }
+.h-line { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin-top: auto; text-align: right; white-space: nowrap; }
+.h-say { max-width: 20ch; white-space: normal; text-wrap: balance; }
 .h-line b { color: var(--band-tx); }
 .h-ar { display: inline-block; width: 11px; height: 9px; margin-right: 4px; background: var(--band-tx); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .h-ar.up { clip-path: polygon(0 100%, 100% 100%, 50% 0); }
-.h-st { margin: -14px 0; padding: 14px 0; }
+.h-st { margin: -14px 0; padding: 14px 0; } .h-st:not(:last-child) { margin-bottom: -30px; padding-bottom: 30px; } /* the pill lies over the top of it */
 
 .dl { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 13px; padding: 3px 8px 3px 7px; border-radius: 7px; background: var(--card2); color: var(--tx2); white-space: nowrap; }
 .dl .ar { font-size: 8.5px; }

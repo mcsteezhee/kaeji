@@ -5,7 +5,7 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 ## New look: icon, opening screen and blob
 
 - The black and white look with lime details was built in 1.56.0. Its rules are in `docs/handoff/look/look.md`; follow them for new features.
-- The logo, app icon and opening screen were done in 1.77.0. **Before release:** a trademark check of the logo and the name. **Still to decide:** whether the blob character stays. It is switched off since 1.78.1 (`BLOB` in `src/features/pet/pet.js`); all its code and tests are still there.
+- The logo, app icon and opening screen were done in 1.77.0. **Before release:** a trademark check of the logo and the name. **Still to decide:** whether the blob character stays. It is switched off since 1.78.1 (`BLOB` in `src/features/pet/pet.js`); all its code and tests are still there. If it comes back: since 1.81.0 it has no room to stand under a block with a bar at the top of Today.
 
 ## Backup and CSV export do nothing in the store apps
 

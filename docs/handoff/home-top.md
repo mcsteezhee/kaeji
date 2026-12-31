@@ -2,6 +2,8 @@
 
 Agreed with the owner on 31 Dec 2026, on top of 1.78.0 (#109). Built in 1.79.0. The iPhone simulator and the Android emulator still have to be checked (Release, step 3). Follow `CLAUDE.md` throughout.
 
+The look of the block was changed in 1.81.0: see `home-top-scale.md`, which wins over this file on layout, number and sizes.
+
 **In this folder**
 - `home-top-1-body-weight.webp`: body fat, losing weight, gaining weight, no goal, body fat not measured yet.
 - `home-top-2-food-gym.webp`: food only, gym only, food and gym, first day, the longest pill ("Above average").
@@ -42,13 +44,17 @@ One layout for all: number and unit, a quiet label, a glass pill at the right, a
 
 ### Sizes and colours (at 390 wide)
 
-- Block: the same black as now (`--band`), light and dark. Rounded 24 at the bottom corners. No tape marks. 6 above the number, 17 under the text.
-- Number: the number font, 42px, 700, 78% wide, lime. Unit at half that size, lime, 2px after it. Label 12.5px, quiet, on the same baseline. The row is 42 high.
+Since 1.81.0, with the scale digits of `home-top-scale.md`.
+
+- Whole block: 152 high with a bar and 136 without, measured from the top of the page without the phone's status bar.
+- Block: the same black as now (`--band`), light and dark. Rounded 24 at the bottom corners. No tape marks. 7 above the columns, 18 at the sides, 15 at the bottom.
+- Two columns, 66 high and at least 8 apart. Left: the number and its unit, with the label under it. Right, lined up at the right edge: the pill, with the small lines at the bottom, 1 apart.
+- Number: drawn as scale digits, 46 high, lime, parts that are off at 10%. No comma in thousands. Unit in `--sans`, 17px, 600, 78% wide, lime, 7 after the digits on the same bottom line. Label 12.5px, quiet.
 - Pill: 26 high, fully round, 12px, 600, white text, 9 to 10px of space at the left and 8 at the right. `background: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.17), inset 0 1px 0 rgba(255,255,255,.22)`. No `backdrop-filter` needed. Small arrow at the end (b5b5b5). The area to tap is at least 44 high.
 - The five marks: 3px wide, 3px apart, 6px high at 38% white. Yours is lime, 11px high.
-- Bar: 11px under the number, 4px high, 3px between parts. White is f3f3f3, grey is 22% white.
-- Text under it: 9px down (7 without a bar), 12.5px, numbers in white.
-- Must fit without wrapping or cutting numbers: 320 and 375 wide, pounds, two decimals, kilojoules, long routine names (cut these with …), and larger text on the phone. If the row is too tight, drop the label first, never the number.
+- Bar: 12px under the columns, 4px high, 3px between parts. White is f3f3f3, grey is 22% white.
+- Small lines: 12.5px, numbers in white. Whole sentences wrap to two lines.
+- Must fit without wrapping or cutting numbers: 320 and 375 wide, pounds, two decimals, kilojoules, long routine names (cut these with …), and larger text on the phone. If it is too tight, the digits get smaller; the number is never cut or wrapped.
 
 **Fat turns lime and lean white on this block only.** They are the other way round today, so change `--fat` and its partner where they are used on black, check every other place that shows both on black, and leave the charts and white cards alone.
 
@@ -75,7 +81,7 @@ Once, about a second, the first time a **new** number is on screen after logging
 
 - **Body fat and weight** settle like a scale: `end + a * exp(-3.4t) * cos(13t)`, t in seconds, until 1.25. `a` is 1.2 for body fat and 0.8 kg for weight (converted for pounds). The bar follows the number.
 - **Food** counts from the old number to the new one in 0.9s, slowing down, with the bar and "eaten".
-- **Gym** rolls from 2 to 3 in half a second while that day fills in.
+- **Gym** switches from 2 to 3 while that day fills in, in half a second (it rolled before 1.81.0).
 - First day: still.
 - Reduced motion: no movement. Screen readers hear only the final number. The width must not jump while it moves.
 - Editing something old that doesn't change the number: no movement.

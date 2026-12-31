@@ -1,9 +1,10 @@
-// The black block at the top of Today: one number, a pill, a thin bar and a line of text, whatever someone tracks.
+// The black block at the top of Today: one number in the digits of a scale, a pill, two small lines and a thin bar, whatever someone tracks.
 // Which number, and the sums, are in src/lib/top.js. The choice is in Settings.
+import { digits } from '../../components/digits.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { save, state } from '../../lib/store.js';
-import { COUNT, ROLL, SETTLE, TOPS, against, count, gymWeek, moves, pickTop, settle, topData, weightGoal } from '../../lib/top.js';
+import { COUNT, FILL, SETTLE, TOPS, against, count, gymWeek, moves, pickTop, settle, topData, weightGoal } from '../../lib/top.js';
 import { nextUp, setsIn } from '../../lib/training.js';
 import { wo } from '../../app/metrics.js';
 import { render } from '../../app/render.js';
@@ -40,13 +41,13 @@ function change(d, text) {
 // The two changes of a weekly number k: since the one before, and since the first in the range that is picked in Trends.
 function changes(k, list, first) {
   const cur = list.at(-1), prev = list.at(-2), by = (w) => nk(k, conv(k, cur[k]) - conv(k, w[k]));
-  if (!prev) return `<span>First ${k === 'bf' ? 'reading' : 'week'}. Changes show from the next one.</span>`;
+  if (!prev) return `<span class="h-say">First ${k === 'bf' ? 'reading' : 'week'}. Changes show from the next one.</span>`;
   const vs = against(cur, prev, C.todayKey(), P().weekStart), since = (w) => `since ${C.fmtDate(w.start)}`;
   return change(by(prev), vs !== 'week' ? since(prev) : k === 'bf' ? 'this week' : 'vs last week') + (first && first.start < prev.start ? change(by(first), since(first)) : '');
 }
 
 /* ---------- what each shows ---------- */
-// { num, unit, label, pill, bar, line }. v: the number to show in place of the real one, while it moves.
+// { num, unit, label, pill, bar, line }, and say when screen readers hear something else than those first three. v: the number to show in place of the real one, while it moves.
 const SHOW = {
   bf(v) {
     const MW = measured(), cur = MW.at(-1), bf = v ?? cur.bf, name = C.categoryOf(P().sex, cur.bf);
@@ -65,7 +66,7 @@ const SHOW = {
     const e = v ?? eaten(), g = dayGoal(), over = g && e > g, st = streakNow(), gym = Object.keys(state.workouts).length > 0, n = week().n, days = `${st.n} day${s(st.n)}`;
     const trained = gym ? bit(n, `workout${s(n)} this week`) : '';
     if (!g) return { num: kc(e), unit: eU(), label: 'eaten today', bar: '', pill: pill(MARK.goal, 'Set a goal', 'data-act="target"'),
-      line: (st.n ? `<button class="h-st" data-act="streak">${bit(days, 'in a row')}</button>` : '<span>Set a goal to see what’s left.</span>') + trained };
+      line: (st.n ? `<button class="h-st" data-act="streak">${bit(days, 'in a row')}</button>` : '<span class="h-say">Set a goal to see what’s left.</span>') + trained };
     return { num: kcLeft(g, e), unit: eU(), label: over ? 'over today' : 'left today', bar: parts(Math.min(1, e / g)), line: bit(kc(e), 'eaten') + (trained || bit(kc(g), 'goal')),
       pill: st.n ? pill(MARK.flame(st.done), days, 'data-act="streak"', `Streak: ${days} in a row. ${st.done ? 'Logged today' : 'Not logged yet today'}`) : pill(MARK.plus, 'Add food', 'data-act="foodLog"') };
   },
@@ -83,12 +84,15 @@ function routinePill() {
 function dayOne() {
   const on = P().picks, first = !on ? 'weight' : on.some((k) => ['weight', 'bf'].includes(k)) ? 'weight' : on.includes('food') ? 'food' : 'gym';
   const add = { weight: () => pill(MARK.plus, 'Add weight', 'data-act="log"'), food: () => pill(MARK.plus, 'Add food', 'data-act="foodLog"'), gym: () => (state.live ? '' : routinePill()) };
-  return { num: 'Day 1', unit: '', label: '', bar: '', line: '<span>Your numbers show up here.</span>', pill: add[first]() };
+  const [num, unit] = { weight: [nd(0), mU()], food: ['0', eU()], gym: ['0', ''] }[first];
+  return { num, unit, label: 'Day 1', say: 'Day 1', bar: '', line: '<span>Your numbers show up here.</span>', pill: add[first]() };
 }
 
-const numHTML = (m) => `${m.num}${m.unit ? `<small>${m.unit}</small>` : ''}`;
-const inside = (m) => `<div class="h-row"><span class="h-num" aria-hidden="true">${numHTML(m)}</span><span class="h-lab" aria-hidden="true"><span>${m.label}</span></span><h2 class="sr-only">${`${m.num} ${m.unit} ${m.label}`.trim()}</h2>${m.pill}</div>
-    ${m.bar ? `<div class="h-bar" aria-hidden="true">${m.bar}</div>` : ''}<div class="h-line">${m.line}</div>`;
+const numHTML = (m, least) => `${digits(m.num, least)}${m.unit ? `<small>${m.unit}</small>` : ''}`;
+const inside = (m) => `<div class="h-two"><h2 class="sr-only">${m.say || `${m.num} ${m.unit} ${m.label}`.trim()}</h2>
+    <div class="h-l" aria-hidden="true"><div class="h-num">${numHTML(m)}</div><div class="h-lab">${m.label}</div></div>
+    <div class="h-r">${m.pill}<div class="h-line">${m.line}</div></div></div>
+    ${m.bar ? `<div class="h-bar" aria-hidden="true">${m.bar}</div>` : ''}`;
 const modelOf = (top) => (top ? SHOW[top]() : dayOne());
 export const heroHTML = () => `<section class="hero">${inside(modelOf(topNow()))}</section>`;
 
@@ -110,16 +114,16 @@ const begun = (a, b) => ({ top: b.top, from: a.top === b.top ? a.v : 0, to: b.v,
 function paint(hero, r, t) {
   const num = hero?.querySelector('.h-num'), bar = hero?.querySelector('.h-bar'); if (!num) return;
   if (r.top === 'gym') {
-    const k = 1 - (1 - Math.min(1, t / ROLL)) ** 3, today = bar.children[C.daysBetween(C.weekStartOf(C.todayKey(), P().weekStart), C.todayKey())];
-    num.innerHTML = k < 1 ? `<span class="h-roll" style="transform:translateY(${-k * 50}%)"><span>${r.from}</span><span>${r.to}</span></span>` : r.to;
+    const k = 1 - (1 - Math.min(1, t / FILL)) ** 3, today = bar.children[C.daysBetween(C.weekStartOf(C.todayKey(), P().weekStart), C.todayKey())];
+    num.innerHTML = digits(String(k < 0.5 ? r.from : r.to), String(r.to).length);
     if (today?.className) today.style.background = k < 1 && r.from < r.to ? `linear-gradient(90deg, var(--band-tx) ${k * 100}%, var(--h-rest) ${k * 100}%)` : '';
     return;
   }
   const m = SHOW[r.top](r.top === 'food' ? count(r.from, r.to, t) : settle(r.to, r.top === 'bf' ? 1.2 : 0.8, t));
-  num.innerHTML = numHTML(m); if (bar) bar.innerHTML = m.bar;
+  num.innerHTML = numHTML(m, SHOW[r.top](r.to).num.replace(/\D/g, '').length); if (bar) bar.innerHTML = m.bar;
   if (r.top === 'food') hero.querySelector('.h-line').innerHTML = m.line;
 }
-const secs = (r) => ({ gym: ROLL, food: COUNT }[r.top] || SETTLE);
+const secs = (r) => ({ gym: FILL, food: COUNT }[r.top] || SETTLE);
 function step(now) {
   if (!run) return;
   const hero = $('.band .hero');
