@@ -19,10 +19,12 @@ export function against(a, b, u) {
   return [`${d > 0 ? 'Up' : 'Down'} ${dw ? `${Math.abs(dw)}${after(u)}` : a.t != null ? `${Math.abs(dn)} s` : count(Math.abs(dn), 'rep')}`, d > 0 ? 'up' : 'down'];
 }
 // The big numbers and the figure. Also on a saved workout's page. An imported one may have no time, so no minutes show.
-export function sumUp(w) {
+// warm: also say how many warm-ups there were.
+export function sumUp(w, warm = true) {
+  const extra = warm ? w.exs.reduce((n, e) => n + (e.warm?.length || 0), 0) : 0;
   const sets = w.exs.flatMap((e) => e.sets), kg = lifted(state, w.exs), bare = w.exs.some((e) => e.unit === 'none' && e.sets.some((s) => +s.w)), { main, help } = partsIn(w.exs.map((e) => exerciseOf(e.ex, state, e.name))), reps = sets.reduce((n, s) => n + (s.t == null ? (s.L || s.R ? amount(s.L || {}) + amount(s.R || {}) : amount(s)) : 0), 0);
   const big = (n, l) => `<div><b>${n}</b><span class="tr-s">${l}</span></div>`, min = Math.round(w.secs / 60);
-  return `<div class="tr-fin"><div class="tr-big">${w.secs ? big(whole(min), min === 1 ? 'minute' : 'minutes') : ''}${big(sets.length, sets.length === 1 ? 'set' : 'sets')}${kg ? big(whole(inUnit(kg, gU())), `${gU()} in total`) : reps ? big(whole(reps), 'reps in total') : ''}${kg && bare ? '<p class="tr-s tr-bare">Exercises with no unit aren’t included</p>' : ''}</div>${figure(100, main, help)}</div>`;
+  return `<div class="tr-fin"><div class="tr-big">${w.secs ? big(whole(min), min === 1 ? 'minute' : 'minutes') : ''}${big(sets.length, `${sets.length === 1 ? 'set' : 'sets'}${extra ? `, plus ${count(extra, 'warm-up')}` : ''}`)}${kg ? big(whole(inUnit(kg, gU())), `${gU()} in total`) : reps ? big(whole(reps), 'reps in total') : ''}${kg && bare ? '<p class="tr-s tr-bare">Exercises with no unit aren’t included</p>' : ''}</div>${figure(100, main, help)}</div>`;
 }
 
 export function finishPage() {

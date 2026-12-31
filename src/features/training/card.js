@@ -4,11 +4,11 @@ import { figureThumb, mountFigures } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { cycleOn, weekText } from '../../lib/cycles.js';
-import { SIDES, clock, elapsed, exerciseOf, lastDone, manyGyms, mostTrained, nextGym, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, sideOf, sidesOf, ticked, workoutsIn } from '../../lib/training.js';
+import { SIDES, clock, elapsed, exerciseOf, isWarm, lastDone, manyGyms, mostTrained, nextGym, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, sidesOf, ticked, workoutsIn } from '../../lib/training.js';
 import { $, P, esc } from '../../app/state.js';
 import { after, count, day, eachOf, kgText, liveUnit, nameIn, placeBtn, setText, sheetTop } from './pages.js';
 import { openSmall } from './sheets.js';
-import { gymBtn, lastOf, liveEx, machineBtn, nextOf, nextOpen, restShare, shown, skipText } from './workout.js';
+import { before, gymBtn, liveEx, machineBtn, nextOf, nextOpen, restShare, shown, skipText } from './workout.js';
 
 const nameOf = (r) => esc(r.name.trim() || 'Untitled');
 const mainOf = (exs) => partsIn(exs.map((e) => exerciseOf(e.ex, state, e.name))).main;
@@ -45,7 +45,7 @@ export function current() {
 }
 
 function numbers({ a, b, side }) {
-  const v = shown(a, b, side), n = v.n ?? '–', bare = v.w === 0, u = liveUnit(a), last = lastOf(liveEx(a)), was = last?.sets[b] && (side ? sideOf(last.sets[b], side) : last.sets[b]);
+  const v = shown(a, b, side), n = v.n ?? '–', bare = v.w === 0, u = liveUnit(a), { was, last } = before(liveEx(a), b, side);
   // The same set last time, as in the whole workout. Its unit only shows where it isn't today's.
   const then = was ? `Last time ${setText(was, last.unit, last.unit === u ? '' : after(last.unit))}` : last ? '' : 'First time';
   return `<button class="th-nums" data-act="trPad" data-a="${a}" data-b="${b}" ${side ? `data-side="${side}"` : ''} data-f="${bare ? 'n' : 'w'}" aria-label="Change the weight or ${v.k === 't' ? 'time' : 'reps'}${then && `. ${then}`}"><span class="th-num">${bare ? `${n}<small>${v.k === 't' ? 's' : 'reps'}</small>` : `${v.w == null ? '–' : kgText(v.w, u)}<small>${after(u)} ×</small>${n}`}</span>${then && `<span class="th-s">${then}</span>`}</button>`;
@@ -61,16 +61,16 @@ function liveCard() {
   const end = at ? `<div class="th-end">${skip}<button class="tr-link" data-act="trFinish">Finish workout</button></div>` : '';
   let row, foot; const place = gymBtn() + (at ? machineBtn(at.a) : '');
   if (at) {
-    const e = L.exs[at.a], x = liveEx(at.a), each = at.side ? `, ${SIDES[at.side].toLowerCase()}` : eachOf(x), set = `set ${at.b + 1} of ${e.sets.length}${each}`;
-    const flips = at.side && !off && !e.sets.some(ticked); // nothing done yet, so it can still start with the other side
-    const say = off ? `Paused at ${set}` : rest ? `Next: ${set}` : L.over ? 'Rest is over' : `S${set.slice(1)}`;
+    const e = L.exs[at.a], x = liveEx(at.a), warm = isWarm(at.side), many = warm ? e.warm.length : e.sets.length, each = at.side && !warm ? `, ${SIDES[at.side].toLowerCase()}` : eachOf(x), set = `${warm ? 'warm-up' : 'set'}${warm && many < 2 ? '' : ` ${at.b + 1} of ${many}`}${each}`;
+    const flips = at.side && !warm && !off && !e.sets.some(ticked); // nothing done yet, so it can still start with the other side
+    const say = off ? `Paused at ${set}` : rest ? `Next: ${set}` : L.over ? 'Rest is over' : set[0].toUpperCase() + set.slice(1);
     if (flips) row = `${figureThumb(x.main)}<div class="th-name"><button data-act="trExs" aria-label="${esc(x.name)}. Choose another exercise"><span class="th-n"><b>${esc(x.name)}</b>${I.chevD}</span></button><button class="th-s th-first" data-act="trFirst" data-a="${at.a}" data-side="${sidesOf(at.side)[1]}" aria-label="${SIDES[at.side]} first. Start with ${SIDES[sidesOf(at.side)[1]].toLowerCase()}">Set ${at.b + 1} of ${e.sets.length}, <u>${SIDES[at.side].toLowerCase()} first</u></button></div>${numbers(at)}`;
     else row = `${figureThumb(x.main)}<button class="th-name" data-act="trExs" aria-label="${esc(x.name)}. ${say}. Choose another exercise"><span class="th-n"><b>${esc(x.name)}</b>${I.chevD}</span><span class="th-s">${say === 'Rest is over' ? `<span class="th-over"><i></i>${say}</span>` : say}</span></button>${numbers(at)}`;
   } else row = `${figureThumb(mainOf(L.exs))}<div class="th-name"><span class="th-n"><b>All ${count(all, 'set')} done</b></span><span class="th-s">${count(L.exs.length, 'exercise')}</span></div>`;
   if (off) foot = `<button class="tr-btn th-go" data-act="trPause">${I.play}Resume</button>`;
   else if (!at) foot = '<button class="tr-btn th-go" data-act="trFinish">Finish workout</button>';
   else if (rest) foot = `<div class="th-rest" role="timer" aria-label="Rest"><i data-drain style="width:${restShare(L)}%"></i><button class="th-left" data-act="trRestNow" aria-label="Change the rest time"><span>Rest</span><b data-rest>${clock(rest)}</b>${I.chevD}</button><button data-act="trRestBy" data-n="-15" aria-label="15 seconds less">−15</button><button data-act="trRestBy" data-n="15" aria-label="15 seconds more">+15</button><button data-act="trRestBy" data-n="0">Skip</button></div>`;
-  else foot = `<button class="tr-btn th-go" data-act="trTick" data-a="${at.a}" data-b="${at.b}" ${at.side ? `data-side="${at.side}"` : ''} data-home="1">${at.side ? SIDES[at.side] : 'Set'} done</button>`;
+  else foot = `<button class="tr-btn th-go" data-act="trTick" data-a="${at.a}" data-b="${at.b}" ${at.side ? `data-side="${at.side}"` : ''} data-home="1">${isWarm(at.side) ? 'Warm-up' : at.side ? SIDES[at.side] : 'Set'} done</button>`;
   return `<section class="card th th-live"><div class="th-h"><button class="th-top" data-act="trLog" aria-label="Open ${esc(L.name)}"><h2>${esc(L.name)}</h2>${I.chev}</button>
     <button class="th-clock ${off ? 'off' : ''}" data-act="trPause" aria-label="${off ? 'Go on with' : 'Pause'} the timer">${off ? I.play : I.pause}<span data-clock>${clock(elapsed(L, Date.now()))}</span></button></div>${place && `<div class="th-pl">${place}</div>`}
     <div class="th-prog" role="img" aria-label="${done} of ${count(all, 'set')} done">${bar}</div>

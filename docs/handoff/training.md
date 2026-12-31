@@ -120,7 +120,7 @@ Two new parts: "Workouts" (`workouts`) and "Routines and exercises" (`routines`,
 
 ## Part 3: look back
 
-- **Logbook:** one routine at a time, the last four sessions side by side, newest on the left, arrows for older ones. Heaviest weight, then the reps of each set. "+5 kg" is newest against oldest shown. A missed exercise says "skipped". New best is a small dot and words, never a highlight. A real `<table>` with headers. Tap a name for the lift. Tap a date to open that workout, to edit or delete it (with Undo).
+- **Logbook** (changed in 1.80.0): one routine at a time, a line for each of its last four workouts under every exercise, newest first, arrows for older ones. Always weight × reps: "80 × 8, 8, 7", or "60 × 10  70 × 8" when the weight changes. The best day says Best; one that isn't on the page is under the name. Warm-ups are left out until "Show warm-ups". "+5 kg" is newest against oldest shown. A missed exercise says "skipped". Tap a name for the lift. Tap a day for its sets and notes, and from there open that workout, to edit or delete it (with Undo).
 - **One lift:** Heaviest, Est. 1 rep max, Total. Reuse `src/components/chart.js`. Fewer than two sessions: the list only.
 - **Muscles:** last week, or last 4 weeks. Four shades, scaled to the most-trained part. What wasn't trained, then every part with its sets. Tap one for its page. Lowercase it in the sentence, but not in a list.
 - **Save a copy:** Spreadsheet (`trainingCsv()`) and the full backup. Leave out "Bring in an old sheet" until the owner asks.
@@ -169,4 +169,13 @@ Page title 26, Up next 32, section headings 16, body 15, small text 13.5, never 
 
 ## Not in this update
 
-Cardio, stretches, supersets, warm-up sets, how-to instructions, rest alerts, bringing in an old spreadsheet, sharing, accounts.
+Cardio, stretches, supersets, how-to instructions, rest alerts, bringing in an old spreadsheet, sharing, accounts.
+
+## Warm-ups (1.80.0)
+
+- "Add warm-up" is above set 1, as many as wanted, and goes away once a set is done. They have a line like a set's, without a number.
+- Their rest is 1:00 unless changed with the button beside them. It is kept in the routine, like the rest after a set.
+- They come back next time with their numbers. Skipping them once doesn't lose them, skipping them twice in a row does.
+- Saved beside the sets (`warm`), so totals, muscles, bests, charts and "Last time" never count them.
+- With left and right apart, a warm-up is still one line.
+- Not in it: warm-up weights worked out from the working weight, and other kinds of sets.
