@@ -2,6 +2,8 @@
 
 Agreed with the owner on 31 Dec 2026, on top of 1.78.0 (#109). Built in 1.79.0. The iPhone simulator and the Android emulator still have to be checked (Release, step 3). Follow `CLAUDE.md` throughout.
 
+The look of the block changes next: see `home-top-scale.md`, which wins over this file on layout, number and sizes.
+
 **In this folder**
 - `home-top-1-body-weight.webp`: body fat, losing weight, gaining weight, no goal, body fat not measured yet.
 - `home-top-2-food-gym.webp`: food only, gym only, food and gym, first day, the longest pill ("Above average").
