@@ -350,16 +350,15 @@ const TOP = [
   ['food without a goal or a streak', () => only(['food', 'gym'], { food: { [key(9)]: demo().food[key(9)] }, ...gymDays(0) }), /^0 kcal eaten today$/, 'Set a goal', 0, /^Set a goal to see what’s left\. ?1 workout this week$/],
   ['food, nothing left', () => only(['food'], { food: demo().food }, { kcalGoal: 1020 }), /^0 kcal left today$/, '35 days', 1, /1,020 eaten.*1,020 goal/],
   ['no workouts this week', () => only(['gym'], gymDays(9)), /^0 +workouts this week$/, 'Back day', 7, /0 sets/],
-  ['a workout is running', () => only(['gym'], { ...gymDays(0), live: { id: 'l', routine: 'r1', name: 'Back day', note: '', exs: [{ ex: 'lat-pulldown', name: 'Lat pulldown', note: '', keep: '', rest: 90, sets: [{ w: null, r: null, done: false }] }], start: Date.now() - 6e4, pausedAt: null, pausedMs: 0, restEnd: null, open: 0, at: null } }), /^1 +workout this week$/, null, 7, /1 set/],
+  ['a workout is running', () => only(['gym'], { ...gymDays(0), live: { id: 'l', home: true, routine: 'r1', name: 'Back day', note: '', exs: [{ ex: 'lat-pulldown', name: 'Lat pulldown', note: '', keep: '', rest: 90, sets: [{ w: null, r: null, done: false }] }], start: Date.now() - 6e4, pausedAt: null, pausedMs: 0, restEnd: null, open: 0, at: null } }), /^1 +workout this week$/, null, 7, /1 set/],
 ];
 // The number at the top as it is drawn, with its unit.
 const drawn = (hero) => hero.locator('.h-num').evaluate((e) => [e.querySelector('.h-dg').dataset.n, e.querySelector('small')?.textContent].filter(Boolean).join(' '));
 for (const [name, data, num, pill, bars, line, digits] of TOP) test(`the top of Today: ${name}`, async () => {
-  const toToday = async () => { await act('trBack').click(); await page.locator('.nav [data-tab="home"]').click(); await page.locator('.band .hero').waitFor(); };
-  await open(data()); if (pill === null) await toToday(); // with a workout running, the app opens on that
+  await open(data());
   const hero = page.locator('.band .hero'), text = async (l) => (await l.textContent()).trim();
   for (const units of [{}, { units: 'imperial', energyUnit: 'kJ', decimals: 2 }]) {
-    if (units.units) { await put((s, u) => { Object.assign(s.profile, u); }, units); await open(); if (pill === null) await toToday(); } else {
+    if (units.units) { await put((s, u) => { Object.assign(s.profile, u); }, units); await open(); } else {
       assert.match(await text(hero.locator('h2')), num); assert.match(await text(hero.locator('.h-line')), line);
       assert.equal(await drawn(hero), digits ?? (await text(hero.locator('h2'))).replace(',', '').split(/ +/).slice(0, /\d +w/.test(await text(hero.locator('h2'))) ? 1 : 2).join(' '), 'the digits say the same');
       assert.equal(await page.locator('.band').evaluate((e) => Math.round(e.getBoundingClientRect().bottom)), name === 'food without a goal or a streak' ? 152 : bars ? 152 : 136);
