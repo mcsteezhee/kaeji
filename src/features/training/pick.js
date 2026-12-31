@@ -14,8 +14,10 @@ function rows() {
   return `${list.map((e) => {
     if (from && e.id === p.not) return ''; // the one being changed
     const on = p.picked.includes(e.id), old = had.includes(e.id), n = esc(e.name);
-    return `<div class="tr-row tr-pk"><button class="tr-th" data-act="trGuide" data-id="${esc(e.id)}" aria-label="Muscles for ${n}">${figureThumb(e.main)}</button>
-      <button class="tr-tap" data-act="${from ? 'trCopyPick' : swap ? 'trSwapPick' : 'trTickEx'}" data-id="${esc(e.id)}" ${one ? '' : `aria-pressed="${on}"`} ${old ? 'disabled' : ''}><span class="tr-n"><b>${n}</b><span class="tr-s">${old ? 'Already in' : from ? partNames([...e.main, ...e.help], 3) : `${esc(e.kit)}, ${partNames(e.main, 2).toLowerCase()}`}</span></span>${one ? '' : `<span class="tr-tick">${I.check}</span>`}</button></div>`;
+    // Your own can be swiped away, unless another one is about to take its place.
+    const mine = e.own && !from && !(swap && old), wrap = mine ? [`<div class="fi-sw tr-resw"><div class="fi-rev" aria-hidden="true">Delete${I.trash}</div>`, '</div>'] : ['', ''];
+    return `${wrap[0]}<div class="tr-row tr-pk" ${mine ? `data-own="${esc(e.id)}"` : ''}><button class="tr-th" data-act="trGuide" data-id="${esc(e.id)}" aria-label="Muscles for ${n}">${figureThumb(e.main)}</button>
+      <button class="tr-tap" data-act="${from ? 'trCopyPick' : swap ? 'trSwapPick' : 'trTickEx'}" data-id="${esc(e.id)}" ${one ? '' : `aria-pressed="${on}"`} ${old ? 'disabled' : ''}><span class="tr-n"><b>${n}</b><span class="tr-s">${e.own && !from ? 'Yours. ' : ''}${old ? 'Already in' : from ? partNames([...e.main, ...e.help], 3) : `${esc(e.kit)}, ${partNames(e.main, 2).toLowerCase()}`}</span></span>${one ? '' : `<span class="tr-tick">${I.check}</span>`}</button></div>${wrap[1]}`;
   }).join('')}
     ${total ? '' : from || !q ? '<p class="tr-none">Nothing on the list matches.</p>' : `<p class="tr-none"><b>“${esc(q)}” isn’t on the list.</b></p><p class="tr-s tr-new">You can add it as your own.</p><button class="tr-btn2" data-act="trOwn">Create it</button>`}
     ${total > list.length ? `<p class="tr-s tr-more">Showing ${list.length} of ${total.toLocaleString('en')}. Search or pick a part to narrow it down.</p>` : ''}

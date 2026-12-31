@@ -163,14 +163,16 @@ function saveExercise() {
   if (id) checkSides(id);
   page().changed = false; save(); goBack(); if (id) toast('Saved'); // a new one shows ticked on the list
 }
-function deleteExercise() {
-  const { id } = page(), i = state.exOwn.findIndex((e) => e.id === id), e = state.exOwn[i], had = state.routines.map((r) => [r, r.exs]), said = noteOf(state, id);
+// From its form, from its sheet in a routine, or swiped away on the list, which then stays where it is.
+export function deleteExercise(id = page().id) {
+  const from = page(), i = state.exOwn.findIndex((e) => e.id === id), e = state.exOwn[i], had = state.routines.map((r) => [r, r.exs]), said = noteOf(state, id);
   state.exOwn.splice(i, 1); for (const r of state.routines) r.exs = r.exs.filter((x) => x.ex !== id);
   setNote(state, id, '');
-  save(); page().changed = false;
+  if (from.p === 'edit') from.changed = false;
+  save(); closeSheet();
   ui.tr = ui.tr.filter((p) => !(['edit', 'guide'].includes(p.p) && p.id === id)); // its own pages go too
   for (const p of ui.tr) if (p.picked) p.picked = p.picked.filter((x) => x !== id);
-  render(); window.scrollTo(0, 0);
+  render(); if (page() !== from) window.scrollTo(0, 0);
   toast(`${e.name} deleted`, () => { state.exOwn.splice(i, 0, e); for (const [r, exs] of had) r.exs = exs; setNote(state, id, said); draw(); });
 }
 // From its sheet, or swiped away.
@@ -249,7 +251,7 @@ export const trainingActions = {
     const { id } = page(), was = state.exEdits[id]; delete state.exEdits[id]; page().changed = false; save(); goBack();
     toast('Back to the original', () => { state.exEdits[id] = was; draw(); });
   },
-  trDelEx: () => deleteExercise(),
+  trDelEx: (b) => deleteExercise(b.dataset.id),
 
   trStart: (b) => start(b.dataset.id, !!b.dataset.home),
   trLog: () => goLive('log'),

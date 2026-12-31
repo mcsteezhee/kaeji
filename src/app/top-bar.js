@@ -5,11 +5,15 @@ import { $ } from './state.js';
 
 const COLOURS = { ink: '--band', stone: '--stone', page: '--bg' };
 
-export function topBar() {
+const isNative = () => window.Capacitor?.isNativePlatform?.();
+// Saved to the Home Screen as a website, iOS always writes the clock in white, so there it stays black.
+const shown = (at) => (navigator.standalone && !isNative() ? 'ink' : at);
+export const topColour = (at) => `var(${COLOURS[shown(at)]})`;
+
+// of: the page it is for, when that isn't the open one (swipe-back.js).
+export function topBar(of) {
   const splash = $('#splash'), hidden = splash && !splash.classList.contains('gone'); // the opening screen is black
-  const native = window.Capacitor?.isNativePlatform?.();
-  // Saved to the Home Screen as a website, iOS always writes the clock in white, so there it stays black.
-  const at = hidden || (navigator.standalone && !native) ? 'ink' : $('.pgt')?.dataset.top || 'page';
+  const native = isNative(), at = hidden ? 'ink' : shown(of || $('.pgt')?.dataset.top || 'page');
   document.body.dataset.top = at;
   $('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue(COLOURS[at]).trim());
   if (!native) return;

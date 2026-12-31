@@ -7,6 +7,7 @@ import { M, ORDER, PRESETS, applyTheme, metricKeys, theme, wo } from './metrics.
 import { render } from './render.js';
 import { initPager, turnTo as turnPage } from './pager.js';
 import { initPlusMenu } from './plus-menu.js';
+import { initSwipeBack } from './swipe-back.js';
 import { backUnder, closeSheet, openOver } from './sheets.js';
 import { $, P, checkUpdate, commit, copyText, recompute, toast, ui } from './state.js';
 import { LIMITS, eName, eU, fieldValue, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
@@ -36,7 +37,7 @@ import { keepFeedback, openFeedback, pickFeedback, sendFeedback } from '../featu
 import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.js';
 import { openStreak, streakMonth } from '../features/streak/streak.js';
 import { setUsualRest } from '../lib/training.js';
-import { dropFromRoutine, leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
+import { deleteExercise, dropFromRoutine, leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
 import { dataSpan, rangeStart } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
@@ -121,8 +122,9 @@ function removeFood(date, id) {
   const before = dayFood(date), x = before.find((i) => i.id === id); if (!x) { removeBurn(date, id); return; } // its rows swipe the same way
   deleteFood(date, id); commit(`Removed ${x.name || 'food'}`, () => putBack(date, before));
 }
-initRowSwipe(({ date, id, row }) => { if (row != null) dropFromRoutine(+row); else removeFood(date, id); });
+initRowSwipe(({ date, id, row, own }) => { if (own) deleteExercise(own); else if (row != null) dropFromRoutine(+row); else removeFood(date, id); });
 initPager();
+initSwipeBack();
 
 // Logs food to the day and meal on the sheet, closes it and says what the meal came to. Undo takes back only what was just added.
 // It ends on Home, or on the Food page for someone who started there.

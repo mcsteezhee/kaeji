@@ -1,4 +1,4 @@
-// Two swipes: a food, or an exercise in a routine, to the left to delete it (at the end of this file), and an empty meal to the right.
+// Two swipes: a food, an exercise in a routine or one of your own on the list, to the left to delete it (at the end of this file), and an empty meal to the right.
 // Swipe an empty meal to the right to repeat the same meal from the day before.
 // There's no visible hint: a tap or press on the meal makes it peek right to show the option.
 // Vertical drags are left to the page so scrolling still works.
@@ -82,7 +82,7 @@ export function initRowSwipe(onDelete) {
   document.addEventListener('pointerdown', (e) => {
     const r = e.target.closest('.fi-sw');
     if (!r || e.button > 0 || !e.isPrimary || r.classList.contains('gone')) return;
-    row = r; inner = r.querySelector('.fi, .tr-re'); name = e.target.closest('.fi-t'); from = name?.scrollLeft || 0;
+    row = r; inner = r.querySelector('.fi, .tr-re, .tr-pk'); name = e.target.closest('.fi-t'); from = name?.scrollLeft || 0;
     x0 = e.clientX; y0 = e.clientY; dx = 0; mode = null; id = e.pointerId; w = r.offsetWidth || 1;
   });
 

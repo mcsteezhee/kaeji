@@ -37,7 +37,7 @@ export function openRoutineEx(i) {
     <button class="tr-btn" data-act="trReSwap" data-i="${i}">${I.swap}Swap for another exercise</button>
     <b class="tr-lab">Rest after a set</b>${chips(rests.map((n) => [n, restText(n)]), 'trReRest', e.rest, 'tr-wrap tr-rests')}
     ${sidesHTML(e.ex)}
-    ${noteRows}${row('trUp', I.chevU, 'Move up', !i)}${row('trDown', I.chevD, 'Move down', i === exs.length - 1)}${x.gone ? '' : row('trReInfo', I.pen, 'Change its name or muscles')}${row('trRemove', I.x, 'Remove from this routine')}`);
+    ${noteRows}${row('trUp', I.chevU, 'Move up', !i)}${row('trDown', I.chevD, 'Move down', i === exs.length - 1)}${x.gone ? '' : row('trReInfo', I.pen, 'Change its name or muscles')}${row('trRemove', I.x, 'Remove from this routine')}${x.own ? row('trDelEx', I.trash, 'Delete this exercise') : ''}`);
   ui.trA = i;
 }
 

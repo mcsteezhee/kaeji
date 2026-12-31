@@ -54,6 +54,7 @@ src/
     events.js           every tap / change / submit, through one actions table
     sheets.js           bottom sheets
     pager.js            swiping between Today, Food and Gym
+    swipe-back.js       iPhone: swiping back from the left edge
     android.js          Android app only: Back button, system bar colours
     metrics.js          the charted metrics, colours per theme, theme switch
     units.js            metric / imperial conversion and number formatting
