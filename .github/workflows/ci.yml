@@ -40,7 +40,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps webkit
+      - run: bash .github/install-webkit.sh
       - run: npm run screens
         env:
           SCREENS_PART: ${{ matrix.part }}/${{ strategy.job-total }}

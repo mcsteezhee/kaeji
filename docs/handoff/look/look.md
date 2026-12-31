@@ -52,4 +52,4 @@ The lime header, thick black outlines, chunky shadows, lime meal tags and the gl
 - The icon and the opening screen are black (111111), so the phone's own launch screen runs into ours without a jump. Change them together: `08-splash.css`, `LaunchScreen.storyboard`, `capacitor.config.json`, `ic_launcher_background.xml` and the icons.
 
 ## Not decided yet
-- Whether the blob character stays.
+- Whether the blob character stays. Switched off since 1.78.1, see `TODO.md`.
