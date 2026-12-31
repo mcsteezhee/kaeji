@@ -266,9 +266,9 @@ export const blankSet = (sides) => (sides ? { ...blank(), L: blank(), R: blank()
 // An exercise in the running workout. keep: its note from the routine, note: today's. The one that shows everywhere is in exNotes (lib/notes.js).
 export const liveExercise = (e, { sets = SETS, rest = REST, note = '', unit } = {}) => ({ ex: e.id, name: e.name, note: '', keep: note, rest, ...(unit && { unit }), ...(e.sides && { sides: e.sides }), sets: Array.from({ length: sets }, () => blankSet(e.sides)) });
 // Another exercise in the place of one, for today. Sets already ticked were really done, so they stay with the one they were done on.
-// When the routine asked for the old one, the new one remembers it (instead), for the logbook.
+// When the routine asked for the old one, the new one remembers it (instead), for the logbook. Swapped back, it has its note from the routine again.
 export function swapExercise(live, a, e, routine, unit) {
-  const old = live.exs[a], did = old.sets.filter(ticked), next = liveExercise(e, { sets: Math.max(1, old.sets.length - did.length), rest: old.rest, unit });
+  const old = live.exs[a], did = old.sets.filter(ticked), kept = old.instead?.ex === e.id && routine?.exs.find((x) => x.ex === e.id), next = liveExercise(e, { sets: Math.max(1, old.sets.length - did.length), rest: old.rest, note: kept ? kept.note : '', unit });
   const plan = old.instead || (routine?.exs.some((x) => x.ex === old.ex) ? { ex: old.ex, name: old.name } : null);
   if (plan && plan.ex !== e.id) next.instead = plan;
   for (const s of did) if (!s.done) { for (const k of ['L', 'R']) if (!s[k].done) delete s[k]; syncSides(s); } // the side that wasn't done is left out
@@ -358,9 +358,47 @@ export function finishWorkout(live, now, unit, st) {
 }
 // How many sets an exercise came to. Sets that were not ticked were skipped, but one with nothing ticked keeps them all: the workout may just have ended early.
 const cameTo = (e) => e.sets.filter(ticked).length || e.sets.length;
-// Were exercises, their order or their sets changed on the way?
-export const routineChanged = (routine, live) => routine.exs.map((e) => `${e.ex} ${e.sets}`).join() !== live.exs.map((e) => `${e.ex} ${cameTo(e)}`).join();
 export const routineFrom = (live) => live.exs.map((e) => ({ ex: e.ex, sets: cameTo(e), rest: e.rest, note: e.keep }));
+
+// What was done in place of an exercise on earlier days, the most often first: [{ ex, name, n, last }]. last: the latest day.
+export function standInsFor(st, id) {
+  const by = {};
+  for (const [d, l] of Object.entries(st.workouts || {})) for (const w of l) for (const e of w.exs) {
+    if (e.instead?.ex !== id || exerciseOf(e.ex, st, e.name).gone) continue;
+    const x = by[e.ex] ||= { ex: e.ex, name: e.name, n: 0, last: d };
+    x.n++; if (d > x.last) x.last = d;
+  }
+  return Object.values(by).sort((a, b) => b.n - a.n || b.last.localeCompare(a.last));
+}
+// Is there something to ask about after this workout? A swap that was done before is only for the day, so on its own it isn't a change.
+export function worthAsking(st, routine, live) {
+  const exs = [];
+  for (const e of live.exs) {
+    const usual = e.instead && standInsFor(st, e.instead.ex).some((x) => x.ex === e.ex), ex = usual ? e.instead.ex : e.ex, before = exs.at(-1);
+    if (usual && before?.ex === ex) before.sets += cameTo(e); else exs.push({ ex, sets: cameTo(e) }); // swapped halfway: the sets of both
+  }
+  return routine.exs.map((e) => `${e.ex} ${e.sets}`).join() !== exs.map((e) => `${e.ex} ${e.sets}`).join();
+}
+// What was different from the routine, in the order it was done: { is: 'swap', e, of } (part: how many sets, when both were done),
+// { is: 'sets', e, by }, { is: 'new', e }, { is: 'out', e } and { is: 'order' }.
+export function changesOf(routine, live) {
+  const plan = (id) => routine.exs.find((x) => x.ex === id), for_ = (e) => (e.instead && plan(e.instead.ex) ? e.instead : null), has = (id) => live.exs.some((e) => e.ex === id), list = [];
+  for (const e of live.exs) {
+    const of = for_(e), n = cameTo(e), was = plan(of ? of.ex : e.ex), both = of ? has(of.ex) : live.exs.some((x) => for_(x)?.ex === e.ex);
+    if (of) list.push({ is: 'swap', e, of, ...(both && { part: n }) }); else if (!was) list.push({ is: 'new', e });
+    if (was && !both && n !== was.sets) list.push({ is: 'sets', e, by: n - was.sets });
+  }
+  const done = [...new Set(live.exs.map((e) => for_(e)?.ex || e.ex))].filter(plan);
+  for (const e of routine.exs) if (!done.includes(e.ex)) list.push({ is: 'out', e });
+  if (done.join() !== routine.exs.map((e) => e.ex).filter((x) => done.includes(x)).join()) list.push({ is: 'order' });
+  return list;
+}
+// A name for a routine made from another one: "Back day 2", or the first number that is free.
+export function nextName(routines, name) {
+  const had = new Set(routines.map((r) => r.name.trim().toLowerCase())), base = name.replace(/ \d+$/, '').slice(0, 55);
+  let n = 2; while (had.has(`${base} ${n}`.toLowerCase())) n++;
+  return `${base} ${n}`;
+}
 
 /* ---------- weights as shown and typed ---------- */
 // As many decimals as it needs, up to two: 90, 92.5, 102.25.

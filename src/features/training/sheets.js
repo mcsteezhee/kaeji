@@ -1,8 +1,9 @@
 // Training's small sheets: a note, the rest time, more for one exercise, and questions with two answers.
 import { state } from '../../lib/store.js';
+import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import { WHERE, noteOf, placeNote, setNote } from '../../lib/notes.js';
-import { clock, livePlace, machinesOf, perGym, sessionsOf } from '../../lib/training.js';
+import { changesOf, clock, exerciseOf, livePlace, machinesOf, nextName, perGym, sessionsOf, standInsFor } from '../../lib/training.js';
 import { openSheet } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
 import { sidesHTML } from './exercise.js';
@@ -12,6 +13,7 @@ import { liveEx } from './workout.js';
 export function openSmall(name, html, cls = '') {
   const was = ui.sheet === name && $('.sheet'), y = was ? was.scrollTop : 0;
   ui.sheet = name; openSheet(html, `tr-sheet ${cls}`, ['trNote', 'trReNote'].includes(name) ? 'Note' : '');
+  if (['trSwap', 'trChanged'].includes(name)) $('#toast').classList.remove('on'); // it would lie over the choices
   if (was) { const el = $('.sheet'); el.style.animation = 'none'; el.scrollTop = y; } // drawn again after a choice in it: it stays where it was
 }
 
@@ -62,4 +64,38 @@ export function openDay(d) {
 // A question. answers: [[action, label], …], the first in black.
 export function ask(title, text, answers) {
   openSmall('trAsk', `${sheetTop(title)}<p class="tr-ask">${text}</p><div class="tr-stack">${answers.map(([act, label], i) => `<button class="${i ? 'tr-btn2' : 'tr-btn'}" data-act="${act}">${label}</button>`).join('')}</div>`);
+}
+
+// To swap an exercise: first what the routine asked for, when this one stands in for it, then what was done in its place before.
+// False when there is nothing to offer, so the whole list can open right away.
+const USUAL = 3, times = (n) => ['Once', 'Twice'][n - 1] || `${n} times`;
+export function openSwap(a) {
+  const { exs, name } = state.live, e = exs[a], plan = e.instead, free = (x) => !exs.some((y) => y.ex === x.ex);
+  const usual = standInsFor(state, plan?.ex || e.ex).filter(free).slice(0, USUAL), back = plan && free(plan) && !exerciseOf(plan.ex, state, plan.name).gone;
+  if (!back && !usual.length) return false;
+  const row = (s, say) => { const x = exerciseOf(s.ex, state, s.name); return `<button class="tr-row tr-line tr-usual" data-act="trSwapTo" data-a="${a}" data-id="${esc(x.id)}">${figureThumb(x.main)}<span class="tr-n"><b>${esc(x.name)}</b><span class="tr-s">${say}</span></span>${I.swap}</button>`; };
+  openSmall('trSwap', `${sheetTop(`Instead of ${esc(liveEx(a).name.toLowerCase())}`, back ? '' : 'What you did before')}
+    ${back ? row(plan, `What ${esc(name)} asks for`) : ''}${usual.map((s) => row(s, `${times(s.n)}, ${s.n > 1 ? 'last ' : ''}on ${shortDay(s.last)}`)).join('')}
+    <button class="tr-btn2 tr-find-all" data-act="trSwapAll" data-a="${a}">${I.search}Find another exercise</button>`);
+  return true;
+}
+
+// After a workout that was different: is it only for today, does the routine change, or is it a new routine?
+const MOST = 4; // changes said in full
+function changesText(r) {
+  const called = (e) => esc(exerciseOf(e.ex, state, e.name).name), list = changesOf(r, state.live);
+  const say = ({ is, e, of, part, by }) => ({
+    swap: () => `${part ? `${count(part, 'set')} of ` : ''}${called(e)} instead of ${called(of)}`, new: () => `${called(e)} added`, out: () => `${called(e)} left out`, order: () => 'another order',
+    sets: () => `${Math.abs(by)} ${by > 0 ? 'more' : 'fewer'} ${Math.abs(by) === 1 ? 'set' : 'sets'} of ${called(e)}`,
+  })[is]();
+  const said = list.slice(0, list.length > MOST ? MOST - 1 : MOST).map(say), more = list.length - said.length;
+  return `Today: ${said.join(', ')}${more ? ` and ${count(more, 'more change')}` : ''}.`;
+}
+export function openChanged(r) {
+  const name = esc(r.name.trim() || 'Untitled'), one = (v, b, say) => `<label class="tr-keep"><span class="tr-n"><b>${b}</b><span class="tr-s">${say}</span></span><input type="radio" name="as" value="${v}" ${v === 'today' ? 'checked' : ''}></label>`;
+  // Close is outside the form, or Done on the keyboard would press it.
+  openSmall('trChanged', `${sheetTop('Keep today’s changes?')}<p class="tr-ask">${changesText(r)}</p><form data-form="trChanged">
+    <fieldset class="tr-where"><legend class="sr-only">Keep today’s changes?</legend>${one('today', 'Only today', `${name} stays as it was`)}${one('change', `Change ${name}`, 'Like today from now on')}${one('new', 'Save as a new routine', `${name} stays as it was too`)}</fieldset>
+    <div class="tr-newr"><label class="tr-lab" for="trNewName">Name</label><input id="trNewName" name="name" class="tr-in" value="${esc(nextName(state.routines, r.name.trim() || 'Untitled'))}" maxlength="60" autocomplete="off" enterkeyhint="done"></div>
+    <button class="tr-btn">Save workout</button></form>`);
 }
