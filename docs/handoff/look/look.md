@@ -41,7 +41,7 @@ At the top of Today, fat is lime and lean white. In the charts it is the other w
 ## Top of the page
 No logo inside the app. The date, Today / Food / Gym in the middle and a plain grey gear, on one 48px row that stays while scrolling. Black only on Today; every other page keeps its own colour, up behind the phone's clock too (`src/app/top-bar.js`). Food has its own date. Light or dark is chosen in Settings.
 
-**The block on Today** (1.79.0, `src/features/today/top.js`): one lime number, a glass pill, a 4px bar (white on grey; body fat lime and white) and one line of text, the same for everyone. No ruler, gauge, logo, glow or pattern. The number moves once after something new was logged, never otherwise. Which number it is can be chosen in Settings.
+**The block on Today** (1.79.0, scale digits since 1.81.0, `src/features/today/top.js`): one lime number in the digits of a bathroom scale (drawn in `src/components/digits.js`, the parts that are off at 10%), its label under it, a glass pill and one or two small lines at the right, and a 4px bar under both (white on grey; body fat lime and white), the same for everyone. Plain black, no fade behind it. No ruler, gauge, logo, glow or pattern. These digits are only for this block; every other number keeps the number font. The number moves once after something new was logged, never otherwise. Which number it is can be chosen in Settings.
 
 ## Training
 Its header has the page's own colour. Worked muscles stay red and the first page keeps its stone block, in neutral grey.

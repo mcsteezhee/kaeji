@@ -46,7 +46,7 @@ export function moves(a, b) {
   const more = b.logs[b.top] - a.logs[b.top];
   return more > 0 || (more === 0 && a.top === b.top && a.set === b.set && a.day === b.day); // the same amount: one was changed
 }
-export const SETTLE = 1.6, COUNT = 0.9, ROLL = 0.5; // seconds
+export const SETTLE = 1.6, COUNT = 0.9, FILL = 0.5; // seconds
 // t seconds in. Weight and body fat settle like a scale, by up to `amp`. It starts away from the number and ends on it.
 export const settle = (end, amp, t) => { const s = Math.max(0, t - 0.35); return s >= 1.25 ? end : end + amp * Math.exp(-3.4 * s) * Math.cos(13 * s); };
 export const count = (from, to, t) => { const k = Math.min(1, Math.max(0, t / COUNT)); return from + (to - from) * (1 - (1 - k) ** 3); };

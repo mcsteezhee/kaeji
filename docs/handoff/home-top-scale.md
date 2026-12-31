@@ -1,6 +1,6 @@
 # Handoff: bathroom scale digits at the top of Today
 
-Agreed with the owner on 31 Dec 2026, on top of 1.79.0 (#110). Not built yet. Follow `CLAUDE.md` throughout.
+Agreed with the owner on 31 Dec 2026, on top of 1.79.0 (#110). Built in 1.81.0. Follow `CLAUDE.md` throughout.
 
 Picture: `home-top-scale.webp` (every use case, then the whole phone, light and dark). All numbers in it are made up. The third phone, with the grey fade, is the version that was turned down. Where the picture and this file differ, this file wins.
 
