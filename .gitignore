@@ -6,4 +6,5 @@ kaeji-*.csv
 kaeji-backup-*.json
 .DS_Store
 data/raw/
+supabase/seed.sql
 www

@@ -85,6 +85,7 @@ after(async () => { await browser?.close(); server?.kill(); });
 beforeEach(async () => {
   context = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
   context.setDefaultTimeout(8000);
+  await context.route('**/rest/v1/rpc/search_foods', (r) => r.abort()); // never the real food database: as if it didn't answer
   page = await context.newPage();
   errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -874,6 +875,22 @@ test('searching the food list', async () => {
   assert.equal(await page.locator('#flQ:focus').count(), 0); // the keyboard waits for a tap
   await page.locator('#flQ').fill('laksa');
   await page.locator('#flRes').getByText('Laksa', { exact: true }).first().waitFor();
+});
+
+test('the food database adds matches below, and only gets the words typed', async () => {
+  const sent = [];
+  const extra = { id: 'off-123', name: 'Laksa crisps', serving: '1 packet', g: 60, u: null, kcal: 310, p: 4, c: 36, f: 17 };
+  await context.route('**/rest/v1/rpc/search_foods', (r) => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: [extra] }); });
+  await open(demo()); await openLogFood('Search');
+  await page.locator('#flQ').fill('laksa');
+  const row = page.locator('#flRes .lf-row', { hasText: 'Laksa crisps' });
+  await row.waitFor();
+  assert.doesNotMatch(await page.locator('#flRes .lf-row').first().textContent(), /crisps/); // the phone's own come first
+  assert.match(await page.locator('#flRes .lf-row').last().textContent(), /Laksa crisps/);
+  assert.deepEqual(sent, [{ q: 'laksa' }]);
+  await row.locator('.lf-tap').click();
+  await page.locator('.lf-row.open', { hasText: 'Laksa crisps' }).waitFor();
+  assert.equal(await page.locator('#flKcal').inputValue(), '310');
 });
 
 test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', async () => {

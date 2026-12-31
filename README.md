@@ -11,7 +11,7 @@ No frills. No BS. No account, no subscription. What you log stays on your phone.
 - **Not an AI wrapper.** Most calorie apps resell an AI behind a subscription. Kaeji doesn't call any AI at all. You snap your meal in the AI app you already use (ChatGPT, Claude, Gemini or any other), paste its reply back, and kaeji reads one line from it. You keep your AI; kaeji just does the counting.
 - **Body fat for the price of a tape measure.** The US Navy method turns neck and waist (plus hip for women) into body fat %, fat mass and lean mass. No smart scale, no clinic.
 - **Calories in weeks, not days.** Go over on Monday and kaeji quietly lowers the rest of the week's goal so the week still adds up.
-- **Nothing to sign up for.** No server and no database. Everything lives in your browser's storage; export a backup whenever you like.
+- **Nothing to sign up for.** No account. Everything you log lives in your browser's storage; export a backup whenever you like.
 
 ## What it does
 
@@ -19,8 +19,8 @@ No frills. No BS. No account, no subscription. What you log stays on your phone.
 - **Trends:** weekly or daily charts over 1W, 2W, 3W, 1M, 3M, 6M, YTD, 1Y, all time or custom dates. *Values* shows each scale in its own panel; *Change %* overlays them. History of every week sits under Trends.
 - **Calorie calculator:** a daily goal (worked out with Mifflin-St Jeor or Katch-McArdle, from your own AI, or typed in), a countdown as you eat, and a weekly budget that balances a big day across the rest of the week.
 - **The + button:** logs food, weight or a workout from any screen.
-- **Food list:** search about 2,700 Singapore foods and drinks (hawker dishes, kopi and teh, snacks, basics) from HPB's SG FoodID, pick a portion, and log it. Change any food's calories and kaeji uses your numbers from then on. The list ships with the app, so search works offline.
-- **Your AI, not ours:** food is logged through the AI app the user already has (ChatGPT, Claude, Gemini or any other). Kaeji copies a prompt, the user pastes the AI's reply back, and kaeji reads one line from it. Kaeji itself never calls an AI or any server.
+- **Food list:** search about 2,700 Singapore foods and drinks (hawker dishes, kopi and teh, snacks, basics) from HPB's SG FoodID, pick a portion, and log it. Change any food's calories and kaeji uses your numbers from then on. The list ships with the app, so search works offline. With internet, kaeji's food database is searched too.
+- **Your AI, not ours:** food is logged through the AI app the user already has (ChatGPT, Claude, Gemini or any other). Kaeji copies a prompt, the user pastes the AI's reply back, and kaeji reads one line from it. Kaeji itself never calls an AI.
 - **Training:** routines with your own names, last time's weights beside today's, a rest timer with an alert and free-text notes. Warm-ups have their own rest and count for nothing. The logbook has a line for each day, each lift has a chart, and a body figure shows which muscles you train. About 1,170 exercises ship with the app; any of them can be changed, and you can add your own. A card on Home shows the week and what is next, and becomes the workout while one runs.
 - **Settings:** profile, units, routine, formula, calorie and macro goals, CSV import/export, full backup and restore, light and dark mode.
 
@@ -32,7 +32,7 @@ No frills. No BS. No account, no subscription. What you log stays on your phone.
 
 ## Privacy
 
-No server, no database, and nothing is tracked today. Minimal usage tracking (active users, age band, gender) is planned: see `TODO.md`. What people log will stay on the device. Vercel only hosts the static files. All data is stored in the browser's localStorage on your device. Export backups from Settings.
+What people log stays on the device, in the browser's localStorage, and nothing is tracked today. The one thing sent is what is typed in the food search: those words go to kaeji's food database (Supabase, in Ireland) to find more matches, with no name or id. As with any website, the server sees the internet address the request comes from. Minimal usage tracking (active users, age band, gender) is planned: see `TODO.md`. Vercel only hosts the static files. Export backups from Settings.
 
 ## Project structure
 
@@ -74,6 +74,7 @@ src/
   data/figure.js      where they are on the body's pictures (made by scripts/build-figure.py)
   features/           one folder per area of the app
     today/  trends/  food/  log/  learn/  settings/  onboarding/  training/
+    food/online.js      searches the food database
     food/model.js       AI prompt, reply parser, BMR / target maths (tested)
     */__tests__/        unit tests next to the code they test
   styles/             CSS split by area, loaded in number order
@@ -106,7 +107,15 @@ To refresh it:
 2. `node scripts/build-foods.mjs` writes `src/data/foods.js`. Other names people type (such as "CKT") live in `ALIASES` in that script.
 3. Put the new date in `src/data/sources.js`. `npm run check` fails if you forget.
 
-Each food's id is HPB's own code (`hpb-F05060020`), so ids stay the same between releases. A user's edits are stored apart from the list, in `foodEdits` (`{ [id]: { kcal, p, c, f } }`, only what they changed), and are included in backups. Logged food copies the numbers into that day, so editing a food never changes past days. Because the list and the edits are separate, the list could later move to a server database without touching anyone's edits.
+Each food's id is HPB's own code (`hpb-F05060020`), so ids stay the same between releases. A user's edits are stored apart from the list, in `foodEdits` (`{ [id]: { kcal, p, c, f } }`, only what they changed), and are included in backups. Logged food copies the numbers into that day, so editing a food never changes past days.
+
+### The food database
+
+The same list is also in Supabase, so foods can be added or corrected without a release. `src/features/food/online.js` asks it once typing stops. The phone's own matches show at once and stay where they are; extra ones go below. With no internet, or no answer in 4 seconds, the phone's list is all there is.
+
+- `supabase/migrations/` holds the table, the search and the access rules. The key in the app can read the list and change nothing. Never put the secret key in this repo: it is public.
+- `node scripts/build-foods-sql.mjs` writes `supabase/seed.sql` (git-ignored) from `src/data/foods.js`. `npx supabase db push --include-seed --remote` sends it and any new migration; add `--dry-run` to look first.
+- Near spellings are compared with every food in the table. That is fine for thousands; before adding millions, give that part of `search_foods` an index too.
 
 ## Exercise list
 
