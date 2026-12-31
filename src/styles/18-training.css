@@ -28,8 +28,7 @@
 .tr button:disabled { cursor: default; }
 .tr-b { padding: 18px 20px 0; }
 #app:has(.tr):not(:has(.nav)) { padding-bottom: calc(var(--safe-b) + 28px); }
-.tr-h { position: relative; display: flex; align-items: center; gap: 4px; padding: 12px 20px 16px; background: var(--bg); color: var(--tx);
-  --bg: var(--band); --card: var(--band); --tx: var(--band-tx); --mu: var(--band-tx2); } /* black, like every other page's header */
+.tr-h { position: relative; display: flex; align-items: center; gap: 4px; padding: 12px 20px 16px; background: var(--bg); color: var(--tx); border-bottom: 1px solid var(--line); }
 .tr h1, .tr h2, .tr-sh h2 { font-weight: 700; letter-spacing: -.025em; }
 .tr-h h1 { font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tr-ht { flex: 1; min-width: 0; }
@@ -42,7 +41,7 @@
 .tr-tabs [aria-current] { position: relative; font-weight: 650; color: var(--tx); }
 .tr-tabs [aria-current]::after { content: ""; position: absolute; inset: auto 0 7px; height: 2px; background: currentColor; }
 /* The tabs of its first three pages: small, as they sit right under Today, Food and Gym. */
-.tr-root { position: relative; z-index: 1; padding: 2px 20px 0; }
+.tr-root { position: relative; z-index: 1; padding: 6px 20px 0; }
 .tr-root .tr-tabs { justify-content: center; gap: 8px; }
 .tr-root .tr-tabs button { position: relative; min-height: 28px; padding: 0 12px; border-radius: 99px; font-size: 12.5px; font-weight: 600; background: var(--card); color: var(--tx2); }
 .tr-root .tr-tabs button::before { content: ""; position: absolute; inset: -4px 0 -12px; } /* 44px for a thumb */
@@ -280,7 +279,7 @@
 .tr-clock .ic { width: 14px; height: 14px; }
 .tr-clock span { min-width: 48px; }
 .tr-clock.off span { color: var(--mu); }
-.tr-prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--volt); transition: width .2s; }
+.tr-prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--tx); transition: width .2s; }
 .tr-log { padding-top: 4px; padding-bottom: 76px; }
 .tr:has(.tr-bar) > .tr-b { padding-bottom: 76px; }
 .tr-ex { border-top: 1px solid var(--line); scroll-margin: calc(var(--safe-t) + 128px) 0 100px; }

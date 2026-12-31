@@ -73,9 +73,8 @@ export const nameIn = (list, id) => esc(list.find((x) => x.id === id)?.name || '
 export const bestTag = '<span class="tr-best"><i></i>New best</span>';
 export const progress = (live) => `${live.exs.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0)} of ${count(setsAll(live), 'set')}`;
 
-const edge = '<div class="tr-edge"></div>';
 export const head = (title, { sub = '', right = '', cls = '', back = 'Back', edgeMore = '' } = {}) => `<header class="tr-h ${cls}"><button class="tr-back" data-act="trBack" aria-label="${back}">${I.back}</button>
-  <div class="tr-ht"><h1>${title}</h1>${sub ? `<span class="tr-s">${sub}</span>` : ''}</div>${right}${edge}${edgeMore}</header>`;
+  <div class="tr-ht"><h1>${title}</h1>${sub ? `<span class="tr-s">${sub}</span>` : ''}</div>${right}${edgeMore}</header>`;
 export const tabs = (list, label) => `<nav class="tr-tabs" aria-label="${label}">${list.map(([p, l]) => `<button data-act="trTab" data-p="${p}" ${page().p === p ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
 // Training's first three pages are under the header they share with Today and Food (render.js), so their own tabs are small.
 export const rootHead = (right = '') => `<header class="tr-root"><h1 class="sr-only">Training</h1>${tabs([['home', 'Workouts'], ['book', 'Logbook'], ['muscles', 'Muscles']], 'Training')}${right}</header>`;

@@ -5,7 +5,7 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 ## New look: icon, opening screen and blob
 
 - The black and white look with lime details was built in 1.56.0. Its rules are in `docs/handoff/look/look.md`; follow them for new features.
-- The logo, app icon and opening screen were done in 1.76.0. **Before release:** a trademark check of the logo and the name. **Still to decide:** whether the blob character stays.
+- The logo, app icon and opening screen were done in 1.77.0. **Before release:** a trademark check of the logo and the name. **Still to decide:** whether the blob character stays.
 
 ## Backup and CSV export do nothing in the store apps
 

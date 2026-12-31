@@ -49,7 +49,8 @@ src/
   main.js             entry point: first render, splash, service worker
   app/                app-wide pieces
     state.js            profile, derived data, UI state, toast, update checks
-    render.js           header band, current screen, bottom nav
+    render.js           names at the top, current screen, bottom nav
+    top-bar.js          colour behind the phone's clock
     events.js           every tap / change / submit, through one actions table
     sheets.js           bottom sheets
     pager.js            swiping between Today, Food and Gym

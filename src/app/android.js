@@ -4,6 +4,7 @@ import { needsSetup, theme } from './metrics.js';
 import { plusOpen } from './plus-menu.js';
 import { render } from './render.js';
 import { $, ui } from './state.js';
+import { topBar } from './top-bar.js';
 import { goBack as trainingBack } from '../features/training/pages.js';
 
 // Back closes what is open, then goes to Home (from History, to Trends; in Training, one page back), then leaves the app.
@@ -32,9 +33,10 @@ export function initAndroid(cap = window.Capacitor) {
     for (const ms of [300, 700]) setTimeout(show, ms);
   });
 
-  // The status bar strip is always black (capacitor.config.json asks for white icons). The bar at the bottom follows the
+  // The clock at the top is top-bar.js's, once the safe areas are known. The bar at the bottom follows the
   // theme, except in older web views, where kaeji stops above it and the window behind is black.
   const bars = () => {
+    topBar();
     const edge = parseFloat(getComputedStyle(document.body, '::after').height) > 0;
     SystemBars?.setStyle({ bar: 'NavigationBar', style: edge && theme() === 'light' ? 'LIGHT' : 'DARK' });
   };

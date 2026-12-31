@@ -96,7 +96,7 @@ export function foodHTML() {
     ${!p.kcalGoal ? `<button class="set-target" data-act="target">
       ${I.target}<b>Set a calorie goal</b>${I.chev}</button>` : ''}
     <section class="card">
-      <div class="card-h"><h2>${d === today ? 'Today' : C.fmtDate(d, { wd: true })}</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change goal</button>` : ''}</div>
+      <div class="card-h"><h2>Calories</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change goal</button>` : ''}</div>
       <div class="ft-row">${kcalRing(t.kcal, dayGoal())}${macroBars(t)}</div>
       ${budgetLine(t.kcal, dayGoal())}
       ${weekLine(d)}

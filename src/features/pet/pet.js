@@ -72,7 +72,7 @@ function taken() {
   return out;
 }
 
-// What it can stand on: the tops of the cards, buttons and controls on this screen, and the ruler under the header. Only
+// What it can stand on: the tops of the cards, buttons and controls on this screen, and the ruler under the body fat. Only
 // where there is an edge to see: a row that merely holds other things would leave it standing in mid-air.
 const seen = (c) => c !== 'transparent' && !/[,/] ?0\)$/.test(c);
 function hasEdge(n) {
@@ -83,7 +83,7 @@ function hasEdge(n) {
 const nameOf = (n) => { const { act, meal, n: by, v, k } = n.dataset; return [n.nodeName, n.classList[0], n.classList[1] === 'on' ? '' : n.classList[1], act, meal, by, v, k].join(); };
 function surfaces() {
   const o = origin(), out = [...document.querySelectorAll('#app main > *, #app main :is(button, select, .seg, .inp)')].map((n) => ({ ...box(n.getBoundingClientRect(), o), edge: !n.disabled && hasEdge(n), name: nameOf(n) }));
-  const band = $('#app .band'); if (band) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40, edge: true, name: 'band' }); }
+  const band = $('#app .band'); if (band?.offsetHeight) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40, edge: true, name: 'band' }); }
   return out.map((s) => ({ ...s, ok: s.edge && s.h >= 24 && s.w >= W - 6 }));
 }
 const wide = () => (outfit().cape ? 3 : 0); // the cape reaches past its sides
