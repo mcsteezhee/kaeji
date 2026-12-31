@@ -1,11 +1,12 @@
-// Today, Food and Gym side by side: swipe left for the next one and right to go back, or tap a name under the header.
+// Today, Food and Gym side by side: swipe left for the next one and right to go back, or tap a name at the top.
 // Only the open page exists. The one beside it is drawn when a swipe starts, slides in with it, and once it is there the
 // screen is rendered as usual. Rows and charts with a swipe of their own keep it, and so does anything that scrolls sideways.
 import { mountFigures } from '../components/figure.js';
 import { PAGES, beside, glide, turned } from '../lib/pager.js';
 import { plusOpen } from './plus-menu.js';
-import { pageHTML, render } from './render.js';
+import { pageHTML, render, topOf } from './render.js';
 import { $, ui } from './state.js';
+import { topBar } from './top-bar.js';
 import { noTap } from '../features/food/swipe.js';
 import { bandHero } from '../features/today/today.js';
 
@@ -27,13 +28,13 @@ function begin(to) {
   mountFigures();
   box.insertAdjacentHTML('beforeend', pageHTML(to));
   s.next = box.lastElementChild; s.next.classList.add('pg-next'); s.next.inert = true;
-  // The header: Today's has the body fat in it, the others only the top line.
+  // Under the names, Today has a black block with the body fat. The others have nothing there.
   const band = $('.band'), row = $('.pgt'), h0 = band.offsetHeight;
   if (to === 'home') band.insertAdjacentHTML('beforeend', bandHero());
   s.band = band; s.hero = band.querySelector('.hero'); s.h0 = h0;
-  band.classList.toggle('band-home', to === 'home'); s.hero?.toggleAttribute('hidden', to !== 'home');
+  s.hero?.toggleAttribute('hidden', to !== 'home');
   s.h1 = band.offsetHeight;
-  band.classList.toggle('band-home', s.from === 'home'); s.hero?.removeAttribute('hidden');
+  s.hero?.removeAttribute('hidden');
   if (to === 'home') s.added = s.hero;
   s.lead = box.getBoundingClientRect().top + s.y - row.offsetHeight - parseFloat(getComputedStyle(row).top) - h0; // the update bar, if there is one
   app.style.minHeight = `${app.offsetHeight + Math.max(0, h0 - s.h1)}px`; // a shorter header must not scroll the page
@@ -52,8 +53,9 @@ function draw(s, x) {
   light(over, over === s.from ? s.main : s.next);
 }
 function light(tab, main) {
-  document.querySelectorAll('.pgt button').forEach((b) => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  $('.pgt').classList.toggle('on-hero', !!main.querySelector('.tr-hero'));
+  document.querySelectorAll('.pgt nav button').forEach((b) => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const row = $('.pgt'), at = topOf(tab, $('.band .hero'), main.querySelector('.tr-hero'));
+  row.dataset.on = tab; if (row.dataset.top !== at) { row.dataset.top = at; topBar(); }
 }
 
 // Back to one page, as it was before the swipe.

@@ -4,6 +4,7 @@ import { initAndroid } from './app/android.js';
 import { state } from './lib/store.js';
 import { render } from './app/render.js';
 import { $, rt, ui } from './app/state.js';
+import { topBar } from './app/top-bar.js';
 import { openFoodAI } from './features/food/ai-flow.js';
 import { greet } from './features/pet/pet.js';
 import { openTarget } from './features/food/target.js';
@@ -28,10 +29,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Launch splash: CSS runs the animation; this only lets a tap skip it and removes it afterwards.
 export const splash = $('#splash');
 if (splash) {
-  const done = () => splash.classList.add('gone');
+  const done = () => { splash.classList.add('gone'); topBar(); };
   splash.addEventListener('animationend', (e) => { if (e.target === splash) done(); });
   splash.addEventListener('pointerdown', done);
-  setTimeout(done, 2600);
+  setTimeout(done, 2700);
 }
 
 // The store apps carry their own files, so only the website needs the service worker.

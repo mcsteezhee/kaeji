@@ -1,10 +1,11 @@
-// Renders the current screen, the header band and the floating buttons at the bottom.
+// Renders the current screen, its header and the floating buttons at the bottom.
 import { I, NAV } from '../components/icons.js';
 import * as C from '../lib/calc.js';
 import { PAGES } from '../lib/pager.js';
-import { needsSetup, theme } from './metrics.js';
+import { needsSetup } from './metrics.js';
 import { plusOpen } from './plus-menu.js';
 import { $, esc, rt, ui } from './state.js';
+import { topBar } from './top-bar.js';
 import { fadeNames, foodHTML } from '../features/food/food.js';
 import { mountWeek } from '../features/food/week.js';
 import { onboardingHTML } from '../features/onboarding/onboarding.js';
@@ -24,9 +25,15 @@ import { state } from '../lib/store.js';
 
 const view = (tab, html) => `<main class="view view-${tab}">${html}</main>`;
 const BODY = { trends: () => view('trends', trendsHTML()), history: () => view('history', historyHTML()), settings: () => view('settings', settingsHTML() + petCard()) };
-// The pages side by side, in the order of PAGES. They share the header, and a row with their names under it.
+// The pages side by side, in the order of PAGES. They share the row with their names at the top.
 const SIDE = { home: () => view('home', homeHTML()), food: () => view('food', `<h1 class="sr-only">Food</h1>${foodHTML()}`), training: trainingHTML };
-const rowHTML = (body) => `<nav class="pgt ${body.includes('class="tr-hero"') ? 'on-hero' : ''}" aria-label="Pages">${PAGES.map(([t, l]) => `<button data-act="page" data-tab="${t}" ${ui.tab === t ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
+const gear = () => `<button class="icon-btn" data-act="tab" data-tab="settings" aria-label="Settings">${I.settings}</button>`;
+// The names of the pages are the header: the date on the left (Food has its own below), the gear on the right. It stays at
+// the top while scrolling. topOf: what colour it is. Black only over the body fat on Today, else it follows the page.
+export const topOf = (tab, hero, stone) => (tab === 'home' && hero ? 'ink' : stone ? 'stone' : 'page');
+const rowHTML = (body, hero) => `<header class="pgt" data-on="${ui.tab}" data-top="${topOf(ui.tab, hero, body.includes('class="tr-hero"'))}">
+      <span class="hdate">${C.fmtDate(C.todayKey(), { wd: true }).replace(/^\w+, /, '<i>$&</i>')}</span>
+      <nav aria-label="Pages">${PAGES.map(([t, l]) => `<button data-act="page" data-tab="${t}" ${ui.tab === t ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>${gear()}</header>`;
 // One of them as it looks when it is opened, to slide in beside the open one (pager.js).
 export function pageHTML(tab) {
   const was = [ui.tab, ui.tr, ui.wkBack];
@@ -38,29 +45,20 @@ export function render() {
   if (rt.disposeChart) { rt.disposeChart(); rt.disposeChart = null; }
   const app = $('#app');
   heatFlames();
-  if (needsSetup()) { app.innerHTML = onboardingHTML(); return; }
+  if (needsSetup()) { app.innerHTML = onboardingHTML(); topBar(); return; }
   const body = (BODY[ui.tab] || SIDE[ui.tab])();
-  if (ui.tab === 'training' && !atRoot()) { app.innerHTML = updateBar() + body; mountTraining(); mountPet(); return; } // the pages further in have their own header
+  if (ui.tab === 'training' && !atRoot()) { app.innerHTML = updateBar() + body; topBar(); mountTraining(); mountPet(); return; } // the pages further in have their own header
   const side = !!SIDE[ui.tab], titles = { trends: 'Trends', history: 'History', settings: 'Settings' };
-  // Settings has no tab of its own, so it gets a way back to Home instead of the wordmark.
-  const inner = ui.tab === 'settings';
-  const brand = inner
-    ? `<button class="icon-btn top-back" data-act="tab" data-tab="home" aria-label="Back to Home">${I.back}</button><h1>${titles[ui.tab]}</h1>`
-    : `${wordmark()}${titles[ui.tab] ? `<span class="crumb">${titles[ui.tab]}</span>` : `<span class="hdate">${C.fmtDate(C.todayKey(), { wd: true })}</span>`}`;
+  // Settings has no tab of its own, so it gets a way back to Home.
+  const top = () => (ui.tab === 'settings'
+    ? `<header class="top"><button class="icon-btn top-back" data-act="tab" data-tab="home" aria-label="Back to Home">${I.back}</button><h1>${titles[ui.tab]}</h1></header>`
+    : `<header class="top"><h1>${titles[ui.tab]}</h1>${gear()}</header>`);
+  const hero = ui.tab === 'home' ? bandHero() : '';
   app.innerHTML = `
     ${updateBar()}
-    <div class="band ${side ? 'band-side' : ''} ${ui.tab === 'home' ? 'band-home' : ''}">
-      <header class="top">
-        <div class="brand ${inner ? 'inner' : ''}">${brand}</div>
-        <div class="top-r">
-          <button class="icon-btn" data-act="theme" aria-label="${theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}">${theme() === 'dark' ? I.sun : I.moon}</button>
-          <button class="icon-btn" data-act="tab" data-tab="settings" aria-label="Settings" ${ui.tab === 'settings' ? 'aria-current="page"' : ''}>${I.settings}</button>
-        </div>
-      </header>
-      ${ui.tab === 'home' ? bandHero() : ''}
-    </div>
-    ${side ? `${rowHTML(body)}<div class="pgs">${body}</div>` : body}
+    ${side ? `${rowHTML(body, hero)}<div class="band">${hero}</div><div class="pgs">${body}</div>` : `${top()}${body}`}
     ${navHTML()}`;
+  topBar();
   if (ui.tab === 'trends') mountTrends();
   if (ui.tab === 'food') mountWeek();
   if (ui.tab === 'home') mountCard();

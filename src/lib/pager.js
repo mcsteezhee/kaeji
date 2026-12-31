@@ -1,4 +1,4 @@
-// The pages that sit side by side under the header, and where a swipe between them ends. No DOM; see app/pager.js.
+// The pages that sit side by side under their names, and where a swipe between them ends. No DOM; see app/pager.js.
 export const PAGES = [['home', 'Today'], ['food', 'Food'], ['training', 'Gym']];
 export const beside = (tab, dir) => PAGES[PAGES.findIndex(([t]) => t === tab) + dir]?.[0] ?? null;
 
@@ -10,10 +10,10 @@ export function turned(dx, ms, w) {
   return far > w * FAR || quick ? (dx < 0 ? 1 : -1) : 0;
 }
 
-// What moves with the page when the header changes from h0 to h1 px. y: how far the screen was scrolled. t: 0 to 1, how far along.
-// h: the header's height. down: how much lower the new page has to be drawn for its top to show under the row of names.
-// top: where to scroll once it is there. A row that was already stuck to the top of the screen stays there.
+// What moves with the page when the block under the names changes from h0 to h1 px. y: how far the screen was scrolled. t: 0 to 1, how far along.
+// h: the block's height. down: how much lower the new page has to be drawn for its top to show under the row of names.
+// top: where to scroll once it is there. Once the block is out of sight it stays there; without one, that takes a real scroll (LEAST).
 export function glide(y, h0, h1, t) {
-  const stuck = y >= h0, h = stuck ? h0 : h0 + (h1 - h0) * t;
+  const stuck = y >= Math.max(h0, LEAST), h = stuck ? h0 : h0 + (h1 - h0) * t;
   return { h, down: Math.max(0, y - h), top: stuck ? h1 : Math.min(y, h1) };
 }

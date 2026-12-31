@@ -196,15 +196,26 @@ test('the sex is kept with Save, can be put right, and is asked again once the o
   assert.equal(await sex('Female').getAttribute('aria-pressed'), 'true', 'with the last answer marked');
 });
 
+test('the opening screen ends on the whole logo and the name, in the middle of the phone', async () => {
+  await page.goto(URL_);
+  const r = await page.evaluate(() => { // stopped just before it lifts away
+    const el = document.querySelector('#splash'); el.classList.remove('gone');
+    for (const a of document.getAnimations()) if (a.effect.target.closest?.('#splash')) { a.pause(); a.currentTime = 1900; }
+    const k = el.querySelector('.sp-full').getBoundingClientRect(), i = [...el.querySelectorAll('.sp-word > span')].at(-1).getBoundingClientRect();
+    return { left: k.left, right: innerWidth - i.right, wide: k.width, shown: [...el.querySelectorAll('.sp-full, .sp-word > span')].map((e) => +getComputedStyle(e).opacity) };
+  });
+  assert.ok(r.wide > 40 && r.left > 0 && Math.abs(r.left - r.right) < 14, JSON.stringify(r));
+  assert.ok(r.shown.every((o) => o === 1), JSON.stringify(r));
+});
+
 test('the kg box in the logo is lime everywhere, light and dark', async () => {
   await open();
   const box = () => page.locator('.wm .tm').first().evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
   const lime = ['rgb(188, 255, 0)', 'rgb(17, 17, 17)'];
   assert.deepEqual(await box(), lime);
-  await pick('Weight').click(); await start(); await page.locator('.nav').waitFor();
+  await page.evaluate((s) => localStorage.setItem('kaeji:v1', s), JSON.stringify(demo())); await page.reload(); await page.locator('.brand-foot').waitFor();
   assert.deepEqual(await box(), lime);
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click(); assert.deepEqual(await box(), lime);
-  await tab('trends'); assert.deepEqual(await box(), lime);
+  await tab('settings'); await page.locator('[data-act="theme"][data-v="dark"]').click(); await tab('home'); assert.deepEqual(await box(), lime);
 });
 
 test('Home stays as it was for someone from before the first page had picks', async () => {
@@ -278,7 +289,7 @@ const openPage = async () => [await page.locator('.pgt [aria-current="page"]').i
 const noBlob = () => ({ ...demo(), ui: { pet: { off: true } } });
 test('Today, Food and Gym are a swipe apart, and nothing is past the ends', async () => {
   await open(noBlob());
-  const names = await page.locator('.pgt button').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, mid: r.left + r.width / 2 }; }));
+  const names = await page.locator('.pgt nav button').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, mid: r.left + r.width / 2 }; }));
   assert.ok(names.every((n) => n.h >= 44), 'big enough for a thumb'); assert.ok(Math.abs(names[1].mid - 195) < 1, 'in the middle');
   for (const [a, b, want] of [[300, 90, 'Food'], [300, 90, 'Gym'], [300, 90, 'Gym'], [90, 300, 'Food'], [90, 300, 'Today'], [90, 300, 'Today']]) { await swipe(a, b); assert.deepEqual(await openPage(), [want, 1]); }
   await swipe(300, 230, { ms: 400 }); assert.deepEqual(await openPage(), ['Today', 1], 'short and slow: it goes back');
@@ -287,14 +298,14 @@ test('Today, Food and Gym are a swipe apart, and nothing is past the ends', asyn
   await turnTo('Gym'); await page.locator('.tr-p-home').waitFor(); await turnTo('Today'); assert.deepEqual(await openPage(), ['Today', 1]);
 });
 
-test('the header shrinks on the way to Food, and is whole again when the swipe is taken back', async () => {
+test('the black block under the names shrinks away on the way to Food, and is whole again when the swipe is taken back', async () => {
   await open(noBlob());
   const tall = () => page.locator('.band').evaluate((e) => e.offsetHeight), h = await tall();
   await swipe(300, 100, { hold: true });
-  const mid = await tall(); assert.ok(mid < h - 60 && mid > 80, `${mid} of ${h}`); assert.equal(await page.locator('.pgs > main').count(), 2);
+  const mid = await tall(); assert.ok(mid < h - 60 && mid > 20, `${mid} of ${h}`); assert.equal(await page.locator('.pgs > main').count(), 2);
   await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7, isPrimary: true })));
   await settled(); assert.equal(await tall(), h); assert.equal(await page.locator('.hero').count(), 1);
-  await swipe(300, 90); assert.ok(await tall() < 80); assert.equal(await page.locator('.hero').count(), 0);
+  await swipe(300, 90); assert.equal(await tall(), 0); assert.equal(await page.locator('.hero').count(), 0);
 });
 
 test('the names stay at the top while scrolling, also on the next page', async () => {
@@ -302,7 +313,29 @@ test('the names stay at the top while scrolling, also on the next page', async (
   await page.evaluate(() => window.scrollTo(0, 700));
   const top = (sel) => page.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().top));
   assert.equal(await top('.pgt'), 0);
-  await swipe(300, 90); assert.deepEqual([await openPage(), await top('.pgt'), await top('.view-food')], [['Food', 1], 0, 32]);
+  await swipe(300, 90); assert.deepEqual([await openPage(), await top('.pgt'), await top('.view-food')], [['Food', 1], 0, 48]);
+});
+
+test('only Today with a body fat is black at the top; Food, Gym and the other pages have their own colour up there', async () => {
+  await open(noBlob());
+  const look = () => page.evaluate(() => { const row = document.querySelector('.pgt, .top'), c = (e, p) => getComputedStyle(e, p).backgroundColor; return { row: c(row), clock: c(document.body, '::after'), page: c(document.body), stone: getComputedStyle(document.documentElement).getPropertyValue('--stone').trim(), meta: document.querySelector('meta[name="theme-color"]').content, date: getComputedStyle(row.querySelector('.hdate') || row).visibility }; });
+  const settle = () => page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.transitionProperty));
+  await settle(); let l = await look();
+  assert.deepEqual([l.row, l.clock, l.meta, l.date], ['rgb(17, 17, 17)', 'rgb(17, 17, 17)', '#111111', 'visible']);
+  await turnTo('Food'); await settle(); l = await look();
+  assert.deepEqual([l.row, l.clock, l.meta, l.date], [l.page, l.page, '#f0f0f0', 'hidden']);
+  await turnTo('Gym'); await settle(); l = await look();
+  assert.deepEqual([l.row, l.clock, l.meta, l.date], ['rgb(220, 220, 219)', 'rgb(220, 220, 219)', l.stone, 'visible']);
+  await tab('trends'); await settle(); l = await look(); assert.deepEqual([l.clock, l.meta], [l.page, '#f0f0f0']);
+  await tab('home'); await swipe(300, 60, { hold: true }); assert.equal(await page.locator('.pgt').getAttribute('data-top'), 'page', 'it changes halfway');
+  await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7, isPrimary: true })));
+  await settled(); assert.equal(await page.locator('.pgt').getAttribute('data-top'), 'ink');
+});
+
+test('the date, the names and the gear fit beside each other on the narrowest phone', async () => {
+  await page.setViewportSize({ width: 320, height: 568 }); await open(noBlob());
+  const at = await page.evaluate(() => ['.hdate', '.pgt nav', '.pgt .icon-btn'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.right]; }));
+  assert.ok(at[0][0] >= 0 && at[0][1] <= at[1][0] && at[1][1] <= at[2][0] && at[2][1] <= 320, JSON.stringify(at));
 });
 
 test('on Food, a food and an empty meal keep their own swipe', async () => {
@@ -1148,7 +1181,7 @@ test('the Log food sheet fits the narrowest phone', async () => {
 
 test('dark mode stays on after a restart', async () => {
   await open(demo());
-  await page.locator('header button').first().click();
+  await tab('settings'); await page.locator('[data-act="theme"][data-v="dark"]').click();
   await page.locator('html[data-theme="dark"]').waitFor();
   await page.reload();
   await page.locator('html[data-theme="dark"]').waitFor();
@@ -1168,6 +1201,16 @@ test('the blob walks instead of only popping up', async () => {
   });
   await open(demo());
   await page.waitForFunction(() => window.walks >= 3, null, { timeout: 40000 });
+});
+
+// With nothing logged the first card starts right under the names, and they are drawn over the blob.
+test('the blob does not stand behind the names at the top', async () => {
+  await page.addInitScript(() => { Math.random = () => 0; }); // it takes the first spot there is
+  await page.setViewportSize({ width: 375, height: 667 });
+  await open({ v: 1, profile: { sex: 'male', height: 175, ready: true }, entries: {}, food: {}, meals: [], ui: {} });
+  await page.locator('#pet:not([hidden])').waitFor();
+  const [blob, names] = await Promise.all(['#pet', '.pgt'].map((s) => page.locator(s).boundingBox()));
+  assert.ok(blob.y >= names.y + names.height, `the blob is at ${blob.y}, the names end at ${names.y + names.height}`);
 });
 
 // Puts it to sleep, then redraws the page in several ways. It may never be seen awake, nor leave.
@@ -1596,7 +1639,7 @@ test('the card on Home shows the same set last time, and finishes a workout with
   await open(trained()); const card = page.locator('.th'), go = page.locator('.th-go'), last = card.locator('.th-nums .th-s');
   await go.click(); assert.equal(await last.textContent(), 'Last time 50 × 10');
   await go.click(); assert.equal(await last.textContent(), 'Last time 50 × 8'); await page.locator('.th-rest').waitFor();
-  const end = card.getByRole('button', { name: 'Finish workout' }); assert.ok((await end.boundingBox()).height >= 44, 'big enough for a thumb');
+  const end = card.getByRole('button', { name: 'Finish workout' }); assert.ok(await end.evaluate((e) => e.offsetHeight) >= 44, 'big enough for a thumb');
   assert.deepEqual(await tooWide(), []);
   await end.click(); await act('trSave').click(); await onlyToday().click(); await said('Workout saved');
   const st = await stored(); assert.equal(st.live, null); assert.deepEqual(st.workouts[key()][0].exs.map((e) => e.sets.length), [1]);

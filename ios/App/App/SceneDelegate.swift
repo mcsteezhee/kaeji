@@ -12,7 +12,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.rootViewController = bridge
         window?.makeKeyAndVisible()
 
-        // The web view starts lime, like the launch screen. Below the end of a page that shows through the keyboard,
+        // The web view starts black, like the launch screen. Below the end of a page that shows through the keyboard,
         // so from then on it has the page's own colour, light or dark.
         NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { [weak bridge] _ in
             guard let webView = bridge?.webView else { return }

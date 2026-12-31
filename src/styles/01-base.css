@@ -54,7 +54,6 @@
   --band-on-tx: #111111;
   --fat: #f3f3f3;           /* on Home's header; the charts' own are in PAL (src/app/metrics.js) */
   --lean: #bcff00;
-  --strip: #111111;         /* behind the iOS status bar, whose text is always white */
   --stone: #dcdcdb;         /* the block at the top of Gym */
   --shadow: none;
   color-scheme: light;
@@ -83,7 +82,6 @@
   --good-bg: rgba(95, 224, 143, .11);
   --bad-bg: rgba(255, 129, 112, .11);
   --band: #0c0c0c;
-  --strip: #0c0c0c;
   --stone: #232323;
   --shadow: none;
   color-scheme: dark;
@@ -97,7 +95,9 @@ body {
   font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
 }
 body.noscroll { overflow: hidden; }
-body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--strip); z-index: 20; pointer-events: none; }
+body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--band); z-index: 20; pointer-events: none; transition: background .2s; } /* behind the phone's clock (app/top-bar.js) */
+body[data-top="page"]::after { background: var(--bg); }
+body[data-top="stone"]::after { background: var(--stone); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 .ic { width: 20px; height: 20px; flex: none; }

@@ -72,7 +72,7 @@ function taken() {
   return out;
 }
 
-// What it can stand on: the tops of the cards, buttons and controls on this screen, and the ruler under the header. Only
+// What it can stand on: the tops of the cards, buttons and controls on this screen, and the ruler under the body fat. Only
 // where there is an edge to see: a row that merely holds other things would leave it standing in mid-air.
 const seen = (c) => c !== 'transparent' && !/[,/] ?0\)$/.test(c);
 function hasEdge(n) {
@@ -83,15 +83,15 @@ function hasEdge(n) {
 const nameOf = (n) => { const { act, meal, n: by, v, k } = n.dataset; return [n.nodeName, n.classList[0], n.classList[1] === 'on' ? '' : n.classList[1], act, meal, by, v, k].join(); };
 function surfaces() {
   const o = origin(), out = [...document.querySelectorAll('#app main > *, #app main :is(button, select, .seg, .inp)')].map((n) => ({ ...box(n.getBoundingClientRect(), o), edge: !n.disabled && hasEdge(n), name: nameOf(n) }));
-  const band = $('#app .band'); if (band) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40, edge: true, name: 'band' }); }
+  const band = $('#app .band'); if (band?.offsetHeight) { const b = box(band.getBoundingClientRect(), o); out.push({ ...b, y: b.y + b.h, h: 40, edge: true, name: 'band' }); }
   return out.map((s) => ({ ...s, ok: s.edge && s.h >= 24 && s.w >= W - 6 }));
 }
 const wide = () => (outfit().cape ? 3 : 0); // the cape reaches past its sides
 const spotBox = (s, by = wide()) => (s.kind === 'peek' ? { x: s.x - by, y: s.y - PEEK, w: W + by * 2, h: PEEK - 0.5 } : { x: s.x - by, y: s.y - H, w: W + by * 2, h: H - 0.5 });
-const safeTop = () => parseFloat(getComputedStyle(document.body, '::after').height) || 0;
+const safeTop = () => $('.pgt')?.getBoundingClientRect().bottom || parseFloat(getComputedStyle(document.body, '::after').height) || 0; // the names stay at the top while scrolling
 function inView(s) {
   const b = spotBox(s), top = b.y + origin().top;
-  return top > safeTop() + 2 && top + b.h < innerHeight - 120; // clear of the status bar, and of Home, Trends and + at the bottom
+  return top > safeTop() + 2 && top + b.h < innerHeight - 120; // clear of the clock and the names at the top, and of Home, Trends and + at the bottom
 }
 
 function spots(block = taken()) {
