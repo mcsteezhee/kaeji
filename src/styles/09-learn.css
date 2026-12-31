@@ -62,3 +62,18 @@
 .ln-tag { font-style: normal; font-family: var(--mono); font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--mu); margin-left: 6px; vertical-align: 2px; }
 .ln-f { font-family: var(--mono); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--mu); margin: 10px 0 -4px; }
 .ln-card-f > .ic { width: 26px; height: 26px; color: #0a0a0a; }
+
+/* ---------- sources and credits ---------- */
+.src-i + .src-i { margin-top: 18px; }
+.src h3 { margin: 0 0 12px; }
+/* its head has no picture above it */
+.sheet.full:has(.src) .sheet-h { padding-top: 18px; }
+.src h4 { margin: 0; font-size: 15px; line-height: 1.3; }
+.src p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.src .src-u { color: var(--tx); font-size: 14px; }
+.src-l { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.src-l .link { min-height: 44px; }
+.src-l .ic { width: 14px; height: 14px; }
+.src-go { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; padding: 10px 14px; text-align: center; font-size: 13px; color: var(--tx2); }
+.src-go b { display: inline-flex; align-items: center; gap: 4px; font-size: 14.5px; color: var(--tx); }
+.src-go .ic { width: 15px; height: 15px; }

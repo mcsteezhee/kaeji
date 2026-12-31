@@ -98,18 +98,19 @@ CI runs lint, tests, the WebKit screens and an Android build on every pull reque
 
 ## Food list
 
-`src/data/foods.js` is generated, not written by hand. It holds HPB's [Singapore Food Insights Database (SG FoodID)](https://pphtpc.hpb.gov.sg/web/sgfoodid), reused under its data licence, which asks for an attribution notice (shown in the Foods tab and in Settings) and no suggestion that HPB endorses kaeji.
+`src/data/foods.js` is generated, not written by hand. It holds HPB's [Singapore Food Insights Database (SG FoodID)](https://pphtpc.hpb.gov.sg/web/sgfoodid), reused under its data licence, which asks for an attribution notice (under Sources and credits, at the bottom of Settings) and no suggestion that HPB endorses kaeji.
 
 To refresh it:
 
 1. `node scripts/fetch-sgfoodid.mjs` downloads every food to `data/raw/sgfoodid.json` (git-ignored). The site allows about 60 requests a minute, so this takes about 45 minutes. It resumes if stopped.
 2. `node scripts/build-foods.mjs` writes `src/data/foods.js`. Other names people type (such as "CKT") live in `ALIASES` in that script.
+3. Put the new date in `src/data/sources.js`. `npm run check` fails if you forget.
 
 Each food's id is HPB's own code (`hpb-F05060020`), so ids stay the same between releases. A user's edits are stored apart from the list, in `foodEdits` (`{ [id]: { kcal, p, c, f } }`, only what they changed), and are included in backups. Logged food copies the numbers into that day, so editing a food never changes past days. Because the list and the edits are separate, the list could later move to a server database without touching anyone's edits.
 
 ## Exercise list
 
-`src/data/exercises.js` is generated too, from exercises-dataset (MIT, licence in `assets/licences/`; the credit is shown in Settings). Only names, equipment and muscles are used, never its pictures. `scripts/build-exercises.mjs` says how to download the raw file and builds the list. What people change is kept apart from it, in `exEdits`, and a saved workout keeps each exercise's name as it was.
+`src/data/exercises.js` is generated too, from exercises-dataset (MIT, licence in `assets/licences/`; the credit is under Sources and credits in Settings). Only names, equipment and muscles are used, never its pictures. `scripts/build-exercises.mjs` says how to download the raw file and builds the list. What people change is kept apart from it, in `exEdits`, and a saved workout keeps each exercise's name as it was.
 
 ## Release
 
