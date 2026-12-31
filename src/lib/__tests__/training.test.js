@@ -206,6 +206,24 @@ test('one dumbbell on each side counts both, from the list or once someone says 
   assert.equal(T.perOf({ name: 'My one-arm press', kit: 'Dumbbells', count: 'wr' }), 'side');
 });
 
+test('kettlebells and cables start on one, unless the list says two, and can be changed and back', () => {
+  const find = (n) => T.allExercises({}).find((e) => e.name === n), names = ['Kettlebell swing', 'Kettlebell two-arm row', 'Kettlebell two-arm clean', 'Kettlebell one-arm row', 'Lat pulldown', 'Cable fly', 'Cable one-arm lateral raise'];
+  assert.deepEqual(names.map((n) => T.perOf(find(n))), ['total', 'hand', 'total', 'side', 'total', 'hand', 'side']);
+  assert.deepEqual(names.map((n) => T.canSplit(find(n))), [false, true, false, true, false, true, true]);
+  for (const n of ['Cable fly', 'Kettlebell swing']) {
+    const base = T.originalOf(find(n).id), usual = T.perOf(base);
+    for (const per of ['total', 'hand', 'side']) {
+      const edit = T.exerciseEdit(base, T.withPer(base, per)), e = T.exerciseOf(base.id, { exEdits: { [base.id]: edit || undefined } });
+      assert.equal(T.perOf(e), per); assert.equal(T.timesOf(e), per === 'total' ? 1 : 2); assert.equal(edit === null, per === usual);
+      assert.equal(T.exerciseEdit(base, T.withPer(e, usual)), null, 'and back');
+      assert.equal(T.saidPer(e), per === 'hand' ? 'hand' : 'total');
+    }
+  }
+  const fly = find('Cable fly').id, was = (x) => T.perOf(T.exerciseOf(fly, { exEdits: { [fly]: x } })); // what was said before this was asked still goes
+  assert.deepEqual([{ sided: true }, { count: 'side' }, { per: 'hand' }, { kit: 'Machine' }].map(was), ['side', 'side', 'hand', 'total']);
+  assert.equal(T.lifted({}, [{ ex: fly, name: '', sets: s([15, 10]) }]), 300);
+});
+
 test('left, right, then the rest. One side first rests after every set, and is remembered', () => {
   const v = { w: 12, r: 10 }, e = split();
   assert.deepEqual(T.tickSide(e, 0, 'L', v), { sides: 'L', rest: false }); assert.equal(e.sets[0].done, false); assert.ok(T.ticked(e.sets[0]));

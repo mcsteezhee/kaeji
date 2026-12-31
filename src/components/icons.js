@@ -24,6 +24,9 @@ export const I = {
   check: ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   out: ic('<path d="M7 17 17 7M8.5 7H17v8.5"/>'),
   back: ic('<path d="M20 12H4"/><path d="m11 5-7 7 7 7"/>'),
+  kettlebell: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.2 10.2 6.6 5.4C6 3.4 7.2 2 9 2h6c1.8 0 3 1.4 2.4 3.4l-1.6 4.8" stroke-width="2.6"/><path d="M12 8.2a7.6 7.6 0 0 1 4.9 13.4c-.4.3-.8.4-1.3.4H8.4c-.5 0-.9-.1-1.3-.4A7.6 7.6 0 0 1 12 8.2z" fill="currentColor" stroke="none"/></svg>',
+  // Filled shapes, not lines: Android's web view smudges the whole sheet when the triangle is drawn as a line.
+  cable: '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill-rule="evenodd" d="M12 0a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/><path fill-rule="evenodd" d="M12 11.47 18.96 19.5H5.04zM12 14.53 7.69 19.5h8.62z"/><rect x="11" y="7.5" width="2" height="5.5"/><rect x="4.2" y="18.7" width="15.6" height="3.6" rx="1.8"/></svg>',
   dumbbell: '<svg class="ic" viewBox="0 0 60 24" aria-hidden="true"><g fill="currentColor" stroke="none"><rect x="3" y="2" width="9" height="20" rx="2.5"/><rect x="13" y="5" width="6" height="14" rx="2"/><rect x="19" y="10" width="22" height="4"/><rect x="41" y="5" width="6" height="14" rx="2"/><rect x="48" y="2" width="9" height="20" rx="2.5"/></g></svg>',
   gym: ic('<path d="M9 12h6"/><path d="M6.5 6.5v11M17.5 6.5v11" stroke-width="3"/><path d="M3 9.5v5M21 9.5v5"/>'),
   drop: ic('<path d="M12 3c3.5 4.2 6 7.4 6 10.8a6 6 0 0 1-12 0C6 10.4 8.5 7.2 12 3z"/>'),

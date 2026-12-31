@@ -13,6 +13,8 @@ export const namedKit = (text) => { const t = text.trim().replace(/\s+/g, ' ').s
 export const kitOf = (e) => (KITS.includes(e.kit) ? e.kit : 'Other');
 export const COUNTS = [['wr', 'Weight and reps'], ['r', 'Reps only'], ['t', 'Time held']];
 export const PERS = [['total', 'Total'], ['hand', 'Each hand'], ['side', 'Each side']]; // what a weight stands for
+// Equipment that comes in ones and twos: what one is called, and two.
+export const PIECES = { Dumbbells: ['dumbbell', 'dumbbells'], Kettlebell: ['kettlebell', 'kettlebells'], Cable: ['cable', 'cables'] };
 export const REST = 120, SETS = 3; // what an exercise starts with in a routine
 
 /* ---------- exercises ---------- */
@@ -25,20 +27,21 @@ const countOf = (e) => (HOLD.test(e.name) && !MOVES.test(e.name) ? 't' : e.kit =
 // Done with one arm or leg at a time: as someone said (sided), as the list says, or by its name. One logged set is then both sides.
 export const oneSided = (e) => e.sided ??  /\b(one|single)[- ](arm|leg|hand)|unilateral/i.test(e.name || '');
 // What the weight of an exercise stands for. Each side can also be a count of its own ('side'), from before this was asked.
-// per is only kept where it isn't the usual: each hand with two dumbbells, each side with one arm or leg at a time, else all of it.
-const usualPer = (e) => (e.kit === 'Dumbbells' && !e.one && !/\b(one|single)[- ](arm|hand)/i.test(e.name || '') ? 'hand' : oneSided(e) ? 'side' : 'total');
+// per is only kept where it isn't the usual: each hand with two dumbbells (or two kettlebells or cables, where the list says so),
+// each side with one arm or leg at a time, else all of it.
+const usualPer = (e) => (e.kit === 'Dumbbells' && !e.one && !/\b(one|single)[- ](arm|hand)/i.test(e.name || '') ? 'hand' : oneSided(e) ? 'side' : e.two && PIECES[e.kit] ? 'hand' : 'total');
 export const perOf = (e) => (e.count === 'side' ? 'side' : e.count === 'wr' && ['hand', 'total'].includes(e.per) ? e.per : usualPer(e));
 // How many times the weight of a set was lifted: twice when it is only one hand's or one side's.
 export const timesOf = (e) => (perOf(e) === 'total' ? 1 : 2);
 export const withPer = ({ per: _, ...e }, per) => ({ ...e, count: 'wr', ...(per !== usualPer(e) && (per === 'side' ? { count: 'side' } : { per })) });
-// Both sides together, or one at a time? Asked for everything but dumbbells, where it is how many of them.
-export const byDumbbells = (e) => e.kit === 'Dumbbells' && ['wr', 'side'].includes(e.count);
+// Both sides together, or one at a time? Asked for everything but dumbbells, kettlebells and cables, where it is how many of them.
+export const byPiece = (e) => !!PIECES[e.kit] && ['wr', 'side'].includes(e.count);
 export const oneWay = (e) => e.count === 'side' || oneSided(e);
 export const withWay = ({ per: _, ...e }, one) => ({ ...e, count: e.count === 'side' ? 'wr' : e.count, sided: one });
 // Left and right can only differ where each has a weight of its own, or its own turn.
-export const canSplit = (e) => (byDumbbells(e) ? perOf(e) !== 'total' : oneWay(e));
-// For the unit of a weight: "kg a side" is only said of a machine or cable set to it. One dumbbell, or a one-arm lift, needs no word for it.
-export const saidPer = (e) => (perOf(e) === 'side' && (e.kit === 'Dumbbells' || e.count !== 'side') ? 'total' : perOf(e));
+export const canSplit = (e) => (byPiece(e) ? perOf(e) !== 'total' : oneWay(e));
+// For the unit of a weight: "kg a side" is only said of a machine or bar set to it. One dumbbell, kettlebell or cable, or a one-arm lift, needs no word for it.
+export const saidPer = (e) => (perOf(e) === 'side' && (PIECES[e.kit] || e.count !== 'side') ? 'total' : perOf(e));
 
 function edited(st, base) {
   const x = st.exEdits?.[base.id], e = { ...base, count: countOf(base) };
@@ -150,7 +153,7 @@ export function switchUnit(st, w, ex, unit) {
     if (unit === (known(w.unit) || gymUnit(st))) delete e.unit; else e.unit = unit;
   }
 }
-// Everything lifted in some exercises of a workout, in kg, with both dumbbells. Those without a unit can't be added up.
+// Everything lifted in some exercises of a workout, in kg, with both dumbbells, kettlebells or cables. Those without a unit can't be added up.
 export const lifted = (st, exs) => exs.reduce((n, e) => n + (bare(e) ? 0 : volume(e.sets, timesOf(exerciseOf(e.ex, st, e.name)))), 0);
 // times: see timesOf. With left and right apart, it is what each side did.
 export const volume = (sets, times = 1) => sets.reduce((n, s) => n + (isSplit(s) ? volume([s.L, s.R].filter(Boolean)) : s.t == null ? kg(s) * amount(s) * times : 0), 0);

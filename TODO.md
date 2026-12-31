@@ -74,6 +74,15 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - The beeps only work while Kaeji is on screen: a phone pauses it once it locks. The store apps can set a notification on the phone itself with `@capacitor/local-notifications` when a rest starts, and cancel it on skip, pause or a new time. Nothing leaves the device.
 - It is a new package and needs permission to notify, so ask before adding it. The website can't do this without a server.
 
+## Plans from your own AI (must have, decided 31 Dec 2026, not built)
+
+- **Goal:** ask ChatGPT, Claude, Gemini or another AI for a training plan with a prompt Kaeji copies, paste the reply, check it, and it becomes routines. With weeks, it also becomes a training cycle.
+- **Drawn:** https://claude.ai/artifact/AZwLKEhGwMuytgUEHCvDMc (the flow, three ideas for the plan page, the format and the prompt). No server or network call.
+- **Format:** a `KAEJI PLAN` block of plain lines. Each day is written once, then only the weeks that change, and `END` shows that nothing was cut off.
+- **New in the data:** target reps in a routine, and what changes per week in a cycle.
+- **Decide first:** which plan page (A in words, B a sheet, C one week at a time), what happens after a missed week, and whether the prompt may include routines and recent lifts (left out for now).
+- **Before the screens:** try the prompt in the real ChatGPT, Claude and Gemini.
+
 ## Training cycles, what is left
 
 - Built in 1.67.0: a name and dates, used to look through the logbook. The one going on now is on the Gym page (1.68.0) and the Training card on Home (1.69.0).
