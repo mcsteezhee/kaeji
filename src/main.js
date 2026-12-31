@@ -31,7 +31,7 @@ if (splash) {
   const done = () => splash.classList.add('gone');
   splash.addEventListener('animationend', (e) => { if (e.target === splash) done(); });
   splash.addEventListener('pointerdown', done);
-  setTimeout(done, 2600);
+  setTimeout(done, 2700);
 }
 
 // The store apps carry their own files, so only the website needs the service worker.

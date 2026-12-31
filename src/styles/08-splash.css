@@ -1,45 +1,37 @@
 /* Launch splash and weight-only mode. Files load in number order; later files may override earlier ones. */
-/* ---------- launch splash: draws the k, then "aeji" rises in, the chip runs through what Kaeji counts, then the screen lifts away ---------- */
-#splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
-  --volt: #d4ff3a; --ink: #0a0a0a; /* the app icon and the phone's own launch screen are this lime, so one turns into the other */
-  background: var(--volt); color: var(--ink);
-  animation: sp-out .55s cubic-bezier(.7, 0, .2, 1) 2.35s forwards; }
-.sp-word { display: flex; /* the chip hangs off to the right, out of the way, so it can change width */ align-items: baseline; font-family: var(--display); font-size: 92px; font-weight: 800; letter-spacing: -.045em; line-height: 1; position: relative; z-index: 1;
-  animation: sp-lift .55s cubic-bezier(.7, 0, .2, 1) 2.35s forwards; }
-.sp-word span { display: inline-block; }
-.sp-word .sp-k { clip-path: inset(0 0 100% 0); animation: sp-draw .5s cubic-bezier(.65, 0, .25, 1) .12s forwards; }
-.sp-word span:not(.sp-k):not(.sp-tm) { opacity: 0; transform: translateY(.32em) scale(.9); filter: blur(4px);
-  animation: sp-letter .38s cubic-bezier(.2, 1.4, .4, 1) calc(.66s + var(--i) * .075s) forwards; }
-.sp-word .sp-tm { position: absolute; left: 100%; top: .3em; margin-left: .14em; font-family: var(--mono); font-size: .26em; font-weight: 700; letter-spacing: 0; line-height: 1; white-space: nowrap;
-  opacity: 0; transform: translateY(.2em) scale(.4); transform-origin: left top;
-  animation: sp-letter .35s cubic-bezier(.2, 1.7, .4, 1) .8s forwards; }
-/* One chip for each thing Kaeji counts, on top of each other. They take turns, and kg comes back at the end. */
-.sp-tm i { position: absolute; left: 0; top: 0; padding: .28em .36em .24em; border-radius: .26em; font-style: normal; background: var(--ink); color: var(--volt); opacity: 0;
-  animation: sp-turn .27s steps(1) calc(1.15s + var(--i) * .27s) forwards; }
-.sp-tm i:first-child { animation: sp-turn 1.15s steps(1) forwards; }
-.sp-tm i:last-child { animation: sp-stay .01s steps(1) 1.96s forwards; }
-/* A tape-measure scale under "kaeji", drawn so that the marks at both ends are the same. */
-.sp-line { display: block; width: 194px; height: auto; position: relative; z-index: 1; fill: none; stroke: currentColor; stroke-width: 2; clip-path: inset(0 100% 0 0);
-  animation: sp-bar .75s cubic-bezier(.6, 0, .2, 1) .8s forwards; }
-.sp-line .fine { stroke-width: 1.333; }
-.sp-tag { margin-top: 4px; font-family: var(--sans); font-size: 19px; font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none; opacity: 0; position: relative; z-index: 1;
-  animation: sp-fade .4s ease 1.05s forwards; }
-@media (max-width: 374px) { .sp-word { font-size: 76px; } .sp-line { width: 160px; } } /* room for the widest chip */
-@keyframes sp-turn { from { opacity: 1; } to { opacity: 0; } }
+/* ---------- launch splash: one line draws the k and its lime arm, "kaeji" comes out beside it, then the screen lifts away ---------- */
+#splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  --ink: #111111; --paper: #f3f3f3; /* always black: the app icon and the phone's own launch screen are too, so one turns into the other */
+  background: var(--ink); color: var(--paper);
+  animation: sp-out .55s cubic-bezier(.7, 0, .2, 1) 1.95s forwards; }
+.sp-word { display: flex; align-items: baseline; font-family: var(--display); font-size: clamp(50px, 16.4vw, 72px); font-weight: 800; letter-spacing: -.045em; line-height: 1; position: relative;
+  animation: sp-lift .55s cubic-bezier(.7, 0, .2, 1) 1.95s forwards; }
+/* The k is drawn large in the middle, then shrinks into its place in front of the name. It is laid out large, so it stays sharp. */
+.sp-mark { position: relative; width: 1.04em; height: .69em; margin-right: .22em; }
+.sp-mark svg { position: absolute; left: 0; bottom: 0; width: 180%; overflow: visible; transform-origin: 0 100%; transform: translate(.73em, .5em);
+  animation: sp-place .5s cubic-bezier(.6, 0, .15, 1) .92s forwards; }
+.sp-mark mask path { stroke-dasharray: 1 2; stroke-dashoffset: 1.01; animation: sp-draw .25s linear forwards; }
+.sp-mark .sp-1 { animation-duration: .3s; animation-delay: .04s; animation-timing-function: cubic-bezier(.3, .2, .8, .8); }
+.sp-mark .sp-2 { animation-duration: .2s; animation-delay: .34s; }
+.sp-mark .sp-3 { animation-duration: .3s; animation-delay: .52s; animation-timing-function: cubic-bezier(.2, .5, .3, 1); }
+.sp-mark .sp-4 { animation-duration: .34s; animation-delay: .54s; animation-timing-function: cubic-bezier(.1, .7, .2, 1); }
+.sp-word > span { display: inline-block; opacity: 0; transform: translateX(-.18em); animation: sp-letter .36s cubic-bezier(.2, .8, .2, 1) calc(1.2s + var(--i) * .04s) forwards; }
+/* Once drawn, the whole logo takes over from its parts. */
+.sp-full { opacity: 0; animation: sp-stay .01s steps(1) .9s forwards; }
+@keyframes sp-draw { to { stroke-dashoffset: 0; } }
+@keyframes sp-place { to { transform: scale(.5556); } }
 @keyframes sp-stay { to { opacity: 1; } }
-@keyframes sp-draw { 0% { clip-path: inset(0 100% 100% 0); } 45% { clip-path: inset(0 55% 0 0); } 100% { clip-path: inset(0 -10% -10% 0); } }
-@keyframes sp-letter { to { opacity: 1; transform: none; filter: none; } }
-@keyframes sp-bar { to { clip-path: inset(0 0 0 0); } }
-@keyframes sp-fade { to { opacity: 1; } }
+@keyframes sp-letter { to { opacity: 1; transform: none; } }
 @keyframes sp-lift { to { transform: translateY(-40px) scale(.92); opacity: 0; } }
 @keyframes sp-out { 0% { clip-path: inset(0 0 0 0 round 0); } 100% { clip-path: inset(0 0 100% 0 round 0 0 40px 40px); visibility: hidden; pointer-events: none; } }
 #splash.gone { display: none; }
-@media (prefers-reduced-motion: reduce) {
-  #splash, .sp-word { animation: sp-fadeout .3s ease .6s forwards; }
-  .sp-word span, .sp-word span:not(.sp-k):not(.sp-tm), .sp-word .sp-k, .sp-word .sp-tm, .sp-line, .sp-tag { animation: none; opacity: 1; transform: none; filter: none; clip-path: none; }
-  .sp-tm i { animation: none; }
-  .sp-tm i:first-child { animation: none; opacity: 1; }
-  .sp-tm i:last-child { animation: none; }
+@media (prefers-reduced-motion: reduce) { /* the finished picture, then a fade */
+  #splash { animation: sp-fadeout .3s ease .9s forwards; }
+  .sp-word, .sp-mark svg, .sp-mark mask path, .sp-full, .sp-word > span { animation: none; }
+  .sp-mark svg { transform: scale(.5556); }
+  .sp-mark mask path { stroke-dashoffset: 0; }
+  .sp-word > span { opacity: 1; transform: none; }
+  .sp-full { opacity: 1; }
   @keyframes sp-fadeout { to { opacity: 0; visibility: hidden; } }
 }
 

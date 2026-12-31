@@ -44,6 +44,9 @@ Its header is black with the lime tape marks, like every page. Below it, worked 
 ## What goes
 The lime header, thick black outlines, chunky shadows, lime meal tags and the glow.
 
+## Logo (chosen 31 Dec 2026)
+- A leaning k drawn as one line, with a lime arm, flat cut ends and a curved slit under the arm. On its own on the icon; beside an upright "kaeji" on the opening screen. Source: `assets/icons/icon.svg`.
+- The icon and the opening screen are black (111111), so the phone's own launch screen runs into ours without a jump. Change them together: `08-splash.css`, `LaunchScreen.storyboard`, `capacitor.config.json`, `ic_launcher_background.xml` and the icons.
+
 ## Not decided yet
-- The app icon and the opening screen. Both still use the earlier lime (d4ff3a), so the phone's own launch screen runs into ours without a jump. Change them together: `08-splash.css`, `LaunchScreen.storyboard`, `capacitor.config.json` and the icons.
 - Whether the blob character stays.

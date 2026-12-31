@@ -196,6 +196,18 @@ test('the sex is kept with Save, can be put right, and is asked again once the o
   assert.equal(await sex('Female').getAttribute('aria-pressed'), 'true', 'with the last answer marked');
 });
 
+test('the opening screen ends on the whole logo and the name, in the middle of the phone', async () => {
+  await page.goto(URL_);
+  const r = await page.evaluate(() => { // stopped just before it lifts away
+    const el = document.querySelector('#splash'); el.classList.remove('gone');
+    for (const a of document.getAnimations()) if (a.effect.target.closest?.('#splash')) { a.pause(); a.currentTime = 1900; }
+    const k = el.querySelector('.sp-full').getBoundingClientRect(), i = [...el.querySelectorAll('.sp-word > span')].at(-1).getBoundingClientRect();
+    return { left: k.left, right: innerWidth - i.right, wide: k.width, shown: [...el.querySelectorAll('.sp-full, .sp-word > span')].map((e) => +getComputedStyle(e).opacity) };
+  });
+  assert.ok(r.wide > 40 && r.left > 0 && Math.abs(r.left - r.right) < 14, JSON.stringify(r));
+  assert.ok(r.shown.every((o) => o === 1), JSON.stringify(r));
+});
+
 test('the kg box in the logo is lime everywhere, light and dark', async () => {
   await open();
   const box = () => page.locator('.wm .tm').first().evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
