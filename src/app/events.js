@@ -589,9 +589,9 @@ document.addEventListener('keydown', (e) => { // a row that is a div acts like a
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.fi[role="button"]')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'svName') e.target.blur(); });
-// The first tap on a saved meal's name left iOS's cursor in front of it. It belongs behind, where the name goes on.
+// The first tap on the name of a saved meal, or the one suggested for a new routine, left iOS's cursor in front of it. It belongs behind, where the name goes on.
 document.addEventListener('focusin', ({ target: el }) => {
-  if (el.id !== 'svName') return;
+  if (!['svName', 'trNewName'].includes(el.id)) return;
   const was = el.value;
   for (const ms of [60, 300]) setTimeout(() => { if (el === document.activeElement && el.value === was && !el.selectionEnd) el.setSelectionRange(was.length, was.length); }, ms);
 });

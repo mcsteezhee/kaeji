@@ -114,16 +114,46 @@ test('a workout starts from its routine, and only ticked sets are saved', () => 
   const w = T.finishWorkout(live, live.start + 90e3);
   assert.equal(w.secs, 90);
   assert.deepEqual(w.exs.map((e) => e.sets), [[{ w: 50, r: 8 }], [{ w: 0, t: 45 }]]);
-  live.exs[0].sets[1] = { w: 50, r: 8, done: true }; assert.equal(T.routineChanged(st.routines[0], live), false);
-  live.exs.reverse(); assert.equal(T.routineChanged(st.routines[0], live), true);
+  live.exs[0].sets[1] = { w: 50, r: 8, done: true }; assert.equal(T.worthAsking(st, st.routines[0], live), false);
+  live.exs.reverse(); assert.equal(T.worthAsking(st, st.routines[0], live), true);
   assert.deepEqual(T.routineFrom(live)[1], { ex: LAT, sets: 2, rest: 90, note: 'Slow' });
 });
 
 test('a set left unticked counts as skipped, but an exercise that was not started keeps its sets', () => {
   const st = mk({ routines: [{ id: 'r1', name: 'Back day', exs: [LAT, ROW].map((ex) => ({ ex, sets: 3, rest: 90, note: '' })) }] }), [r] = st.routines, live = T.startWorkout(st, r, 0, 'w1');
-  assert.equal(T.routineChanged(r, live), false);
+  assert.equal(T.worthAsking(st, r, live), false);
   for (const i of [0, 1]) Object.assign(live.exs[0].sets[i], { w: 50, r: 8, done: true });
-  assert.equal(T.routineChanged(r, live), true); assert.deepEqual(T.routineFrom(live).map((e) => e.sets), [2, 3]);
+  assert.equal(T.worthAsking(st, r, live), true); assert.deepEqual(T.routineFrom(live).map((e) => e.sets), [2, 3]);
+});
+
+test('what stood in for an exercise before is offered, the most often first, and on its own is not worth asking about', () => {
+  const OTHER = 'ex-0652', ASSIST = 'ex-0017', of = { ex: LAT, name: 'Lat pulldown' }, w = (...exs) => [{ id: 'w', exs: exs.map((ex) => ({ ex, name: ex, sets: s([50, 8]), ...(ex !== LAT && { instead: of }) })) }];
+  const st = mk({ routines: [{ id: 'r1', name: 'Back day', exs: [LAT, ROW].map((ex) => ({ ex, sets: 3, rest: 90, note: ex === LAT ? 'Slow' : '' })) }], workouts: { '2026-12-01': w(ASSIST), '2026-12-08': w(ASSIST), '2026-12-15': w(OTHER), '2026-12-20': w(LAT), '2026-12-22': w('own-gone') } }), [r] = st.routines;
+  assert.deepEqual(T.standInsFor(st, LAT).map((x) => [x.ex, x.n, x.last]), [[ASSIST, 2, '2026-12-08'], [OTHER, 1, '2026-12-15']]); // a deleted one is left out
+  assert.deepEqual(T.standInsFor(st, ROW), []); assert.deepEqual(T.standInsFor({}, LAT), []);
+  const start = () => T.startWorkout(st, r, 0, 'w1'), swap = (live, a, id) => T.swapExercise(live, a, T.exerciseOf(id, st), r);
+  let live = start(); swap(live, 0, ASSIST); assert.equal(live.exs[0].keep, ''); assert.equal(T.worthAsking(st, r, live), false);
+  swap(live, 0, LAT); assert.equal(live.exs[0].instead, undefined); assert.equal(live.exs[0].keep, 'Slow'); // back, with its note
+  live = start(); swap(live, 0, 'ex-0238'); assert.equal(T.worthAsking(st, r, live), true); // never done before
+  live = start(); Object.assign(live.exs[0].sets[0], { w: 50, r: 8, done: true }); swap(live, 0, ASSIST); assert.deepEqual(live.exs.map((e) => e.sets.length), [1, 2, 3]);
+  assert.equal(T.worthAsking(st, r, live), false); // halfway, with as many sets in all
+  live.exs[2].sets.push(T.blankSet()); assert.equal(T.worthAsking(st, r, live), true);
+});
+
+test('what was different from the routine is said one by one', () => {
+  const PULL = 'ex-0652', st = mk({ routines: [{ id: 'r1', name: 'Back day', exs: [LAT, ROW, PLANK].map((ex) => ({ ex, sets: 3, rest: 90, note: '' })) }] }), [r] = st.routines;
+  const start = () => T.startWorkout(st, r, 0, 'w1'), said = (live) => T.changesOf(r, live).map((c) => [c.is, c.e?.ex, c.of?.ex, c.part ?? c.by].filter((x) => x != null)), swap = (live, a, id) => T.swapExercise(live, a, T.exerciseOf(id, st), r);
+  let live = start(); assert.deepEqual(said(live), []);
+  swap(live, 0, PULL); live.exs[0].sets.push(T.blankSet()); assert.deepEqual(said(live), [['swap', PULL, LAT], ['sets', PULL, 1]]);
+  live = start(); live.exs[0].sets[0].done = true; swap(live, 0, PULL); assert.deepEqual(said(live), [['swap', PULL, LAT, 2]]);
+  live = start(); live.exs.splice(1, 1); live.exs.push(T.liveExercise(T.exerciseOf(PULL, st))); live.exs[0].sets.pop(); assert.deepEqual(said(live), [['sets', LAT, -1], ['new', PULL], ['out', ROW]]);
+  live = start(); live.exs.reverse(); assert.deepEqual(said(live), [['order']]);
+});
+
+test('a routine made from another gets the next free number', () => {
+  const l = (...names) => names.map((name) => ({ name }));
+  assert.equal(T.nextName(l('Back day'), 'Back day'), 'Back day 2'); assert.equal(T.nextName(l('Back day', 'back day 2'), 'Back day'), 'Back day 3');
+  assert.equal(T.nextName(l('Back day', 'Back day 2'), 'Back day 2'), 'Back day 3'); assert.ok(T.nextName([], 'x'.repeat(60)).length <= 60);
 });
 
 test('the logbook has one best: the first time of the heaviest set', () => {

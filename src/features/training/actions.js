@@ -1,8 +1,9 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
 import { noteOf, setNote } from '../../lib/notes.js';
-import { PART, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, SIDES, sideOf, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, withPer, withWay } from '../../lib/training.js';
+import { PART, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineFrom, setsDone, SETS, SIDES, sideOf, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, withPer, withWay, worthAsking } from '../../lib/training.js';
 import { render } from '../../app/render.js';
+import { pageTop } from '../../app/keyboard.js';
 import { closeSheet } from '../../app/sheets.js';
 import * as C from '../../lib/calc.js';
 import { $, esc, toast, ui } from '../../app/state.js';
@@ -18,7 +19,7 @@ import { amountOf, atRoot, count, go, goBack, goTab, inSession, page, pastWorkou
 import { drawPick } from './pick.js';
 import { canChoose, moreNames, openLiftPlace, openNames, openPlace, pickPlace, saveNames } from './places.js';
 import { MAX_SETS, openReNote, openRoutineEx, routineAt, saveReNote } from './routine.js';
-import { ask, openDay, openMore, openNote, openRest, restText, saveNote } from './sheets.js';
+import { ask, openChanged, openDay, openMore, openNote, openRest, openSwap, restText, saveNote } from './sheets.js';
 import { grow } from './training.js';
 import { lastOf, liveEx, nextOf, showOpen, shown, underWay } from './workout.js';
 
@@ -75,15 +76,20 @@ function finish() {
   if (state.live.exs.some((e) => e.sets.some(ticked))) { if (ui.tab !== 'training' || page().p !== 'finish') goLive('finish'); return; }
   ask('Nothing is ticked yet', 'Only ticked sets are saved, so there is nothing to keep.', [['trContinue', 'Keep going'], ['trDiscard', 'Discard workout']]);
 }
-function saveWorkout(update) {
+// as: 'change' makes the routine like today, 'new' makes another one with this name, under the first.
+function saveWorkout(as, name) {
   const L = state.live, date = dayOf(L.start), w = finishWorkout(L, Date.now(), gymUnit(state), state), r = byId(state.routines, L.routine), exs = r && copy(r.exs), { next } = state.ui;
-  if (update && r) r.exs = routineFrom(L);
+  const made = as === 'new' && { id: newId('r'), name, exs: routineFrom(L) };
+  if (made) { // today is the new routine's first workout, and there nothing stood in for anything
+    state.routines.splice(state.routines.indexOf(r) + 1, 0, made); w.routine = made.id; w.name = name; for (const e of w.exs) delete e.instead;
+  } else if (as === 'change' && r) r.exs = routineFrom(L);
   addWorkout(date, w); state.live = null; if (next === L.routine) delete state.ui.next;
   save();
-  closeSheet(); goTab('home');
-  toast('Workout saved', () => {
+  closeSheet(); goTab('home'); pageTop(); // also once the keyboard is gone
+  toast(made ? `Workout and ${name} saved` : 'Workout saved', () => {
     if (state.live) { toast('Finish the workout that is running first'); return; }
-    deleteWorkout(date, w.id); state.live = L; state.ui.next = next; if (update && r) r.exs = exs;
+    deleteWorkout(date, w.id); state.live = L; state.ui.next = next; if (as === 'change' && r) r.exs = exs;
+    if (made) state.routines = state.routines.filter((x) => x.id !== made.id);
     save(); ui.tab = 'training'; ui.tr = [{ p: 'home' }, { p: 'log' }]; render(); window.scrollTo(0, 0);
   });
 }
@@ -125,11 +131,12 @@ function addPicked() {
 }
 
 // Another exercise in the place of one, in the running workout or in a routine, where it keeps the sets and the rest time.
-function swapIn(id) {
-  const { to, swap: a, id: rid } = page(), e = exerciseOf(id, state), L = state.live, r = byId(state.routines, to === 'live' ? L.routine : rid), box = to === 'live' ? L : r;
+function swapIn(id, from = page()) {
+  const { to, swap: a, id: rid } = from, e = exerciseOf(id, state), L = state.live, r = byId(state.routines, to === 'live' ? L.routine : rid), box = to === 'live' ? L : r;
   const { exs, open } = copy(box), was = exerciseOf(exs[a].ex, state, exs[a].name).name;
   if (to === 'live') swapExercise(L, a, e, r, nextUnit(state, id)); else r.exs[a] = { ...r.exs[a], ex: id, note: '' };
-  save(); goBack(); if (to === 'live') showOpen();
+  save(); if (from === page()) goBack(); else render();
+  if (to === 'live') showOpen();
   toast(`${e.name} instead of ${was}`, () => {
     if (to === 'live' ? state.live !== L : !state.routines.includes(r)) return;
     box.exs = exs; if (to === 'live') L.open = open;
@@ -261,11 +268,8 @@ export const trainingActions = {
   },
   trSave: () => {
     const r = byId(state.routines, state.live.routine);
-    if (r && routineChanged(r, state.live)) ask('Do it like this next time too?', `Today was different from ${esc(r.name.trim() || 'Untitled')}. Your logbook keeps what you did either way.`, [['trSaveNo', 'No, only today'], ['trSaveYes', `Yes, change ${esc(r.name.trim() || 'Untitled')}`]]);
-    else saveWorkout(false);
+    if (r && worthAsking(state, r, state.live)) openChanged(r); else saveWorkout();
   },
-  trSaveYes: () => saveWorkout(true),
-  trSaveNo: () => saveWorkout(false),
 
   trOpenEx: (b) => { const a = num(b, 'a'); state.live.open = state.live.open === a ? -1 : a; draw(); showOpen(); },
   trCopy: (b) => {
@@ -279,7 +283,9 @@ export const trainingActions = {
     const { id, v } = b.dataset; again(id, () => changeSides(id, v ? 'L' : null));
   },
   trAddSet: (b) => { const e = state.live.exs[num(b, 'a')]; e.sets.push(blankSet(e.sides)); draw(); },
-  trSwap: (b) => swapPage('live', num(b, 'a'), liveEx(num(b, 'a'))),
+  trSwap: (b) => { if (!openSwap(num(b, 'a'))) trainingActions.trSwapAll(b); },
+  trSwapTo: (b) => { closeSheet(); swapIn(b.dataset.id, { to: 'live', swap: num(b, 'a') }); },
+  trSwapAll: (b) => { closeSheet(); swapPage('live', num(b, 'a'), liveEx(num(b, 'a'))); },
   trMore: (b) => openMore(num(b, 'a')),
   trExUp: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') - 1)),
   trExDown: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') + 1)),
@@ -386,6 +392,11 @@ export function submitTraining(kind, f) {
   if (kind === 'trNote') { saveNote(+f.dataset.a, f.dataset.of, f.elements.text.value, f.elements.where.value); closeSheet(); draw(); return true; }
   if (kind === 'trCellNote') { const at = { ...f.dataset }; saveCellNote(at, f.elements.text.value); closeSheet(); render(); openCell(at); return true; }
   if (kind === 'trPlace') { if (saveNames()) { const { of, at, a } = ui.place; draw(); if (canChoose()) openPlace(of, at, a); else closeSheet(); } return true; }
+  if (kind === 'trChanged') {
+    const as = f.elements.as.value, name = f.elements.name.value.trim();
+    if (as === 'new' && !name) { toast('Give it a name'); f.elements.name.focus(); return true; }
+    saveWorkout(as, name); return true;
+  }
   if (kind === 'trReNote') { saveReNote(+f.dataset.i, f.dataset.of, f.elements.text.value, f.elements.where.value); closeSheet(); draw(); return true; }
   return false;
 }
@@ -412,3 +423,5 @@ document.addEventListener('keydown', (e) => {
   if (ui.sheet !== 'trPad') return; // a keyboard, on a computer or an iPad
   if (/^[\d.]$/.test(e.key)) padKey(e.key); else if (e.key === 'Backspace') padKey('del');
 });
+// A new routine's name makes the sheet taller: Save stays in view on a small phone.
+document.addEventListener('change', (e) => { e.target.closest?.('[data-form="trChanged"]')?.querySelector('.tr-btn').scrollIntoView({ block: 'nearest' }); });
