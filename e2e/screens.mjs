@@ -2344,6 +2344,7 @@ test('old workouts are imported from Settings, Training, and Muscles shows them 
   await pick(file('a.json', 'date,weight')); await page.getByText('That isn’t a Kaeji file.').waitFor();
   await pick(file('b.json', JSON.stringify({ app: 'kaeji', entries: {} }))); await page.getByText('There are no workouts in that file.').waitFor();
   await pick(file('c.json', JSON.stringify({ app: 'kaeji', ...old })));
+  await page.locator('.sheet input[name="rpart"]').first().waitFor({ state: 'attached' }); // the file is read first
   assert.deepEqual(await page.locator('.sheet input[name="rpart"]').evaluateAll((l) => l.map((e) => e.value)), ['workouts', 'routines']); // not the weights or the profile in it
   await page.getByRole('button', { name: 'Import selected' }).click(); await said('Imported workouts, routines and exercises');
   const st = await stored(); assert.equal(st.profile.height, 175); assert.notEqual(st.entries[key(3)].w, 60); assert.equal(st.routines.length, 2);
