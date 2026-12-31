@@ -119,3 +119,16 @@ test('a backup from before training leaves workouts and routines alone', () => {
   applyBackup(s, old, ['entries', 'food', 'workouts', 'routines', 'profile'], 'replace');
   assert.equal(s.workouts['2026-12-01'].length, 1); assert.equal(s.routines.length, 1);
 });
+
+test('gyms and machines go with the workouts and with the routines, and are never lost while workouts need them', () => {
+  const g = (id) => ({ id, name: id }), m = { id: 'm1', name: 'Window', gym: 'g2', of: 'Cable' }, s = { ...mk(), workouts: { '2026-12-01': [{ ...day('w1'), gym: 'g2' }] }, routines: [{ id: 'r1', name: 'A', exs: [] }], gyms: [g('g1'), g('g2')], machines: [m] };
+  for (const part of ['workouts', 'routines']) {
+    const file = JSON.parse(JSON.stringify(buildBackup(s, [part]))), t = mk(); applyBackup(t, file, [part], 'merge'); applyBackup(t, file, [part], 'merge');
+    assert.deepEqual([t.gyms, t.machines], [s.gyms, [m]], part);
+  }
+  assert.equal(buildBackup(s, ['food']).gyms, undefined);
+  const mine = { ...mk(), workouts: { '2026-12-02': [{ ...day('w2'), gym: 'g9' }] }, gyms: [g('g8'), g('g9')] }, file = JSON.parse(JSON.stringify(buildBackup(s, ['workouts', 'routines'])));
+  applyBackup(mine, file, ['routines'], 'replace'); assert.deepEqual(mine.gyms.map((x) => x.id), ['g8', 'g9', 'g1', 'g2']);
+  applyBackup(mine, file, ['workouts'], 'replace'); assert.deepEqual(mine.gyms.map((x) => x.id), ['g1', 'g2']);
+  applyBackup(mine, { workouts: file.workouts }, ['workouts'], 'replace'); assert.equal(mine.gyms.length, 2); // a file without any
+});

@@ -1799,6 +1799,55 @@ test('other equipment can be named, for your own exercise and for one from the l
   await page.getByRole('button', { name: 'Start workout' }).click(); await page.locator('.tr-ex.open', { hasText: 'Rings' }).waitFor(); assert.deepEqual(await trMisfits(), []);
 });
 
+// What doesn't fit, once a sheet has come up.
+const placed = async () => { await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})))); return trMisfits(); };
+test('a second gym is named in a workout, and machines start with the weights of the gym that is chosen', async () => {
+  await page.setViewportSize({ width: 320, height: 640 }); const place = page.locator('.tr-gym .tr-place'), was = act('trCopy', '[data-a="0"][data-b="0"]'), start = () => page.getByRole('button', { name: 'Start workout' }).click();
+  await open(trained()); assert.equal(await page.locator('.th-pl').count(), 0); await openTraining(); await start(); assert.equal(await place.count(), 0); assert.deepEqual(await placed(), []);
+  await page.getByRole('button', { name: 'Train at another gym?' }).click(); assert.equal(await page.locator('#trPn0').getAttribute('placeholder'), 'Near the office');
+  const saveIt = () => page.locator('.sheet').getByRole('button', { name: 'Save', exact: true }).click();
+  await saveIt(); await said('Name both gyms'); await page.locator('#trPn0').fill('Office'); await saveIt(); await page.locator('#trPn1').fill('office'); await saveIt(); await said('the same name');
+  await page.locator('#trPn1').fill('A gym with a very long name <b>'); await page.getByRole('button', { name: 'Add another' }).click(); await page.locator('#trPn2').fill('Third'); assert.deepEqual(await placed(), []); await saveIt();
+  assert.deepEqual((await stored()).gyms.map((g) => g.name), ['Office', 'A gym with a very long name <b', 'Third']); assert.deepEqual(await placed(), []);
+  await page.getByRole('button', { name: 'Rename Third' }).click(); assert.equal(await act('trPlaceDrop').count(), 2); await act('trPlaceDrop').last().click(); await saveIt(); assert.equal((await stored()).gyms.length, 2);
+  // One added by mistake can go again, and then nothing shows about gyms.
+  await page.getByRole('button', { name: /^Rename A gym/ }).click(); await act('trPlaceDrop').click(); await saveIt(); assert.equal(await page.locator('.sheet').count(), 0); assert.equal(await place.count(), 0); assert.equal((await stored()).gyms.length, 1);
+  await page.getByRole('button', { name: 'Train at another gym?' }).click(); await page.locator('#trPn1').fill('A gym with a very long name <b>'); await saveIt();
+  await act('trPlacePick').nth(1).click(); assert.match(await place.textContent(), /very long/); assert.equal(await page.evaluate(() => scrollY), 0); assert.deepEqual(await placed(), []);
+  assert.equal(await was.textContent(), 'New'); assert.match(await page.locator('.tr-first').textContent(), /^First time here. Office: 50 kg × 10$/); assert.equal(await inSet(0, 0, 'w').textContent(), '–');
+  await inSet(0, 0, 'w').click(); await padType('8', '0'); await act('padGo').click(); await padType('6'); await act('padGo').click();
+  await act('trOpenEx', '[data-a="1"]').click(); assert.equal(await act('trCopy', '[data-a="1"][data-b="0"]').textContent(), '90 × 8'); // a barbell weighs the same everywhere
+  await act('trFinish').click(); assert.equal(await page.locator('.tr-best').count(), 0); await act('trSave').click(); if (await act('trSaveNo').count()) await act('trSaveNo').click(); await said('Workout saved');
+  const d = await stored(), w = Object.values(d.workouts).flat().at(-1); assert.equal(w.gym, d.gyms[1].id);
+  // On Home it goes on in that gym, until another is chosen there.
+  await page.evaluate(async () => (await import('/src/features/training/pages.js')).goBack()); assert.match(await page.locator('.th-pl').textContent(), /very long/);
+  await page.locator('.th-pl .tr-place').click(); await act('trPlacePick').first().click(); assert.equal(await page.locator('.th-pl').textContent(), 'Office');
+  await act('trNextUp').click(); await act('trNextPick', '[data-id="r1"]').click(); await page.locator('.th-go').click(); await page.locator('.th-live .th-pl', { hasText: 'Office' }).waitFor(); assert.match(await page.locator('.th-nums').textContent(), /Last time 50 × 10/);
+  await page.locator('.th-pl .tr-place').click(); await act('trPlacePick').nth(1).click(); assert.match(await page.locator('.th-nums').textContent(), /Last time 80 × 6/); assert.equal(await page.evaluate(async () => (await import('/src/app/state.js')).ui.tr), null); // still only on Home
+  // The chart shows one gym, and another when it is picked. A saved workout can be put right.
+  await page.locator('.th-live .th-top').click(); await page.evaluate(async (id) => (await import('/src/features/training/pages.js')).go({ p: 'lift', id }), LAT);
+  assert.match(await act('trLiftAt').textContent(), /very long/); assert.equal(await page.locator('.tr-lr').count(), 1); await act('trLiftAt').click(); assert.deepEqual(await placed(), []); await act('trLiftPick').first().click(); assert.equal(await page.locator('.tr-lr').count(), 2); assert.deepEqual(await placed(), []);
+  const date = Object.keys(d.workouts).sort().at(-1); await page.evaluate(async ([date, id]) => (await import('/src/features/training/pages.js')).go({ p: 'session', date, id }), [date, w.id]);
+  await place.click(); await act('trPlacePick').first().click(); assert.equal(await place.textContent(), 'Office'); assert.equal((await stored()).workouts[date].at(-1).gym, d.gyms[0].id);
+});
+
+test('two machines in one gym each keep their own weights, also with only one gym', async () => {
+  await page.setViewportSize({ width: 320, height: 640 }); const machine = page.locator('.tr-ex.open .tr-place'), was = act('trCopy', '[data-a="0"][data-b="0"]');
+  await open(trained()); await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click(); assert.equal(await machine.count(), 0);
+  await act('trMore', '[data-a="0"]').click(); assert.match(await act('trMachine').textContent(), /Add another machine/); assert.equal(await page.locator('.sheet [data-act="trWay"]').count(), 2); assert.deepEqual(await placed(), []); await act('trMachine').click();
+  await page.locator('#trPn0').fill('By the window'); await page.locator('#trPn1').fill('Technogym'); await page.locator('#trPn1').press('Enter');
+  assert.match(await act('trPlacePick').first().textContent(), /By the windowLast time 50 kg × 10/); await act('trPlacePick').nth(1).click();
+  assert.equal(await machine.textContent(), 'Technogym'); assert.equal(await was.textContent(), 'New'); assert.match(await page.locator('.tr-first').textContent(), /on this one. By the window: 50/); assert.deepEqual(await placed(), []);
+  await inSet(0, 0, 'w').click(); await padType('4', '0'); await act('padGo').click(); await padType('9'); await act('padGo').click();
+  await machine.click(); await act('trPlacePick').first().click(); assert.equal(await was.textContent(), '50 × 10'); await machine.click(); await act('trPlacePick').nth(1).click();
+  await act('trMore', '[data-a="0"]').click(); assert.match(await act('trMachine', '.tr-row').textContent(), /^MachineTechnogym/); await page.locator('.sheet .tr-x').click();
+  await act('trOpenEx', '[data-a="1"]').click(); await act('trMore', '[data-a="1"]').click(); assert.equal(await page.locator('.sheet [data-act="trMachine"]').count(), 0); await page.locator('.sheet .tr-x').click(); // a barbell
+  await act('trFinish').click(); await act('trSave').click(); if (await act('trSaveNo').count()) await act('trSaveNo').click(); await said('Workout saved');
+  const d = await stored(), w = Object.values(d.workouts).flat().at(-1); assert.equal(w.exs[0].machine, d.machines[1].id); assert.equal(w.gym, undefined);
+  await page.evaluate(async (id) => (await import('/src/features/training/pages.js')).go({ p: 'lift', id }), LAT); assert.equal(await act('trLiftAt').textContent(), 'Technogym');
+  await act('trLiftAt').click(); await page.getByRole('button', { name: 'All machines' }).click(); assert.equal(await page.locator('.tr-lr').count(), 3); assert.equal(await act('trLiftAt').textContent(), 'All machines'); assert.match(await page.locator('#trNow').textContent(), /Technogym/);
+});
+
 test('how an exercise is done is asked in a routine, and only then left and right', async () => {
   const exs = ['ex-0198', 'ex-0007', 'ex-1760', 'ex-0289'].map((ex) => ({ ex, sets: 2, rest: 0, note: '' })); // lat pulldown, the alternate one, goblet squat, dumbbell bench press
   await open({ ...demo(), routines: [{ id: 'r1', name: 'Pull', exs }] }); await openTraining(); await act('trRoutine', '.tr-btn2').click();

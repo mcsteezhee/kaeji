@@ -231,6 +231,26 @@
 .tr-from:not(:has(+ .tr-ask-ai)) { margin-bottom: 16px; }
 .tr-kit { margin-top: 12px; }
 .tr-kit::placeholder { color: var(--mu); opacity: .7; }
+/* The gym and the machine: a name that opens the list. */
+.tr-place { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-weight: 600; color: var(--tx); text-align: left; vertical-align: bottom; }
+.tr-place::before { content: ""; position: absolute; inset: -14px -6px; }
+.tr-place span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-place .ic { flex: none; width: 14px; height: 14px; stroke-width: 2.4; }
+.tr-gym { display: flex; padding: 8px 0 12px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.tr-gym + .tr-ex { border-top: 0; }
+.tr-h .tr-place { color: inherit; }
+.tr-past > .tr-place { margin: 2px 0 12px; font-size: 14.5px; }
+.tr-else { color: var(--mu); }
+.tr-first { margin: 2px 0 10px; }
+.th-pl { display: flex; gap: 22px; margin: 2px 0 12px; font-size: 14.5px; }
+.th-pl .tr-place { min-width: 0; }
+.tr-pl-h { margin: 14px 0 6px; font-weight: 600; }
+.tr-pn > div { display: flex; align-items: center; gap: 4px; }
+.tr-pn .tr-in { flex: 1; min-width: 0; }
+.tr-pn .tr-in::placeholder { color: var(--mu); opacity: .7; }
+.tr-pn-t { margin-top: 6px; }
+[data-form="trPlace"] .tr-btn { width: 100%; margin-top: 10px; }
+.tr-row > .tr-n > .tr-s { display: block; }
 /* How many dumbbells. */
 .tr-db { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tr-db button { min-width: 0; padding: 12px 10px; display: flex; flex-direction: column; border-radius: 14px; background: var(--card); color: var(--mu); text-align: left; box-shadow: inset 0 0 0 1px var(--line2); }

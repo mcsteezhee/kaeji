@@ -2,14 +2,18 @@
 import { state, save } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
-import { SIDES, clock, elapsed, exerciseOf, lastTime, nextAt, restLeft, setsAll, setsDone, sideOf, sidesOf, suggest, ticked } from '../../lib/training.js';
+import { SIDES, clock, elapsed, exerciseOf, gymOf, lastTime, livePlace, machinesOf, manyGyms, nextAt, restLeft, setsAll, setsDone, sideOf, sidesOf, suggest, ticked } from '../../lib/training.js';
 import { $, P, esc, toast, ui } from '../../app/state.js';
 import { beep, keepAwake } from './alert.js';
 import { redrawCard } from './card.js';
-import { amountOf, head, insteadOf, inSession, after, kgText, liveUnit, page, progress, rootHead, setText, sideLines, tabs, unitOf } from './pages.js';
+import { elsewhere } from './places.js';
+import { amountOf, head, insteadOf, inSession, after, kgText, liveUnit, nameIn, page, placeBtn, progress, rootHead, setText, sideLines, tabs, unitOf } from './pages.js';
 
 export const liveEx = (a) => { const e = state.live.exs[a]; return exerciseOf(e.ex, state, e.name); };
-export const lastOf = (x) => lastTime(state, x);
+export const lastOf = (x) => lastTime(state, x, livePlace(state, x)); // in this gym, on this machine
+// The gym of the running workout, and the machine of one exercise in it. Nothing where there is only one.
+export const gymBtn = () => (manyGyms(state) ? placeBtn('trGym', nameIn(state.gyms, gymOf(state, state.live)), 'Gym', 'data-at="live"') : '');
+export const machineBtn = (a) => { const x = liveEx(a), at = livePlace(state, x); return machinesOf(state, x, at.gym).length > 1 ? placeBtn('trMachine', nameIn(state.machines, at.machine), 'Machine', `data-at="live" data-a="${a}"`) : ''; };
 export const NUMBER = { r: 'Reps', t: 'Seconds' };
 // What a set shows: its own numbers, or what it offers in grey.
 export function shown(a, b, side) {
@@ -49,11 +53,12 @@ function exercise(a) {
   const e = state.live.exs[a], x = liveEx(a), n = esc(x.name), last = lastOf(x), open = state.live.open === a, did = e.sets.filter((s) => s.done), all = did.length === e.sets.length, u = liveUnit(a);
   const some = e.sets.filter(ticked), apart = sideLines(some.map(didOf), u), sub = some.length ? (+some[0].w && apart.length && !/×/.test(apart[0]) ? `${kgText(some[0].w, u)}${after(u)}. ` : '') + (apart.join('. ') || some.map((s) => setText(s, u)).join(', ')) : last ? `Last time ${setText(last.sets.at(-1), last.unit, after(last.unit))}` : 'First time';
   const tick = all ? `<span class="tr-tick on" role="img" aria-label="All sets done">${I.check}</span>` : `<span class="tr-s tr-of">${did.length} of ${e.sets.length}</span>`, tap = `data-act="trOpenEx" data-a="${a}" aria-expanded="${open}"`;
+  const kind = [e.sides && 'Left and right', machineBtn(a) || (!e.sides && esc(x.kit))].filter(Boolean).join(', ');
   // Open, the rest time under the name is a button of its own, so only the name opens and closes (over the whole line, see the styles).
-  const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${e.sides ? 'Left and right' : esc(x.kit)}${P().restOn ? `${x.kit || e.sides ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button>` : ''}</span>${insteadOf(e)}</span>${tick}</div>`
+  const top = open ? `<div class="tr-tap"><span class="tr-n"><button class="tr-tog" ${tap}>${n}</button><span class="tr-s">${kind}${P().restOn ? `${kind ? ', ' : ''}<button class="tr-rest" data-act="trRest" data-a="${a}" aria-label="Rest ${e.rest ? clock(e.rest) : 'off'}. Change it">${e.rest ? `rest ${clock(e.rest)}` : 'no rest'}</button>` : ''}</span>${insteadOf(e)}</span>${tick}</div>`
     : `<button class="tr-tap" ${tap}><span class="tr-n"><b>${n}</b><span class="tr-s">${sub}</span></span>${tick}</button>`;
   return `<section class="tr-ex ${open ? 'open' : ''}" data-ex="${a}"><div class="tr-eh"><button class="tr-th" data-act="trGuide" data-id="${esc(e.ex)}" data-name="${n}" aria-label="Muscles for ${n}">${figureThumb(x.main)}</button>${top}</div>
-    ${open ? `${notes(a, e, all)}
+    ${open ? `${notes(a, e, all)}${last ? '' : elsewhere(x)}
     <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>Last time</span><span>${e.sides ? unitOf({ kit: '' }, u) : unitOf(x, u)}</span><span>${NUMBER[amountOf(x)]}</span><span></span></div>
     ${e.sets.map((s, b) => setRows(a, b, x, last, n)).join('')}
     ${under(a, e, all, n)}` : ''}</section>`;
@@ -72,8 +77,8 @@ export const tabRest = () => (inSession() && restLeft(state.live, Date.now()) ? 
 export function logPage() {
   const L = state.live;
   return `${liveHead()}<div class="tr-b tr-log">
-    ${L.exs.map((e, a) => exercise(a)).join('')}
-    <div class="tr-end"><button class="tr-link" data-act="trPick" data-live="1">${I.plus}Add exercise</button></div></div>
+    ${manyGyms(state) ? `<div class="tr-gym">${gymBtn()}</div>` : ''}${L.exs.map((e, a) => exercise(a)).join('')}
+    <div class="tr-end"><button class="tr-link" data-act="trPick" data-live="1">${I.plus}Add exercise</button>${manyGyms(state) ? '' : '<button class="tr-link tr-else" data-act="trGym" data-at="live">Train at another gym?</button>'}</div></div>
     ${tabRest()}`;
 }
 const restBar = () => `<div class="tr-bar" role="timer" aria-label="Rest"><button class="tr-bar-t" data-act="trRestNow" aria-label="Change the rest time"><span class="tr-bar-l">Rest</span><b data-rest>${clock(restLeft(state.live, Date.now()))}</b>${I.chevD}</button><button data-act="trRestBy" data-n="-15" aria-label="15 seconds less">−15</button><button data-act="trRestBy" data-n="15" aria-label="15 seconds more">+15</button><button data-act="trRestBy" data-n="0">Skip</button></div>`;

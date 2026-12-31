@@ -3,11 +3,11 @@ import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { isIn, weekOf } from '../../lib/cycles.js';
-import { SIDES, amount, comparable, exerciseOf, isSplit, notedIn, sessionsOf, sideOf, topSession, topSet, unitIn } from '../../lib/training.js';
+import { SIDES, amount, comparable, exerciseOf, gymOf, isSplit, machinesOf, manyGyms, notedIn, placeOf, samePlace, sessionsOf, sideOf, topSession, topSet, unitIn } from '../../lib/training.js';
 import { openSheet } from '../../app/sheets.js';
 import { esc, ui } from '../../app/state.js';
 import { gU } from '../../app/units.js';
-import { after, count, day, head, insteadOf, inUnit, kgText, own, page, pastWorkout, setText, sheetTop, shortDay, sideLines, unitName } from './pages.js';
+import { after, count, day, head, insteadOf, inUnit, kgText, nameIn, own, page, pastWorkout, placeBtn, setText, sheetTop, shortDay, sideLines, unitName } from './pages.js';
 import { cycleAt, cycleSub } from './cycles.js';
 import { sumUp } from './finish.js';
 import { openSmall } from './sheets.js';
@@ -53,7 +53,7 @@ function row(ex, name, cols, all, routine, c) {
   const stood = cols.flatMap((d) => d.w.exs).find((e) => e.ex === ex && e.instead), why = planned ? '' : stood ? insteadOf(stood) : times === 1 ? '<span class="tr-s tr-inst">Added that day</span>' : '';
   // Done in one other unit all along, the name says so. Else the days that differ do.
   const units = [...new Set(did.filter((s) => s.sets.some((y) => +y.w)).map((s) => s.unit))], one = units.length === 1 ? units[0] : null, tag = one && one !== gU() ? `<small>${unitName(one)}</small>` : '';
-  const span = c ? past : did, a = span[0], z = span.at(-1), same = span.every((s) => s.unit === z.unit); // in a cycle from its first time, also when that is on an earlier page
+  const span = c ? past : did, z = span.at(-1), a = span.find((s) => samePlace(s, z)), same = span.every((s) => s.unit === z.unit); // in a cycle from its first time, also when that is on an earlier page
   const cell = (s, d, i) => {
     if (s) {
       const n = topSet(s.sets), say = [x.name, shortDay(s.date), +n.w ? `${kgText(n.w, s.unit)}${after(s.unit)}` : '', `${sideLines(s.sets, s.unit).join('. ') || s.sets.map(amount).join(', ')} ${n.t != null ? 'seconds' : 'reps'}`, s === top && 'your best here', s.note && 'has a note'].filter(Boolean).join(', ');
@@ -114,7 +114,7 @@ const sideSet = (y, u) => Object.entries(SIDES).filter(([k]) => y[k]).map(([k, n
 export function openCell(at) {
   const w = workoutOf(at), s = sessionsOf(state, at.ex).find((x) => x.date === at.date && x.id === at.id), x = exerciseOf(at.ex, state, s.name), data = `data-date="${at.date}" data-id="${esc(at.id)}" data-ex="${esc(at.ex)}"`;
   const set = (y) => (+y.w ? `<b>${kgText(y.w, s.unit)}<small>${s.unit === 'none' ? '' : s.unit}</small></b><span class="tr-s">${y.t != null ? `${amount(y)} s` : count(amount(y), 'rep')}</span>` : `<b>${amount(y)}</b><span class="tr-s">${y.t != null ? 'seconds' : amount(y) === 1 ? 'rep' : 'reps'}</span>`);
-  openSmall('trCell', `${sheetTop(esc(x.name), `${day(at.date)}, ${esc(w.name)}`)}
+  openSmall('trCell', `${sheetTop(esc(x.name), [day(at.date), esc(w.name), nameIn(state.gyms, s.gym), nameIn(state.machines, s.machine)].filter(Boolean).join(', '))}
     <ol class="tr-did">${s.sets.map((y) => `<li>${isSplit(y) ? sideSet(y, s.unit) : set(y)}</li>`).join('')}</ol>
     ${s.note ? `<p class="tr-said">${esc(s.note)}</p>` : ''}${w.note ? `<p class="tr-said"><span class="tr-s">About the whole workout</span>${esc(w.note)}</p>` : ''}${s.note || w.note ? '' : '<p class="tr-s tr-said">Nothing written that day.</p>'}
     <div class="tr-acts"><button class="tr-link" data-act="trPast" ${data}>Open the workout</button><button class="tr-link" data-act="trCellNote" ${data}>${s.note ? 'Change the note' : 'Add a note'}</button></div>`);
@@ -135,9 +135,10 @@ export function openExport() {
 export function sessionPage() {
   const w = pastWorkout();
   return `${head(day(page().date), { sub: esc(w.name), right: '<span class="tr-s">Saves as you go</span>' })}<div class="tr-b">${sumUp(w)}
-    ${w.exs.map((e, a) => {
-    const n = esc(exerciseOf(e.ex, state, e.name).name), num = e.sets[0].t != null ? 't' : 'r', noted = e.note || page().note === a, u = unitIn(state, w, e);
-    return `<section class="tr-past ${e.sets.some(isSplit) ? 'apart' : ''}"><div class="tr-sec-h"><h2>${n}</h2><button class="tr-ib tr-rm" data-act="trPastEx" data-a="${a}" aria-label="Remove ${n}">${I.x}</button></div>${insteadOf(e)}
+    ${manyGyms(state) ? `<div class="tr-gym">${placeBtn('trGym', nameIn(state.gyms, gymOf(state, w)), 'Gym', 'data-at="past"')}</div>` : ''}${w.exs.map((e, a) => {
+    const x = exerciseOf(e.ex, state, e.name), on = placeOf(state, x, w, e), machine = machinesOf(state, x, on.gym).length > 1 ? placeBtn('trMachine', nameIn(state.machines, on.machine), 'Machine', `data-at="past" data-a="${a}"`) : '';
+    const n = esc(x.name), num = e.sets[0].t != null ? 't' : 'r', noted = e.note || page().note === a, u = unitIn(state, w, e);
+    return `<section class="tr-past ${e.sets.some(isSplit) ? 'apart' : ''}"><div class="tr-sec-h"><h2>${n}</h2><button class="tr-ib tr-rm" data-act="trPastEx" data-a="${a}" aria-label="Remove ${n}">${I.x}</button></div>${insteadOf(e)}${machine}
       <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>${u === 'none' ? 'Weight' : u}</span><span>${NUMBER[num]}</span><span></span></div>
       ${e.sets.map((set, b) => { const ks = ['L', 'R'].filter((k) => set[k]), rows = (ks.length ? ks : ['']).map((k, i) => { const s = set[k] || set, side = k ? `data-side="${k}"` : '', of = `${n}, set ${b + 1}${k ? `, ${SIDES[k].toLowerCase()}` : ''}`; return `<div class="tr-set mine"><span>${i ? '' : b + 1}${k ? `<em>${SIDES[k]}</em>` : ''}</span><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" ${side} data-f="w" aria-label="Weight, ${of}">${kgText(s.w, u)}</button><button class="tr-num" data-act="trPad" data-past="1" data-a="${a}" data-b="${b}" ${side} data-f="n" aria-label="${NUMBER[num]}, ${of}">${amount(s)}</button>${i ? '<span></span>' : `<button class="tr-ib" data-act="trPastSet" data-a="${a}" data-b="${b}" aria-label="Remove set ${b + 1} of ${n}">${I.minus}</button>`}</div>`; }).join(''); return ks.length ? `<div class="tr-pair">${rows}</div>` : rows; }).join('')}
       <div class="tr-acts"><button class="tr-link" data-act="trPastAdd" data-a="${a}">${I.plus}Add set</button>${noted ? '' : `<button class="tr-link" data-act="trPastNote" data-a="${a}" aria-label="Add a note for ${n}">${I.pen}Add note</button>`}</div>
