@@ -1203,6 +1203,16 @@ test('the blob walks instead of only popping up', async () => {
   await page.waitForFunction(() => window.walks >= 3, null, { timeout: 40000 });
 });
 
+// With nothing logged the first card starts right under the names, and they are drawn over the blob.
+test('the blob does not stand behind the names at the top', async () => {
+  await page.addInitScript(() => { Math.random = () => 0; }); // it takes the first spot there is
+  await page.setViewportSize({ width: 375, height: 667 });
+  await open({ v: 1, profile: { sex: 'male', height: 175, ready: true }, entries: {}, food: {}, meals: [], ui: {} });
+  await page.locator('#pet:not([hidden])').waitFor();
+  const [blob, names] = await Promise.all(['#pet', '.pgt'].map((s) => page.locator(s).boundingBox()));
+  assert.ok(blob.y >= names.y + names.height, `the blob is at ${blob.y}, the names end at ${names.y + names.height}`);
+});
+
 // Puts it to sleep, then redraws the page in several ways. It may never be seen awake, nor leave.
 test('the blob sleeps on when the day or the chart changes, or the page scrolls', async () => {
   await page.addInitScript(() => {

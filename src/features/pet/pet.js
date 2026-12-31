@@ -88,10 +88,10 @@ function surfaces() {
 }
 const wide = () => (outfit().cape ? 3 : 0); // the cape reaches past its sides
 const spotBox = (s, by = wide()) => (s.kind === 'peek' ? { x: s.x - by, y: s.y - PEEK, w: W + by * 2, h: PEEK - 0.5 } : { x: s.x - by, y: s.y - H, w: W + by * 2, h: H - 0.5 });
-const safeTop = () => parseFloat(getComputedStyle(document.body, '::after').height) || 0;
+const safeTop = () => $('.pgt')?.getBoundingClientRect().bottom || parseFloat(getComputedStyle(document.body, '::after').height) || 0; // the names stay at the top while scrolling
 function inView(s) {
   const b = spotBox(s), top = b.y + origin().top;
-  return top > safeTop() + 2 && top + b.h < innerHeight - 120; // clear of the status bar, and of Home, Trends and + at the bottom
+  return top > safeTop() + 2 && top + b.h < innerHeight - 120; // clear of the clock and the names at the top, and of Home, Trends and + at the bottom
 }
 
 function spots(block = taken()) {
