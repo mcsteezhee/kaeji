@@ -477,6 +477,15 @@ test('on Food, a food and an empty meal keep their own swipe', async () => {
   assert.equal((await stored()).food[key()].length, 1);
 });
 
+test('Sources and credits is at the bottom of Settings, starts with HPB’s notice, and fits the narrowest phone', async () => {
+  await open(demo()); await page.setViewportSize({ width: 320, height: 640 }); await tab('settings');
+  assert.equal(await page.locator('.view-settings a[href*="hpb.gov.sg"]').count(), 0, 'only in one place'); assert.match(await page.locator('.view-settings > :last-child, .view-settings .src-go').last().textContent(), /Sources and credits.*HPB/);
+  await page.getByRole('button', { name: /^Sources and credits/ }).click(); const s = page.getByRole('dialog', { name: 'Sources and credits' }), first = s.locator('.src-i').first();
+  assert.match(await first.textContent(), /SG FoodID\) accessed on \d+ \w+ \d{4} from Health Promotion Board.*not endorsed/s); assert.equal(await first.getByRole('link', { name: 'Terms of use' }).getAttribute('target'), '_blank');
+  for (const name of ['US Navy formula', 'Body-fat categories', 'Mifflin-St Jeor', 'Exercise list', 'Body figure']) assert.equal(await s.locator('h4', { hasText: name }).count(), 1, name);
+  assert.deepEqual(await s.evaluate((e) => [e.scrollWidth > e.clientWidth + 1, [...e.querySelectorAll('.src *')].filter((x) => x.getBoundingClientRect().right > innerWidth).length, [...e.querySelectorAll('.src a')].filter((x) => x.offsetHeight < 44).length]), [false, 0, 0]);
+  await s.getByRole('button', { name: 'Close' }).click(); assert.equal(await page.locator('#sheets.on').count(), 0); await page.locator('.view-settings').waitFor();
+});
 test('the gear opens Settings from every page, and the arrow goes back to Home', async () => {
   await open(demo());
   for (const from of ['home', 'trends', 'food']) {

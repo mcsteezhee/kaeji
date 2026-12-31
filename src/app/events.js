@@ -25,6 +25,7 @@ import { commitSavedEdit, deleteSaved, leaveMeal, mealChanged, nameSize, openNew
 import { petReact, togglePet } from '../features/pet/pet.js';
 import { drawTarget, drawTargetPrompt, keepTargetForm, openTarget, rateOptions, readTarget, readTargetReply, targetPromptText } from '../features/food/target.js';
 import { openBfTips } from '../features/learn/bf-tips.js';
+import { openSources } from '../features/settings/sources.js';
 import { openGuide } from '../features/learn/navy-guide.js';
 import { startActions } from '../features/onboarding/onboarding.js';
 import { importPreview, openImport, openTrainingImport } from '../features/log/import.js';
@@ -379,6 +380,7 @@ export const actions = {
   clearGoal: () => { P().goalBF = null; closeSheet(); commit('Goal removed'); },
   guide: () => openOver(openGuide),
   bfTips: () => openOver(openBfTips),
+  sources: () => openSources(),
   enableBF: () => {
     const p = P(); p.trackMode = 'full'; p.ready = true; state.ui.metrics = ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
     closeSheet(); commit('Body fat tracking on');

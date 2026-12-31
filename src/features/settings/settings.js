@@ -4,11 +4,11 @@ import * as C from '../../lib/calc.js';
 import { state } from '../../lib/store.js';
 import { clock } from '../../lib/training.js';
 import { UNITS } from '../../lib/units.js';
-import { CREDIT } from '../../data/exercises.js';
 import * as F from '../food/model.js';
 import { dev, theme, wo } from '../../app/metrics.js';
 import { APP_VERSION, D, P, measured } from '../../app/state.js';
 import { topCardHTML } from '../today/top.js';
+import { sourcesLink } from './sources.js';
 import { dp, eName, eU, gU, heightField, heightText, lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
 
 /* ---------- settings ---------- */
@@ -89,8 +89,6 @@ export function settingsHTML() {
       <h2>${I.refresh} App</h2>
       <button class="srow btnrow" data-act="refresh"><span>Check for updates</span><span class="muted">v${APP_VERSION}</span></button>
       <p class="muted sm">Updates install without re-adding the app to your home screen.</p>
-      <p class="muted sm">The food list contains information from the Health Promotion Board’s <a href="https://pphtpc.hpb.gov.sg/web/sgfoodid" target="_blank" rel="noopener">Singapore Food Insights Database (SG FoodID)</a>, used under its data licence. Kaeji is not endorsed by HPB.</p>
-      <p class="muted sm">${CREDIT}</p>
     </section>
     <section class="card set">
       <h2>${I.mail} Feedback</h2>
@@ -99,7 +97,8 @@ export function settingsHTML() {
         <button class="btn" data-act="feedback">${I.bulb} Share feedback</button>
         <a class="btn" href="${feedbackHref()}">${I.alert} Report a problem</a>
       </div>
-    </section>`;
+    </section>
+    ${sourcesLink()}`;
 }
 
 // Opens the user's email app. Only the app version and device type are included, never any logged data.

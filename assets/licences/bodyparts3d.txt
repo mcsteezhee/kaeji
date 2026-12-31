@@ -1,7 +1,7 @@
 The body figure (assets/body) is made from BodyParts3D 4.0.
 
 BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International
-Source: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/
+Source: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html
 Licence: https://creativecommons.org/licenses/by/4.0/
 
 Changed for Kaeji: drawn as pictures of the front and the back, the lats and abs were modelled, the face was left out,
