@@ -20,7 +20,8 @@ const workoutDays = (x) => Object.entries(isObj(x) ? x : {}).map(([d, l]) => [d,
 const cyclesIn = (j) => (Array.isArray(j.trainCycles) ? j.trainCycles : []).filter((c) => isObj(c) && c.id && DAY.test(c.start) && (c.end == null || (DAY.test(c.end) && c.end >= c.start)));
 const PLACES = ['gyms', 'machines']; // these go with the workouts and with the routines
 const LISTS = ['routines', 'exOwn']; // with exEdits, the part called 'routines'
-const hasRoutines = (j) => LISTS.some((k) => Array.isArray(j[k]) && j[k].length) || (isObj(j.exEdits) && Object.keys(j.exEdits).length > 0);
+const hasRoutines = (j) => LISTS.some((k) => Array.isArray(j[k]) && j[k].length) || [j.exEdits, j.exNotes].some((x) => isObj(x) && Object.keys(x).length > 0);
+const notesIn = (j) => Object.fromEntries(Object.entries(isObj(j.exNotes) ? j.exNotes : {}).filter(([, t]) => typeof t === 'string' && t.trim()));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // What's inside a parsed backup file (null if it isn't a kaeji backup).
@@ -38,8 +39,8 @@ export function describeBackup(j) {
   const cycles = cyclesIn(j).length;
   if (days.length || cycles) parts.push({ id: 'workouts', detail: [plural(days.reduce((n, [, l]) => n + l.length, 0), 'workout'), cycles && plural(cycles, 'training cycle')].filter(Boolean).join(' · ') });
   if (hasRoutines(j)) {
-    const own = (j.exOwn || []).length + Object.keys(j.exEdits || {}).length;
-    parts.push({ id: 'routines', detail: [plural((j.routines || []).length, 'routine'), own && `${plural(own, 'exercise')} of your own or changed`].filter(Boolean).join(' · ') });
+    const own = (j.exOwn || []).length + Object.keys(j.exEdits || {}).length, notes = Object.keys(notesIn(j)).length;
+    parts.push({ id: 'routines', detail: [plural((j.routines || []).length, 'routine'), own && `${plural(own, 'exercise')} of your own or changed`, notes && plural(notes, 'exercise note')].filter(Boolean).join(' · ') });
   }
   if (isObj(j.profile)) parts.push({ id: 'profile', detail: 'your details, goals and display settings' });
   if (!parts.length) return null;
@@ -54,7 +55,7 @@ export function buildBackup(state, parts) {
   if (parts.includes('foodEdits')) out.foodEdits = state.foodEdits || {};
   if (parts.includes('workouts')) { out.workouts = state.workouts || {}; out.trainCycles = state.trainCycles || []; } // never the one still running
   if (parts.includes('workouts') || parts.includes('routines')) for (const k of PLACES) out[k] = state[k] || [];
-  if (parts.includes('routines')) { for (const k of LISTS) out[k] = state[k] || []; out.exEdits = state.exEdits || {}; }
+  if (parts.includes('routines')) { for (const k of LISTS) out[k] = state[k] || []; out.exEdits = state.exEdits || {}; out.exNotes = state.exNotes || {}; }
   if (parts.includes('profile')) { out.profile = state.profile; out.ui = { ...state.ui }; delete out.ui.aiWeights; delete out.ui.aiReply; delete out.ui.exAsk; } // not the half-typed AI text
   return out;
 }
@@ -112,6 +113,7 @@ export function applyBackup(state, j, parts, mode) {
       const now = mode === 'replace' ? [] : state[k] || [], have = new Set(now.map((x) => x.id));
       state[k] = [...now, ...(Array.isArray(j[k]) ? j[k] : []).filter((x) => isObj(x) && x.id && !have.has(x.id))];
     }
+    if (isObj(j.exNotes)) state.exNotes = { ...notesIn(j), ...(mode === 'replace' ? {} : state.exNotes) }; // a file from before 1.75.0 has none
     state.exEdits = { ...(isObj(j.exEdits) ? j.exEdits : {}), ...(mode === 'replace' ? {} : state.exEdits) };
     done.push('routines and exercises');
   }

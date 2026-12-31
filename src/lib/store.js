@@ -41,7 +41,7 @@ const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf'
 
 function fresh() {
   return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, burn: {}, meals: [], foodEdits: {},
-    routines: [], workouts: {}, exOwn: [], exEdits: {}, gyms: [], machines: [], trainCycles: [], live: null, ui: { ...DEFAULT_UI } };
+    routines: [], workouts: {}, exOwn: [], exEdits: {}, exNotes: {}, gyms: [], machines: [], trainCycles: [], live: null, ui: { ...DEFAULT_UI } };
 }
 
 function load() {
@@ -66,7 +66,7 @@ export function replaceAll(next) {
   state.burn = next.burn || {};
   state.meals = next.meals || [];
   state.foodEdits = next.foodEdits || {};
-  for (const k of ['routines', 'workouts', 'exOwn', 'exEdits', 'gyms', 'machines', 'trainCycles', 'live']) state[k] = next[k] || f[k];
+  for (const k of ['routines', 'workouts', 'exOwn', 'exEdits', 'exNotes', 'gyms', 'machines', 'trainCycles', 'live']) state[k] = next[k] || f[k];
   state.ui = { ...f.ui, ...(next.ui || {}) };
   save();
 }
@@ -127,12 +127,13 @@ export function deleteBurn(date, id) {
 }
 
 /* Training. Weights are in kg, whatever unit is shown.
-   Routines: [{ id, name, exs: [{ ex, sets, rest, note }] }]. ex: an exercise id, rest: seconds, note: shown every time.
+   Routines: [{ id, name, exs: [{ ex, sets, rest, note }] }]. ex: an exercise id, rest: seconds, note: shown every time in this routine.
    Workouts: { 'YYYY-MM-DD': [{ id, routine, name, secs, note, exs: [{ ex, name, note, sets: [{ w, r }] }] }] }, on the day they
    started. A set held for time has t (seconds) in place of r. name is kept as it was, so a renamed or deleted exercise still reads right.
    With left and right apart it also has L and R, each { w, r }, and its own w and r are the weaker side's. See lib/training.js.
    instead: { ex, name } on a workout's exercise is what the routine asked for, when it was swapped that day.
    exOwn: [{ id: 'own-…', name, kit, main, help, count, per?, sides? }]. exEdits: { [exercise id]: what was changed }.
+   exNotes: { [exercise id]: the note that shows wherever it is done }. See lib/notes.js.
    gyms: [{ id, name }], and machines: [{ id, name, gym, of }], of: an exercise id, 'Cable' or 'Smith machine'. A workout has gym and its exercises
    machine, both ids. Without one it is the first. See placeOf() in lib/training.js.
    trainCycles: [{ id, name, start, end }], newest first. end is null without an end date. See lib/cycles.js.

@@ -1,5 +1,6 @@
 // The Log food sheet that Search, Your AI and Saved share: the tabs, the meal and the day, and what is ticked with its total.
 // Ticks live in memory only (ui.ticks). Nothing is saved until they are logged.
+import { fitKeyboard } from '../../app/keyboard.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import * as F from './model.js';
@@ -67,7 +68,7 @@ export function drawLog(tab, { body, foot, cls = '' }) {
     const same = now.dataset.page === page, at = $('.lf-body').scrollTop;
     now.className = `sheet lf ${cls}`; now.innerHTML = html;
     if (same) $('.lf-body').scrollTop = at;
-  } else { if (!$('#sheets.on')) keepPage(); openSheet(html, `lf ${cls}`, edit ? 'Edit food' : meal ? 'Saved meal' : 'Log food'); }
+  } else { openSheet(html, `lf ${cls}`, edit ? 'Edit food' : meal ? 'Saved meal' : 'Log food'); }
   $('.sheet.lf').dataset.page = page;
   syncLog(); fitKeyboard();
 }
@@ -108,35 +109,3 @@ export function loggedMessage(date, meal, had) {
 // off: the action of the box itself, for a row where tapping the name does something else than untick.
 export const rowHTML = ({ act, id, name, kcal, on, times, open, sub, off, cls = '' }) => `${off ? `<button type="button" class="lf-off" data-act="${off}" data-id="${esc(id)}" aria-label="Take off ${esc(name)}"><span class="lf-box">${on}</span></button>` : ''}<button type="button" class="lf-tap ${cls}" data-act="${act}" data-id="${esc(id)}" ${off ? '' : `aria-pressed="${on != null}"`} ${open != null ? `aria-expanded="${open}"` : ''}>
     ${off ? '' : `<span class="lf-box">${on ?? ''}</span>`}<span class="lf-n"><span class="lf-l"><b>${esc(name)}</b>${times ? `<span class="lf-times">× ${times}</span>` : ''}${kcal != null ? `<span class="lf-k">${kc(kcal)}</span>` : ''}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
-
-/* ---------- the keyboard ---------- */
-// The phone's keyboard lies over the page, so the sheet is fitted into what is left above it. `kb` hides what would be in the way,
-// and `tight` (a small phone) the meal and the day too. With a Mac's or Bluetooth keyboard an iPhone only shows a thin bar with ✓,
-// and doesn't say so. The sheet then ends above where it is (`bar`).
-const BAR = 64, iOS = CSS.supports('-webkit-touch-callout', 'none');
-// How far the page behind was scrolled when the sheet opened. iOS moves it to make room for the keyboard, so it is put back.
-let pageAt = null;
-export const keepPage = () => { pageAt = scrollY; };
-export const pageTop = () => { pageAt = null; scrollTo(0, 0); };
-const tall = {}; // the tallest the page has been, for each width: less than that is the keyboard
-const typing = () => document.activeElement?.matches?.('.lf :is(input:not([type="date"]), textarea)');
-// settled: long enough after a tap on a field that a full keyboard would have come up.
-export function fitKeyboard(settled = $('.sheet.lf')?.classList.contains('bar')) {
-  const s = $('.sheet.lf'), v = window.visualViewport, root = document.documentElement.style;
-  if (!s || !v) {
-    root.removeProperty('--kb');
-    if (pageAt != null && !$('#sheets.on')) { scrollTo(0, pageAt); pageAt = null; }
-    return;
-  }
-  const full = tall[innerWidth] = Math.max(tall[innerWidth] || 0, innerHeight);
-  const under = Math.max(0, $('#sheets').clientHeight - v.height - v.offsetTop);
-  const kb = v.scale < 1.05 && typing() && matchMedia('(pointer: coarse)').matches && full - v.height > 120;
-  const bar = !kb && iOS && settled && typing();
-  root.setProperty('--kb', `${kb ? under : bar ? BAR : 0}px`); s.style.setProperty('--pan', `${kb ? v.offsetTop : 0}px`); // --kb also lifts the message (#toast)
-  root.setProperty('--kb-y', `${v.pageTop + v.height}px`);
-  s.classList.toggle('bar', !!bar); s.classList.toggle('kb', !!kb); s.classList.toggle('tight', !!kb && v.height < 560);
-  // A ticked food stays in view as a whole while its numbers are typed.
-  if (kb) (document.activeElement.closest('.lf-row') || document.activeElement).scrollIntoView({ block: 'nearest' }); else if (scrollY !== pageAt && (bar || !typing())) scrollTo(0, pageAt);
-}
-for (const e of ['resize', 'scroll']) window.visualViewport?.addEventListener(e, () => fitKeyboard());
-for (const e of ['focusin', 'focusout']) document.addEventListener(e, () => { setTimeout(fitKeyboard, 60); setTimeout(fitKeyboard, 450, true); });

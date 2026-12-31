@@ -1,5 +1,6 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
+import { noteOf, setNote } from '../../lib/notes.js';
 import { PART, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineChanged, routineFrom, setsDone, SETS, SIDES, sideOf, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, withPer, withWay } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { closeSheet } from '../../app/sheets.js';
@@ -155,13 +156,14 @@ function saveExercise() {
   page().changed = false; save(); goBack(); if (id) toast('Saved'); // a new one shows ticked on the list
 }
 function deleteExercise() {
-  const { id } = page(), i = state.exOwn.findIndex((e) => e.id === id), e = state.exOwn[i], had = state.routines.map((r) => [r, r.exs]);
+  const { id } = page(), i = state.exOwn.findIndex((e) => e.id === id), e = state.exOwn[i], had = state.routines.map((r) => [r, r.exs]), said = noteOf(state, id);
   state.exOwn.splice(i, 1); for (const r of state.routines) r.exs = r.exs.filter((x) => x.ex !== id);
+  setNote(state, id, '');
   save(); page().changed = false;
   ui.tr = ui.tr.filter((p) => !(['edit', 'guide'].includes(p.p) && p.id === id)); // its own pages go too
   for (const p of ui.tr) if (p.picked) p.picked = p.picked.filter((x) => x !== id);
   render(); window.scrollTo(0, 0);
-  toast(`${e.name} deleted`, () => { state.exOwn.splice(i, 0, e); for (const [r, exs] of had) r.exs = exs; draw(); });
+  toast(`${e.name} deleted`, () => { state.exOwn.splice(i, 0, e); for (const [r, exs] of had) r.exs = exs; setNote(state, id, said); draw(); });
 }
 // From its sheet, or swiped away.
 export function dropFromRoutine(i) {
@@ -185,7 +187,7 @@ export const trainingActions = {
   trSets: (b) => { const e = routineAt().exs[num(b, 'i')]; e.sets = Math.min(MAX_SETS, Math.max(1, e.sets + num(b, 'n'))); draw(); },
   trReEdit: (b) => openRoutineEx(num(b, 'i')),
   trReSwap: (b) => { const i = num(b, 'i'), r = routineAt(); closeSheet(); swapPage('routine', i, exerciseOf(r.exs[i].ex, state), r.id); },
-  trReNote: (b) => openReNote(num(b, 'i')),
+  trReNote: (b) => openReNote(num(b, 'i'), b.dataset.of),
   trReRest: (b) => { routineAt().exs[ui.trA].rest = num(b, 'v'); draw(); openRoutineEx(ui.trA); },
   trReInfo: (b) => { closeSheet(); go({ p: 'edit', id: b.dataset.id, d: formOf(b.dataset.id) }); },
   trUp: (b) => { const i = num(b, 'i'); move(routineAt().exs, i, i - 1); closeSheet(); draw(); },
@@ -381,10 +383,10 @@ export function leaveSheet() {
 }
 
 export function submitTraining(kind, f) {
-  if (kind === 'trNote') { saveNote(+f.dataset.a, f.dataset.of, f.elements.text.value, f.elements.keep.checked); closeSheet(); draw(); return true; }
+  if (kind === 'trNote') { saveNote(+f.dataset.a, f.dataset.of, f.elements.text.value, f.elements.where.value); closeSheet(); draw(); return true; }
   if (kind === 'trCellNote') { const at = { ...f.dataset }; saveCellNote(at, f.elements.text.value); closeSheet(); render(); openCell(at); return true; }
   if (kind === 'trPlace') { if (saveNames()) { const { of, at, a } = ui.place; draw(); if (canChoose()) openPlace(of, at, a); else closeSheet(); } return true; }
-  if (kind === 'trReNote') { saveReNote(+f.dataset.i, f.elements.text.value); closeSheet(); draw(); return true; }
+  if (kind === 'trReNote') { saveReNote(+f.dataset.i, f.dataset.of, f.elements.text.value, f.elements.where.value); closeSheet(); draw(); return true; }
   return false;
 }
 

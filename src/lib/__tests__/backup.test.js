@@ -113,6 +113,14 @@ test('training cycles go with the workouts, and an older file leaves them alone'
   applyBackup(t, { ...file, trainCycles: [...file.trainCycles, c('x', 'soon'), c('y', '2026-02-01', '2026-01-01'), null] }, ['workouts'], 'replace'); assert.deepEqual(t.trainCycles, s.trainCycles); // broken ones stay out
 });
 
+test('the notes of exercises go with the routines, and an older file leaves them alone', () => {
+  const s = { ...mk(), exNotes: { a: 'Seat 4', b: 'Slow' } }, file = JSON.parse(JSON.stringify(buildBackup(s, ['routines']))), t = { ...mk(), exNotes: { a: 'Mine' } };
+  assert.match(describeBackup(file)[0].detail, /2 exercise notes/); // also without a routine
+  applyBackup(t, { ...file, exNotes: { ...file.exNotes, c: 5, d: ' ' } }, ['routines'], 'merge'); assert.deepEqual(t.exNotes, { a: 'Mine', b: 'Slow' });
+  applyBackup(t, { routines: [{ id: 'r', name: 'A', exs: [] }] }, ['routines'], 'replace'); assert.deepEqual(t.exNotes, { a: 'Mine', b: 'Slow' });
+  applyBackup(t, file, ['routines'], 'replace'); assert.deepEqual(t.exNotes, s.exNotes);
+});
+
 test('a backup from before training leaves workouts and routines alone', () => {
   const s = { ...mk(), workouts: { '2026-12-01': [day('w1')] }, routines: [{ id: 'r1' }] }, old = { app: 'kaeji', v: 1, entries: {}, food: {}, profile: {} };
   assert.ok(!describeBackup(old).some((p) => ['workouts', 'routines'].includes(p.id)));

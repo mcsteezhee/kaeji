@@ -1437,7 +1437,7 @@ test('an exercise swapped for one day says so in the logbook, and the routine st
   await act('trPast').last().click(); await page.locator('.tr-past', { hasText: 'Instead of Lat pulldown' }).waitFor();
 });
 
-test('a note stays with today or shows every time', async () => {
+test('a note shows today only, in this routine or everywhere', async () => {
   const data = trained(); data.routines[0].exs[0].ex = 'ex-1350'; // a machine row
   data.workouts[key(7)][0].exs[0] = { ex: 'ex-1350', name: 'Seated row', note: 'Seat on 4', sets: sets(55, 9, 8) };
   await open(data);
@@ -1445,21 +1445,54 @@ test('a note stays with today or shows every time', async () => {
   await act('trNote').click();
   await page.locator('.tr-old', { hasText: 'Seat on 4' }).waitFor();
   await page.locator('.sheet textarea').fill('Chest up <i>'); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
-  const notes = async () => { const { live, routines } = await stored(); return [live.exs[0].note, live.exs[0].keep, routines[0].exs[0].note]; };
-  const write = async (text, keep) => { if (text != null) await page.locator('.sheet textarea').fill(text); if (keep != null) await page.locator('.sheet [name="keep"]').setChecked(keep); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click(); };
+  const notes = async () => { const { live, routines, exNotes } = await stored(); assert.equal(live.exs[0].keep, routines[0].exs[0].note); return [live.exs[0].note, live.exs[0].keep, exNotes['ex-1350'] || '']; };
+  const write = async (text, where) => { if (text != null) await page.locator('.sheet textarea').fill(text); if (where) await page.locator(`.sheet [name="where"][value="${where}"]`).check(); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click(); };
   assert.deepEqual(await notes(), ['Chest up <i>', '', '']); // today's, unless it is asked to stay
-  await act('trNote', '[data-of="note"]').click(); await write(null, true);
-  assert.deepEqual(await notes(), ['', 'Chest up <i>', 'Chest up <i>']);
-  assert.equal(await act('trNote').textContent(), 'Chest up <i>');
+  await act('trNote', '[data-of="note"]').click(); await write(null, 'keep');
+  assert.deepEqual(await notes(), ['', 'Chest up <i>', '']);
+  assert.equal(await act('trNote').textContent(), 'This routine Chest up <i>');
+  await act('trNote').click(); await write(null, 'all'); assert.deepEqual(await notes(), ['', '', 'Chest up <i>']);
+  assert.equal(await act('trNote').textContent(), 'Everywhere Chest up <i>');
   // Once the sets are done there is a button for today's, and the other one stays.
   await tickSet(0, 0); await tickSet(0, 1);
   await page.getByRole('button', { name: 'Add note' }).click(); assert.equal(await page.locator('.sheet textarea').inputValue(), ''); await write('Tired');
-  assert.deepEqual(await notes(), ['Tired', 'Chest up <i>', 'Chest up <i>']);
+  assert.deepEqual(await notes(), ['Tired', '', 'Chest up <i>']);
   await page.getByRole('button', { name: 'Edit note' }).click(); await write('Tired, slept badly');
-  await act('trNote', '[data-of="keep"]').click(); await write('');
+  await act('trNote', '[data-of="all"]').click(); await write('');
   assert.deepEqual(await notes(), ['Tired, slept badly', '', '']);
   await act('trFinish').first().click(); await act('trSave').click(); await said('Workout saved');
   assert.equal((await stored()).workouts[key()][0].exs[0].note, 'Tired, slept badly');
+});
+
+test('a note for everywhere shows in another routine, when added and when swapped in', async () => {
+  const data = trained({ exNotes: { [LAT]: 'Seat 4, wide grip', [RDL]: 'Flat shoes' } }); data.routines[1].exs.push({ ex: RDL, sets: 2, rest: 60, note: 'Light here' });
+  await open(data); await openTraining(); await act('trRoutine', '[data-id="r2"]').first().click();
+  await page.locator('.tr-re-note', { hasText: 'Flat shoes' }).waitFor();
+  await page.getByRole('button', { name: 'Start workout' }).click(); await act('trOpenEx', '[data-a="1"]').click();
+  assert.deepEqual(await act('trNote').allTextContents(), ['Everywhere Flat shoes', 'This routine Light here']);
+  // Swapped in for the squat, it brings its own note.
+  await act('trOpenEx', '[data-a="0"]').click(); await act('trSwap').click(); await act('trGroup', '[data-v=""]').click(); await page.locator('#trQ').fill('lat pulldown'); await act('trSwapPick', `[data-id="${LAT}"]`).click();
+  assert.deepEqual(await act('trNote').allTextContents(), ['Everywhere Seat 4, wide grip']);
+  // One that is only there for today can't keep a note in the routine.
+  await act('trNote').click(); assert.deepEqual(await page.locator('.sheet [name="where"]').evaluateAll((l) => l.map((x) => x.value)), ['note', 'all']); await page.keyboard.press('Escape');
+  await act('trPick').click(); await page.locator('#trQ').fill('bench press'); const add = act('trTickEx').first(), id = await add.getAttribute('data-id'); await add.click(); await act('trAdd').click();
+  await act('trOpenEx', '[data-a="2"]').click(); await act('trNote').click();
+  await page.locator('.sheet textarea').fill('Feet flat'); await page.locator('.sheet [value="all"]').check(); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
+  assert.equal((await stored()).exNotes[id], 'Feet flat'); await page.locator('.tr-note', { hasText: 'Everywhere Feet flat' }).waitFor();
+});
+
+test('a sheet makes room for the phone’s keyboard, and the page is where it was after', async () => {
+  await open(trained()); await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click();
+  // There is no keyboard here, so the part above it is made smaller by hand.
+  const keyboard = (h) => page.evaluate((kb) => { const v = window.visualViewport; Object.defineProperty(v, 'height', { configurable: true, get: () => innerHeight - kb }); v.dispatchEvent(new Event('resize')); }, h);
+  const fits = async (sel, h) => { await page.waitForTimeout(150); const b = await page.locator(sel).boundingBox(), s = await page.locator('.sheet').boundingBox(), end = await page.evaluate(() => innerHeight) - h; assert.ok(b.y >= s.y && b.y + b.height <= end, `${sel} is under the keyboard`); assert.ok(s.y >= 0 && s.y + s.height <= end + 1, 'the sheet is under the keyboard'); };
+  await act('trGym').click(); await keyboard(400); await fits('#trPn0', 400);
+  for (let i = 2; i < 5; i++) { await act('trPlaceMore').click(); await fits(`#trPn${i}`, 400); }
+  await page.locator('#trPn0').fill('One'); await page.locator('#trPn1').fill('Two'); await keyboard(0); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
+  await page.keyboard.press('Escape'); await page.evaluate(() => scrollTo(0, 60)); await act('trNote').click(); const y = await page.evaluate(() => scrollY);
+  await page.locator('.sheet textarea').focus(); await keyboard(400); await fits('.sheet textarea', 400); await page.evaluate(() => scrollTo(0, 0)); // as iOS moves it
+  await page.locator('.sheet').getByRole('button', { name: 'Save' }).click(); await keyboard(0); await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(() => scrollY), y); assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--kb')), '');
 });
 
 test('one more set after the last, in the workout and on Home, starts with the weight just used', async () => {
@@ -1484,7 +1517,7 @@ test('a set is skipped and a note written on Home, and a routine has notes that 
   await page.setViewportSize({ width: 320, height: 568 });
   await open(trained()); const card = page.locator('.th'), go = page.locator('.th-go'), live = async () => (await stored()).live;
   await openTraining(); await act('trRoutine', '.tr-btn2').click(); await act('trReEdit', '[data-i="1"]').click(); await act('trReNote').click();
-  await page.locator('.sheet textarea').fill('Flat <b>shoes</b>'); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
+  await page.locator('.sheet textarea').fill('Flat <b>shoes</b>'); assert.equal(await page.locator('.sheet [value="all"]').isChecked(), true); await page.locator('.sheet [value="keep"]').check(); await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
   await page.locator('.tr-re-note', { hasText: 'Flat <b>shoes</b>' }).waitFor(); assert.deepEqual(await trMisfits(), []);
   await act('trBack').click(); await turnTo('Today');
   await go.click(); await go.click();
@@ -2029,7 +2062,7 @@ test('Muscles shows what was trained and what was not, and each one has its exer
 const trMisfits = () => page.evaluate(() => [...document.querySelectorAll('.tr *, .sheet *')].filter((e) => {
   const r = e.getBoundingClientRect(); if (!r.width || e.closest('svg') || e.classList.contains('tr-rest') || e.classList.contains('tr-tog')) return false; // those two have a larger area around them
   const b = getComputedStyle(e, '::before'), more = b.content !== 'none' && b.position === 'absolute' ? Math.max(0, -parseFloat(b.top)) + Math.max(0, -parseFloat(b.bottom)) : 0; // a small one can have a taller area to tap
-  if (e.matches('button, input:not([type="checkbox"]), textarea') && r.height + more < 43.5 && !e.classList.contains('tr-hb')) return true;
+  if (e.matches('button, input:not([type="checkbox"], [type="radio"]), textarea') && r.height + more < 43.5 && !e.classList.contains('tr-hb')) return true;
   if (r.right <= innerWidth + 1 && r.left >= -1) return false;
   for (let p = e.parentElement; p && !p.matches('.tr, .sheet'); p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false;
   return true;

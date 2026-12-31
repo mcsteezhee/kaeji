@@ -8,7 +8,8 @@ import { openSheet } from '../../app/sheets.js';
 import { navyFigure } from '../learn/navy-guide.js';
 import { $, D, P, esc, ui } from '../../app/state.js';
 import { LIMITS, dp, fieldValue, fromLen, fromMass, heightField, heightText, lU, mU, massText, n1, nd, parseNum, toLen, toMass, unitAttrs, unitBtn } from '../../app/units.js';
-import { dayFull, fitKeyboard, keepPage } from '../food/log-sheet.js';
+import { fitKeyboard } from '../../app/keyboard.js';
+import { dayFull } from '../food/log-sheet.js';
 import { mountScale, scaleHTML } from './scale.js';
 
 /* ---------- the numbers ---------- */
@@ -53,7 +54,6 @@ export function openLog(date, forceMeas) {
       <p class="ws-tip">${r.tip || ''}</p><button type="button" class="ws-open" tabindex="-1" data-act="wsOpen" data-k="${k}" aria-label="${r.label}"></button></div>`;
   };
   const height = e.height ?? p.height;
-  if (!$('#sheets.on')) keepPage();
   openSheet(`<form class="ws ${tape ? 'tape' : ''}" data-form="log" autocomplete="off">
     <div class="ws-head"><div><h2 class="lf-meal">Weight</h2>
       <div class="lf-when"><span class="log-day"><label class="log-pick"><b>${dayFull(d)}</b>${I.chevD}<input type="date" name="date" value="${d}" max="${C.todayKey()}" data-act-change="logDate" aria-label="Pick a day"></label></span></div></div>
