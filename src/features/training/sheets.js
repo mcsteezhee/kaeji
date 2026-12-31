@@ -1,6 +1,7 @@
 // Training's small sheets: a note, the rest time, more for one exercise, and questions with two answers.
 import { state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
+import { WHERE, noteOf, placeNote, setNote } from '../../lib/notes.js';
 import { clock, livePlace, machinesOf, perGym, sessionsOf } from '../../lib/training.js';
 import { openSheet } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
@@ -14,20 +15,26 @@ export function openSmall(name, html, cls = '') {
   if (was) { const el = $('.sheet'); el.style.animation = 'none'; el.scrollTop = y; } // drawn again after a choice in it: it stays where it was
 }
 
-// of: which one is open, 'note' for today's or 'keep' for the one that shows every time.
+// Where a note shows: today only, in this routine or everywhere.
+export const whereHTML = (of, list, day) => `<fieldset class="tr-where"><legend>Where should it show?</legend>${WHERE.filter(([v]) => list.includes(v)).map(([v, name, say]) => `<label class="tr-keep"><span class="tr-n"><b>${name}</b><span class="tr-s">${esc(say(day.trim() || 'this routine'))}</span></span><input type="radio" name="where" value="${v}" ${v === of ? 'checked' : ''}></label>`).join('')}</fieldset>`;
+const inRoutine = (e) => state.routines.find((x) => x.id === state.live.routine)?.exs.find((x) => x.ex === e.ex);
+// of: which one is open, 'note' for today's, 'keep' for the routine's or 'all' for the one that shows everywhere.
 export function openNote(a, of = 'note') {
   const e = state.live.exs[a], x = liveEx(a), old = sessionsOf(state, e.ex).filter((s) => s.note).reverse().slice(0, 12);
+  // An exercise that was only added for today has no place in the routine to keep a note.
+  const list = ['note', ...(inRoutine(e) || of === 'keep' ? ['keep'] : []), 'all'];
   openSmall('trNote', `<form data-form="trNote" data-a="${a}" data-of="${of}">${sheetTop('Note', esc(x.name), '<button class="tr-btn tr-hb">Save</button>')}
-    <textarea name="text" aria-label="Note" rows="7" placeholder="How you do it, what to watch for, how it felt">${esc(e[of])}</textarea>
-    <label class="tr-keep"><span class="tr-n"><b>Show this every time</b><span class="tr-s">Otherwise it stays with today’s workout</span></span><input type="checkbox" name="keep" ${of === 'keep' ? 'checked' : ''}></label></form>
+    <textarea name="text" aria-label="Note" rows="5" placeholder="How you do it, what to watch for, how it felt">${esc(of === 'all' ? noteOf(state, e.ex) : e[of])}</textarea>${whereHTML(of, list, state.live.name)}</form>
     ${old.length ? `<div class="tr-old"><b>Earlier</b>${old.map((s) => `<p><span class="tr-s">${shortDay(s.date)}</span><span>${esc(s.note)}</span></p>`).join('')}</div>` : ''}`);
 }
-// Puts a note where it belongs. The one that shows every time goes to the routine as well.
-export function saveNote(a, of, text, keep) {
-  const e = state.live.exs[a], r = state.routines.find((x) => x.id === state.live.routine)?.exs.find((x) => x.ex === e.ex), t = text.trim(), to = keep ? 'keep' : 'note';
-  // Moved from one to the other, it goes under what is there already.
-  if (to === of) e[of] = t; else { e[of] = ''; e[to] = [e[to], t].filter(Boolean).join('\n'); }
-  if (r) r.note = e.keep;
+export function saveNote(a, of, text, where) {
+  const e = state.live.exs[a], r = inRoutine(e);
+  const places = {
+    note: { get: () => e.note, set: (t) => { e.note = t; } },
+    keep: { get: () => e.keep, set: (t) => { e.keep = t; if (r) r.note = t; } },
+    all: { get: () => noteOf(state, e.ex), set: (t) => setNote(state, e.ex, t) },
+  };
+  placeNote(places[of], places[where], text);
 }
 
 export const RESTS = [0, 30, 60, 90, 120, 180, 300];

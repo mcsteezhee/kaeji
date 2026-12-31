@@ -263,7 +263,7 @@ export const clock = (secs) => { const h = Math.floor(secs / 3600), m = Math.flo
 
 const blank = () => ({ w: null, r: null, done: false });
 export const blankSet = (sides) => (sides ? { ...blank(), L: blank(), R: blank() } : blank());
-// An exercise in the running workout. keep: its note that shows every time, note: today's.
+// An exercise in the running workout. keep: its note from the routine, note: today's. The one that shows everywhere is in exNotes (lib/notes.js).
 export const liveExercise = (e, { sets = SETS, rest = REST, note = '', unit } = {}) => ({ ex: e.id, name: e.name, note: '', keep: note, rest, ...(unit && { unit }), ...(e.sides && { sides: e.sides }), sets: Array.from({ length: sets }, () => blankSet(e.sides)) });
 // Another exercise in the place of one, for today. Sets already ticked were really done, so they stay with the one they were done on.
 // When the routine asked for the old one, the new one remembers it (instead), for the logbook.

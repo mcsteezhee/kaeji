@@ -397,7 +397,7 @@ body:has(.tr-bar) #toast { bottom: calc(max(20px, calc(var(--safe-b) + 6px)) + 7
 
 /* ---------- sheets ---------- */
 .sheet.tr-pad, .sheet.tr-sheet { padding: 16px 20px max(28px, calc(var(--safe-b) + 10px)); border-width: 0; }
-[data-theme="dark"] .sheet:is(.tr-pad, .tr-sheet) { background: #121314; border-top: 1px solid var(--line2); }
+[data-theme="dark"] .sheet:is(.tr-pad, .tr-sheet) { --sheet: #121314; background: var(--sheet); border-top: 1px solid var(--line2); }
 .sheet.tr-pad::before, .sheet.tr-sheet::before { display: none; }
 .tr-sh { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
 .tr-sh > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -406,6 +406,9 @@ body:has(.tr-bar) #toast { bottom: calc(max(20px, calc(var(--safe-b) + 6px)) + 7
 .tr-sheet form { display: block; }
 .tr-sheet textarea { font-size: 16px; line-height: 1.55; padding: 14px 16px; border-radius: 14px; resize: none; }
 .tr-keep { display: flex; align-items: center; gap: 12px; min-height: 60px; cursor: pointer; }
+.tr-where { margin: 10px 0 0; padding: 0; border: 0; }
+.tr-where legend { padding: 0; font-weight: 650; }
+.tr-where .tr-keep + .tr-keep { border-top: 1px solid var(--line); }
 .tr-keep input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--tx); }
 .tr-old p { display: flex; gap: 12px; margin: 4px 0 0; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
 .tr-old p > :first-child { flex: none; width: 54px; }

@@ -2,6 +2,7 @@
 import { state, save } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
+import { noteOf, whereName } from '../../lib/notes.js';
 import { SIDES, clock, elapsed, exerciseOf, gymOf, lastTime, livePlace, machinesOf, manyGyms, nextAt, restLeft, setsAll, setsDone, sideOf, sidesOf, suggest, ticked } from '../../lib/training.js';
 import { $, P, esc, toast, ui } from '../../app/state.js';
 import { beep, keepAwake } from './alert.js';
@@ -37,9 +38,12 @@ function setRow(a, b, x, last, name, side, num = true) {
 
 const setRows = (a, b, x, last, n) => { const e = state.live.exs[a]; return e.sides ? `<div class="tr-pair">${sidesOf(e.sides).filter((k) => e.sets[b][k]).map((k, i) => setRow(a, b, x, last, n, k, !i)).join('')}</div>` : setRow(a, b, x, last, n); };
 
-// The notes of the open exercise: the one that shows every time, and today's.
+// The notes of the open exercise, each with where it shows: everywhere, in this routine, or only today.
 const note = (a, of, text) => `<button class="tr-note" data-act="trNote" data-a="${a}" data-of="${of}"><span>${text}</span></button>`;
-const notes = (a, e, all) => `${e.keep ? note(a, 'keep', esc(e.keep)) : ''}${e.note ? note(a, 'note', `<i>Today</i> ${esc(e.note)}`) : ''}${e.keep || e.note || all ? '' : note(a, 'note', 'Add a note')}`;
+function notes(a, e, all) {
+  const has = [['all', noteOf(state, e.ex)], ['keep', e.keep], ['note', e.note]].filter(([, t]) => t);
+  return has.map(([of, t]) => note(a, of, `<i>${of === 'note' ? 'Today' : whereName(of)}</i> ${esc(t)}`)).join('') || (all ? '' : note(a, 'note', 'Add a note'));
+}
 // Under the sets. Once all are ticked: one more, a note, and on to the next exercise.
 function under(a, e, all, n) {
   const dots = `<button class="tr-ib" data-act="trMore" data-a="${a}" aria-label="More for ${n}">${I.dots}</button>`;

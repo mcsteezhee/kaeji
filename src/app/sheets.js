@@ -1,5 +1,6 @@
 // Bottom sheets: open, close and the shared sheet header.
 import { I } from '../components/icons.js';
+import { keepPage, leavePage } from './keyboard.js';
 import { $, ui } from './state.js';
 
 /* ============================== sheets ============================== */
@@ -10,7 +11,7 @@ let under = null;
 // label: its name for screen readers, for a sheet without a title.
 export function openSheet(html, cls = '', label = '') {
   const root = $('#sheets');
-  under = null;
+  under = null; if (!root.classList.contains('on')) keepPage();
   root.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${cls}" role="dialog" aria-modal="true" ${label ? `aria-label="${label}"` : ''}>${html}</div>`;
   root.classList.add('on');
   document.body.classList.add('noscroll');
@@ -19,7 +20,7 @@ export function closeSheet() {
   const root = $('#sheets');
   root.classList.remove('on'); root.innerHTML = '';
   document.body.classList.remove('noscroll');
-  ui.sheet = null; ui.sex = null; under = null;
+  ui.sheet = null; ui.sex = null; under = null; leavePage();
 }
 // What scrolls in the open sheet.
 const scrolled = () => [...document.querySelectorAll('.sheet, .sheet .lf-body')];
