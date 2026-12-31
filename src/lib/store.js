@@ -1,4 +1,4 @@
-// Kaeji · storage. Everything lives in this browser's localStorage. Nothing is sent anywhere.
+// Kaeji · storage. Everything people log lives in this browser's localStorage. None of it is sent anywhere.
 
 const KEY = 'kaeji:v1';
 

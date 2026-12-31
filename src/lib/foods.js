@@ -49,6 +49,18 @@ export function searchFoods(list, query, limit = LIMIT) {
   return out.sort((a, b) => b[0] - a[0]).slice(0, limit).map((x) => x[1]);
 }
 
+// Foods as the food database sends them. A row that makes no sense is left out.
+export function fromServer(rows) {
+  const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0, word = (v) => typeof v === 'string' && v.trim() !== '';
+  return (Array.isArray(rows) ? rows : []).filter((r) => r && word(r.id) && /^[a-z]+-[A-Za-z0-9]+$/.test(r.id) && word(r.name) && word(r.serving) && MAC.every((k) => ok(r[k])))
+    .map((r) => ({ id: r.id, name: r.name, serving: r.serving, g: ok(r.g) && r.g > 0 ? r.g : null, kcal: r.kcal, p: r.p, c: r.c, f: r.f, ...(r.u === 'ml' && { u: 'ml' }) }));
+}
+// The phone's matches with the database's extra ones below, so no row moves under a finger when the answer comes in.
+export function addMatches(phone, online) {
+  const has = new Set(phone.map((f) => f.id));
+  return [...phone, ...online.filter((f) => !has.has(f.id))];
+}
+
 const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 && n < 100000 ? Math.round(n * 10) / 10 : null; };
 
 // Keep only the numbers a user really changed. Returns null when nothing differs from the list.

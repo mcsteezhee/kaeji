@@ -1,6 +1,7 @@
 # Only the app itself is served. Tooling, tests and docs stay out of the deployment.
 node_modules
 scripts
+supabase
 tests
 e2e
 **/__tests__

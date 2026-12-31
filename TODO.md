@@ -28,6 +28,20 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - **Ask for the details:** age is only asked in the calorie goal, and sex only for body fat (it is male/female for the formulas, not gender). Offer "Prefer not to say".
 - **Change before it ships:** "Your data stays on this device" (`brandFoot()` in `today.js`), "your data stays on your device" in `index.html`, the onboarding wording, the README, a privacy policy, the App Store privacy label and Google Play's Data safety form.
 
+## Before launch: take the food list out of the app (decided 1 Jan 2027)
+
+- **Goal:** new users no longer download `src/data/foods.js` (about 330 KB). Food search uses the food database only.
+- **First:** move Supabase to a paid plan, as a paused database would then mean no food search at all.
+- **Remove:** `src/data/foods.js`, its line in `ASSETS` (`sw.js`), and `loadFoods()` and the phone's own search in `src/features/food/list.js`. `scripts/build-foods.mjs` should then write the seed for Supabase directly, and `tests/foods-data.test.js` should check that.
+- **Search without internet stops working.** Say so on the search page, and still offer recent foods, saved meals and "Enter manually".
+- **Keep a copy of each food someone logs or corrects** on their phone, or changing its amount and their own numbers won't work offline. Logged days are safe: they already hold their own numbers. People who used the old list need this too.
+- **Change with it:** the food search rule in `CLAUDE.md`, and "works offline" in the README.
+
+## Food search in the store forms
+
+- The words typed in the food search go to Supabase (1.84.0), with no name or id. Say so in the privacy policy, and check it against the App Store privacy label and Google Play's Data safety form.
+- The free Supabase plan pauses a project that is not used for about a week. Move to a paid plan before the store release.
+
 ## Period in the + menu
 
 - The menu lists it as "Coming soon" (`navHTML()` in `src/app/render.js`). Before the App Store release, build it or hide that line: Apple can reject apps that show unfinished features.

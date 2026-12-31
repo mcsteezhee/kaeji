@@ -75,7 +75,8 @@ export function settingsHTML() {
     </section>
     <section class="card set">
       <h2>${I.download} Your data</h2>
-      <p class="muted sm">Kept only in this browser on this device. Back up now and then.</p>
+      <p class="muted sm">What you log is kept only in this browser on this device. Back up now and then.</p>
+      <p class="muted sm">When you search for a food, the words you type go to kaeji’s food database to find more matches. Nothing you log is sent.</p>
       <div class="dlist">
         <button class="drow" data-act="backup"><span>Back up</span><span class="dtag">JSON</span>${I.chev}</button>
         <button class="drow" data-act="exportCSV"><span>Export measurements</span><span class="dtag">CSV</span>${I.chev}</button>

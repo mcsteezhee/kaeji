@@ -1,6 +1,7 @@
 // The Search tab of the Log food sheet: search the starter food list, tick what was eaten and say how much, and correct a food's numbers.
 // The same page also fills a saved meal (ui.toMeal, saved.js), and the same amounts change a logged food.
-// The list (src/data/foods.js) is loaded the first time the tab opens, so it never slows down app start.
+// The list (src/data/foods.js) is loaded the first time the tab opens, so it never slows down app start. The food database is
+// asked too (online.js); its numbers win over the phone's list, as it can be corrected without a release.
 import { state } from '../../lib/store.js';
 import * as L from '../../lib/foods.js';
 import { I } from '../../components/icons.js';
@@ -8,6 +9,7 @@ import { $, esc, ui } from '../../app/state.js';
 import { eDp, eName, eU, fromEnergy, parseNum, toEnergy, unitAttrs } from '../../app/units.js';
 import { kc } from './food.js';
 import { drawLog, rowHTML, syncLog, tickFoot, tickOf, ticks } from './log-sheet.js';
+import { answerTo, askOnline, isAsking } from './online.js';
 import { mealFoot } from './saved.js';
 
 let FOODS = null;
@@ -16,7 +18,8 @@ export async function loadFoods() {
   return FOODS;
 }
 
-export const foodById = (id) => FOODS?.find((f) => f.id === id) || past.get(id) || null;
+const online = new Map(); // foods from the database, by id
+export const foodById = (id) => online.get(id) || FOODS?.find((f) => f.id === id) || past.get(id) || null;
 // The food with this user's own numbers on top.
 export const myFood = (id) => { const f = foodById(id); return f && L.withEdit(f, state.foodEdits); };
 
@@ -81,23 +84,39 @@ export function syncLabel() {
 }
 
 // Redraws only the results, so the search box keeps focus while typing.
+let drawn = ''; // the rows as last drawn
 export function drawFoodResults() {
   const box = $('#flRes'); if (!box) return;
-  const q = (ui.flQ || '').trim(), found = q && FOODS ? L.searchFoods(FOODS, q).map((f) => L.withEdit(f, state.foodEdits)) : null;
-  box.innerHTML = sheetRows(found); syncLabel();
+  const q = (ui.flQ || '').trim();
+  askOnline(L.norm(q), gotOnline);
+  showRows(box, resultRows(q));
   $('[data-act="lfWrite"]').setAttribute('aria-label', q ? `Enter “${q}” manually` : 'Enter manually'); // what was typed becomes the name
+}
+function showRows(box, html) { box.innerHTML = drawn = html; syncLabel(); }
+function resultRows(q) {
+  const phrase = L.norm(q);
+  const found = q && FOODS ? L.addMatches(L.searchFoods(FOODS, q), answerTo(phrase)).map((f) => myFood(f.id) || f) : null;
+  return sheetRows(found, isAsking(phrase));
+}
+// The database has answered. Redraws only when that changes something, and never while an amount is being typed.
+function gotOnline() {
+  const q = (ui.flQ || '').trim(), box = $('#flRes');
+  for (const f of answerTo(L.norm(q))) if (!tickOf(f.id)) online.set(f.id, f); // a ticked food keeps the numbers it was ticked with
+  if (!box || ui.sheet !== 'foodList' || box.contains(document.activeElement)) return;
+  const html = resultRows(q);
+  if (html !== drawn) showRows(box, html);
 }
 const HINT = 'Type a food or drink. Hawker dishes, kopi and teh, snacks and basics are all here.';
 
 // The rows: the ticked foods first, the last one ticked on top, whatever is being searched for. What a saved meal already had
 // (`had`) keeps its order below them. Then what was found, or before
 // typing the recent ones.
-function sheetRows(found) {
+function sheetRows(found, asking) {
   const all = ticks().filter((t) => t.id), first = [...all.filter((t) => !t.had).reverse(), ...all.filter((t) => t.had)].map((t) => pickedFood(t)).filter(Boolean);
   const has = new Set(first.map((f) => f.id)), names = new Set(first.map((f) => L.norm(f.name))); // one written in isn't offered again as a recent one
   const rest = (found || (FOODS ? recent().filter((f) => !names.has(L.norm(f.name))) : [])).filter((f) => !has.has(f.id)), n = rest.length;
   const label = !found ? (n ? 'Recent' : '') : !n ? '' : found.length < L.LIMIT ? `${n} ${first.length ? 'more ' : ''}${n === 1 ? 'match' : 'matches'}` : first.length ? 'More matches' : `${n}+ matches`;
-  const none = !FOODS ? FAILED : n ? '' : found ? (found.length ? '' : '<p class="lf-note">Not on the list. Try another spelling, or enter it manually.</p>') : first.length ? '' : `<p class="lf-note">${HINT}</p>`;
+  const none = !FOODS ? FAILED : n ? '' : found ? (found.length ? '' : asking ? '<p class="lf-note">Looking for more…</p>' : '<p class="lf-note">Not on the list. Try another spelling, or enter it manually.</p>') : first.length ? '' : `<p class="lf-note">${HINT}</p>`;
   return `${first.length ? `<div data-label="${pickedLabel()}">${first.map(foodRow).join('')}</div>${label ? `<p class="lf-more">${label}</p>` : ''}` : ''}<div data-label="${first.length ? '' : label}">${rest.map(foodRow).join('')}${none}</div>`;
 }
 // While typing on the phone's keyboard there is little room, so what was found is moved up, past the ticked foods.

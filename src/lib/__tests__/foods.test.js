@@ -127,3 +127,14 @@ test('works out servings from a weight', () => {
   assert.equal(L.servingsFor(LIST[0], 200), 0.5);
   assert.equal(L.servingsFor(LIST[0], ''), null);
 });
+
+test('foods from the database: rows that make no sense are left out', () => {
+  const good = { id: 'off-123', name: 'Crisps', aka: [], brand: null, serving: '1 packet', g: 60, u: null, kcal: 310, p: 4, c: 36, f: 17 };
+  assert.deepEqual(L.fromServer([good, null, { ...good, kcal: null }, { ...good, name: '' }, { ...good, id: '"><b>' }, { ...good, p: -1 }]), [{ id: 'off-123', name: 'Crisps', serving: '1 packet', g: 60, kcal: 310, p: 4, c: 36, f: 17 }]);
+  assert.equal(L.fromServer([{ ...good, u: 'ml' }])[0].u, 'ml');
+  assert.deepEqual(L.fromServer({ message: 'error' }), []);
+});
+
+test('matches from the database go below the phone\'s own, each food once', () => {
+  assert.deepEqual(L.addMatches([{ id: 'a' }, { id: 'b' }], [{ id: 'b' }, { id: 'c' }]).map((f) => f.id), ['a', 'b', 'c']);
+});
