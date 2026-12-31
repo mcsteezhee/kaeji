@@ -49,11 +49,8 @@
   --band: #111111;          /* the header: black in both modes, so what is on it is light in both */
   --band-tx: #f3f3f3;
   --band-tx2: #bcbcbc;
-  --band-3: rgba(243, 243, 243, .14);
-  --band-on: #f3f3f3;
-  --band-on-tx: #111111;
-  --fat: #f3f3f3;           /* on Home's header; the charts' own are in PAL (src/app/metrics.js) */
-  --lean: #bcff00;
+  --fat: #bcff00;           /* at the top of Today; the charts' own are in PAL (src/app/metrics.js) */
+  --lean: #f3f3f3;
   --stone: #dcdcdb;         /* the block at the top of Gym */
   --shadow: none;
   color-scheme: light;
@@ -111,7 +108,7 @@ h1, h2, h3 { margin: 0; font-family: var(--display); letter-spacing: -.03em; fon
 .eyebrow, .lab, .cpanel-h, .hw-s small, .cr-pill small, .tbl th small, .day .dw, .gseg span, .gbar-l, .chart .yl, .chart .xl, .sp-tag {
   font-family: var(--mono); font-weight: 500; text-transform: uppercase; letter-spacing: .04em;
 }
-.big:not(.btn), .mid, .tv, .hw-s > span, .inp.xl input, .day .dn, .chart .el-v {
+.mid, .tv, .hw-s > span, .inp.xl input, .day .dn, .chart .el-v {
   font-stretch: 74%; font-weight: 800; letter-spacing: -.01em;
 }
 

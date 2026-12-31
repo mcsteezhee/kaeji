@@ -19,15 +19,15 @@ Chosen by the owner on 27 Dec 2026 and built in 1.56.0. Use these rules for anyt
 | Text | 111111 | f3f3f3 |
 | Quiet text | 636363 | 969696 |
 | Lime | bcff00 | bcff00 |
-| Top of Today, with the body fat | 111111 | 0c0c0c |
+| Top of Today | 111111 | 0c0c0c |
 | Training's top block | dcdcdb | 232323 |
 
-Fat mass is white and lean mass lime, on black. On white cards they turn black (111111) and a darker lime (6b9400), because white and lime don't show there. On Food, protein is teal, carbs amber and fat violet (`macColor` in `src/app/metrics.js`): never black, which is the calories. Every other line in Trends keeps its own colour (`PAL` in `src/app/metrics.js`).
+At the top of Today, fat is lime and lean white. In the charts it is the other way round: on dark cards fat is white and lean lime, on white cards black (111111) and a darker lime (6b9400), because white and lime don't show there. On Food, protein is teal, carbs amber and fat violet (`macColor` in `src/app/metrics.js`): never black, which is the calories. Every other line in Trends keeps its own colour (`PAL` in `src/app/metrics.js`).
 
 ## Where lime goes
-- Your number: the main figure on Home, LEFT on Food, today's weight, and the outline and word of the body-fat pill.
+- Your number: the main figure on Home, LEFT on Food, today's weight.
 - What you've done: ticks, workout days (a lime tick on black; in dark mode a black tick on lime), the range marker.
-- The tape-measure marks along the black block on Today, and the short line under the open page's name there (in dark mode, on every page).
+- The mark or level in the pill at the top of Today, and the short line under the open page's name there (in dark mode, on every page).
 - The one thing to tap next: the + button and the save bar ("Log dinner").
 - The icons in the + menu, lime on black.
 - Lime is a fill under black text, or lettering on black. Never lime text on white.
@@ -39,7 +39,9 @@ Fat mass is white and lean mass lime, on black. On white cards they turn black (
 - Arrow buttons: card colour with a thin outline, not grey.
 
 ## Top of the page
-No logo inside the app. The date, Today / Food / Gym in the middle and a plain grey gear, on one 48px row that stays while scrolling. Black only on Today, over the body fat; every other page keeps its own colour, up behind the phone's clock too (`src/app/top-bar.js`). Food has its own date. Light or dark is chosen in Settings.
+No logo inside the app. The date, Today / Food / Gym in the middle and a plain grey gear, on one 48px row that stays while scrolling. Black only on Today; every other page keeps its own colour, up behind the phone's clock too (`src/app/top-bar.js`). Food has its own date. Light or dark is chosen in Settings.
+
+**The block on Today** (1.79.0, `src/features/today/top.js`): one lime number, a glass pill, a 4px bar (white on grey; body fat lime and white) and one line of text, the same for everyone. No ruler, gauge, logo, glow or pattern. The number moves once after something new was logged, never otherwise. Which number it is can be chosen in Settings.
 
 ## Training
 Its header has the page's own colour. Worked muscles stay red and the first page keeps its stone block, in neutral grey.

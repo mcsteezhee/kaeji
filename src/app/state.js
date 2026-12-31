@@ -3,7 +3,7 @@ import { state, save } from '../lib/store.js';
 import * as C from '../lib/calc.js';
 import { render } from './render.js';
 
-export const APP_VERSION = '1.78.1';
+export const APP_VERSION = '1.79.0';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const P = () => state.profile;
@@ -20,9 +20,9 @@ export const ui = { tab: 'home', sheet: null, logDate: null, sex: null, weekDate
 
 /* ---------- toast ---------- */
 export let toastT;
-// undo: a function that takes the change back. The message then has an Undo button and stays longer.
+// undo: a function that takes the change back. The message then has an Undo button (or `label`) and stays longer.
 // msg: text, or { head, rest } to make its first sentence stand out.
-export function toast(msg, undo) {
+export function toast(msg, undo, label = 'Undo') {
   const t = $('#toast');
   t.textContent = '';
   if (msg.head) {
@@ -32,7 +32,7 @@ export function toast(msg, undo) {
   t.classList.toggle('two', !!msg.head);
   if (undo) {
     const b = document.createElement('button');
-    b.textContent = 'Undo'; b.onclick = () => { t.classList.remove('on'); undo(); };
+    b.textContent = label; b.onclick = () => { t.classList.remove('on'); undo(); };
     t.append(b);
   }
   t.classList.toggle('has-undo', !!undo); t.classList.add('on');

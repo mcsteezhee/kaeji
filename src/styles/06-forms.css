@@ -95,3 +95,18 @@ input:focus, select:focus, textarea:focus { border-color: var(--acc); box-shadow
 .fb-links .link { background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
 .sheet.feedback [data-act="fbSend"] { width: 100%; justify-content: center; }
 .fb-aside { font-style: normal; font-weight: 500; color: var(--mu); }
+
+/* ---------- Settings: the number at the top of Today ---------- */
+.tp > .sm { margin: 0 0 10px; }
+.tp-see { margin-bottom: 6px; padding: 5px 14px 0; border-radius: 16px; background: var(--band); }
+[data-theme="dark"] .tp-see { box-shadow: inset 0 0 0 1px var(--line2); }
+.tp-r { display: flex; align-items: center; gap: 12px; padding: 11px 0; cursor: pointer; }
+.tp-r + .tp-r { border-top: 1px solid var(--line); }
+.tp-r > span:nth-child(2) { flex: 1; min-width: 0; }
+.tp-r b, .tp-r b + small { display: block; }
+.tp-r b + small { font-size: 12.5px; color: var(--mu); }
+.tp-r input { appearance: none; -webkit-appearance: none; flex: none; width: 22px; height: 22px; margin: 0; padding: 0; border: 1.5px solid var(--line2); border-radius: 50%; background: none; }
+.tp-r input:checked { border: 7px solid var(--acc-fill); }
+.tp-r.off { cursor: default; } .tp-r.off b, .tp-r.off input { opacity: .5; }
+.tp-v { white-space: nowrap; font-weight: 650; }
+.tp-v small { margin-left: 2px; }

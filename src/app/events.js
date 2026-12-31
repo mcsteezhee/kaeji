@@ -450,6 +450,7 @@ document.addEventListener('change', (e) => {
       commit(v === 'weight' ? 'Weight only' : v === 'device' ? 'Log body fat from your scale or scan' : 'Body fat from the tape');
       return;
     }
+    else if (k === 'top') { p.top = v === 'auto' ? null : v; commit('Saved'); $('.tp input:checked')?.focus({ preventScroll: true }); return; } // it is drawn again: the arrow keys go on from here
     else if (k === 'kcalWeekStart') v = v === 'auto' ? null : +v;
     else if (['weekStart', 'measureDay', 'decimals'].includes(k)) v = +v;
     else if (k === 'restSecs') { v = +v; setUsualRest(state, v); }

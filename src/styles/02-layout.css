@@ -14,15 +14,8 @@
 .hdate i { font-style: normal; }
 .pgt[data-on="food"] .hdate { visibility: hidden; opacity: 0; } /* it has its own, for the day that is open */
 @media (max-width: 374px) { .hdate i { display: none; } }
-/* Under them on Today: the body-fat headline, on black with a tape-measure edge. Empty on the other pages. */
-.band { position: relative; margin: 0 -14px; padding: 0 18px; background: var(--band); color: var(--band-tx); }
-.band:has(.hero:not([hidden]))::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 9px; pointer-events: none;
-  background:
-    repeating-linear-gradient(90deg, var(--volt) 0 1px, transparent 1px 40px) 0 100% / 100% 9px no-repeat,
-    repeating-linear-gradient(90deg, var(--volt) 0 1px, transparent 1px 8px) 0 100% / 100% 4px no-repeat;
-}
-.band .muted { color: var(--band-tx2); }
+/* Under them on Today: one number on black (features/today/top.js). Empty on the other pages. */
+.band { position: relative; margin: 0 -14px; padding: 0 18px; background: var(--band); color: var(--band-tx); border-radius: 0 0 24px 24px; }
 .view-home { padding-top: 14px; }
 
 .pgs { position: relative; }
@@ -59,31 +52,42 @@ a.btn { text-decoration: none; }
   background: var(--ink); color: var(--volt); font-weight: 650; }
 .update-bar + :is(.pgt, .top) { margin-top: 0; }
 
-/* ---------- hero (inside the band) ---------- */
-.hero { position: relative; padding: 6px 0 22px; }
-.hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.hero-top > div:first-child { min-width: 0; }
-.hero-r { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; padding-top: 2px; }
-.hero-go { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: -6px; color: var(--band-tx); font-size: 14px; font-weight: 600; }
-.hero-go .ic { flex: none; width: 18px; height: 18px; color: var(--band-tx2); }
-.band .eyebrow { color: var(--band-tx2); }
-.big:not(.btn) { font-size: 92px; font-weight: 700; line-height: .86; margin: 8px 0 12px; letter-spacing: -.025em; }
-.big small { font-family: var(--sans); font-stretch: 100%; font-size: 30px; font-weight: 600; margin-left: 6px; letter-spacing: 0; vertical-align: .9em; }
-.band .big { color: var(--volt); }
-.band .big small { color: var(--band-tx2); }
-.chips { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.chips + .chips { margin-top: 5px; }
-.pill { display: inline-block; padding: 7px 14px; border-radius: 99px; font-weight: 650; font-size: 14px; background: var(--acc-fill); color: var(--acc-on); }
-.band .pill { background: none; color: var(--volt); box-shadow: inset 0 0 0 1.5px var(--volt); }
-button.pill { cursor: pointer; }
+/* ---------- the block at the top of Today, and its preview in Settings ---------- */
+.hero { --h-rest: rgba(255, 255, 255, .22); position: relative; padding: 6px 0 17px; color: var(--band-tx2); font-size: 12.5px; line-height: 16px; }
+.h-row { display: flex; align-items: baseline; height: 42px; }
+.h-num { flex: none; font-family: var(--sans); font-stretch: 78%; font-weight: 700; font-size: 42px; line-height: 42px; letter-spacing: -.01em; white-space: nowrap; color: var(--volt); }
+.h-num small { margin-left: 2px; font-size: .5em; }
+.h-roll { display: block; height: 84px; } .h-num:has(.h-roll) { height: 42px; overflow: hidden; } .h-roll span { display: block; }
+.h-lab { flex: 1 1 0; min-width: 0; height: 16px; margin: 0 8px; overflow: hidden; display: flex; flex-wrap: wrap; white-space: nowrap; } /* without room for all of it, it drops out of sight */
+.h-lab::before { content: "\200b"; }
+.h-pill { position: relative; flex: 0 1 auto; min-width: 0; max-width: 170px; align-self: center; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 9px; border-radius: 99px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .17), inset 0 1px 0 rgba(255, 255, 255, .22);
+  font-size: 12px; font-weight: 600; line-height: 26px; color: #fff; white-space: nowrap; }
+.h-pill::after { content: ""; position: absolute; inset: -9px -6px; } /* a thumb needs 44 */
+.h-pill:active { transform: scale(.97); }
+.h-pill > span:not(.h-lv) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.h-pill > .ic { width: 11px; height: 11px; margin-left: -1px; stroke-width: 2.6; color: #b5b5b5; }
+.h-ic { flex: none; width: 13px; height: 13px; color: var(--volt); }
+.h-ic.out { fill: none; stroke: var(--band-tx2); stroke-width: 2.4; }
+.h-lv { flex: none; display: flex; align-items: center; gap: 3px; margin-right: 1px; }
+.h-lv i { width: 3px; height: 6px; border-radius: 1px; background: rgba(255, 255, 255, .38); }
+.h-lv .on { height: 11px; background: var(--volt); }
+.h-bar { display: flex; gap: 3px; height: 4px; margin: 11px 0 9px; }
+.h-bar i { flex: 1 1 0; border-radius: 2px; background: var(--h-rest); }
+.h-bar .on { background: var(--band-tx); }
+.h-bar .cf { background: var(--fat); }
+.h-bar .cl { background: var(--lean); }
+.h-row + .h-line { margin-top: 7px; }
+.h-line { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; }
+.h-line b { color: var(--band-tx); }
+.h-ar { display: inline-block; width: 11px; height: 9px; margin-right: 4px; background: var(--band-tx); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.h-ar.up { clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+.h-st { margin: -14px 0; padding: 14px 0; }
 
 .dl { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 13px; padding: 3px 8px 3px 7px; border-radius: 7px; background: var(--card2); color: var(--tx2); white-space: nowrap; }
 .dl .ar { font-size: 8.5px; }
 .dl.good { color: var(--good); background: var(--good-bg); }
 .dl.bad { color: var(--bad); background: var(--bad-bg); }
-.band .dl, .band .dl.good { background: var(--band-3); color: var(--band-tx); }
-.band .dl.bad { color: #fff; background: #c4122f; }
-[data-theme="dark"] .band .dl.bad { color: #0a0a0a; background: var(--bad); }
 
 .gauge { position: relative; display: flex; gap: 4px; margin: 20px 0 4px; }
 button.gauge { width: 100%; text-align: left; padding: 0; }
@@ -93,25 +97,7 @@ button.gauge { width: 100%; text-align: left; padding: 0; }
 .gseg.on span { display: block; left: 50%; transform: translateX(-50%); color: var(--tx); font-weight: 600; }
 .gseg.on:first-child span { left: 0; transform: none; }
 .gseg.on:last-child span { left: auto; right: 0; transform: none; }
-.band .gseg { background: var(--band-3); }
-.band .gseg.on { background: var(--volt); }
-.band .gseg.on span { color: var(--band-tx); }
 .gmark { position: absolute; top: -6px; width: 3px; height: 17px; border-radius: 2px; background: var(--tx); transform: translateX(-1.5px); box-shadow: 0 0 0 2.5px var(--card); }
-.band .gmark { background: var(--band-tx); box-shadow: 0 0 0 2.5px var(--band); }
-[data-theme="dark"] .band .gmark { background: #fff; }
-.g-hint { position: absolute; right: 0; top: 12px; display: flex; color: var(--mu); }
-.g-hint .ic { width: 15px; height: 15px; }
-.band .g-hint { color: var(--band-tx2); }
-
-.comp { margin-top: 30px; }
-.comp-bar { display: flex; gap: 3px; height: 6px; }
-.comp-bar i { display: block; border-radius: 2px; }
-.comp-legend { display: flex; justify-content: space-between; gap: 10px; margin-top: 9px; font-size: 13.5px; color: var(--band-tx2); flex-wrap: wrap; }
-.comp-legend span { display: flex; align-items: center; gap: 7px; }
-.comp-legend i { width: 9px; height: 9px; border-radius: 2px; }
-.comp-legend b { color: var(--band-tx); font-weight: 750; }
-.cf { background: var(--fat); }
-.cl { background: var(--lean); }
 
 /* ---------- floating buttons: Home and Trends on the left, + on the right ---------- */
 /* .nav is only a see-through strip that lets taps by. Never give it a transform, filter or backdrop-filter: that would trap .pm-scrim. */
