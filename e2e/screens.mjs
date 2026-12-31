@@ -1,6 +1,6 @@
 // Walks through the main screens in WebKit, the engine Safari and the iOS app use, on an iPhone-sized page.
 // Run with `npm run screens` (once before: npx playwright install webkit). The Android and iOS shells are not covered.
-import { after, afterEach, before, beforeEach, test } from 'node:test';
+import { after, afterEach, before, beforeEach, test as every } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -8,6 +8,12 @@ import { devices, webkit } from 'playwright';
 
 const PORT = process.env.SCREENS_PORT || 8799, URL_ = `http://localhost:${PORT}/`;
 let server, browser, context, page, errors;
+
+// SCREENS_PART=2/4 runs the second of four parts, which GitHub does side by side. The tests are dealt out in turn, so a new one is always in a part.
+const [part, parts] = (process.env.SCREENS_PART ?? '1/1').split('/').map(Number);
+if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) throw new Error(`SCREENS_PART should be like 2/4, not ${process.env.SCREENS_PART}`);
+let dealt = 0;
+const test = (...args) => { if (dealt++ % parts === part - 1) every(...args); };
 
 const key = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 // Made-up data: five weeks of weigh-ins, a tape reading each week and two meals a day.
@@ -23,6 +29,8 @@ function demo() {
   return { v: 1, profile: { sex: 'male', height: 175, age: 30, kcalGoal: 2100 }, entries, food, meals: [], foodEdits: {}, ui: {} };
 }
 
+// Changes the data under the app, for the next time it opens. The page that is left may not save its own over it: the blob does so at moments of its own.
+const put = (change, arg) => page.evaluate(([f, a]) => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); localStorage.setItem('kaeji:v1', JSON.stringify((0, eval)(`(${f})`)(s, a) || s)); Storage.prototype.setItem = () => {}; }, [String(change), arg]);
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('kaeji:v1')));
 // Home and Trends are at the bottom, Settings is the gear at the top, and Food opens from its card on Home.
 const tab = async (t) => {
@@ -224,7 +232,7 @@ test('before the first body-fat reading, one line on Home asks for it, in the wo
   assert.match(await line.textContent(), /^\s*Measure to see body fat\s*$/);
   assert.ok((await line.boundingBox()).height >= 44, 'big enough for a thumb');
   await line.click(); await page.locator('.sheet').waitFor();
-  const as = async (mode) => { await page.evaluate((m) => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); s.profile.trackMode = m; localStorage.setItem('kaeji:v1', JSON.stringify(s)); }, mode); await open(); };
+  const as = async (mode) => { await put((s, m) => { s.profile.trackMode = m; }, mode); await open(); };
   await as('device'); assert.match(await line.textContent(), /Add body fat to see it here/);
   await page.setViewportSize({ width: 320, height: 568 });
   assert.deepEqual(await tooWide(), []);
@@ -393,7 +401,7 @@ const slide = async (dx, flick) => {
 test('the weight slides 0.1 a line, or 0.01 with two decimals, and stops on a line', async () => {
   for (const [decimals, gap, want] of [[1, 13, '78.3'], [2, 11, '78.03']]) {
     const data = demo(); data.profile.decimals = decimals; data.ui = { pet: { off: true } }; data.entries[key()].w = 78;
-    await page.goto(URL_); await page.evaluate((s) => localStorage.setItem('kaeji:v1', s), JSON.stringify(data)); await open();
+    await page.goto(URL_); await put((_, d) => d, data); await open();
     const w = (await openWeight()).locator('[name="w"]');
     await slide(-gap * 3); await page.waitForTimeout(500);
     assert.equal(await w.inputValue(), want);
@@ -510,7 +518,7 @@ test('a fat gain is red, but grey for someone who chose to gain weight', async (
   await open(data);
   const fat = page.locator('.tile[data-k="fm"] .dl');
   assert.match(await fat.getAttribute('class'), /bad/);
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); s.profile.rate = 0.25; localStorage.setItem('kaeji:v1', JSON.stringify(s)); });
+  await put((s) => { s.profile.rate = 0.25; });
   await open();
   assert.match(await fat.getAttribute('class'), /flat/);
   assert.match(await page.locator('.tile[data-k="waist"] .dl').getAttribute('class'), /flat/);
@@ -1225,7 +1233,7 @@ const taps = () => page.evaluate(() => [...document.querySelectorAll('.sheet, bo
   .filter(({ e }) => e.checkVisibility() && !e.disabled && !e.closest('[inert], #toast') && !e.matches('[aria-current], [aria-pressed="true"], [aria-selected="true"]')).map(({ i, name }) => ({ i, name })));
 async function deadTaps() {
   const from = await page.evaluate(() => localStorage.getItem('kaeji:v1')), dead = [];
-  const again = async () => { await page.evaluate((s) => localStorage.setItem('kaeji:v1', s), from); await page.reload(); await page.locator('.nav').waitFor({ state: 'attached' }); };
+  const again = async () => { await put((_, d) => JSON.parse(d), from); await page.reload(); await page.locator('.nav').waitFor({ state: 'attached' }); };
   await again(); const list = await taps();
   for (const { i, name } of list) {
     const was = await seen(); await page.evaluate((n) => [...document.querySelectorAll('.sheet, body')].at(-1).querySelectorAll('button')[n].click(), i); await page.waitForTimeout(250);
@@ -1241,7 +1249,7 @@ for (const [who, picks] of Object.entries(NEW)) {
     await start(); await page.locator('.nav').waitFor();
     const home = await deadTaps(); assert.deepEqual(home.dead, [], 'on Home'); assert.ok(home.tapped > 6, `${home.tapped} buttons`);
     if (who !== 'gym') return;
-    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); s.routines = [{ id: 'r1', name: 'Push', exs: [] }]; localStorage.setItem('kaeji:v1', JSON.stringify(s)); });
+    await put((s) => { s.routines = [{ id: 'r1', name: 'Push', exs: [] }]; });
     assert.deepEqual((await deadTaps()).dead, [], 'on Home, with a routine that is still empty');
   });
 }
@@ -1542,7 +1550,7 @@ test('Training opens on the body with what is next in red, and a muscle can be t
 
 test('Training shows the front and the back when a routine has main muscles on both, else one side', async () => {
   const at = async (...ids) => {
-    await page.evaluate((exs) => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); s.routines = [{ id: 'r1', name: 'Workout A', exs }]; localStorage.setItem('kaeji:v1', JSON.stringify(s)); }, ids.map((ex) => ({ ex, sets: 2, rest: 120, note: '' })));
+    await put((s, exs) => { s.routines = [{ id: 'r1', name: 'Workout A', exs }]; }, ids.map((ex) => ({ ex, sets: 2, rest: 120, note: '' })));
     await page.reload(); await page.locator('#splash.gone').waitFor({ state: 'attached' }); await openTraining();
     return page.locator('.tr-body .fig').evaluateAll((l) => l.map((f) => f.querySelector('use').getAttribute('href')));
   };
@@ -1693,7 +1701,7 @@ test('the Gym page offers a training cycle under the routines, then has it besid
 test('the Training card on Home has the training cycle of today on one line, which opens the logbook', async () => {
   const name = 'Winter <b>strength</b> and powerlifting', card = page.locator('.th'), line = card.locator('.th-cy'), high = async () => (await card.boundingBox()).height;
   await page.setViewportSize({ width: 320, height: 568 }); await open(trained()); await card.waitFor(); assert.equal(await line.count(), 0); const before = await high();
-  await page.evaluate((c) => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); s.trainCycles = [c]; localStorage.setItem('kaeji:v1', JSON.stringify(s)); }, { id: 'c1', name, start: key(9), end: key(-46) }); await open(); await line.waitFor();
+  await put((s, c) => { s.trainCycles = [c]; }, { id: 'c1', name, start: key(9), end: key(-46) }); await open(); await line.waitFor();
   assert.equal(await line.locator('b').textContent(), name); assert.equal(await line.locator('.th-s').textContent(), 'Week 2 of 8'); assert.ok((await line.boundingBox()).height >= 44); assert.ok(await high() - before <= 26, 'one line more');
   assert.equal(await line.locator('b').evaluate((e) => e.scrollWidth > e.clientWidth), true, 'cut'); assert.deepEqual(await tooWide(), []);
   await line.click(); assert.equal(await title(), name);
