@@ -7,8 +7,8 @@
 .sp-word { display: flex; align-items: baseline; font-family: var(--display); font-size: clamp(50px, 16.4vw, 72px); font-weight: 800; letter-spacing: -.045em; line-height: 1; position: relative;
   animation: sp-lift .55s cubic-bezier(.7, 0, .2, 1) 1.95s forwards; }
 /* The k is drawn large in the middle, then shrinks into its place in front of the name. It is laid out large, so it stays sharp. */
-.sp-mark { position: relative; width: 1.04em; height: .69em; margin-right: .22em; }
-.sp-mark svg { position: absolute; left: 0; bottom: 0; width: 180%; overflow: visible; transform-origin: 0 100%; transform: translate(.73em, .5em);
+.sp-mark { position: relative; width: 1.04em; height: .69em; margin-right: .13em; }
+.sp-mark svg { position: absolute; left: 0; bottom: 0; width: 180%; overflow: visible; transform-origin: 0 100%; transform: translate(.685em, .5em);
   animation: sp-place .5s cubic-bezier(.6, 0, .15, 1) .92s forwards; }
 .sp-mark mask path { stroke-dasharray: 1 2; stroke-dashoffset: 1.01; animation: sp-draw .25s linear forwards; }
 .sp-mark .sp-1 { animation-duration: .3s; animation-delay: .04s; animation-timing-function: cubic-bezier(.3, .2, .8, .8); }
