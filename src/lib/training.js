@@ -156,18 +156,55 @@ export const lifted = (st, exs) => exs.reduce((n, e) => n + (bare(e) ? 0 : volum
 export const volume = (sets, times = 1) => sets.reduce((n, s) => n + (isSplit(s) ? volume([s.L, s.R].filter(Boolean)) : s.t == null ? kg(s) * amount(s) * times : 0), 0);
 export const oneRepMax = (w, r) => (r === 1 ? w : r > 0 ? Math.round(w * (1 + r / 30) * 2) / 2 : 0);
 
+/* ---------- gyms and machines ---------- */
+/* A machine or a cable feels different elsewhere, so its last weights, bests and chart are kept for each gym, and for each machine that
+   was given a name. A place is { gym, machine }, ids or null. Everything else is the same everywhere: no place. With one gym there is
+   nothing to keep apart. What was done before a gym or a machine had a name counts as the first one. */
+export const perGym = (x) => ['Machine', 'Cable', 'Smith machine'].includes(x.kit);
+export const manyGyms = (st) => (st.gyms || []).length > 1;
+// The gym of a workout, or of a machine.
+export const gymOf = (st, w) => (manyGyms(st) ? (st.gyms.find((g) => g.id === w?.gym) || st.gyms[0]).id : null);
+// One cable or Smith machine is used for many exercises. Any other machine is for its own.
+export const machineKey = (x) => (x.kit === 'Machine' ? x.id : x.kit);
+export const machinesOf = (st, x, gym) => (perGym(x) ? (st.machines || []).filter((m) => m.of === machineKey(x) && gymOf(st, m) === gym) : []);
+// e: the exercise in the workout w.
+export function placeOf(st, x, w, e) {
+  if (!perGym(x)) return { gym: null, machine: null };
+  const gym = gymOf(st, w), all = machinesOf(st, x, gym);
+  return { gym, machine: (all.find((m) => m.id === e?.machine) || all[0])?.id || null };
+}
+export const samePlace = (a, b) => (a.gym || null) === (b.gym || null) && (a.machine || null) === (b.machine || null);
+// In the running workout. A machine that wasn't chosen is the one used last in this gym.
+export function livePlace(st, x) {
+  const e = st.live.exs.find((y) => y.ex === x.id), at = placeOf(st, x, st.live, e);
+  if (!at.machine || at.machine === e?.machine) return at;
+  return { ...at, machine: sessionsOf(st, x.id).findLast((s) => s.gym === at.gym)?.machine || at.machine };
+}
+// Where the next workout is: as chosen on Home, else where the last one was.
+export function nextGym(st) {
+  const last = Object.keys(st.workouts || {}).sort().at(-1);
+  return gymOf(st, st.gyms?.some((g) => g.id === st.ui?.gym) ? st.ui : last && st.workouts[last].at(-1));
+}
+// The ids of every gym and machine something was done in.
+export function usedPlaces(st) {
+  const ids = new Set(st.live ? [gymOf(st, st.live), ...st.live.exs.map((e) => e.machine)] : []);
+  for (const w of Object.values(st.workouts || {}).flat()) { ids.add(gymOf(st, w)); for (const e of w.exs) ids.add(placeOf(st, exerciseOf(e.ex, st, e.name), w, e).machine); }
+  return ids;
+}
+
 // Every time an exercise was done, oldest first.
 export function sessionsOf(st, ex) {
-  const out = [];
+  const out = [], x = exerciseOf(ex, st);
   for (const date of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[date]) {
       const its = (w.exs || []).filter((e) => e.ex === ex), sets = its.flatMap((e) => e.sets || []);
-      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), unit: unitIn(st, w, its[0]), own: its[0].unit, sets });
+      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), unit: unitIn(st, w, its[0]), own: its[0].unit, ...placeOf(st, x, w, its[0]), sets });
     }
   }
   return out;
 }
-export const lastTime = (st, ex) => sessionsOf(st, ex.id).at(-1) || null;
+// at: only in that place.
+export const lastTime = (st, ex, at) => sessionsOf(st, ex.id).findLast((s) => !at || samePlace(s, at)) || null;
 
 // Heavier than ever before, or as heavy as the heaviest with more reps in one set. A first session is never a best.
 export function isBest(session, earlier) {
@@ -175,12 +212,12 @@ export function isBest(session, earlier) {
   const old = top && topSet(earlier.filter((s) => comparable(s, session)).flatMap((s) => s.sets).filter((s) => (s.t == null) === (top.t == null)));
   return !!old && more(top, old);
 }
-export const withBests = (sessions) => sessions.map((s, i) => ({ ...s, best: isBest(s, sessions.slice(0, i)) }));
+export const withBests = (sessions) => sessions.map((s, i) => ({ ...s, best: isBest(s, sessions.slice(0, i).filter((o) => samePlace(o, s))) }));
 
-// The best of some sessions, for the logbook: the first one with the heaviest set. Only those that can be held against the latest.
+// The best of some sessions, for the logbook: the first one with the heaviest set. Only those that can be held against the latest, so in the same place.
 export function topSession(sessions) {
   const last = sessions.at(-1), timed = (s) => topSet(s.sets).t != null;
-  return sessions.filter((s) => comparable(s, last) && timed(s) === timed(last)).reduce((m, s) => (!m || more(topSet(s.sets), topSet(m.sets)) ? s : m), null);
+  return sessions.filter((s) => comparable(s, last) && samePlace(s, last) && timed(s) === timed(last)).reduce((m, s) => (!m || more(topSet(s.sets), topSet(m.sets)) ? s : m), null);
 }
 // A workout's exercise that has the note, or the one a new note goes to.
 export const notedIn = (w, ex) => w.exs.find((e) => e.ex === ex && e.note) || w.exs.find((e) => e.ex === ex);
@@ -268,7 +305,7 @@ export function skipSet(live, a, sides) {
 }
 export function startWorkout(st, routine, now, id) {
   return {
-    id, routine: routine.id, name: routine.name.trim() || 'Untitled', note: '',
+    id, routine: routine.id, name: routine.name.trim() || 'Untitled', note: '', ...(manyGyms(st) && { gym: nextGym(st) }),
     exs: routine.exs.map((e) => liveExercise(exerciseOf(e.ex, st), { ...e, unit: nextUnit(st, e.ex) })), start: now, pausedAt: null, pausedMs: 0, restEnd: null, open: 0, at: null,
   };
 }
@@ -309,13 +346,14 @@ export function suggest(e, i, last, count, side) {
 }
 export const setsDone = (live) => live.exs.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
 export const setsAll = (live) => live.exs.reduce((n, e) => n + e.sets.length, 0);
-// The workout to save: only what was ticked.
-export function finishWorkout(live, now, unit) {
+// The workout to save: only what was ticked. st: to keep the gym and the machines with it.
+export function finishWorkout(live, now, unit, st) {
+  const on = (e) => (st ? livePlace(st, exerciseOf(e.ex, st, e.name)).machine : null);
   const one = (s) => (s.t != null ? { w: kg(s), t: s.t } : { w: kg(s), r: s.r });
   const keep = (s) => ({ ...one(s), ...(s.L?.done && { L: one(s.L) }), ...(s.R?.done && { R: one(s.R) }) });
   return {
-    id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), note: live.note.trim(), ...(unit && { unit }),
-    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(e.unit && { unit: e.unit }), ...(e.instead && { instead: e.instead }), sets: e.sets.filter(ticked).map(keep) })).filter((e) => e.sets.length),
+    id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), note: live.note.trim(), ...(unit && { unit }), ...(st && manyGyms(st) && { gym: gymOf(st, live) }),
+    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(on(e) && { machine: on(e) }), ...(e.unit && { unit: e.unit }), ...(e.instead && { instead: e.instead }), sets: e.sets.filter(ticked).map(keep) })).filter((e) => e.sets.length),
   };
 }
 // How many sets an exercise came to. Sets that were not ticked were skipped, but one with nothing ticked keeps them all: the workout may just have ended early.
@@ -333,12 +371,12 @@ export const readWeight = (text, unit) => +fromUnit(unit, parseFloat(text) || 0)
 const q = (s) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 // One row per set, or two with left and right apart, with the weight in kg and as it was logged. One without a unit has no kg. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
 export function trainingCsv(st) {
-  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side'];
+  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side,gym,machine'], called = (list, id) => (list || []).find((y) => y.id === id)?.name;
   for (const d of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[d]) {
       for (const e of w.exs) {
-        const note = [e.note, w.note].filter(Boolean).join('; '), unit = unitIn(st, w, e);
-        e.sets.forEach((set, i) => (isSplit(set) ? ['L', 'R'].filter((k) => set[k]) : ['']).forEach((k) => { const s = set[k] || set; lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : '', SIDES[k]?.toLowerCase()].map((x) => q(String(x ?? ''))).join(',')); }));
+        const note = [e.note, w.note].filter(Boolean).join('; '), unit = unitIn(st, w, e), gym = called(st.gyms, gymOf(st, w)), machine = called(st.machines, placeOf(st, exerciseOf(e.ex, st), w, e).machine);
+        e.sets.forEach((set, i) => (isSplit(set) ? ['L', 'R'].filter((k) => set[k]) : ['']).forEach((k) => { const s = set[k] || set; lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : '', SIDES[k]?.toLowerCase(), gym, machine].map((x) => q(String(x ?? ''))).join(',')); }));
       }
     }
   }

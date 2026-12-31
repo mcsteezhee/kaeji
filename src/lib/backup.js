@@ -18,7 +18,8 @@ const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const workoutDays = (x) => Object.entries(isObj(x) ? x : {}).map(([d, l]) => [d, (Array.isArray(l) ? l : []).filter((w) => isObj(w) && Array.isArray(w.exs))]).filter(([, l]) => l.length);
 // Training cycles go with the workouts. Only what has a first day, and no end before it.
 const cyclesIn = (j) => (Array.isArray(j.trainCycles) ? j.trainCycles : []).filter((c) => isObj(c) && c.id && DAY.test(c.start) && (c.end == null || (DAY.test(c.end) && c.end >= c.start)));
-const LISTS = ['routines', 'exOwn', 'gyms']; // with exEdits, the part called 'routines'
+const PLACES = ['gyms', 'machines']; // these go with the workouts and with the routines
+const LISTS = ['routines', 'exOwn']; // with exEdits, the part called 'routines'
 const hasRoutines = (j) => LISTS.some((k) => Array.isArray(j[k]) && j[k].length) || (isObj(j.exEdits) && Object.keys(j.exEdits).length > 0);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -52,6 +53,7 @@ export function buildBackup(state, parts) {
   if (parts.includes('meals')) out.meals = state.meals || [];
   if (parts.includes('foodEdits')) out.foodEdits = state.foodEdits || {};
   if (parts.includes('workouts')) { out.workouts = state.workouts || {}; out.trainCycles = state.trainCycles || []; } // never the one still running
+  if (parts.includes('workouts') || parts.includes('routines')) for (const k of PLACES) out[k] = state[k] || [];
   if (parts.includes('routines')) { for (const k of LISTS) out[k] = state[k] || []; out.exEdits = state.exEdits || {}; }
   if (parts.includes('profile')) { out.profile = state.profile; out.ui = { ...state.ui }; delete out.ui.aiWeights; delete out.ui.aiReply; delete out.ui.exAsk; } // not the half-typed AI text
   return out;
@@ -87,6 +89,12 @@ export function applyBackup(state, j, parts, mode) {
     if (mode === 'replace') state.foodEdits = { ...j.foodEdits };
     else state.foodEdits = { ...j.foodEdits, ...(state.foodEdits || {}) };
     done.push('food list edits');
+  }
+  // The workouts that stay need their gyms, so only new workouts in place of all the old ones replace those too.
+  if ((parts.includes('workouts') && isObj(j.workouts)) || (parts.includes('routines') && hasRoutines(j))) for (const k of PLACES) {
+    if (!Array.isArray(j[k])) continue;
+    const now = mode === 'replace' && parts.includes('workouts') ? [] : state[k] || [];
+    state[k] = [...now, ...j[k].filter((x) => isObj(x) && x.id && x.name && !now.some((y) => y.id === x.id))];
   }
   if (parts.includes('workouts') && isObj(j.workouts)) {
     const all = mode === 'replace' ? {} : { ...state.workouts }, have = new Set(Object.values(all).flat().map((w) => w.id));

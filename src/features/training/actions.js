@@ -15,6 +15,7 @@ import { changeSides, checkSides, formOf, setPer, setSides, setWay } from './exe
 import { openPad, padBox, padKey, padMenu, padSet, padStep, setPadPer, setPadUnit } from './pad.js';
 import { amountOf, atRoot, count, go, goBack, goTab, inSession, page, pastWorkout, sessionTab } from './pages.js';
 import { drawPick } from './pick.js';
+import { canChoose, moreNames, openLiftPlace, openNames, openPlace, pickPlace, saveNames } from './places.js';
 import { MAX_SETS, openReNote, openRoutineEx, routineAt, saveReNote } from './routine.js';
 import { ask, openDay, openMore, openNote, openRest, restText, saveNote } from './sheets.js';
 import { grow } from './training.js';
@@ -32,7 +33,7 @@ function start(id, home) {
   if (!r?.exs.length) return;
   if (L?.routine === id) { go({ p: 'log' }); return; }
   if (L) { ask(`${esc(L.name)} is still going`, 'One workout at a time. Go on with it, or finish it and then start this one.', [['trContinue', `Continue ${esc(L.name)}`], ['trFinishFirst', 'Finish it first']]); return; }
-  state.live = startWorkout(state, r, Date.now(), newId('w'));
+  state.live = startWorkout(state, r, Date.now(), newId('w')); delete state.ui.gym;
   if (home) { draw(); window.scrollTo(0, 0); return; } // the card on Home becomes the workout
   save(); go({ p: 'log' });
 }
@@ -74,7 +75,7 @@ function finish() {
   ask('Nothing is ticked yet', 'Only ticked sets are saved, so there is nothing to keep.', [['trContinue', 'Keep going'], ['trDiscard', 'Discard workout']]);
 }
 function saveWorkout(update) {
-  const L = state.live, date = dayOf(L.start), w = finishWorkout(L, Date.now(), gymUnit(state)), r = byId(state.routines, L.routine), exs = r && copy(r.exs), { next } = state.ui;
+  const L = state.live, date = dayOf(L.start), w = finishWorkout(L, Date.now(), gymUnit(state), state), r = byId(state.routines, L.routine), exs = r && copy(r.exs), { next } = state.ui;
   if (update && r) r.exs = routineFrom(L);
   addWorkout(date, w); state.live = null; if (next === L.routine) delete state.ui.next;
   save();
@@ -312,6 +313,14 @@ export const trainingActions = {
     if (!state.profile.restOn && state.live) state.live.restEnd = null;
     draw();
   },
+  trGym: (b) => openPlace('gym', b.dataset.at),
+  trMachine: (b) => openPlace('machine', b.dataset.at, num(b, 'a')),
+  trPlacePick: (b) => { const { of, at } = ui.place; pickPlace(b.dataset.id); closeSheet(); draw(); if (of === 'gym' && at === 'live') window.scrollTo(0, 0); }, // to where the gym is shown
+  trPlaceEdit: (b) => openNames(num(b, 'i')),
+  trPlaceMore: () => moreNames(),
+  trPlaceDrop: (b) => b.closest('.tr-pn').remove(),
+  trLiftAt: () => openLiftPlace(),
+  trLiftPick: (b) => { page().at = b.dataset.id; closeSheet(); render(); },
   trNote: (b) => openNote(num(b, 'a'), b.dataset.of),
 
   trSpan: (b) => { page().span = b.dataset.v; render(); },
@@ -374,6 +383,7 @@ export function leaveSheet() {
 export function submitTraining(kind, f) {
   if (kind === 'trNote') { saveNote(+f.dataset.a, f.dataset.of, f.elements.text.value, f.elements.keep.checked); closeSheet(); draw(); return true; }
   if (kind === 'trCellNote') { const at = { ...f.dataset }; saveCellNote(at, f.elements.text.value); closeSheet(); render(); openCell(at); return true; }
+  if (kind === 'trPlace') { if (saveNames()) { const { of, at, a } = ui.place; draw(); if (canChoose()) openPlace(of, at, a); else closeSheet(); } return true; }
   if (kind === 'trReNote') { saveReNote(+f.dataset.i, f.elements.text.value); closeSheet(); draw(); return true; }
   return false;
 }

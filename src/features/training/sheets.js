@@ -1,11 +1,11 @@
 // Training's small sheets: a note, the rest time, more for one exercise, and questions with two answers.
 import { state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
-import { clock, sessionsOf } from '../../lib/training.js';
+import { clock, livePlace, machinesOf, perGym, sessionsOf } from '../../lib/training.js';
 import { openSheet } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
 import { sidesHTML } from './exercise.js';
-import { chips, count, day, sheetTop, shortDay } from './pages.js';
+import { chips, count, day, nameIn, sheetTop, shortDay } from './pages.js';
 import { liveEx } from './workout.js';
 
 export function openSmall(name, html, cls = '') {
@@ -41,7 +41,9 @@ export function openRest(a) {
 
 export function openMore(a) {
   const e = state.live.exs[a], all = e.sets.every((s) => s.done), row = (act, icon, label, off) => `<button class="tr-row tr-line" data-act="${act}" data-a="${a}" ${off ? 'disabled' : ''}>${icon}<span class="tr-n">${label}</span></button>`;
-  openSmall('trMore', `${sheetTop(esc(liveEx(a).name))}${sidesHTML(e.ex)}${row('trNote', I.pen, e.note ? 'Change today’s note' : 'Add a note for today')}${row('trExUp', I.chevU, 'Move up', !a)}${row('trExDown', I.chevD, 'Move down', a === state.live.exs.length - 1)}${all ? row('trLessSet', I.minus, 'Remove the last set', e.sets.length < 2) : ''}${row('trExOff', I.x, 'Remove from this workout')}`);
+  const x = liveEx(a), at = livePlace(state, x), machine = !perGym(x) ? '' : machinesOf(state, x, at.gym).length > 1 ? `<button class="tr-row tr-line" data-act="trMachine" data-at="live" data-a="${a}"><span class="tr-n"><b>Machine</b></span><span class="tr-s">${nameIn(state.machines, at.machine)}</span>${I.chev}</button>`
+    : row('trMachine', I.plus, `Add another machine<span class="tr-s">If ${at.gym ? 'this' : 'your'} gym has more than one</span>`).replace('data-a=', 'data-at="live" data-a=');
+  openSmall('trMore', `${sheetTop(esc(x.name))}${sidesHTML(e.ex)}${machine}${row('trNote', I.pen, e.note ? 'Change today’s note' : 'Add a note for today')}${row('trExUp', I.chevU, 'Move up', !a)}${row('trExDown', I.chevD, 'Move down', a === state.live.exs.length - 1)}${all ? row('trLessSet', I.minus, 'Remove the last set', e.sets.length < 2) : ''}${row('trExOff', I.x, 'Remove from this workout')}`);
   ui.trA = a;
 }
 

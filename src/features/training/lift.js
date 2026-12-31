@@ -2,10 +2,11 @@
 import { state } from '../../lib/store.js';
 import { mountChart } from '../../components/chart.js';
 import * as C from '../../lib/calc.js';
-import { amount, comparable, exerciseOf, isSplit, oneRepMax, perOf, sessionsOf, timesOf, topSet, volume, withBests } from '../../lib/training.js';
+import { amount, comparable, exerciseOf, isSplit, oneRepMax, perOf, timesOf, topSet, volume, withBests } from '../../lib/training.js';
 import { $, esc, rt } from '../../app/state.js';
 import { gU } from '../../app/units.js';
-import { after, bestTag, chips, count, day, head, inUnit, page, shortDay, sideLines } from './pages.js';
+import { liftPlace, machineName } from './places.js';
+import { after, bestTag, chips, count, day, head, inUnit, page, placeBtn, shortDay, sideLines } from './pages.js';
 
 const sum = (sets) => sets.reduce((n, s) => n + amount(s), 0);
 // What can be shown: [name, the number for a day's sets, what comes behind it, what it means]. u: the unit of a weight.
@@ -18,18 +19,18 @@ const REPS = { top: ['Most reps', (sets) => amount(topSet(sets)), () => ' reps',
 const TIME = { top: ['Longest', (sets) => Math.max(...sets.map(amount)), () => ' s', 'The longest you held it that day.'], all: ['Total time', sum, () => ' s', 'The time of all sets together.'] };
 
 function lift() {
-  const p = page(), x = exerciseOf(p.id, state, p.name), list = withBests(sessionsOf(state, p.id)), sets = list.flatMap((s) => s.sets);
+  const p = page(), x = exerciseOf(p.id, state, p.name), at = liftPlace(x), list = withBests(at.list), sets = list.flatMap((s) => s.sets);
   const ways = sets.some((s) => s.t != null) ? TIME : sets.some((s) => +s.w) ? WEIGHT : REPS, by = ways[p.by] ? p.by : 'top';
   // The chart has the days that can be held against the last one, in the unit they share, else in the gym's.
   const drawn = ways === WEIGHT ? list.filter((s) => comparable(s, list.at(-1))) : list, units = new Set(drawn.map((s) => s.unit));
-  return { x, list, drawn, u: units.size === 1 ? drawn[0].unit : gU(), ways, by, way: ways[by] };
+  return { x, at, list, drawn, u: units.size === 1 ? drawn[0].unit : gU(), ways, by, way: ways[by] };
 }
-const now = ({ x, drawn, way, u }, i) => { const s = drawn[i]; return `<div class="tr-now-n"><b>${way[1](s.sets, u, x).toLocaleString('en')}</b>${way[2](u)}</div><div class="tr-now-d"><b>${day(s.date)}</b><span class="tr-s">${sideLines(s.sets, u).join('<br>') || `${count(s.sets.length, 'set')}: ${s.sets.map(amount).join(', ')}`}</span></div>`; };
+const now = ({ x, at, drawn, way, u }, i) => { const s = drawn[i]; return `<div class="tr-now-n"><b>${way[1](s.sets, u, x).toLocaleString('en')}</b>${way[2](u)}</div><div class="tr-now-d"><b>${day(s.date)}</b>${at.mixed ? `<span class="tr-s">${machineName(s)}</span>` : ''}<span class="tr-s">${sideLines(s.sets, u).join('<br>') || `${count(s.sets.length, 'set')}: ${s.sets.map(amount).join(', ')}`}</span></div>`; };
 
 export function liftPage() {
-  const l = lift(), { x, list, drawn, ways, by } = l, n = esc(x.name), top = ways.top;
+  const l = lift(), { x, at, list, drawn, ways, by } = l, n = esc(x.name), top = ways.top;
   const line = (s) => `<div class="tr-row tr-line tr-lr"><span class="tr-s">${shortDay(s.date)}</span><b>${top[1](s.sets, s.unit)}${top[2](s.unit)}</b><span class="tr-n">${sideLines(s.sets, s.unit).join('<br>') || `${s.sets.map(amount).join(', ')}${ways === WEIGHT ? ' reps' : ways === TIME ? ' s' : ''}`}</span>${s.best ? bestTag : ''}</div>`;
-  return `${head(n, { right: `<button class="tr-link" data-act="trGuide" data-id="${esc(x.id)}" data-name="${n}">Muscles</button>` })}<div class="tr-b">
+  return `${head(n, { sub: at.name && placeBtn('trLiftAt', esc(at.name), 'Shown'), right: `<button class="tr-link" data-act="trGuide" data-id="${esc(x.id)}" data-name="${n}">Muscles</button>` })}<div class="tr-b">
     ${drawn.length > 1 ? `<div class="tr-now" id="trNow" aria-live="polite">${now(l, drawn.length - 1)}</div>${chips(Object.entries(ways).map(([k, w]) => [k, w[0]]), 'trLiftBy', by, 'tr-wrap')}
     <div id="trChart" class="chart tr-chart"></div><p class="tr-s">${typeof l.way[3] === 'string' ? l.way[3] : l.way[3](x, list.some((s) => s.sets.some(isSplit)))} Tap a point to see it.${drawn.length < list.length ? ` Only days ${drawn[0].unit === 'none' ? 'without' : 'with'} a unit are on the chart.` : ''}</p>` : ''}
     <h2 class="tr-h2">Every session</h2>${[...list].reverse().map(line).join('') || '<p class="tr-s">Not done yet.</p>'}</div>`;

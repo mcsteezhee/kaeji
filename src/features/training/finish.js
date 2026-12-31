@@ -1,7 +1,7 @@
 // The end of a workout: what it came to, and each exercise's best set against last time.
 import { state } from '../../lib/store.js';
 import { figure } from '../../components/figure.js';
-import { exerciseOf, finishWorkout, isBest, partsIn, sessionsOf, setsAll, ticked, topSet, amount, comparable, gymUnit, lifted, perOf, saidPer, timesOf, unitIn } from '../../lib/training.js';
+import { exerciseOf, finishWorkout, isBest, partsIn, sessionsOf, setsAll, ticked, topSet, amount, comparable, gymUnit, lifted, perOf, placeOf, samePlace, saidPer, timesOf, unitIn } from '../../lib/training.js';
 import { esc } from '../../app/state.js';
 import { gU } from '../../app/units.js';
 import { after, count, head, insteadOf, inUnit, kgText, own, setText, sideLines, whole } from './pages.js';
@@ -26,14 +26,14 @@ export function sumUp(w) {
 }
 
 export function finishPage() {
-  const L = state.live, left = setsAll(L) - L.exs.flatMap((e) => e.sets).filter(ticked).length, w = finishWorkout(L, Date.now(), gymUnit(state));
+  const L = state.live, left = setsAll(L) - L.exs.flatMap((e) => e.sets).filter(ticked).length, w = finishWorkout(L, Date.now(), gymUnit(state), state);
   return `${head(left ? 'Finish here?' : `${esc(L.name)} done`)}<div class="tr-b">${sumUp(w)}
     ${left ? `<div class="tr-left"><span>${left === 1 ? '1 set isn’t' : `${left} sets aren’t`} ticked, so ${left === 1 ? 'it counts' : 'they count'} as skipped.</span><button class="tr-link" data-act="trBack">Go back</button></div>` : ''}
     <h2 class="tr-h2">Best set, against last time</h2>
     ${w.exs.map((e) => {
     const x = exerciseOf(e.ex, state, e.name), top = topSet(e.sets), u = unitIn(state, w, e), last = lastOf(x);
     const [text, cls] = last && !comparable(e, last) ? ['New unit', ''] : against(top, last && topSet(last.sets), u);
-    return `<div class="tr-row tr-fr"><span class="tr-n">${esc(x.name)}${together(x, e.sets, top, u)}${isBest(e, sessionsOf(state, e.ex)) ? '<span class="tr-best"><i></i>New best</span>' : ''}${insteadOf(e)}</span><b>${setText(top, u, own(u))}</b><span class="tr-s ${cls}">${text}</span></div>`;
+    return `<div class="tr-row tr-fr"><span class="tr-n">${esc(x.name)}${together(x, e.sets, top, u)}${isBest(e, sessionsOf(state, e.ex).filter((s) => samePlace(s, placeOf(state, x, w, e)))) ? '<span class="tr-best"><i></i>New best</span>' : ''}${insteadOf(e)}</span><b>${setText(top, u, own(u))}</b><span class="tr-s ${cls}">${text}</span></div>`;
   }).join('')}
     <textarea id="trHow" class="tr-in" rows="1" aria-label="How did it go?" placeholder="How did it go?">${esc(L.note)}</textarea>
     <button class="tr-btn" data-act="trSave">Save workout</button>

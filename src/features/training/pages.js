@@ -67,6 +67,9 @@ export const unitOf = (e, u) => (u === 'none' ? 'Weight' : u) + { side: ' a side
 export const eachOf = (e) => ({ side: ', each side', hand: ', each hand', total: '' }[saidPer(e)]);
 // What the routine asked for, under an exercise that was swapped in.
 export const insteadOf = (e) => (e.instead ? `<span class="tr-s tr-inst">Instead of ${esc(exerciseOf(e.instead.ex, state, e.instead.name).name)}</span>` : '');
+// A gym or a machine, which opens the list to choose another. more: its data attributes.
+export const placeBtn = (act, name, say, more = '') => `<button class="tr-place" data-act="${act}" ${more} aria-label="${say}: ${name}. Change it"><span>${name}</span>${I.chevD}</button>`;
+export const nameIn = (list, id) => esc(list.find((x) => x.id === id)?.name || '');
 export const bestTag = '<span class="tr-best"><i></i>New best</span>';
 export const progress = (live) => `${live.exs.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0)} of ${count(setsAll(live), 'set')}`;
 
