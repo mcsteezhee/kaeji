@@ -131,7 +131,7 @@ test('someone who only trains is not asked to weigh in, and can add the rest lat
   await page.locator('#wsGo').click(); await said('Logged');
   await page.getByText('Weight this week').waitFor();
   assert.deepEqual(await page.locator('.also b').allTextContents(), ['Food']);
-  await page.getByRole('button', { name: 'New routine' }).click(); await page.locator('#trName').waitFor();
+  await page.locator('.first').getByRole('button', { name: 'New routine' }).click(); await page.locator('#trName').waitFor();
   assert.equal((await stored()).routines.length, 1);
 });
 
@@ -153,7 +153,7 @@ test('the first weigh-in: tap a day, and sex and height are asked once, with the
   await f.locator('[name="height"]').fill('165');
   await page.locator('.ws-fat mark').waitFor();
   await page.locator('#wsGo').click(); await said('Logged');
-  await page.locator('.hero').getByText('Body fat').waitFor();
+  await page.locator('.hero').getByRole('heading', { name: /% body fat$/ }).waitFor();
   const st = await stored();
   assert.deepEqual([st.profile.sex, st.profile.height, st.entries[key()].w, st.entries[key()].height], ['female', 165, 72.4, undefined]);
   await page.locator('.day.today').click();
@@ -236,15 +236,14 @@ test('every tab opens and fits the screen', async () => {
   }
 });
 
-test('before the first body-fat reading, one line on Home asks for it, in the words of how it is measured', async () => {
+test('before the first body-fat reading, the pill at the top asks for it', async () => {
   const data = demo(); Object.values(data.entries).forEach((e) => { delete e.neck; delete e.waist; });
   await open(data);
-  const line = page.locator('.hero-go');
-  assert.match(await line.textContent(), /^\s*Measure to see body fat\s*$/);
-  assert.ok((await line.boundingBox()).height >= 44, 'big enough for a thumb');
+  const line = page.locator('.hero').getByRole('button', { name: 'See your level' });
+  assert.equal(await line.locator('.h-lv .on').count(), 0);
   await line.click(); await page.locator('.sheet').waitFor();
   const as = async (mode) => { await put((s, m) => { s.profile.trackMode = m; }, mode); await open(); };
-  await as('device'); assert.match(await line.textContent(), /Add body fat to see it here/);
+  await as('device'); await line.waitFor();
   await page.setViewportSize({ width: 320, height: 568 });
   assert.deepEqual(await tooWide(), []);
   await as('weight'); assert.equal(await line.count(), 0);
@@ -302,10 +301,89 @@ test('the black block under the names shrinks away on the way to Food, and is wh
   await open(noBlob());
   const tall = () => page.locator('.band').evaluate((e) => e.offsetHeight), h = await tall();
   await swipe(300, 100, { hold: true });
-  const mid = await tall(); assert.ok(mid < h - 60 && mid > 20, `${mid} of ${h}`); assert.equal(await page.locator('.pgs > main').count(), 2);
+  const mid = await tall(); assert.ok(mid < h - 30 && mid > 20, `${mid} of ${h}`); assert.equal(await page.locator('.pgs > main').count(), 2);
   await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7, isPrimary: true })));
   await settled(); assert.equal(await tall(), h); assert.equal(await page.locator('.hero').count(), 1);
   await swipe(300, 90); assert.equal(await tall(), 0); assert.equal(await page.locator('.hero').count(), 0);
+});
+
+// Everything Today can have at the top: the data, the number with its label, the pill, how many parts the bar has and the line under it.
+const gymDays = (...back) => ({ routines: [{ id: 'r1', name: 'Back day', exs: [{ ex: 'lat-pulldown', sets: 3, rest: 90, note: '' }] }], workouts: Object.fromEntries(back.map((b) => [key(b), [{ id: `w${b}`, routine: 'r1', name: 'Back day', secs: 60, note: '', exs: [{ ex: 'lat-pulldown', name: 'Lat pulldown', note: '', sets: [{ w: 60, r: 8 }] }] }]])) });
+const only = (picks, more, profile) => { const d = { ...noBlob(), entries: {}, food: {}, ...more }; delete d.profile.kcalGoal; Object.assign(d.profile, { ready: true, picks, trackMode: 'weight' }, profile); return d; };
+const noTape = () => { const d = noBlob(); Object.values(d.entries).forEach((e) => { delete e.neck; delete e.waist; }); return d; };
+const TOP = [
+  ['body fat', () => noBlob(), /^16\.\d % body fat$/, 'Fitness', 2, /this week.*since/],
+  ['weight with a goal', () => { const d = noTape(); Object.assign(d.profile, { trackMode: 'weight', goalW: 75 }); return d; }, /^78\.\d kg weekly average$/, /^3\.\d kg to go$/, 2, /vs last week.*since/],
+  ['weight', () => { const d = noTape(); d.profile.trackMode = 'weight'; return d; }, /weekly average$/, 'Set a goal', 0, /vs last week/],
+  ['no body fat yet', noTape, /weekly average$/, 'See your level', 0, /vs last week/],
+  ['food', () => only(['food'], { food: demo().food }, { kcalGoal: 2100 }), /^1,080 kcal left today$/, '35 days', 2, /1,020 eaten.*2,100 goal/],
+  ['too much food', () => only(['food'], { food: demo().food }, { kcalGoal: 900 }), /^120 kcal over today$/, '35 days', 1, /1,020 eaten.*900 goal/],
+  ['food without a goal', () => only(['food'], { food: demo().food }), /^1,020 kcal eaten today$/, 'Set a goal', 0, /35 days in a row/],
+  ['gym', () => only(['gym'], gymDays(0)), /^1 +workout this week$/, 'Back day', 7, /1 set/],
+  ['food and gym', () => only(['food', 'gym'], { food: demo().food, ...gymDays(0) }, { kcalGoal: 2100 }), /left today$/, '35 days', 2, /1,020 eaten.*1 workout this week/],
+  ['nothing yet', () => only(['food']), /^Day 1$/, 'Add food', 0, /Your numbers show up here/],
+];
+for (const [name, data, num, pill, bars, line] of TOP) test(`the top of Today: ${name}`, async () => {
+  await open(data());
+  const hero = page.locator('.band .hero'), text = async (l) => (await l.textContent()).trim();
+  for (const units of [{}, { units: 'imperial', energyUnit: 'kJ', decimals: 2 }]) {
+    if (units.units) { await put((s, u) => { Object.assign(s.profile, u); }, units); await open(); } else {
+      assert.match(await text(hero.locator('h2')), num); assert.match(await text(hero.locator('.h-line')), line);
+      const p = await text(hero.locator('.h-pill')); if (pill instanceof RegExp) assert.match(p, pill); else assert.equal(p, pill);
+      assert.equal(await hero.locator('.h-bar i').count(), bars);
+      assert.equal(await page.locator('.kcal-today').filter({ hasText: 'Eaten today' }).count(), /food/.test(name) ? 1 : 0, 'the meals are there in place of the calories');
+    }
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      const bad = await hero.evaluate((h) => { const r = (q) => h.querySelector(q).getBoundingClientRect(), n = r('.h-num'), b = r('.h-pill'), l = h.querySelector('.h-line'), hit = document.elementFromPoint(b.left + 20, b.top - 7) === h.querySelector('.h-pill') && document.elementFromPoint(b.left + 20, b.bottom + 7) === h.querySelector('.h-pill'); return [n.right > b.left - 4 && 'number', b.right > innerWidth - 17 && 'pill', l.scrollWidth > l.clientWidth && 'line', !hit && 'too small for a thumb'].filter(Boolean); });
+      assert.deepEqual([...bad, ...await tooWide()], [], `${width} wide, ${JSON.stringify(units)}`);
+    }
+  }
+});
+
+test('the level at the top opens the same sheet as before', async () => {
+  await open(noBlob());
+  await page.locator('.hero').getByRole('button', { name: 'Level: Fitness' }).click();
+  await page.locator('.sheet').getByRole('heading', { name: 'Body-fat categories' }).waitFor();
+});
+
+test('what shows at the top is chosen in Settings, and body fat then has a tile', async () => {
+  await open(noBlob()); await tab('settings');
+  const pickOf = (n) => page.locator('.tp').getByRole('radio', { name: new RegExp(`^${n}`) });
+  assert.ok(await pickOf('Automatic').isChecked()); assert.ok(await pickOf('Workouts').isDisabled(), 'nothing logged');
+  await pickOf('Calories left').check(); await said('Saved');
+  assert.match(await page.locator('.tp-see h2').textContent(), /left today/);
+  assert.equal((await stored()).profile.top, 'food');
+  await tab('home'); assert.match(await page.locator('.band h2').textContent(), /left today/);
+  await page.locator('.tile[data-k="bf"]').waitFor(); await page.getByRole('heading', { name: 'Eaten today' }).waitFor();
+  await tab('settings'); await pickOf('Automatic').check(); await tab('home');
+  assert.match(await page.locator('.band h2').textContent(), /body fat/); assert.equal(await page.locator('.tile[data-k="bf"]').count(), 0);
+});
+
+// Everything the number says, one after another, until it stands still.
+const watchTop = () => page.evaluate(() => { window.tops = []; let was; const f = () => { const e = document.querySelector('.band .h-num')?.innerText; if (e && e !== was) window.tops.push(was = e); requestAnimationFrame(f); }; f(); });
+const weigh = async (w, k = 'w') => { await page.locator('.day.today').click(); if (k !== 'w' && await page.locator('.ws-add').isVisible()) await page.locator('.ws-add').click(); await page.locator(`.ws-row[data-k="${k}"]`).click({ position: { x: 40, y: 20 } }); await page.locator(`form[data-form="log"] [name="${k}"]`).fill(w); };
+test('the number moves once after logging, and not when the app opens, on another page or with reduced motion', async () => {
+  const data = noTape(); data.profile.trackMode = 'weight';
+  const count = () => page.evaluate(() => window.tops.length), rest = () => page.waitForTimeout(2300);
+  await open(data); await watchTop(); await turnTo('Food'); await turnTo('Today'); await rest();
+  assert.equal(await count(), 1, 'nothing was logged');
+  await weigh('77'); await page.locator('#wsGo').click(); await rest();
+  const n = await count(); assert.ok(n > 6, `${n} numbers`);
+  assert.equal(await page.locator('.band .h-num').innerText().then((t) => t.replace(/\s/g, '')), (await page.locator('.band h2').textContent()).split(' ').slice(0, 2).join(''), 'it ends on the right one');
+  await turnTo('Food'); await turnTo('Today'); await rest(); assert.equal(await count(), n, 'only once');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await weigh('76'); await page.locator('#wsGo').click(); await rest(); assert.ok(await count() <= n + 1);
+});
+
+test('the first body fat takes the top, says so once, and Change goes to the setting', async () => {
+  await open(noTape());
+  await weigh('38', 'neck'); await page.locator('form[data-form="log"] [name="waist"]').fill('85');
+  await page.locator('#wsGo').click(); await said('Body fat now shows at the top');
+  assert.match(await page.locator('.band h2').textContent(), /body fat/);
+  await page.locator('#toast').getByRole('button', { name: 'Change' }).click();
+  await page.locator('.tp').getByRole('radio', { name: 'Automatic' }).waitFor();
+  assert.equal((await stored()).ui.topSaid, true);
 });
 
 test('the names stay at the top while scrolling, also on the next page', async () => {
@@ -316,7 +394,7 @@ test('the names stay at the top while scrolling, also on the next page', async (
   await swipe(300, 90); assert.deepEqual([await openPage(), await top('.pgt'), await top('.view-food')], [['Food', 1], 0, 48]);
 });
 
-test('only Today with a body fat is black at the top; Food, Gym and the other pages have their own colour up there', async () => {
+test('only Today is black at the top; Food, Gym and the other pages have their own colour up there', async () => {
   await open(noBlob());
   const look = () => page.evaluate(() => { const row = document.querySelector('.pgt, .top'), c = (e, p) => getComputedStyle(e, p).backgroundColor; return { row: c(row), clock: c(document.body, '::after'), page: c(document.body), stone: getComputedStyle(document.documentElement).getPropertyValue('--stone').trim(), meta: document.querySelector('meta[name="theme-color"]').content, date: getComputedStyle(row.querySelector('.hdate') || row).visibility }; });
   const settle = () => page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.transitionProperty));

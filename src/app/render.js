@@ -12,7 +12,8 @@ import { onboardingHTML } from '../features/onboarding/onboarding.js';
 import { mountPet, petCard } from '../features/pet/pet.js';
 import { settingsHTML } from '../features/settings/settings.js';
 import { heatFlames } from '../features/streak/streak.js';
-import { bandHero, homeHTML } from '../features/today/today.js';
+import { homeHTML } from '../features/today/today.js';
+import { heroHTML, mountHero } from '../features/today/top.js';
 import { historyHTML } from '../features/trends/history.js';
 import { mountCard } from '../features/training/card.js';
 import { atRoot } from '../features/training/pages.js';
@@ -29,7 +30,7 @@ const BODY = { trends: () => view('trends', trendsHTML()), history: () => view('
 const SIDE = { home: () => view('home', homeHTML()), food: () => view('food', `<h1 class="sr-only">Food</h1>${foodHTML()}`), training: trainingHTML };
 const gear = () => `<button class="icon-btn" data-act="tab" data-tab="settings" aria-label="Settings">${I.settings}</button>`;
 // The names of the pages are the header: the date on the left (Food has its own below), the gear on the right. It stays at
-// the top while scrolling. topOf: what colour it is. Black only over the body fat on Today, else it follows the page.
+// the top while scrolling. topOf: what colour it is. Black only over the block on Today, else it follows the page.
 export const topOf = (tab, hero, stone) => (tab === 'home' && hero ? 'ink' : stone ? 'stone' : 'page');
 const rowHTML = (body, hero) => `<header class="pgt" data-on="${ui.tab}" data-top="${topOf(ui.tab, hero, body.includes('class="tr-hero"'))}">
       <span class="hdate">${C.fmtDate(C.todayKey(), { wd: true }).replace(/^\w+, /, '<i>$&</i>')}</span>
@@ -53,7 +54,7 @@ export function render() {
   const top = () => (ui.tab === 'settings'
     ? `<header class="top"><button class="icon-btn top-back" data-act="tab" data-tab="home" aria-label="Back to Home">${I.back}</button><h1>${titles[ui.tab]}</h1></header>`
     : `<header class="top"><h1>${titles[ui.tab]}</h1>${gear()}</header>`);
-  const hero = ui.tab === 'home' ? bandHero() : '';
+  const hero = ui.tab === 'home' ? heroHTML() : '';
   app.innerHTML = `
     ${updateBar()}
     ${side ? `${rowHTML(body, hero)}<div class="band">${hero}</div><div class="pgs">${body}</div>` : `${top()}${body}`}
@@ -61,7 +62,7 @@ export function render() {
   topBar();
   if (ui.tab === 'trends') mountTrends();
   if (ui.tab === 'food') mountWeek();
-  if (ui.tab === 'home') mountCard();
+  if (ui.tab === 'home') { mountCard(); mountHero(); }
   if (ui.tab === 'training') mountTraining();
   mountPet();
   fadeNames(); document.fonts?.ready.then(fadeNames); // widths settle once the fonts load

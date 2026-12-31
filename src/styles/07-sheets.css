@@ -91,11 +91,9 @@ textarea { font-family: var(--mono); font-size: 12px; resize: vertical; }
 
 @media (min-width: 720px) {
   .tiles { grid-template-columns: repeat(4, 1fr); }
-  .big:not(.btn) { font-size: 110px; }
   .band { border-radius: 0 0 22px 22px; }
 }
 @media (max-width: 370px) {
-  .big:not(.btn) { font-size: 78px; }
   .hw-s > span { font-size: 18px; }
 }
 

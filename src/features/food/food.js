@@ -64,6 +64,13 @@ export function foodTodayHTML() {
     ${g ? `<div class="kt-bar">${t.kcal ? `<i class="${over ? 'over' : ''}" style="width:${Math.min(100, (t.kcal / g) * 100)}%"></i>` : ''}</div>` : `<div class="kt-set">Set a calorie goal to see what’s left</div>`}</section>`;
 }
 
+// With the calories at the top of Today, what was eaten takes the card's place. One line per meal; it opens Food too.
+export function eatenTodayHTML() {
+  const its = dayFood(C.todayKey()), rows = F.MEALS.map(([m, label]) => [label, its.filter((x) => x.meal === m)]).filter(([, l]) => l.length);
+  return `<section class="card kcal-today et"><button class="kt-go" data-act="tab" data-tab="food" aria-label="Open Food"></button>
+    <div class="kt-h"><h2 class="kt-t">Eaten today</h2>${I.chev}</div>${rows.map(([label, l]) => `<div class="et-r"><span><b>${l.map((x) => esc(x.name)).join(', ')}</b><small>${label}</small></span><span class="kt-n">${kc(F.totals(l).kcal)}<small>${eU()}</small></span></div>`).join('') || '<div class="kt-set">Nothing yet today</div>'}</section>`;
+}
+
 // An empty meal can copy the same meal from the day before by swiping it right (see swipe.js).
 const prevMeal = (d, m) => dayFood(C.addDays(d, -1)).filter((x) => x.meal === m);
 function repeatRow(d, m, lc) {

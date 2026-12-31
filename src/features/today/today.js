@@ -1,4 +1,4 @@
-// The Today screen: body-fat hero, this week, tiles, progress and goals.
+// The Today screen, under its black block (top.js): this week, tiles, progress and goals.
 import { sparkline } from '../../components/chart.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
@@ -6,20 +6,22 @@ import { shownOn } from '../../lib/start.js';
 import { state } from '../../lib/store.js';
 import { M, dev, measIcon, wo } from '../../app/metrics.js';
 import { wordmark } from '../../app/render.js';
+import { weightGoal } from '../../lib/top.js';
 import { D, P, esc, measured, ui } from '../../app/state.js';
 import { conv, delta, fmtK, mU, n1, nd, nk, rawW, toMass, unitOf } from '../../app/units.js';
-import { foodTodayHTML } from '../food/food.js';
+import { eatenTodayHTML, foodTodayHTML } from '../food/food.js';
 import { bfTipsCard } from '../learn/bf-tips.js';
 import { methodCard as navyCard } from '../learn/navy-guide.js';
 import { trainingCard } from '../training/card.js';
 import { feedbackHref } from '../settings/settings.js';
 import { rangeBaseline } from '../trends/trends.js';
+import { topNow } from './top.js';
 
 /* ---------- home ---------- */
 // The learn card at the bottom: the tape method, or tips for scale and scan readings.
 const methodCard = () => (dev() ? bfTipsCard() : navyCard());
 // Below the weights, and at the top while a workout runs.
-const training = (running) => (!!state.live === running ? trainingCard() : '');
+const training = (running) => (!!state.live === running ? trainingCard(topNow() === 'gym') : '');
 export function homeHTML() {
   const today = C.todayKey();
   const MW = measured(), cur = MW.at(-1), prev = MW.at(-2), first = MW[0];
@@ -37,7 +39,7 @@ export function homeHTML() {
 function startHTML(today) {
   return training(true) + (shownOn(state).weight ? firstWeighIn(today) : '') + food() + gym() + also() + (wo() ? '' : methodCard());
 }
-const food = () => (shownOn(state).food ? foodTodayHTML() : '');
+const food = () => (topNow() === 'food' ? eatenTodayHTML() : shownOn(state).food ? foodTodayHTML() : '');
 // Picked but not used yet: how to begin. Otherwise the card, where training is used (and at the top while a workout runs).
 const gym = () => training(false) || (P().picks && !state.live && shownOn(state).gym ? firstRoutine() : '');
 function also() {
@@ -69,20 +71,6 @@ export function homeWeightHTML(today) {
   return training(true) + food() + weekStripHTML(today) + gym() + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + also() + methodCard() + brandFoot();
 }
 
-export function weightHeroHTML() {
-  const lw = weightWeeks(), cur = lw.at(-1), prev = lw.at(-2), first = rangeBaseline(lw, cur);
-  if (!cur) return '';
-  return `<section class="hero">
-    <div class="hero-top">
-      <div><span class="eyebrow">Weekly average weight</span>
-        <div class="big">${nd(toMass(cur.w))}<small>${mU()}</small></div>
-        <div class="chips">${prev ? `${delta('w', cur.w - prev.w)}<span class="muted sm">vs prev week</span>` : ''}</div>
-        ${first && first !== cur ? `<div class="chips">${delta('w', cur.w - first.w)}<span class="muted sm">since week of ${C.fmtDate(first.start)}</span></div>` : ''}
-      </div>
-      <div class="hero-r"><span class="muted sm">Week ending ${C.fmtDate(cur.end)}</span></div>
-    </div></section>`;
-}
-
 export function weightProgressHTML(lw) {
   const cur = lw.at(-1), first = rangeBaseline(lw, cur) || lw[0];
   const weeks = Math.max(1, Math.round(C.daysBetween(first.end, cur.end) / 7));
@@ -106,10 +94,7 @@ export function weightGoalHTML(lw) {
   const g = P().goalW;
   if (!g) return `<button class="cta subtle" data-act="goalW"><span class="cta-ic">${I.target}</span><span><b>Set a goal weight</b><span class="muted">See how far to go and an estimated date</span></span>${I.chev}</button>`;
   const cur = lw.at(-1), first = lw[0];
-  const span = first.w - g; // positive when losing
-  const toGo = cur.w - g;
-  const reached = span > 0 ? cur.w <= g : span < 0 ? cur.w >= g : true;
-  const prog = reached ? 1 : span === 0 ? 0 : Math.max(0, Math.min(1, (first.w - cur.w) / span));
+  const { toGo, reached, prog } = weightGoal(first.w, cur.w, g);
   const recent = lw.slice(-8).map((w) => ({ t: w.t, v: w.w }));
   const s = C.slopePerDay(recent);
   let eta = '';
@@ -132,54 +117,11 @@ export function weightGoalHTML(lw) {
 
 export const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="kg-line">kaeji, like kg. Yes, the kilogram.</span><span class="muted sm">Your data stays on this device.</span><span class="fb-links"><button class="link" data-act="feedback">Share feedback</button><span class="muted">·</span><a class="link" href="${feedbackHref()}">Report a problem</a></span></footer>`;
 
-export function bandHero() {
-  if (!D.days.length) return '';
-  if (wo()) return weightHeroHTML();
-  const MW = measured();
-  return heroHTML(MW.at(-1), MW.at(-2), rangeBaseline(MW, MW.at(-1)));
-}
-
 // On measurement day: logs the weight and the tape. On other days, tapping today's step is enough.
 function measureButton(today) {
   const p = P();
   if (wo() || D.byDate.get(today)?.meas || !(p.measureFreq === 'daily' || C.dow(today) === p.measureDay)) return '';
   return `<button class="wk-log due" data-act="log" data-date="${today}" data-meas="1">${measIcon()} ${dev() ? 'Log body fat' : 'Measure today'}</button>`;
-}
-
-export function heroHTML(cur, prev, first) {
-  const p = P();
-  if (!cur) {
-    const lw = D.weeks.filter((w) => w.w != null).at(-1);
-    return `<section class="hero">
-      <div class="hero-l"><span class="eyebrow">Weekly average weight</span>
-      <div class="big">${nd(toMass(lw?.w))}<small>${mU()}</small></div></div>
-      <button class="hero-go" data-act="log" data-meas="1">${measIcon()} ${dev() ? 'Add body fat to see it here' : 'Measure to see body fat'} ${I.chev}</button></section>`;
-  }
-  const sexKey = p.sex === 'female' ? 'female' : 'male';
-  const cats = C.CATEGORIES[sexKey], max = sexKey === 'female' ? 45 : 40, min = cats[0][1];
-  const pos = Math.max(0, Math.min(1, (cur.bf - min) / (max - min))) * 100;
-  const gauge = cats.map(([n, lo], i) => {
-    const hi = cats[i + 1]?.[1] ?? max;
-    return `<div class="gseg ${C.categoryOf(p.sex, cur.bf) === n ? 'on' : ''}" style="flex:${hi - lo}"><span>${n}</span></div>`;
-  }).join('');
-  const fatPct = cur.bf;
-  return `<section class="hero">
-    <div class="hero-top">
-      <div><span class="eyebrow">Body fat</span>
-        <div class="big">${nd(cur.bf)}<small>%</small></div>
-        <div class="chips">${prev ? `${delta('bf', cur.bf - prev.bf, { sign: true })}<span class="muted sm">vs prev week</span>` : ''}</div>
-        ${first && first !== cur ? `<div class="chips">${delta('bf', cur.bf - first.bf, { sign: true })}<span class="muted sm">since week of ${C.fmtDate(first.start)}</span></div>` : ''}
-      </div>
-      <div class="hero-r"><button class="pill" data-act="bfScale">${esc(C.categoryOf(p.sex, cur.bf))}</button><span class="muted sm">Week ending ${C.fmtDate(cur.end)}</span></div>
-    </div>
-    <button class="gauge" data-act="bfScale" aria-label="Body-fat categories: tap for details">${gauge}<i class="gmark" style="left:${pos}%"></i><span class="g-hint">${I.info}</span></button>
-    ${cur.fm != null ? `<div class="comp">
-      <div class="comp-bar"><i class="cf" style="flex:${fatPct}"></i><i class="cl" style="flex:${100 - fatPct}"></i></div>
-      <div class="comp-legend">
-        <span><i class="cf"></i>Fat mass <b>${fmtK('fm', cur.fm)}</b></span>
-        <span><i class="cl"></i>Lean mass <b>${fmtK('lbm', cur.lbm)}</b></span>
-      </div></div>` : ''}
-  </section>`;
 }
 
 // The seven days from ws on. Each day is a step as tall as its weight. The steps only compare days within the week, so small changes show.
@@ -208,8 +150,8 @@ export function weekStripHTML(today) {
   const wk = D.weeks.find((w) => w.start === ws);
   const lastWk = D.weeks.filter((w) => w.start < ws && w.w != null).at(-1);
   const avg = wk?.w;
-  // Weight-only mode has this week's average and its change in the header already.
-  const sum = wo() && !back ? '' : `<div class="week-sum">
+  // With the weight at the top, this week's average and its change are there already.
+  const sum = wo() && !back && topNow() === 'weight' ? '' : `<div class="week-sum">
       <span><span class="eyebrow">Avg</span> <b>${avg != null ? `${nd(toMass(avg))} ${mU()}` : '—'}</b></span>
       <span class="wk-n"><span class="eyebrow">Days</span> <b>${wk?.n || 0}/7</b></span>
       <span><span class="eyebrow">${back ? 'vs wk before' : 'vs last wk'}</span> ${avg != null && lastWk ? delta('w', avg - lastWk.w) : '<b>—</b>'}</span></div>`;
@@ -230,8 +172,9 @@ export function tilesHTML(cur, prev) {
   const v = (k, x) => (x == null ? '—' : `${nk(k, conv(k, x))}<small>${unitOf(k)}</small>`);
   const wNow = lw.at(-1), wPrev = lw.at(-2);
   if (wo()) return `<section class="tiles one">${tile('w', v('w', wNow?.w), wNow && wPrev ? delta('w', wNow.w - wPrev.w) : '', sparkline(recent.map((w) => toMass(w.w)), M.w.color), 'week avg')}</section>`;
-  return `<section class="tiles">
-    ${tile('w', v('w', wNow?.w), wNow && wPrev ? delta('w', wNow.w - wPrev.w) : '', sparkline(recent.map((w) => toMass(w.w)), M.w.color), 'week avg')}
+  const bf = cur && topNow() !== 'bf' ? tile('bf', v('bf', cur.bf), prev ? delta('bf', cur.bf - prev.bf) : '', sparkline(recentM.map((w) => w.bf), M.bf.color)) : '';
+  return `<section class="tiles ${bf && 'five'}">
+    ${tile('w', v('w', wNow?.w), wNow && wPrev ? delta('w', wNow.w - wPrev.w) : '', sparkline(recent.map((w) => toMass(w.w)), M.w.color), 'week avg')}${bf}
     ${tile('fm', v('fm', cur?.fm), cur && prev ? delta('fm', cur.fm - prev.fm) : '', sparkline(recentM.map((w) => w.fm), M.fm.color))}
     ${tile('lbm', v('lbm', cur?.lbm), cur && prev ? delta('lbm', cur.lbm - prev.lbm) : '', sparkline(recentM.map((w) => w.lbm), M.lbm.color))}
     ${tile('waist', v('waist', cur?.waist), cur && prev ? delta('waist', cur.waist - prev.waist) : '', sparkline(recentM.map((w) => w.waist), M.waist.color))}

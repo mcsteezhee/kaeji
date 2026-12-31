@@ -8,7 +8,7 @@ import { pageHTML, render, topOf } from './render.js';
 import { $, ui } from './state.js';
 import { topBar } from './top-bar.js';
 import { noTap } from '../features/food/swipe.js';
-import { bandHero } from '../features/today/today.js';
+import { heroHTML, holdHero } from '../features/today/top.js';
 
 const OWN = '.fi-sw, .fg-sw, .chart, input, textarea, select, #pet, .nav';
 const EDGE = 24; // px along the sides that Safari keeps for its own back and forward. The apps have the whole width.
@@ -28,14 +28,14 @@ function begin(to) {
   mountFigures();
   box.insertAdjacentHTML('beforeend', pageHTML(to));
   s.next = box.lastElementChild; s.next.classList.add('pg-next'); s.next.inert = true;
-  // Under the names, Today has a black block with the body fat. The others have nothing there.
+  // Under the names, Today has a black block with one number. The others have nothing there.
   const band = $('.band'), row = $('.pgt'), h0 = band.offsetHeight;
-  if (to === 'home') band.insertAdjacentHTML('beforeend', bandHero());
+  if (to === 'home') band.insertAdjacentHTML('beforeend', heroHTML());
   s.band = band; s.hero = band.querySelector('.hero'); s.h0 = h0;
   s.hero?.toggleAttribute('hidden', to !== 'home');
   s.h1 = band.offsetHeight;
   s.hero?.removeAttribute('hidden');
-  if (to === 'home') s.added = s.hero;
+  if (to === 'home') { s.added = s.hero; holdHero(); }
   s.lead = box.getBoundingClientRect().top + s.y - row.offsetHeight - parseFloat(getComputedStyle(row).top) - h0; // the update bar, if there is one
   app.style.minHeight = `${app.offsetHeight + Math.max(0, h0 - s.h1)}px`; // a shorter header must not scroll the page
   return s;

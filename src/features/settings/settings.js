@@ -8,6 +8,7 @@ import { CREDIT } from '../../data/exercises.js';
 import * as F from '../food/model.js';
 import { dev, theme, wo } from '../../app/metrics.js';
 import { APP_VERSION, D, P, measured } from '../../app/state.js';
+import { topCardHTML } from '../today/top.js';
 import { dp, eName, eU, gU, heightField, heightText, lU, mU, unitAttrs, unitBtn } from '../../app/units.js';
 
 /* ---------- settings ---------- */
@@ -18,6 +19,7 @@ export function settingsHTML() {
   const onOff = (k, label) => `<div class="seg sm" role="group" aria-label="${label}">${[[1, 'On'], [0, 'Off']].map(([v, l]) => `<button class="chip ${p[k] === !!v ? 'on' : ''}" data-act="trRestOpt" data-k="${k}" data-v="${v}" aria-pressed="${p[k] === !!v}">${l}</button>`).join('')}</div>`;
   const dows = C.DOW.map((d, i) => [i, d]);
   return `
+    ${topCardHTML()}
     <section class="card set">
       <h2>${I.scale} Tracking</h2>
       <label class="srow col"><span>What to track</span>${sel('trackMode', [['full', 'Weight + body fat from a tape measure'], ['device', 'Weight + body fat from a scale or scan'], ['weight', 'Weight only']], p.trackMode)}</label>

@@ -6,6 +6,7 @@ export const DEFAULT_PROFILE = {
   name: '',
   ready: false,           // the first page is done
   picks: null,            // what was picked on it, see lib/start.js; null = before there were picks, so everything
+  top: null,              // the number at the top of Today: 'bf' | 'weight' | 'food' | 'gym', null = Automatic, see lib/top.js
   sex: null,              // 'male' | 'female'; null until body fat is first logged
   height: null,           // cm
   units: 'metric',        // 'metric' (kg) | 'imperial' (lb); the next two follow it while null, see lib/units.js

@@ -1,5 +1,5 @@
 // The colour at the very top of the screen: behind the phone's clock and battery, and those themselves.
-// It follows the row of names (render.js): black on Today, where the body fat is, else the page's own colour.
+// It follows the row of names (render.js): black on Today, else the page's own colour.
 import { theme } from './metrics.js';
 import { $ } from './state.js';
 

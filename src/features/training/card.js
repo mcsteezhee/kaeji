@@ -14,10 +14,11 @@ const nameOf = (r) => esc(r.name.trim() || 'Untitled');
 const mainOf = (exs) => partsIn(exs.map((e) => exerciseOf(e.ex, state, e.name))).main;
 let used = null; // the button that had the focus, so it can have it back
 
-export function trainingCard() {
+// quiet: the week is at the top of Today already.
+export function trainingCard(quiet) {
   const el = document.activeElement;
   used = el?.closest?.('.th') ? el.dataset.act : null;
-  return state.live ? liveCard() : idleCard();
+  return state.live ? liveCard() : idleCard(quiet);
 }
 export function mountCard() {
   if (!$('.th')) return;
@@ -27,11 +28,11 @@ export function mountCard() {
 // Only the card, when a rest ends by itself.
 export function redrawCard() { const el = $('.th'); if (el && state.live) { el.outerHTML = trainingCard(); mountCard(); } }
 
-function idleCard() {
+function idleCard(quiet) {
   const r = nextUp(state), today = C.todayKey(), from = C.weekStartOf(today, P().weekStart);
   if (!r?.exs.length && !Object.keys(state.workouts).length) return ''; // Training isn't used
   const n = workoutsIn(state, from, today), sets = setsIn(state, from, today), last = r && lastDone(state.workouts)[r.id], c = cycleOn(state.trainCycles, today), at = c && weekText(c, today);
-  return `<section class="card th"><button class="th-top" data-act="training"><h2>Training</h2><span class="th-s">${n ? `This week: <b>${n}</b> workout${n === 1 ? '' : 's'}, <b>${sets}</b> set${sets === 1 ? '' : 's'}` : 'None this week yet'}</span>${I.chev}</button>
+  return `<section class="card th"><button class="th-top" data-act="training"><h2>Training</h2><span class="th-s">${quiet ? '' : n ? `This week: <b>${n}</b> workout${n === 1 ? '' : 's'}, <b>${sets}</b> set${sets === 1 ? '' : 's'}` : 'None this week yet'}</span>${I.chev}</button>
     ${c ? `<button class="th-cy" data-act="trTab" data-p="book" aria-label="${esc(c.name)}, ${at.toLowerCase()}. Open the logbook"><b>${esc(c.name)}</b><span class="th-s">${at}</span>${I.chev}</button>` : ''}
     ${r?.exs.length && manyGyms(state) ? `<div class="th-pl">${placeBtn('trGym', nameIn(state.gyms, nextGym(state)), 'Gym', 'data-at="next"')}</div>` : ''}${r?.exs.length ? `<div class="th-row">${figureThumb(mostTrained(r.exs, (e) => exerciseOf(e.ex, state, e.name)))}<button class="th-name" data-act="trNextUp" aria-label="Next: ${nameOf(r)}. Choose another routine"><span class="th-n"><b>${nameOf(r)}</b>${I.chevD}</span><span class="th-s">Next. ${last ? `Last done ${day(last)}` : 'Not done yet'}</span></button>
     <button class="tr-btn th-go" data-act="trStart" data-id="${esc(r.id)}" data-home="1">Start</button></div>` : ''}</section>`;

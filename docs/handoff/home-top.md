@@ -1,6 +1,6 @@
 # Handoff: the top of Today
 
-Agreed with the owner on 31 Dec 2026, on top of 1.78.0 (#109). Nothing is built yet: this branch only adds these files. Follow `CLAUDE.md` throughout.
+Agreed with the owner on 31 Dec 2026, on top of 1.78.0 (#109). Built in 1.79.0. The iPhone simulator and the Android emulator still have to be checked (Release, step 3). Follow `CLAUDE.md` throughout.
 
 **In this folder**
 - `home-top-1-body-weight.webp`: body fat, losing weight, gaining weight, no goal, body fat not measured yet.
@@ -29,7 +29,7 @@ One layout for all: number and unit, a quiet label, a glass pill at the right, a
 | Weight, tracks body fat but has no reading yet | same | See your level, five unlit marks (log sheet with measuring, as the button there does now) | none | same |
 | Food | 1,080 kcal left today | flame and days (`streak`) | eaten: white on grey | eaten · goal, or workouts this week if they also use the gym |
 | Food, no calorie goal | 1,020 kcal eaten today | Set a goal (`target`) | none | the streak |
-| Gym | 3 workouts this week | play mark and the next routine (same as Start on the Training card) | seven days, trained ones white | sets · change vs last week |
+| Gym | 3 workouts this week | play mark and the next routine (same as Start on the Training card) | seven days, trained ones white | sets · what is up on last week, or last week's number while this one is behind |
 | Nothing logged yet | Day 1 | Add weight, Add food or New routine: the first thing they picked | none | Your numbers show up here. |
 
 - **Tapping the level opens today's "Body-fat categories" sheet exactly as it is.** The owner asked for no change there.
