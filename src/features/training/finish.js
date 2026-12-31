@@ -1,7 +1,7 @@
 // The end of a workout: what it came to, and each exercise's best set against last time.
 import { state } from '../../lib/store.js';
 import { figure } from '../../components/figure.js';
-import { exerciseOf, finishWorkout, isBest, partsIn, sessionsOf, setsAll, ticked, topSet, amount, comparable, gymUnit, lifted, perOf, placeOf, samePlace, saidPer, timesOf, unitIn } from '../../lib/training.js';
+import { PIECES, exerciseOf, finishWorkout, isBest, partsIn, sessionsOf, setsAll, ticked, topSet, amount, comparable, gymUnit, lifted, perOf, placeOf, samePlace, saidPer, timesOf, unitIn } from '../../lib/training.js';
 import { esc } from '../../app/state.js';
 import { gU } from '../../app/units.js';
 import { after, count, head, insteadOf, inUnit, kgText, own, setText, sideLines, whole } from './pages.js';
@@ -9,7 +9,7 @@ import { lastOf } from './workout.js';
 
 // What both sides did when they are apart. Else "Two dumbbells, 60 kg together", where the weight of a set is only one hand's or one side's. set: its best one.
 const line = (t) => `<span class="tr-s tr-both">${t}</span>`;
-const together = (x, sets, set, u) => { const apart = sideLines(sets, u).join('. '); return apart ? line(apart) : !+set.w || timesOf(x) < 2 ? '' : line(saidPer(x) === 'total' ? 'Both sides counted' : `${x.kit === 'Dumbbells' ? 'Two dumbbells' : perOf(x) === 'side' ? 'Both sides' : 'Both hands'}, ${kgText(set.w * 2, u)}${after(u)} together`); };
+const together = (x, sets, set, u) => { const apart = sideLines(sets, u).join('. '); return apart ? line(apart) : !+set.w || timesOf(x) < 2 ? '' : line(saidPer(x) === 'total' ? 'Both sides counted' : `${PIECES[x.kit] ? `Two ${PIECES[x.kit][1]}` : perOf(x) === 'side' ? 'Both sides' : 'Both hands'}, ${kgText(set.w * 2, u)}${after(u)} together`); };
 
 // "Up 2.5 kg", "Down 1 rep", "Same". b is null the first time. u: the unit to say it in.
 export function against(a, b, u) {

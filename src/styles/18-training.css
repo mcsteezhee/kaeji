@@ -250,12 +250,13 @@
 .tr-pn-t { margin-top: 6px; }
 [data-form="trPlace"] .tr-btn { width: 100%; margin-top: 10px; }
 .tr-row > .tr-n > .tr-s { display: block; }
-/* How many dumbbells. */
+/* How many dumbbells, kettlebells or cables. */
 .tr-db { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tr-db button { min-width: 0; padding: 12px 10px; display: flex; flex-direction: column; border-radius: 14px; background: var(--card); color: var(--mu); text-align: left; box-shadow: inset 0 0 0 1px var(--line2); }
 .tr-db button[aria-pressed="true"] { color: var(--tx); box-shadow: inset 0 0 0 2px var(--tx); }
 .tr-db-i { display: flex; gap: 3px; }
 .tr-db-i .ic { flex: 0 1 40px; height: 17px; min-width: 0; }
+.tr-db-i.tall .ic { flex-basis: 24px; height: 24px; }
 .tr-db-i.side .ic + .ic { opacity: .28; }
 .tr-db b { width: 100%; margin: 8px 0 4px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 650; line-height: 1.2; }
 .tr-db .tr-s { margin-top: auto; }
@@ -479,7 +480,7 @@ textarea.tr-in { min-height: 48px; margin: 14px 0 12px; padding: 12px 14px; font
   .tr-fin .fig { width: 84px; }
   .tr-steps.six { gap: 4px; }
   .tr-steps.six button { font-size: 13.5px; }
-  .tr-ub { padding-right: 6px; font-size: 12.5px; }
+  .tr-ub { padding-right: 6px; font-size: 12.5px; letter-spacing: -.03em; }
   .tr-tabs { gap: 20px; }
 }
 @media (max-height: 640px) { .tr-keys button { height: 46px; } .tr-box b { font-size: 32px; } }

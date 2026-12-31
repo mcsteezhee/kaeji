@@ -1,7 +1,7 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
 import { noteOf, setNote } from '../../lib/notes.js';
-import { PART, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineFrom, setsDone, SETS, SIDES, sideOf, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, withPer, withWay, worthAsking } from '../../lib/training.js';
+import { PART, PIECES, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineFrom, setsDone, SETS, SIDES, sideOf, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, withPer, withWay, worthAsking } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { pageTop } from '../../app/keyboard.js';
 import { closeSheet } from '../../app/sheets.js';
@@ -234,11 +234,11 @@ export const trainingActions = {
     form((x) => { x.main = [...main]; x.help = [...help]; });
     toast(`Muscles copied from ${name}`, () => { if (page().d === d) form((x) => { [x.main, x.help] = was; }); });
   },
-  trKit: (b) => form((d) => { if (b.dataset.v === kitOf(d)) return; d.kit = b.dataset.v; delete d.per; if (d.kit === 'Dumbbells' && d.count === 'side') d.count = 'wr'; }), // new equipment, its usual weight
+  trKit: (b) => form((d) => { if (b.dataset.v === kitOf(d)) return; d.kit = b.dataset.v; delete d.per; if (PIECES[d.kit] && d.count === 'side') d.count = 'wr'; }), // new equipment, its usual weight
   trCount: (b) => form((d) => { if (b.dataset.v !== 'wr' || d.count !== 'side') d.count = b.dataset.v; if (d.count !== 'wr') delete d.per; }),
   trPer: (b) => {
     const { id, v } = b.dataset; if (id) { again(id, () => setPer(id, v)); return; }
-    form((d) => { page().d = withPer(oneWay(d) && d.kit !== 'Dumbbells' ? withWay(d, true) : d, v); });
+    form((d) => { page().d = withPer(oneWay(d) && !PIECES[d.kit] ? withWay(d, true) : d, v); });
   },
   trWay: (b) => {
     const { id, v } = b.dataset; if (id) again(id, () => setWay(id, !!v)); else form((d) => { page().d = withWay(d, !!v); });

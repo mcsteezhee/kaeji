@@ -2,7 +2,7 @@
 import { state } from '../../lib/store.js';
 import { mountChart } from '../../components/chart.js';
 import * as C from '../../lib/calc.js';
-import { amount, comparable, exerciseOf, isSplit, oneRepMax, perOf, timesOf, topSet, volume, withBests } from '../../lib/training.js';
+import { PIECES, amount, comparable, exerciseOf, isSplit, oneRepMax, perOf, timesOf, topSet, volume, withBests } from '../../lib/training.js';
 import { $, esc, rt } from '../../app/state.js';
 import { gU } from '../../app/units.js';
 import { liftPlace, machineName } from './places.js';
@@ -13,7 +13,7 @@ const sum = (sets) => sets.reduce((n, s) => n + amount(s), 0);
 const WEIGHT = {
   top: ['Heaviest', (sets, u) => inUnit(topSet(sets).w, u), after, 'The heaviest weight you lifted that day.'],
   max: ['Est. 1 rep max', (sets, u) => Math.max(...sets.map((s) => oneRepMax(inUnit(s.w, u), amount(s)))), after, 'What you could lift once, worked out from your best set.'],
-  all: ['Total', (sets, u, x) => Math.round(inUnit(volume(sets, timesOf(x)), u)), after, (x, apart) => `Weight times reps, ${timesOf(x) < 2 && !apart ? '' : apart || perOf(x) === 'side' ? 'both sides, ' : x.kit === 'Dumbbells' ? 'both dumbbells, ' : 'both hands, '}all sets together.`],
+  all: ['Total', (sets, u, x) => Math.round(inUnit(volume(sets, timesOf(x)), u)), after, (x, apart) => `Weight times reps, ${timesOf(x) < 2 && !apart ? '' : apart || perOf(x) === 'side' ? 'both sides, ' : PIECES[x.kit] ? `both ${PIECES[x.kit][1]}, ` : 'both hands, '}all sets together.`],
 };
 const REPS = { top: ['Most reps', (sets) => amount(topSet(sets)), () => ' reps', 'The most reps in one set that day.'], all: ['Total reps', sum, () => ' reps', 'The reps of all sets together.'] };
 const TIME = { top: ['Longest', (sets) => Math.max(...sets.map(amount)), () => ' s', 'The longest you held it that day.'], all: ['Total time', sum, () => ' s', 'The time of all sets together.'] };

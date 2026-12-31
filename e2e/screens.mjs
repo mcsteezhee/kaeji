@@ -1968,7 +1968,7 @@ test('a second gym is named in a workout, and machines start with the weights of
 test('two machines in one gym each keep their own weights, also with only one gym', async () => {
   await page.setViewportSize({ width: 320, height: 640 }); const machine = page.locator('.tr-ex.open .tr-place'), was = act('trCopy', '[data-a="0"][data-b="0"]');
   await open(trained()); await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click(); assert.equal(await machine.count(), 0);
-  await act('trMore', '[data-a="0"]').click(); assert.match(await act('trMachine').textContent(), /Add another machine/); assert.equal(await page.locator('.sheet [data-act="trWay"]').count(), 2); assert.deepEqual(await placed(), []); await act('trMachine').click();
+  await act('trMore', '[data-a="0"]').click(); assert.match(await act('trMachine').textContent(), /Add another machine/); assert.equal(await page.locator('.sheet [data-act="trPer"]').count(), 3); assert.deepEqual(await placed(), []); await act('trMachine').click();
   await page.locator('#trPn0').fill('By the window'); await page.locator('#trPn1').fill('Technogym'); await page.locator('#trPn1').press('Enter');
   assert.match(await act('trPlacePick').first().textContent(), /By the windowLast time 50 kg × 10/); await act('trPlacePick').nth(1).click();
   assert.equal(await machine.textContent(), 'Technogym'); assert.equal(await was.textContent(), 'New'); assert.match(await page.locator('.tr-first').textContent(), /on this one. By the window: 50/); assert.deepEqual(await placed(), []);
@@ -1983,15 +1983,15 @@ test('two machines in one gym each keep their own weights, also with only one gy
 });
 
 test('how an exercise is done is asked in a routine, and only then left and right', async () => {
-  const exs = ['ex-0198', 'ex-0007', 'ex-1760', 'ex-0289'].map((ex) => ({ ex, sets: 2, rest: 0, note: '' })); // lat pulldown, the alternate one, goblet squat, dumbbell bench press
+  const exs = ['ex-0577', 'ex-1425', 'ex-1760', 'ex-0289'].map((ex) => ({ ex, sets: 2, rest: 0, note: '' })); // machine chest press, single-leg press, goblet squat, dumbbell bench press
   await open({ ...demo(), routines: [{ id: 'r1', name: 'Pull', exs }] }); await openTraining(); await act('trRoutine', '.tr-btn2').click();
   const sheet = (i) => act('trReEdit').nth(i).click(), way = (v) => act('trWay', `[data-v="${v}"]`), sides = act('trSides', '[data-v="1"]'), close = () => page.locator('.tr-x').click();
-  await sheet(0); assert.equal(await way('').getAttribute('aria-pressed'), 'true'); assert.equal(await sides.count(), 0, 'both hands on one bar');
+  await sheet(0); assert.equal(await way('').getAttribute('aria-pressed'), 'true'); assert.equal(await sides.count(), 0, 'both hands on one machine');
   await way('1').click(); await sides.click(); assert.equal(await act('trSides', '[aria-pressed="true"]').textContent(), 'On'); assert.deepEqual(await trMisfits(), []); await close();
   await sheet(1); assert.equal(await way('1').getAttribute('aria-pressed'), 'true'); assert.equal(await sides.count(), 1); await close();
   await sheet(2); assert.equal(await sides.count(), 0, 'one dumbbell in both hands'); await act('trPer', '[data-v="side"]').click(); assert.equal(await sides.count(), 1); await close();
   await sheet(3); assert.equal(await sides.count(), 1); await close();
-  assert.deepEqual((await stored()).exEdits, { 'ex-0198': { sided: true, sides: 'L' }, 'ex-1760': { count: 'side' } });
+  assert.deepEqual((await stored()).exEdits, { 'ex-0577': { sided: true, sides: 'L' }, 'ex-1760': { count: 'side' } });
   await page.getByRole('button', { name: 'Start workout' }).click(); assert.equal(await page.locator('.tr-ex.open .tr-pair').count(), 2, 'the workout has left and right');
   await act('trMore').click(); await way('').click(); assert.equal(await sides.count(), 0); await close();
   assert.equal(await page.locator('.tr-pair').count(), 0, 'off again, in the running workout too'); assert.deepEqual((await stored()).exEdits, { 'ex-1760': { count: 'side' } });
@@ -2027,6 +2027,25 @@ test('both dumbbells are in the total, and a lift can be set to one or two while
   await act('trBack').click(); await act('trPad', '[data-a="1"][data-f="w"]').click(); await unit.click(); await act('padPer', '[data-v="side"]').click(); assert.equal(await unit.textContent(), 'kg, each side'); assert.deepEqual(await trMisfits(), []);
   await unit.click(); assert.equal(await act('padPer', '[aria-pressed="true"]').textContent(), 'One, each side'); await act('padPer', '[data-v="total"]').click(); assert.equal(await unit.textContent(), 'kg, one dumbbell'); await unit.click(); await act('padPer', '[data-v="side"]').click(); // and back again
   await act('padGo').click(); await act('padGo').click(); assert.doesNotMatch(await col(), /side|each/); await act('trFinish').first().click(); assert.match(await all(), /1,176kg in total/); assert.match(await page.locator('.tr-fr').nth(1).textContent(), /Both sides counted/);
+});
+
+test('how many kettlebells or cables is asked, in the sheet, the form and while logging', async () => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const exs = [['ex-0549', 'Kettlebell swing', 16, 10], ['ex-1345', 'Kettlebell two-arm row', 16, 10], ['ex-0227', 'Cable fly', 15, 10], ['ex-0198', 'Lat pulldown', 50, 10]];
+  await open({ ...demo(), routines: [{ id: 'r1', name: 'Mix', exs: exs.map(([ex]) => ({ ex, sets: 1, rest: 0, note: '' })) }],
+    workouts: { [key(7)]: [{ id: 'w1', routine: 'r1', name: 'Mix', secs: 0, note: '', exs: exs.map(([ex, name, w, r]) => ({ ex, name, note: '', sets: [{ w, r }] })) }] } });
+  await openTraining(); await act('trRoutine', '.tr-btn2').click();
+  const on = () => act('trPer', '[aria-pressed="true"]').textContent(), sides = act('trSides', '[data-v="1"]'), unit = page.locator('.tr-ub'), close = () => page.locator('.tr-x').click();
+  for (const [i, q, said, apart] of [[0, 'How many kettlebells?', /^One30/, 0], [1, 'How many kettlebells?', /^Two/, 1], [2, 'How many cables?', /^Two/, 1], [3, 'How many cables?', /^One30/, 0]]) {
+    await act('trReEdit').nth(i).click(); await page.getByRole('heading', { name: q }).waitFor(); assert.match(await on(), said); assert.equal(await sides.count(), apart); assert.equal(await act('trWay').count(), 0); assert.deepEqual(await placed(), []); await close();
+  }
+  await page.getByRole('button', { name: 'Start workout' }).click(); for (const i of [0, 1, 2, 3]) { await act('trOpenEx', `[data-a="${i}"]`).click().catch(() => {}); await act('trTick', `[data-a="${i}"]`).click(); }
+  await act('trFinish').first().click(); assert.match(await page.locator('.tr-big').textContent(), /1,280kg in total/); // 160 + 320 + 300 + 500
+  const line = (i) => page.locator('.tr-fr').nth(i).textContent(); assert.match(await line(1), /Two kettlebells, 32 kg together/); assert.match(await line(2), /Two cables, 30 kg together/); assert.doesNotMatch(await line(3), /together/);
+  await act('trBack').click(); await act('trPad', '[data-a="3"][data-f="w"]').click(); assert.equal(await unit.textContent(), 'kg, one cable'); await unit.click();
+  assert.deepEqual(await page.locator('.tr-um button').allTextContents(), ['kg', 'lb', 'No unit', 'One cable', 'Two cables', 'One, each side']); assert.deepEqual(await placed(), []);
+  await act('padPer', '[data-v="hand"]').click(); assert.equal(await unit.textContent(), 'kg, each hand'); assert.deepEqual((await stored()).exEdits, { 'ex-0198': { per: 'hand' } });
+  await act('padGo').click(); await act('padGo').click(); await act('trOpenEx', '[data-a="0"]').click(); await act('trPad', '[data-a="0"][data-f="w"]').click(); assert.equal(await unit.textContent(), 'kg, one kettlebell'); assert.ok(await unit.locator('span').evaluate((e) => e.scrollWidth <= e.clientWidth), 'not cut off on the narrowest phone');
 });
 
 test('left and right can be logged apart, in either order, and show in the history', async () => {
@@ -2072,8 +2091,8 @@ function mixed() {
 test('each exercise can be in kg, lb or no unit, and starts as it was last time', async () => {
   await open(mixed()); await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click();
   const pad = (a, b = 0) => act('trPad', `[data-a="${a}"][data-b="${b}"][data-f="w"]`), steps = () => act('padStep').allTextContents(), unit = page.locator('.tr-ub');
-  await pad(0).click(); assert.equal(await unit.textContent(), 'kg'); assert.deepEqual(await steps(), ['−5', '−2.5', '−1.25', '+1.25', '+2.5', '+5']);
-  await padType('8', '0'); await unit.click(); assert.deepEqual(await page.locator('.tr-um button').allTextContents(), ['kg', 'lb', 'No unit']);
+  await pad(0).click(); assert.equal(await unit.textContent(), 'kg, one cable'); assert.deepEqual(await steps(), ['−5', '−2.5', '−1.25', '+1.25', '+2.5', '+5']);
+  await padType('8', '0'); await unit.click(); assert.deepEqual(await page.locator('.tr-um button').allTextContents(), ['kg', 'lb', 'No unit', 'One cable', 'Two cables', 'One, each side']);
   const at = await page.locator('.sheet.tr-pad h2').boundingBox(); await page.mouse.click(at.x + 9, at.y + 9); assert.equal(await page.locator('.tr-um').count(), 0); assert.equal(await page.locator('.sheet.tr-pad').count(), 1); // a tap beside it only closes the menu
   await unit.click(); await act('padUnit', '[data-v="lb"]').click();
   assert.equal(await page.locator('.tr-box b').first().textContent(), '80'); assert.deepEqual(await steps(), ['−10', '−5', '−2.5', '+2.5', '+5', '+10']);

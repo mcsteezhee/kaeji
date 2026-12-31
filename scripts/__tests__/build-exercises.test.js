@@ -38,3 +38,8 @@ test('the squats and the leg press on the list have both the glutes and the quad
     assert.deepEqual(e.main, both, name); assert.ok(!e.help.some((m) => both.includes(m)), name);
   }
 });
+
+test('two kettlebells or cables are only marked on those, never on one done with one arm', () => {
+  const two = EXERCISES.filter((e) => e.two); assert.equal(two.length, 22);
+  for (const e of two) { assert.ok(['Kettlebell', 'Cable'].includes(e.kit), e.name); assert.ok(!e.sided && !/one-arm/i.test(e.name), e.name); }
+});
