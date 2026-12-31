@@ -42,24 +42,30 @@ export function pageHTML(tab) {
   try { return SIDE[tab](); } finally { [ui.tab, ui.tr, ui.wkBack] = was; }
 }
 
-export function render() {
-  if (rt.disposeChart) { rt.disposeChart(); rt.disposeChart = null; }
-  const app = $('#app');
-  heatFlames();
-  if (needsSetup()) { app.innerHTML = onboardingHTML(); topBar(); return; }
+// The open page with its header and the bar at the bottom.
+export function screenHTML() {
   const body = (BODY[ui.tab] || SIDE[ui.tab])();
-  if (ui.tab === 'training' && !atRoot()) { app.innerHTML = updateBar() + body; topBar(); mountTraining(); mountPet(); return; } // the pages further in have their own header
+  if (ui.tab === 'training' && !atRoot()) return updateBar() + body; // the pages further in have their own header
   const side = !!SIDE[ui.tab], titles = { trends: 'Trends', history: 'History', settings: 'Settings' };
   // Settings has no tab of its own, so it gets a way back to Home.
   const top = () => (ui.tab === 'settings'
     ? `<header class="top"><button class="icon-btn top-back" data-act="tab" data-tab="home" aria-label="Back to Home">${I.back}</button><h1>${titles[ui.tab]}</h1></header>`
     : `<header class="top"><h1>${titles[ui.tab]}</h1>${gear()}</header>`);
   const hero = ui.tab === 'home' ? heroHTML() : '';
-  app.innerHTML = `
+  return `
     ${updateBar()}
     ${side ? `${rowHTML(body, hero)}<div class="band">${hero}</div><div class="pgs">${body}</div>` : `${top()}${body}`}
     ${navHTML()}`;
+}
+
+export function render() {
+  if (rt.disposeChart) { rt.disposeChart(); rt.disposeChart = null; }
+  const app = $('#app');
+  heatFlames();
+  if (needsSetup()) { app.innerHTML = onboardingHTML(); topBar(); return; }
+  app.innerHTML = screenHTML();
   topBar();
+  if (ui.tab === 'training' && !atRoot()) { mountTraining(); mountPet(); return; }
   if (ui.tab === 'trends') mountTrends();
   if (ui.tab === 'food') mountWeek();
   if (ui.tab === 'home') { mountCard(); mountHero(); }

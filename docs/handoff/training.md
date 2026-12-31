@@ -104,6 +104,7 @@ Two new parts: "Workouts" (`workouts`) and "Routines and exercises" (`routines`,
 ### Exercise guide, own and edited exercises
 - Figure front and back, Main bright and Helping softer, with both listed.
 - **Edit** opens the same form as "Your own exercise", filled in. It works on every exercise in the list and saves to `exEdits`. When something was changed, add "Back to the original".
+- **Your own** says Yours on the list. Swipe it left there to delete it, or use its sheet in a routine or its form (since 1.82.0). Undo puts it back in every routine, and past workouts keep it.
 - Tapping a muscle: once for main, twice for helping, a third time clears it. A name and one main muscle are needed. The parts are small, so also list them as buttons under the figure; that is what screen readers use.
 
 ### Logging

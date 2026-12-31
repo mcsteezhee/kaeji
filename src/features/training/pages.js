@@ -21,14 +21,17 @@ export function sessionTab(p) {
   show(p === 'log' ? at : 0);
 }
 // A routine that got no name and no exercises was never really made.
+const made = (r) => r.name.trim() || r.exs.length;
 function tidy() {
   const n = state.routines.length;
-  state.routines = state.routines.filter((r) => r.name.trim() || r.exs.length);
+  state.routines = state.routines.filter(made);
   if (state.routines.length !== n) save();
 }
-// Back one page, and from the first to Home. False when the page would rather stay.
-export function goBack() {
-  if (['edit', 'cycle'].includes(page().p) && page().changed && !confirm(`Leave without saving this ${page().p === 'cycle' ? 'training cycle' : 'exercise'}?`)) return false;
+// A form that was changed asks first.
+export const mayGoBack = () => !['edit', 'cycle'].includes(page().p) || !page().changed || confirm(`Leave without saving this ${page().p === 'cycle' ? 'training cycle' : 'exercise'}?`);
+// Back one page, and from the first to Home. False when the page would rather stay. asked: it was asked already.
+export function goBack(asked) {
+  if (asked !== true && !mayGoBack()) return false;
   if (page().step) { Object.assign(page(), { step: null, wrong: null }); Object.assign(state.ui.exAsk, { sent: null }); save(); show(); return true; } // back to the words of a new exercise
   if (atRoot()) { ui.tab = 'home'; ui.tr = null; show(); return true; }
   const left = ui.tr.pop();
@@ -36,6 +39,17 @@ export function goBack() {
   if (left.home) { ui.tab = 'home'; ui.tr = null; show(); return true; } // it was opened from Home
   show(page().y);
   return true;
+}
+
+// Calls draw as if Back was tapped, with how far that page was scrolled, and changes nothing: to show it under a swipe (app/swipe-back.js).
+export function peekBack(draw) {
+  const { tab, tr } = ui, { routines } = state, left = page(), before = tr.at(-2);
+  try {
+    if (left.step) { ui.tr = [...tr.slice(0, -1), { ...left, step: null, wrong: null }]; draw(0); return; }
+    if (left.p === 'routine') state.routines = routines.filter(made);
+    if (left.home) { ui.tab = 'home'; ui.tr = null; draw(0); return; }
+    ui.tr = tr.slice(0, -1); draw(before.y || 0);
+  } finally { Object.assign(ui, { tab, tr }); state.routines = routines; }
 }
 
 // The saved workout that is open, for the page itself and the pad.

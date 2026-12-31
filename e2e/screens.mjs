@@ -300,7 +300,7 @@ const swipe = async (x0, x1, { on, dy = 0, ms = 0, hold } = {}) => {
   }, [x0, x1, on, dy, ms, hold]);
   if (!hold) await settled();
 };
-const settled = () => page.waitForFunction(() => !document.querySelector('.pg-on, .pg-next'));
+const settled = () => page.waitForFunction(() => !document.querySelector('.pg-on, .pg-next, .bk-under'));
 const turnTo = async (name) => { await page.locator('.pgt').getByRole('button', { name, exact: true }).click(); await settled(); };
 const openPage = async () => [await page.locator('.pgt [aria-current="page"]').innerText(), await page.locator('.pgs > main').count()];
 
@@ -2018,6 +2018,70 @@ test('an exercise in a routine is swiped away as a food is, in a slim pill, and 
   await swipe(300, 60, { on: '.tr-re', hold: true }); assert.equal(await page.locator('.tr-resw .fi-rev').first().evaluate((e) => e.offsetHeight), 32); await page.evaluate(() => document.querySelector('.tr-re').dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 7 })));
   await swipe(300, 60, { on: '.tr-re' }); await said('Lat pulldown removed'); assert.deepEqual(await exs(), [RDL]); assert.equal(await page.locator('.tr-p-routine').count(), 1);
   await page.locator('#toast button').click(); assert.deepEqual(await exs(), [LAT, RDL]);
+});
+
+// One of your own, in Back day and not in Legs.
+const withOwn = () => { const d = trained({ exOwn: [{ id: 'own-1', name: 'Zzyx pull', kit: 'Cable', main: ['lats'], help: [], count: 'wr' }] }); d.routines[0].exs.push({ ex: 'own-1', sets: 2, rest: 60, note: '' }); return d; };
+test('your own exercise is swiped away on the list, one from the list is not, and Undo puts it back everywhere', async () => {
+  await open(withOwn()); await openTraining(); await act('trRoutine', '.tr-btn2').click(); await act('trPick').click();
+  const has = async () => { const s = await stored(); return [s.exOwn.length, s.routines[0].exs.length]; }, row = page.locator('.tr-pk', { hasText: 'Zzyx pull' });
+  assert.match(await row.textContent(), /Yours\. /); assert.equal(await page.locator('.tr-pk', { hasText: 'Yours.' }).count(), 1); assert.equal(await page.locator('.tr-pkl .fi-sw').count(), 1);
+  const at = '.tr-pk[data-own]';
+  await swipe(300, 250, { on: at }); assert.deepEqual(await has(), [1, 3], 'a short one goes back');
+  await swipe(300, 60, { on: at, hold: true }); assert.equal(await page.locator('.tr-pkl .fi-rev').evaluate((e) => e.offsetHeight), 32); await page.evaluate((q) => document.querySelector(q).dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 7 })), at);
+  await swipe(300, 60, { on: '.tr-pk:not([data-own])' }); assert.deepEqual(await has(), [1, 3]); assert.equal(await page.locator('#toast.on').count(), 0);
+  await swipe(300, 60, { on: at }); await said('Zzyx pull deleted'); assert.deepEqual(await has(), [0, 2]); assert.equal(await page.locator('.tr-p-pick').count(), 1, 'the list stays open'); assert.equal(await row.count(), 0);
+  await page.locator('#toast button').click(); assert.deepEqual(await has(), [1, 3]); await row.waitFor();
+});
+test('your own exercise is deleted from its sheet in a routine, which one from the list does not offer', async () => {
+  await open(withOwn()); await openTraining(); await act('trRoutine', '.tr-btn2').click();
+  await act('trReEdit', '[data-i="0"]').click(); await act('trRemove').waitFor(); assert.equal(await act('trDelEx').count(), 0); await page.locator('.sheet .tr-x').click();
+  await act('trReEdit', '[data-i="2"]').click(); await act('trDelEx').click(); await said('Zzyx pull deleted');
+  assert.equal(await page.locator('#sheets.on').count(), 0); assert.equal(await page.locator('.tr-p-routine .tr-re').count(), 2); assert.equal((await stored()).exOwn.length, 0);
+  await page.locator('#toast button').click(); assert.equal(await page.locator('.tr-p-routine .tr-re').count(), 3);
+});
+test('while swapping, your own can only be swiped away when it is not in that routine', async () => {
+  await open(withOwn()); await openTraining(); await act('trRoutine', '.tr-btn2').click();
+  await act('trReEdit', '[data-i="2"]').click(); await act('trReSwap').click(); await page.locator('#trQ').fill('zzyx'); await page.locator('.tr-pk', { hasText: 'Already in' }).waitFor(); assert.equal(await page.locator('.tr-pkl .fi-sw').count(), 0);
+});
+
+// The iOS app and the Home Screen: kaeji has the edge of the screen for itself.
+const onHomeScreen = () => context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { configurable: true, value: true }));
+const trPage = () => page.evaluate(() => /tr-p-(\w+)/.exec(document.querySelector('#app main').className)?.[1] || document.querySelector('#app main').className);
+test('from the left edge every page with an arrow is swiped back, with the one before it underneath', async () => {
+  await onHomeScreen(); await open(withOwn()); await openTraining(); await act('trRoutine', '.tr-btn2').click();
+  await page.evaluate(() => window.scrollTo(0, 120)); const y = await page.evaluate(() => scrollY); assert.ok(y > 0);
+  await act('trPick').click(); await act('trGuide').first().click(); assert.equal(await trPage(), 'guide');
+  await swipe(120, 330); assert.equal(await trPage(), 'guide', 'only from the edge'); await swipe(8, 60, { ms: 400 }); assert.equal(await trPage(), 'guide', 'short and slow: it stays');
+  await swipe(8, 200, { dy: 300 }); assert.equal(await trPage(), 'guide', 'up and down is scrolling');
+  await swipe(8, 300); assert.equal(await trPage(), 'pick');
+  const foot = () => page.locator('#app .tr-foot').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }), still = await foot();
+  await swipe(8, 208, { hold: true });
+  const [x, ...rest] = await foot(); assert.deepEqual([x, ...rest], [still[0] + 192, ...still.slice(1)], 'the button at the bottom comes along');
+  const under = await page.evaluate(() => { const u = document.querySelector('.bk-under'); return [!!u.querySelector('.tr-p-routine'), u.querySelector('.bk-in').scrollTop, u.querySelectorAll('.tr-re').length]; }); assert.deepEqual(under, [true, y, 3]);
+  await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7, isPrimary: true }))); await settled();
+  assert.equal(await trPage(), 'pick'); assert.deepEqual(await foot(), still); assert.equal(await page.evaluate(() => document.documentElement.classList.contains('bk') || document.querySelector('#app').style.translate), '');
+  await swipe(8, 300); assert.deepEqual([await trPage(), await page.evaluate(() => scrollY)], ['routine', y]);
+  await swipe(8, 300); assert.equal(await trPage(), 'home'); await page.locator('.pgt').waitFor();
+  await page.locator('header').getByRole('button', { name: 'Settings' }).click(); await swipe(8, 300); assert.match(await trPage(), /view-home/); assert.equal(await page.locator('.nav').count(), 1);
+});
+test('swiped back from a changed form it asks first, and an empty new routine is gone', async () => {
+  await onHomeScreen(); await open(withOwn()); await openTraining(); await act('trRoutine', '.tr-btn2').click();
+  await act('trReEdit', '[data-i="2"]').click(); await act('trReInfo').click(); await page.locator('#trEx').fill('Other name');
+  let asked = 0, yes = false; page.on('dialog', (d) => { asked++; return yes ? d.accept() : d.dismiss(); });
+  await swipe(8, 300); assert.deepEqual([asked, await trPage(), await page.locator('#trEx').inputValue()], [1, 'edit', 'Other name']);
+  yes = true; await swipe(8, 300); assert.deepEqual([asked, await trPage(), (await stored()).exOwn[0].name], [2, 'routine', 'Zzyx pull']);
+  await swipe(8, 300); await act('trNew').first().click(); assert.equal(await trPage(), 'routine'); await swipe(8, 200, { hold: true });
+  assert.equal(await page.locator('.bk-under', { hasText: 'Untitled' }).count(), 0); await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, isPrimary: true, clientX: 300 }))); await settled();
+  assert.deepEqual([await trPage(), (await stored()).routines.length], ['home', 2]);
+});
+test('a running workout is swiped back and goes on, and in Safari the edge stays Safari’s', async () => {
+  await open(trained()); await openTraining(); await act('trRoutine', '.tr-btn2').click(); await swipe(8, 300); assert.equal(await trPage(), 'routine');
+  await page.evaluate(() => Object.defineProperty(navigator, 'standalone', { configurable: true, value: true }));
+  await act('trStart').click(); assert.equal(await trPage(), 'log'); await swipe(8, 300); assert.equal(await trPage(), 'routine'); assert.ok((await stored()).live);
+  await act('trBack').click(); await act('trTab', '[data-p="book"]').click(); await act('trLift').first().click(); await page.locator('#trChart svg').first().waitFor();
+  await act('trGuide').first().click(); await swipe(8, 200, { hold: true }); assert.ok(await page.locator('.bk-under #trChart svg').count(), 'its chart is drawn underneath');
+  await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, isPrimary: true, clientX: 300 }))); await settled(); assert.equal(await trPage(), 'lift'); await page.locator('#app #trChart svg').first().waitFor();
 });
 
 const FACE = 'KAEJI EXERCISE\nName: Face pull\nMain: Rear delts, Middle traps\nHelping: Rhomboids, Serratus\nWith: Cable\nCount: Weight and reps\nMain words: pull a rope to my face\nHelping words: elbows high';

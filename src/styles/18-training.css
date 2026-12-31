@@ -171,6 +171,8 @@
 @media (min-height: 700px) { .tr-pkc { position: sticky; z-index: 3; top: calc(var(--safe-t) + 132px); } }
 .tr-pkl { padding-top: 0; padding-bottom: 72px; }
 .tr-pk { min-height: 66px; padding: 0; border-top: 0; border-bottom: 1px solid var(--line); }
+.tr-pkl .tr-resw { border-top: 0; border-bottom: 1px solid var(--line); }
+.tr-resw > .tr-pk { border-bottom: 0; }
 .tr-th { flex: none; }
 .tr-tap { flex: 1; min-width: 0; min-height: 60px; display: flex; align-items: center; gap: 12px; text-align: left; }
 .tr-tap:disabled { opacity: .45; }

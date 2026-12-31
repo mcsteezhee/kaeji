@@ -23,6 +23,21 @@
 .pgs > .pg-next { position: absolute; top: 0; left: 0; right: 0; animation: none; }
 .pg-on .pgs { pointer-events: none; }
 .pg-on :is(#pet, #pet-fx) { visibility: hidden; }
+/* Swiped back from the left edge (app/swipe-back.js): #app moves to the right, over the page before it. */
+.can-back #app:has(.tr-back, .top-back) { touch-action: pan-y pinch-zoom; }
+.bk { overflow-x: hidden; }
+.bk body { overflow-x: clip; } /* or iOS shows a bar for scrolling sideways */
+/* The strip behind the clock has the colour of both pages. iOS still blurs where they meet. */
+.bk body::after { transition: none; background: linear-gradient(color-mix(in srgb, #000 calc(var(--dim) * 14%), var(--bk-l)) 0 0) 0 0 / var(--bk-x) 100% no-repeat var(--bk-r); }
+.bk #app { min-height: 100vh; min-height: 100dvh; background: var(--bg); pointer-events: none; box-shadow: -6px 0 24px rgba(0, 0, 0, .16); }
+.bk :is(#pet, #pet-fx) { visibility: hidden; }
+.bk-under { position: fixed; z-index: 0; inset: 0; overflow: hidden; background: var(--bg); pointer-events: none; }
+.bk-under::after { content: ""; position: absolute; z-index: 21; inset: 0; background: #000; opacity: calc(var(--dim, 1) * .14); }
+.bk-in { position: absolute; inset: 0; overflow: hidden; }
+.bk-page { max-width: 760px; margin: 0 auto; padding: 0 14px calc(var(--nav-b) + var(--nav-h) + 32px); }
+.bk-page:not(:has(.nav)) { padding-bottom: calc(var(--safe-b) + 28px); }
+.bk-under .view { animation: none; }
+@media (min-width: 761px) { .can-back body:has(#app .tr-back, #app .top-back) { min-height: 100vh; touch-action: pan-y pinch-zoom; } .bk #app { box-shadow: 0 0 0 50vw var(--bg); clip-path: inset(0 calc((760px - 100vw) / 2)); } } /* the page is narrower than the screen */
 
 .top { display: flex; align-items: center; gap: 4px; min-height: 48px; margin: var(--safe-t) -4px 10px 4px; } /* Trends, History and Settings */
 .top h1 { flex: 1; font-size: 24px; line-height: 1.1; }
