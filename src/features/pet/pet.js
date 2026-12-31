@@ -23,7 +23,8 @@ const W = 36, H = 36, PEEK = 21; // px. Peeking shows only the top of the blob
 const recent = []; // lines said lately
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = () => state.ui.pet || (state.ui.pet = {});
-export const petOn = () => !mem().off;
+const BLOB = false; // switched off for everyone since 1.78.1, until it is decided whether it stays. true brings all of it back, with everyone's own On or Off.
+export const petOn = () => BLOB && !mem().off;
 const mayRoam = () => petOn() && ui.tab === 'home'; // it lives on Home; Settings only has its On/Off card
 const wears = (stage) => ({ shades: stage > 0, cape: stage > 1, crown: stage > 2 });
 export const outfit = () => wears(mem().stage || 0); // kept until the streak ends, see keepOutfit()
@@ -559,7 +560,7 @@ export function greet() {
 export function togglePet(on) { mem().off = !on; save(); }
 
 // The switch, shown on the Settings screen.
-export const petCard = () => `<section class="card pet-set"><div class="pet-set-b">${petOn() ? blob('happy', outfit()) : bed(1, outfit())}</div>
+export const petCard = () => !BLOB ? '' : `<section class="card pet-set"><div class="pet-set-b">${petOn() ? blob('happy', outfit()) : bed(1, outfit())}</div>
   <div><h2>The blob</h2><p class="muted sm">Hangs around on Home and cheers when you log. It keeps clear of your numbers and buttons.</p></div>
   <div class="seg sm" role="group" aria-label="The blob">${[['1', 'On'], ['', 'Off']].map(([v, l]) => `<button class="chip ${petOn() === !!v ? 'on' : ''}" data-act="pet" data-v="${v}" aria-pressed="${petOn() === !!v}">${l}</button>`).join('')}</div></section>`;
 

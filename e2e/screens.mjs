@@ -4,16 +4,21 @@ import { after, afterEach, before, beforeEach, test as every } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { devices, webkit } from 'playwright';
 
 const PORT = process.env.SCREENS_PORT || 8799, URL_ = `http://localhost:${PORT}/`;
 let server, browser, context, page, errors;
 
-// SCREENS_PART=2/4 runs the second of four parts, which GitHub does side by side. The tests are dealt out in turn, so a new one is always in a part.
+// SCREENS_PART=2/4 runs the second of four parts, which GitHub does side by side. Each test goes to the part with the least
+// to do so far, going by the seconds in times.json (one that is not in there counts as 2), so every test is in exactly one part.
 const [part, parts] = (process.env.SCREENS_PART ?? '1/1').split('/').map(Number);
 if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) throw new Error(`SCREENS_PART should be like 2/4, not ${process.env.SCREENS_PART}`);
-let dealt = 0;
-const test = (...args) => { if (dealt++ % parts === part - 1) every(...args); };
+const TIMES = JSON.parse(readFileSync(new URL('times.json', import.meta.url), 'utf8')), busy = Array(parts).fill(0);
+const test = (name, ...args) => {
+  const to = busy.indexOf(Math.min(...busy)); busy[to] += TIMES[name] ?? 2;
+  if (to === part - 1) every(name, ...args);
+};
 
 const key = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 // Made-up data: five weeks of weigh-ins, a tape reading each week and two meals a day.
@@ -57,10 +62,18 @@ const tooWide = () => page.evaluate(() => [...document.querySelectorAll('.view *
   for (let p = e.parentElement; p && !p.matches('.view'); p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false;
   return true;
 }).map((e) => `${e.tagName} ${e.getAttribute('class') || ''}`).slice(0, 5));
+// The opening plays for almost three seconds: a tap skips it, as it does for anyone. Its own tests don't use this.
+const skipOpening = async () => { await page.locator('#splash').dispatchEvent('pointerdown'); await page.locator('#splash.gone').waitFor({ state: 'attached' }); };
+const reopen = async () => { await page.reload(); await skipOpening(); };
+// The blob is switched off in the app. Its tests switch it on for themselves, so the code still works on the day it comes back.
+const blobOn = () => page.route('**/features/pet/pet.js', async (r) => {
+  const res = await r.fetch(), code = await res.text(), on = code.replace('const BLOB = false;', 'const BLOB = true;');
+  assert.notEqual(on, code, 'the switch in pet.js'); await r.fulfill({ response: res, body: on });
+});
 async function open(data) {
   if (data) await context.addInitScript((s) => { if (!localStorage.getItem('kaeji:v1')) localStorage.setItem('kaeji:v1', s); }, JSON.stringify(data));
   await page.goto(URL_);
-  await page.locator('#splash.gone').waitFor({ state: 'attached' });
+  await skipOpening();
 }
 
 before(async () => {
@@ -113,7 +126,7 @@ test('a new user picks everything, and the units follow', async () => {
   for (const t of ['Log your first weigh-in', 'Set up your first routine', 'Kilojoules']) await page.getByRole('heading', { name: t }).waitFor();
   assert.equal(await page.locator('.also').count(), 0);
   assert.deepEqual(await tooWide(), []);
-  await page.reload(); await page.locator('.nav').waitFor(); // it doesn't ask again
+  await reopen(); await page.locator('.nav').waitFor(); // it doesn't ask again
 });
 
 test('someone who only trains is not asked to weigh in, and can add the rest later', async () => {
@@ -208,12 +221,19 @@ test('the opening screen ends on the whole logo and the name, in the middle of t
   assert.ok(r.shown.every((o) => o === 1), JSON.stringify(r));
 });
 
+test('the opening screen lifts away by itself', async () => {
+  await page.goto(URL_);
+  assert.ok(await page.locator('#splash:not(.gone)').isVisible(), 'it starts by itself');
+  await page.locator('#splash.gone').waitFor({ state: 'attached', timeout: 5000 });
+  assert.ok(await page.locator('#splash').isHidden());
+});
+
 test('the kg box in the logo is lime everywhere, light and dark', async () => {
   await open();
   const box = () => page.locator('.wm .tm').first().evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
   const lime = ['rgb(188, 255, 0)', 'rgb(17, 17, 17)'];
   assert.deepEqual(await box(), lime);
-  await page.evaluate((s) => localStorage.setItem('kaeji:v1', s), JSON.stringify(demo())); await page.reload(); await page.locator('.brand-foot').waitFor();
+  await page.evaluate((s) => localStorage.setItem('kaeji:v1', s), JSON.stringify(demo())); await reopen(); await page.locator('.brand-foot').waitFor();
   assert.deepEqual(await box(), lime);
   await tab('settings'); await page.locator('[data-act="theme"][data-v="dark"]').click(); await tab('home'); assert.deepEqual(await box(), lime);
 });
@@ -398,13 +418,16 @@ test('only Today is black at the top; Food, Gym and the other pages have their o
   await open(noBlob());
   const look = () => page.evaluate(() => { const row = document.querySelector('.pgt, .top'), c = (e, p) => getComputedStyle(e, p).backgroundColor; return { row: c(row), clock: c(document.body, '::after'), page: c(document.body), stone: getComputedStyle(document.documentElement).getPropertyValue('--stone').trim(), meta: document.querySelector('meta[name="theme-color"]').content, date: getComputedStyle(row.querySelector('.hdate') || row).visibility }; });
   const settle = () => page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.transitionProperty));
-  await settle(); let l = await look();
-  assert.deepEqual([l.row, l.clock, l.meta, l.date], ['rgb(17, 17, 17)', 'rgb(17, 17, 17)', '#111111', 'visible']);
-  await turnTo('Food'); await settle(); l = await look();
-  assert.deepEqual([l.row, l.clock, l.meta, l.date], [l.page, l.page, '#f0f0f0', 'hidden']);
-  await turnTo('Gym'); await settle(); l = await look();
-  assert.deepEqual([l.row, l.clock, l.meta, l.date], ['rgb(220, 220, 219)', 'rgb(220, 220, 219)', l.stone, 'visible']);
-  await tab('trends'); await settle(); l = await look(); assert.deepEqual([l.clock, l.meta], [l.page, '#f0f0f0']);
+  // The colours fade, and a fade can begin a moment after the page has turned: it looks again until they are right, for two seconds at most.
+  const shows = async (pick, want) => {
+    let l, end = Date.now() + 2000;
+    do { await settle(); l = await look(); if (isDeepStrictEqual(pick(l), want(l))) return; await page.waitForTimeout(50); } while (Date.now() < end);
+    assert.deepEqual(pick(l), want(l));
+  };
+  await shows((l) => [l.row, l.clock, l.meta, l.date], () => ['rgb(17, 17, 17)', 'rgb(17, 17, 17)', '#111111', 'visible']);
+  await turnTo('Food'); await shows((l) => [l.row, l.clock, l.meta, l.date], (l) => [l.page, l.page, '#f0f0f0', 'hidden']);
+  await turnTo('Gym'); await shows((l) => [l.row, l.clock, l.meta, l.date], (l) => ['rgb(220, 220, 219)', 'rgb(220, 220, 219)', l.stone, 'visible']);
+  await tab('trends'); await shows((l) => [l.clock, l.meta], (l) => [l.page, '#f0f0f0']);
   await tab('home'); await swipe(300, 60, { hold: true }); assert.equal(await page.locator('.pgt').getAttribute('data-top'), 'page', 'it changes halfway');
   await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7, isPrimary: true })));
   await settled(); assert.equal(await page.locator('.pgt').getAttribute('data-top'), 'ink');
@@ -782,7 +805,17 @@ test('extra burn adds to the bonus, not the daily goal, and can be edited, moved
   assert.equal((await stored()).burn[key(1)][0].kcal, 100);
 });
 
+test('the blob is switched off: not on Home, not after logging, and no switch in Settings', async () => {
+  await open(demo());
+  await page.waitForTimeout(1500); assert.equal(await page.locator('#pet').count(), 0, 'it would be there after a second');
+  await openLogFood('Search'); await tick('Banana'); await goLog(); await page.locator('#toast.on').waitFor(); assert.ok((await stored()).food[key()].some((x) => x.name === 'Banana'));
+  await page.waitForTimeout(1500); assert.equal(await page.locator('#pet, [class^="pet-"], .pb').count(), 0, 'no cheering either');
+  await tab('settings'); await page.locator('[data-act="theme"]').first().waitFor();
+  assert.equal(await page.locator('.pet-set, [data-act="pet"]').count(), 0);
+});
+
 test('the blob is only on Home', async () => {
+  await blobOn();
   await open(demo());
   await page.locator('#pet').waitFor({ state: 'attached' });
   await tab('settings');
@@ -1261,13 +1294,14 @@ test('dark mode stays on after a restart', async () => {
   await open(demo());
   await tab('settings'); await page.locator('[data-act="theme"][data-v="dark"]').click();
   await page.locator('html[data-theme="dark"]').waitFor();
-  await page.reload();
+  await reopen();
   await page.locator('html[data-theme="dark"]').waitFor();
 });
 
 // The blob picks its moves at random, so this uses the same random numbers every time, and only asks that it takes a
 // few walks. The clock stands still at noon, or the blob would fall asleep. Its rests are shorter; its moves run at normal speed.
 test('the blob walks instead of only popping up', async () => {
+  await blobOn();
   const noon = new Date(); noon.setHours(12, 0, 0, 0);
   await page.clock.setFixedTime(noon);
   await page.addInitScript(() => {
@@ -1283,6 +1317,7 @@ test('the blob walks instead of only popping up', async () => {
 
 // With nothing logged the first card starts right under the names, and they are drawn over the blob.
 test('the blob does not stand behind the names at the top', async () => {
+  await blobOn();
   await page.addInitScript(() => { Math.random = () => 0; }); // it takes the first spot there is
   await page.setViewportSize({ width: 375, height: 667 });
   await open({ v: 1, profile: { sex: 'male', height: 175, ready: true }, entries: {}, food: {}, meals: [], ui: {} });
@@ -1293,6 +1328,7 @@ test('the blob does not stand behind the names at the top', async () => {
 
 // Puts it to sleep, then redraws the page in several ways. It may never be seen awake, nor leave.
 test('the blob sleeps on when the day or the chart changes, or the page scrolls', async () => {
+  await blobOn();
   await page.addInitScript(() => {
     let n = 7919; Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647;
     const RealDate = Date, noon = new RealDate(); noon.setHours(12, 0, 0, 0);
@@ -1355,7 +1391,7 @@ const taps = () => page.evaluate(() => [...document.querySelectorAll('.sheet, bo
   .filter(({ e }) => e.checkVisibility() && !e.disabled && !e.closest('[inert], #toast') && !e.matches('[aria-current], [aria-pressed="true"], [aria-selected="true"]')).map(({ i, name }) => ({ i, name })));
 async function deadTaps() {
   const from = await page.evaluate(() => localStorage.getItem('kaeji:v1')), dead = [];
-  const again = async () => { await put((_, d) => JSON.parse(d), from); await page.reload(); await page.locator('.nav').waitFor({ state: 'attached' }); };
+  const again = async () => { await put((_, d) => JSON.parse(d), from); await reopen(); await page.locator('.nav').waitFor({ state: 'attached' }); };
   await again(); const list = await taps();
   for (const { i, name } of list) {
     const was = await seen(); await page.evaluate((n) => [...document.querySelectorAll('.sheet, body')].at(-1).querySelectorAll('button')[n].click(), i); await page.waitForTimeout(250);
@@ -1385,7 +1421,7 @@ test('a first day from the first page on: weight, food, a workout, a restart, an
   await tab('home'); await page.locator('.nav [data-tab="home"]').click(); await page.getByRole('button', { name: 'New routine' }).click(); await page.locator('#trName').fill('Push');
   await act('trPick').click(); await page.locator('#trQ').fill('dumbbell bench press'); await page.locator('.tr-pk .tr-tap', { has: page.getByText('Dumbbell bench press', { exact: true }) }).click(); await page.getByRole('button', { name: 'Add 1 exercise' }).click();
   await page.getByRole('button', { name: 'Start workout' }).click(); await tickSet(0, 0); await padType('2', '5'); await act('padGo').click(); await padType('1', '0'); await act('padGo').click();
-  await page.reload(); await page.locator('#splash.gone').waitFor({ state: 'attached' }); assert.equal((await stored()).live.exs[0].sets[0].w, 25, 'closing the app keeps the workout');
+  await reopen(); assert.equal((await stored()).live.exs[0].sets[0].w, 25, 'closing the app keeps the workout');
   await act('trFinish').first().click(); assert.match(await page.locator('.tr-big').textContent(), /500kg in total/);
   await page.getByRole('button', { name: 'Save workout' }).click(); if (await onlyToday().isVisible()) await onlyToday().click(); await said('Workout saved');
   for (const t of ['trends', 'home', 'settings']) { await tab(t); assert.deepEqual(await tooWide(), [], t); }
@@ -1463,7 +1499,7 @@ test('last time is beside today, and a reload in the middle of a workout carries
   await tickSet(0, 0);
   await inSet(0, 1, 'w').click(); await act('padStep', '[data-n="5"]').click();
   await page.waitForTimeout(1100);
-  await page.reload(); await page.locator('#splash.gone').waitFor({ state: 'attached' });
+  await reopen();
   await page.locator('.sheet.tr-pad').waitFor(); // it was open on the second set
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.tr-lh .tr-s').textContent(), '1 of 4 sets');
@@ -1543,7 +1579,7 @@ test('what was done instead before is offered first, two taps away', async () =>
   await act('trSwapTo', `[data-id="${LAT}"]`).click(); await page.locator('.tr-ex.open', { hasText: 'Lat pulldown' }).waitFor();
   assert.equal((await stored()).live.exs[0].instead, undefined);
   await put((s, [ex, d, lat]) => { s.live = null; s.workouts[d][0].exs[0] = { ex, name: 'Pull-up', note: '', sets: [{ w: 0, r: 8 }, { w: 0, r: 7 }], instead: { ex: lat, name: 'Lat pulldown' } }; }, [id, key(14), LAT]);
-  await page.reload(); await page.locator('#splash.gone').waitFor({ state: 'attached' });
+  await reopen();
   await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click(); await act('trSwap').click();
   const sheet = page.locator('.sheet', { hasText: 'What you did before' }); assert.match(await sheet.locator('.tr-usual').innerText(), /Once, on /);
   await act('trSwapAll').click(); await page.locator('#trQ').waitFor(); await act('trBack').click();
@@ -1755,7 +1791,7 @@ test('Training opens on the body with what is next in red, and a muscle can be t
 test('Training shows the front and the back when a routine has main muscles on both, else one side', async () => {
   const at = async (...ids) => {
     await put((s, exs) => { s.routines = [{ id: 'r1', name: 'Workout A', exs }]; }, ids.map((ex) => ({ ex, sets: 2, rest: 120, note: '' })));
-    await page.reload(); await page.locator('#splash.gone').waitFor({ state: 'attached' }); await openTraining();
+    await reopen(); await openTraining();
     return page.locator('.tr-body .fig').evaluateAll((l) => l.map((f) => f.querySelector('use').getAttribute('href')));
   };
   await open(trained());
@@ -1974,7 +2010,7 @@ test('your own exercise starts with its name, and your own AI can fill in the mu
   assert.match(await page.evaluate(() => window.clip), /I pull a rope to my face[^]*I call it "Rope to face"[^]*Rear delts[^]*KAEJI EXERCISE/);
   await act('trSayPaste').click(); await page.getByRole('alert').filter({ hasText: 'Kaeji’s own prompt. Copy the reply Claude' }).waitFor();
   // iOS closed kaeji meanwhile: it comes back to the same place, with the form and the routine behind it.
-  await page.reload(); await clipboard(`It is a face pull.\n\n${FACE}`); await act('trSayPaste').click();
+  await reopen(); await clipboard(`It is a face pull.\n\n${FACE}`); await act('trSayPaste').click();
   await said('Kaeji doesn’t have Serratus'); await page.locator('.tr-sum', { hasText: 'Rear delts, middle traps. Helped by rhomboids.' }).waitFor();
   assert.equal(await page.locator('#trEx').inputValue(), 'Rope to face', 'your name stays'); assert.match(await act('trPer', '[aria-pressed="true"]').textContent(), /^One, each side/); assert.deepEqual(await trMisfits(), []);
   await act('trSaveEx').click(); await page.getByRole('button', { name: 'Add 1 exercise' }).click(); await page.locator('.tr-re', { hasText: 'Rope to face' }).waitFor();
@@ -2265,7 +2301,7 @@ test('Home shows the week and what is next, and the card becomes the workout', a
   assert.match(await card.innerText(), /Back day[\s\S]*Last done/);
   // Another routine than the one suggested.
   await act('trNextUp').click(); await act('trNextPick', '[data-id="r2"]').click();
-  assert.match(await card.innerText(), /Legs/); await page.reload(); await page.locator('#splash.gone').waitFor({ state: 'attached' }); assert.match(await card.innerText(), /Legs/);
+  assert.match(await card.innerText(), /Legs/); await reopen(); assert.match(await card.innerText(), /Legs/);
   await act('trNextUp').click(); await act('trNextPick', '[data-id="r1"]').click();
   await go.click(); at = await where(); assert.equal(at[0], 'th'); // up to the top
   assert.match(await card.innerText(), /Lat pulldown[\s\S]*Set 1 of 2/); assert.match(await page.locator('.th-num').innerText(), /50\s*kg ×\s*10/);
@@ -2277,7 +2313,7 @@ test('Home shows the week and what is next, and the card becomes the workout', a
   await act('trRestNow').click(); await act('trRestAdd', '[data-n="5"]').click(); assert.equal(await page.locator('.tr-own-t b').textContent(), '3:05');
   await act('trRestSet', '[data-v="60"]').click(); assert.match(await page.locator('.th [data-rest]').textContent(), /^(1:00|0:5\d)$/);
   assert.equal((await stored()).routines[0].exs[1].rest, 60);
-  await page.reload(); await page.locator('#splash.gone').waitFor({ state: 'attached' }); await page.locator('.th-rest').waitFor(); // still on Home
+  await reopen(); await page.locator('.th-rest').waitFor(); // still on Home
   await page.getByRole('button', { name: 'Skip', exact: true }).click(); await go.click(); await page.getByRole('button', { name: 'Skip', exact: true }).click();
   assert.match(await card.innerText(), /Lat pulldown/); assert.equal(await page.locator('.th-prog .on').count(), 2);
   // Into the whole workout and straight back.
