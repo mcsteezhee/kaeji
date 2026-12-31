@@ -3,7 +3,7 @@ import { state } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import { WHERE, noteOf, placeNote, setNote } from '../../lib/notes.js';
-import { changesOf, clock, exerciseOf, livePlace, machinesOf, nextName, perGym, sessionsOf, standInsFor } from '../../lib/training.js';
+import { changesOf, clock, exerciseOf, livePlace, machinesOf, nextName, perGym, sessionsOf, standInsFor, warmRest } from '../../lib/training.js';
 import { openSheet } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
 import { sidesHTML } from './exercise.js';
@@ -41,11 +41,12 @@ export function saveNote(a, of, text, where) {
 
 export const RESTS = [0, 30, 60, 90, 120, 180, 300];
 export const restText = (n) => (n ? clock(n) : 'Off');
-export function openRest(a) {
-  const { rest } = state.live.exs[a];
-  openSmall('trRest', `${sheetTop('Rest after a set', `${esc(liveEx(a).name)}. Kept for next time`)}${chips(RESTS.map((n) => [n, restText(n)]), 'trRestSet', rest, 'tr-wrap')}
+// warm: the rest after a warm-up.
+export function openRest(a, warm = false) {
+  const e = state.live.exs[a], rest = warm ? warmRest(e) : e.rest;
+  openSmall('trRest', `${sheetTop(warm ? 'Rest after a warm-up' : 'Rest after a set', `${esc(liveEx(a).name)}. Kept for next time`)}${chips(RESTS.map((n) => [n, restText(n)]), 'trRestSet', rest, 'tr-wrap')}
     <div class="tr-own-t"><span class="tr-n">Your own time</span><button data-act="trRestAdd" data-n="-5" aria-label="5 seconds less">${I.minus}</button><b aria-live="polite">${restText(rest)}</b><button data-act="trRestAdd" data-n="5" aria-label="5 seconds more">${I.plus}</button></div>`);
-  ui.trA = a;
+  ui.trA = a; ui.trWarm = warm;
 }
 
 export function openMore(a) {

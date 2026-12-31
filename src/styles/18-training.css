@@ -317,6 +317,9 @@
 .tr-done span { width: 30px; height: 30px; display: grid; place-items: center; border: 1.5px solid var(--line2); border-radius: 50%; color: transparent; }
 .tr-done .ic { width: 17px; height: 17px; stroke-width: 2.4; }
 .tr-done[aria-pressed="true"] span { background: var(--volt); border-color: var(--ring); color: var(--ink); }
+/* Above the first set: one more warm-up, and the rest after them. */
+.tr-warm { display: flex; justify-content: space-between; gap: 12px; }
+.tr-warm .tr-link:last-child:not(:first-child) .ic { width: 15px; height: 15px; }
 .tr-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding-bottom: 6px; }
 .tr-acts .tr-ib { margin-left: auto; width: 44px; }
 .tr-after { padding: 8px 0 16px; }
@@ -517,29 +520,35 @@ b.tr-which { display: block; line-height: 44px; }
 .tr-range .tr-ib { width: 44px; }
 .tr-range .tr-ib:last-child { margin-right: -12px; }
 .tr-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.tr-book { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
-.tr-book th, .tr-book td { padding: 0; font-weight: 400; vertical-align: top; }
-.tr-book thead button { min-height: 44px; width: 100%; font-size: 13.5px; color: var(--mu); text-align: left; }
-.tr-book th > div { display: flex; align-items: center; gap: 10px; }
-.tr-book th > div button { flex: 1; min-width: 0; min-height: 46px; padding-top: 4px; font-size: 15px; font-weight: 650; text-align: left; overflow-wrap: anywhere; }
-.tr-gain { flex: none; padding-top: 4px; white-space: nowrap; }
+.tr-views { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; }
+.tr-bk { padding-bottom: 14px; }
+.tr-bk-h { display: flex; align-items: center; gap: 10px; }
+.tr .tr-bk h3 { flex: 1; min-width: 0; margin: 0; font: inherit; letter-spacing: 0; }
+.tr-bk h3 button { width: 100%; min-height: 46px; font-size: 15px; font-weight: 650; text-align: left; overflow-wrap: anywhere; }
+.tr-bk small { margin-left: 7px; padding: 1px 7px 2px; border-radius: 8px; background: var(--card2); font-size: 12.5px; font-weight: 600; color: var(--tx2); white-space: nowrap; }
+.tr-gain { flex: none; white-space: nowrap; }
 .tr-gain b { font-weight: 650; color: var(--tx); }
 .tr-gain .up { color: var(--good); }
-.tr-book td { padding: 0 6px 14px 0; }
-.tr-book td b { display: block; font-size: 21px; font-stretch: 82%; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.tr-book small { font-size: 13px; font-weight: 600; font-stretch: 100%; color: var(--tx2); white-space: nowrap; }
-.tr-book th small { margin-left: 7px; padding: 1px 7px 2px; border-radius: 8px; background: var(--card2); font-size: 12.5px; }
-.tr-book td .tr-s { display: block; overflow-wrap: anywhere; }
-.tr-book th > .tr-inst { margin-top: -8px; padding-bottom: 8px; }
-.tr-cell { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; min-height: 52px; text-align: left; }
-.tr-cell b { font-weight: 500 !important; color: var(--mu); }
-.tr-cbest b { font-weight: 700 !important; color: var(--tx); }
+.tr-bk > .tr-inst { margin-top: -8px; padding-bottom: 8px; }
+.tr-far { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: -12px 0 0; text-align: left; }
+/* One day: the date, its warm-ups when they are shown, its sets, and Best. Everything on the first line is level. */
+.tr-ln { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 8px; align-items: start; width: 100%; min-height: 44px; padding: 11px 0; text-align: left; }
+.warm .tr-ln { grid-template-columns: 58px 74px minmax(0, 1fr) auto; }
+.tr-ln > .tr-s, .tr-ln > .tr-best, .tr-ldid { line-height: 22px; }
+.tr-ldid { display: block; font-size: 15.5px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: left; color: var(--tx); }
+.tr-run { display: inline-block; margin-right: 10px; }
+.tr-ldid > .tr-s, .tr-lside { display: block; }
+.tr-lside i { display: inline-block; width: 18px; font-style: normal; font-weight: 400; color: var(--mu); }
+.tr-ln.tr-lcols { min-height: 0; padding: 0; font-size: 13px; color: var(--mu); }
+.warm .tr-lsw { grid-template-columns: 58px minmax(0, 1fr); }
+.tr-lsw .ic { display: inline-block; width: 12px; height: 12px; margin-left: 3px; vertical-align: -1px; }
 .tr-dot { display: inline-block; width: 5px; height: 5px; margin-left: 4px; border-radius: 50%; vertical-align: .55em; background: var(--tx); }
 .tr-save { margin-top: 10px; }
 .tr-did { display: flex; flex-wrap: wrap; gap: 14px 28px; margin: 8px 0 0; padding: 0; list-style: none; }
 .tr-did > li > * { display: block; }
 .tr-did b { font-size: 26px; font-stretch: 82%; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .tr-did b.tr-did-s { font-size: 21px; }
+.tr-dim b { color: var(--mu); }
 .tr-did small { margin-left: 3px; font-size: 13px; font-weight: 500; font-stretch: 100%; color: var(--mu); }
 .tr-said { margin: 18px 0 0; font-size: 16px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 .tr-said > .tr-s { display: block; }
@@ -552,22 +561,11 @@ b.tr-which { display: block; line-height: 44px; }
 .tr-wrote { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; line-height: 1.4; color: var(--tx2); }
 .tr-wrote i { font-style: normal; font-weight: 550; }
 .tr-wrote i::after { content: ":"; }
-.tr-sw { position: relative; }
-.tr-swd { display: flex; flex-direction: column; align-items: flex-start; min-height: 58px; margin-bottom: -15px; text-align: left; vertical-align: top; white-space: nowrap; }
-.tr-swd span { display: flex; align-items: center; gap: 3px; font-size: 13.5px; font-weight: 650; }
-.tr-swd .ic { width: 13px; height: 13px; stroke-width: 2.4; }
-.tr-swd[aria-expanded="true"] .ic { transform: rotate(180deg); }
-.tr-pop { position: absolute; z-index: 2; scroll-margin: 0 0 calc(var(--safe-b) + 112px); top: 54px; left: -12px; width: max-content; min-width: 150px; max-width: min(260px, calc(100vw - 110px)); padding: 2px 14px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line2); box-shadow: 0 10px 28px rgba(0, 0, 0, .16); }
-.tr-pop::before { content: ""; position: absolute; top: -6px; left: 30px; width: 10px; height: 10px; background: inherit; border: solid var(--line2); border-width: 1px 0 0 1px; transform: rotate(45deg); }
-.end .tr-pop { left: auto; right: 0; }
-.end .tr-pop::before { left: auto; right: 44px; }
-.tr-pop button { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 44px; font-size: 14.5px; font-weight: 650; text-align: left; }
-.tr-pop button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.tr-pop .ic { width: 15px; height: 15px; }
 .tr-past { margin-top: 22px; }
 .tr-past h2 { font-size: 16px; overflow-wrap: anywhere; }
 .tr-past .tr-set { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 44px; }
 .tr-past.apart .tr-set { grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr) 44px; }
+.tr-wl { margin: 2px 0 -6px 34px; font-size: 13.5px; color: var(--mu); }
 .tr-past em { float: right; font-style: normal; color: var(--tx); }
 .tr-past .tr-set .tr-ib { width: 44px; color: var(--mu); }
 .tr-past .tr-cols span:nth-child(2) { text-align: center; }
@@ -618,5 +616,5 @@ b.tr-which { display: block; line-height: 44px; }
 .tr-lr > .tr-s { width: 60px; }
 .tr-lr > b { min-width: 72px; font-size: 17px; font-stretch: 82%; font-weight: 650; }
 .tr-lr > .tr-n { font-size: 14.5px; color: var(--tx2); }
-@media (max-width: 360px) { .tr-book td b { font-size: 18px; } .tr-swd span { font-size: 12.5px; gap: 1px; } .tr-now-n b { font-size: 46px; } }
+@media (max-width: 360px) { .tr-ln { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 6px; } .warm .tr-ln { grid-template-columns: 50px 66px minmax(0, 1fr) auto; } .tr-now-n b { font-size: 46px; } }
 .tr-credit { margin-top: 18px; font-size: 12px; line-height: 1.45; }

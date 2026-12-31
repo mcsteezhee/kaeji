@@ -3,7 +3,7 @@ import { state, save } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import { noteOf, whereName } from '../../lib/notes.js';
-import { SIDES, clock, elapsed, exerciseOf, gymOf, lastTime, livePlace, machinesOf, manyGyms, nextAt, restLeft, setsAll, setsDone, sideOf, sidesOf, suggest, ticked } from '../../lib/training.js';
+import { SIDES, clock, elapsed, exerciseOf, gymOf, lastTime, livePlace, machinesOf, manyGyms, nextAt, isWarm, restLeft, setAt, setsAll, setsDone, sideOf, sidesOf, suggest, suggestWarm, ticked, WARM, warmBefore, warmRest } from '../../lib/training.js';
 import { $, P, esc, toast, ui } from '../../app/state.js';
 import { beep, keepAwake } from './alert.js';
 import { redrawCard } from './card.js';
@@ -15,28 +15,41 @@ export const lastOf = (x) => lastTime(state, x, livePlace(state, x)); // in this
 // The gym of the running workout, and the machine of one exercise in it. Nothing where there is only one.
 export const gymBtn = () => (manyGyms(state) ? placeBtn('trGym', nameIn(state.gyms, gymOf(state, state.live)), 'Gym', 'data-at="live"') : '');
 export const machineBtn = (a) => { const x = liveEx(a), at = livePlace(state, x); return machinesOf(state, x, at.gym).length > 1 ? placeBtn('trMachine', nameIn(state.machines, at.machine), 'Machine', `data-at="live" data-a="${a}"`) : ''; };
+export const warmOf = (x) => warmBefore(state, x.id, livePlace(state, x)); // the warm-ups to go by, there too
+// The same set on the last day: { was, last }, last for its unit.
+export function before(x, b, side) {
+  const last = isWarm(side) ? warmOf(x) : lastOf(x), was = isWarm(side) ? last?.warm[b] : last?.sets[b];
+  return { last, was: was && side && !isWarm(side) ? sideOf(was, side) : was };
+}
+// "Warm-up", or "Warm-up 2" where there are more.
+export const warmName = (e, b) => `Warm-up${e.warm.length > 1 ? ` ${b + 1}` : ''}`;
 export const NUMBER = { r: 'Reps', t: 'Seconds' };
 // What a set shows: its own numbers, or what it offers in grey.
 export function shown(a, b, side) {
-  const e = state.live.exs[a], s = side ? e.sets[b][side] : e.sets[b], x = liveEx(a), k = amountOf(x), g = suggest(e, b, lastOf(x), x.count, side);
+  const e = state.live.exs[a], s = setAt(e, b, side), x = liveEx(a), k = amountOf(x), g = isWarm(side) ? suggestWarm(e, b, warmOf(x), x.count) : suggest(e, b, lastOf(x), x.count, side);
   return { w: s.w ?? g.w, n: s[k] ?? g.n, k };
 }
 
 // The set to do next, in the order this exercise is done.
 export const nextOf = (a) => nextAt(state.live.exs[a], liveEx(a).sides || state.live.exs[a].sides);
-export const skipText = (a) => { const { b, side } = nextOf(a); return ticked(state.live.exs[a].sets[b]) ? `Skip ${SIDES[side].toLowerCase()}` : `Skip set ${b + 1}`; };
+export const skipText = (a) => { const { b, side } = nextOf(a); return isWarm(side) ? 'Skip warm-up' : ticked(state.live.exs[a].sets[b]) ? `Skip ${SIDES[side].toLowerCase()}` : `Skip set ${b + 1}`; };
 
-// side: with left and right apart, one of a set's two lines. num: the first of them has the number.
-function setRow(a, b, x, last, name, side, num = true) {
-  const set = state.live.exs[a].sets[b], s = side ? set[side] : set, v = shown(a, b, side), was = last?.sets[b] && (side ? sideOf(last.sets[b], side) : last.sets[b]), mine = s.done || s.w != null, u = liveUnit(a), then = was && setText(was, last.unit, last.unit === u ? '' : after(last.unit)), l = `${name}, set ${b + 1}${side ? `, ${SIDES[side].toLowerCase()}` : ''}`, data = `data-a="${a}" data-b="${b}"${side ? ` data-side="${side}"` : ''}`, old = was ? then : last ? '–' : 'New';
+// side: with left and right apart, one of a set's two lines, or a warm-up. num: the first of them has the number.
+function setRow(a, b, x, name, side, num = !isWarm(side)) {
+  const e = state.live.exs[a], s = setAt(e, b, side), v = shown(a, b, side), { was, last } = before(x, b, side), called = isWarm(side) ? warmName(e, b) : SIDES[side], mine = s.done || s.w != null, u = liveUnit(a), then = was && setText(was, last.unit, last.unit === u ? '' : after(last.unit)), l = `${name}, ${isWarm(side) ? called.toLowerCase() : `set ${b + 1}${side ? `, ${called.toLowerCase()}` : ''}`}`, data = `data-a="${a}" data-b="${b}"${side ? ` data-side="${side}"` : ''}`, old = was ? then : last && !isWarm(side) ? '–' : 'New';
   return `<div class="tr-set ${s.done ? 'done' : ''} ${mine ? 'mine' : ''}"><span>${num ? b + 1 : ''}</span>
-    <button class="tr-was" data-act="trCopy" ${data} ${was ? `aria-label="Last time ${then}. Use it for ${l}"` : 'disabled'}>${side ? `<b>${SIDES[side]}</b><span>${old}</span>` : old}</button>
+    <button class="tr-was" data-act="trCopy" ${data} ${was ? `aria-label="Last time ${then}. Use it for ${l}"` : 'disabled'}>${side ? `<b>${called}</b><span>${old}</span>` : old}</button>
     <button class="tr-num" data-act="trPad" ${data} data-f="w" aria-label="Weight, ${l}">${v.w == null ? '–' : kgText(v.w, u)}</button>
     <button class="tr-num" data-act="trPad" ${data} data-f="n" aria-label="${NUMBER[v.k]}, ${l}">${v.n ?? '–'}</button>
     <button class="tr-done" data-act="trTick" ${data} aria-pressed="${s.done}" aria-label="Done, ${l}"><span>${I.check}</span></button></div>`;
 }
 
-const setRows = (a, b, x, last, n) => { const e = state.live.exs[a]; return e.sides ? `<div class="tr-pair">${sidesOf(e.sides).filter((k) => e.sets[b][k]).map((k, i) => setRow(a, b, x, last, n, k, !i)).join('')}</div>` : setRow(a, b, x, last, n); };
+const setRows = (a, b, x, n) => { const e = state.live.exs[a]; return e.sides ? `<div class="tr-pair">${sidesOf(e.sides).filter((k) => e.sets[b][k]).map((k, i) => setRow(a, b, x, n, k, !i)).join('')}</div>` : setRow(a, b, x, n); };
+// Above the first set: the warm-ups, and until a set is done a button for one more, with the rest after them.
+function warmUps(a, e, x, n) {
+  const rest = warmRest(e), more = e.sets.some(ticked) ? '' : `<div class="tr-warm"><button class="tr-link" data-act="trAddWarm" data-a="${a}">${I.plus}Add warm-up</button>${e.warm?.length && P().restOn ? `<button class="tr-link" data-act="trRest" data-a="${a}" data-warm="1" aria-label="Rest after a warm-up ${rest ? clock(rest) : 'off'}. Change it">${rest ? `Rest ${clock(rest)}` : 'No rest'}${I.chevD}</button>` : ''}</div>`;
+  return `${(e.warm || []).map((_, b) => setRow(a, b, x, n, WARM)).join('')}${more}`;
+}
 
 // The notes of the open exercise, each with where it shows: everywhere, in this routine, or only today.
 const note = (a, of, text) => `<button class="tr-note" data-act="trNote" data-a="${a}" data-of="${of}"><span>${text}</span></button>`;
@@ -64,7 +77,7 @@ function exercise(a) {
   return `<section class="tr-ex ${open ? 'open' : ''}" data-ex="${a}"><div class="tr-eh"><button class="tr-th" data-act="trGuide" data-id="${esc(e.ex)}" data-name="${n}" aria-label="Muscles for ${n}">${figureThumb(x.main)}</button>${top}</div>
     ${open ? `${notes(a, e, all)}${last ? '' : elsewhere(x)}
     <div class="tr-set tr-cols" aria-hidden="true"><span>Set</span><span>Last time</span><span>${e.sides ? unitOf({ kit: '' }, u) : unitOf(x, u)}</span><span>${NUMBER[amountOf(x)]}</span><span></span></div>
-    ${e.sets.map((s, b) => setRows(a, b, x, last, n)).join('')}
+    ${warmUps(a, e, x, n)}${e.sets.map((s, b) => setRows(a, b, x, n)).join('')}
     ${under(a, e, all, n)}` : ''}</section>`;
 }
 

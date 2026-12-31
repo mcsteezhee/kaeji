@@ -2,11 +2,11 @@
 import { state } from '../../lib/store.js';
 import { mountChart } from '../../components/chart.js';
 import * as C from '../../lib/calc.js';
-import { PIECES, amount, comparable, exerciseOf, isSplit, oneRepMax, perOf, timesOf, topSet, volume, withBests } from '../../lib/training.js';
+import { PIECES, amount, comparable, exerciseOf, isSplit, oneRepMax, perOf, runs, timesOf, topSet, volume, withBests } from '../../lib/training.js';
 import { $, esc, rt } from '../../app/state.js';
 import { gU } from '../../app/units.js';
 import { liftPlace, machineName } from './places.js';
-import { after, bestTag, chips, count, day, head, inUnit, page, placeBtn, shortDay, sideLines } from './pages.js';
+import { after, bestTag, chips, count, day, head, inUnit, page, placeBtn, runTexts, shortDay, sideLines } from './pages.js';
 
 const sum = (sets) => sets.reduce((n, s) => n + amount(s), 0);
 // What can be shown: [name, the number for a day's sets, what comes behind it, what it means]. u: the unit of a weight.
@@ -29,7 +29,7 @@ const now = ({ x, at, drawn, way, u }, i) => { const s = drawn[i]; return `<div 
 
 export function liftPage() {
   const l = lift(), { x, at, list, drawn, ways, by } = l, n = esc(x.name), top = ways.top;
-  const line = (s) => `<div class="tr-row tr-line tr-lr"><span class="tr-s">${shortDay(s.date)}</span><b>${top[1](s.sets, s.unit)}${top[2](s.unit)}</b><span class="tr-n">${sideLines(s.sets, s.unit).join('<br>') || `${s.sets.map(amount).join(', ')}${ways === WEIGHT ? ' reps' : ways === TIME ? ' s' : ''}`}</span>${s.best ? bestTag : ''}</div>`;
+  const line = (s) => `<div class="tr-row tr-line tr-lr"><span class="tr-s">${shortDay(s.date)}</span><b>${top[1](s.sets, s.unit)}${top[2](s.unit)}</b><span class="tr-n">${sideLines(s.sets, s.unit).join('<br>') || (runs(s.sets).length > 1 && ways === WEIGHT ? runTexts(s.sets, s.unit).map((t) => `<span class="tr-run">${t}</span>`).join(' ') : '') || `${s.sets.map(amount).join(', ')}${ways === WEIGHT ? ' reps' : ways === TIME ? ' s' : ''}`}${state.ui.warmUps && s.warm ? `<span class="tr-s tr-both">Warm-up ${runTexts(s.warm, s.unit).join(', ')}</span>` : ''}</span>${s.best ? bestTag : ''}</div>`;
   return `${head(n, { sub: at.name && placeBtn('trLiftAt', esc(at.name), 'Shown'), right: `<button class="tr-link" data-act="trGuide" data-id="${esc(x.id)}" data-name="${n}">Muscles</button>` })}<div class="tr-b">
     ${drawn.length > 1 ? `<div class="tr-now" id="trNow" aria-live="polite">${now(l, drawn.length - 1)}</div>${chips(Object.entries(ways).map(([k, w]) => [k, w[0]]), 'trLiftBy', by, 'tr-wrap')}
     <div id="trChart" class="chart tr-chart"></div><p class="tr-s">${typeof l.way[3] === 'string' ? l.way[3] : l.way[3](x, list.some((s) => s.sets.some(isSplit)))} Tap a point to see it.${drawn.length < list.length ? ` Only days ${drawn[0].unit === 'none' ? 'without' : 'with'} a unit are on the chart.` : ''}</p>` : ''}

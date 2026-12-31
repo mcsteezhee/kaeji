@@ -15,7 +15,7 @@ export const COUNTS = [['wr', 'Weight and reps'], ['r', 'Reps only'], ['t', 'Tim
 export const PERS = [['total', 'Total'], ['hand', 'Each hand'], ['side', 'Each side']]; // what a weight stands for
 // Equipment that comes in ones and twos: what one is called, and two.
 export const PIECES = { Dumbbells: ['dumbbell', 'dumbbells'], Kettlebell: ['kettlebell', 'kettlebells'], Cable: ['cable', 'cables'] };
-export const REST = 120, SETS = 3; // what an exercise starts with in a routine
+export const REST = 120, WARM_REST = 60, SETS = 3; // what an exercise starts with in a routine
 
 /* ---------- exercises ---------- */
 const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]));
@@ -111,6 +111,11 @@ export function partsIn(list) {
 }
 
 /* ---------- sets ---------- */
+/* Warm-ups are in a list of their own beside an exercise's sets: warm: [{ w, r }], or t in place of r. So nothing that goes by the sets
+   (totals, muscles, bests, charts, last time) counts them. Where one set is meant by its number and side, WARM as the side is a warm-up. */
+export const WARM = 'W';
+export const isWarm = (side) => side === WARM;
+export const setAt = (e, b, side) => (isWarm(side) ? e.warm?.[b] : side ? e.sets[b]?.[side] : e.sets[b]);
 const kg = (s) => +s.w || 0;
 export const amount = (s) => +(s.t ?? s.r) || 0; // reps, or seconds
 const more = (a, b) => kg(a) > kg(b) || (kg(a) === kg(b) && amount(a) > amount(b));
@@ -149,7 +154,7 @@ export function nextUnit(st, ex) {
 export function switchUnit(st, w, ex, unit) {
   for (const e of w.exs.filter((x) => x.ex === ex)) {
     const was = unitIn(st, w, e);
-    for (const s of e.sets.flatMap((x) => [x, x.L, x.R])) if (s?.w != null) s.w = readWeight(showWeight(s.w, was), unit);
+    for (const s of [...e.sets, ...(e.warm || [])].flatMap((x) => [x, x.L, x.R])) if (s?.w != null) s.w = readWeight(showWeight(s.w, was), unit);
     if (unit === (known(w.unit) || gymUnit(st))) delete e.unit; else e.unit = unit;
   }
 }
@@ -157,6 +162,8 @@ export function switchUnit(st, w, ex, unit) {
 export const lifted = (st, exs) => exs.reduce((n, e) => n + (bare(e) ? 0 : volume(e.sets, timesOf(exerciseOf(e.ex, st, e.name)))), 0);
 // times: see timesOf. With left and right apart, it is what each side did.
 export const volume = (sets, times = 1) => sets.reduce((n, s) => n + (isSplit(s) ? volume([s.L, s.R].filter(Boolean)) : s.t == null ? kg(s) * amount(s) * times : 0), 0);
+// Sets in a row with the same weight go together: [[a, b], [c]], in the order they were done.
+export const runs = (sets) => sets.reduce((l, s) => { const at = l.at(-1); if (at && kg(at[0]) === kg(s) && (at[0].t == null) === (s.t == null)) at.push(s); else l.push([s]); return l; }, []);
 export const oneRepMax = (w, r) => (r === 1 ? w : r > 0 ? Math.round(w * (1 + r / 30) * 2) / 2 : 0);
 
 /* ---------- gyms and machines ---------- */
@@ -200,14 +207,26 @@ export function sessionsOf(st, ex) {
   const out = [], x = exerciseOf(ex, st);
   for (const date of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[date]) {
-      const its = (w.exs || []).filter((e) => e.ex === ex), sets = its.flatMap((e) => e.sets || []);
-      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), unit: unitIn(st, w, its[0]), own: its[0].unit, ...placeOf(st, x, w, its[0]), sets });
+      const its = (w.exs || []).filter((e) => e.ex === ex), sets = its.flatMap((e) => e.sets || []), warm = its.flatMap((e) => e.warm || []);
+      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), unit: unitIn(st, w, its[0]), own: its[0].unit, ...placeOf(st, x, w, its[0]), sets, ...(warm.length && { warm }) });
     }
   }
   return out;
 }
 // at: only in that place.
 export const lastTime = (st, ex, at) => sessionsOf(st, ex.id).findLast((s) => !at || samePlace(s, at)) || null;
+
+// The session whose warm-ups come back: of the last two, the one with more of them. So skipping them once doesn't lose them, and
+// skipping them twice in a row does. at: only in that place.
+export function warmBefore(st, ex, at) {
+  const [last, before] = sessionsOf(st, ex).filter((s) => !at || samePlace(s, at)).slice(-2).reverse(), n = (s) => s?.warm?.length || 0;
+  return n(before) > n(last) ? before : n(last) ? last : null;
+}
+// What a warm-up offers: the numbers it had then. Nothing for a new one.
+export function suggestWarm(e, b, last, count) {
+  const was = last?.warm?.[b], none = count === 'r' || count === 't' ? 0 : null;
+  return { w: was && comparable(e, last) ? was.w : none, n: was?.[count === 't' ? 't' : 'r'] ?? null };
+}
 
 // Heavier than ever before, or as heavy as the heaviest with more reps in one set. A first session is never a best.
 export function isBest(session, earlier) {
@@ -266,19 +285,21 @@ export const clock = (secs) => { const h = Math.floor(secs / 3600), m = Math.flo
 
 const blank = () => ({ w: null, r: null, done: false });
 export const blankSet = (sides) => (sides ? { ...blank(), L: blank(), R: blank() } : blank());
-// An exercise in the running workout. keep: its note from the routine, note: today's. The one that shows everywhere is in exNotes (lib/notes.js).
-export const liveExercise = (e, { sets = SETS, rest = REST, note = '', unit } = {}) => ({ ex: e.id, name: e.name, note: '', keep: note, rest, ...(unit && { unit }), ...(e.sides && { sides: e.sides }), sets: Array.from({ length: sets }, () => blankSet(e.sides)) });
+// An exercise in the running workout. warm: how many warm-ups it starts with. keep: its note from the routine, note: today's. The one that shows everywhere is in exNotes (lib/notes.js).
+export const liveExercise = (e, { sets = SETS, rest = REST, note = '', unit, warm = 0, warmRest } = {}) => ({ ex: e.id, name: e.name, note: '', keep: note, rest, ...(warmRest != null && { warmRest }), ...(warm && { warm: Array.from({ length: warm }, blank) }), ...(unit && { unit }), ...(e.sides && { sides: e.sides }), sets: Array.from({ length: sets }, () => blankSet(e.sides)) });
 // Another exercise in the place of one, for today. Sets already ticked were really done, so they stay with the one they were done on.
 // When the routine asked for the old one, the new one remembers it (instead), for the logbook. Swapped back, it has its note from the routine again.
-export function swapExercise(live, a, e, routine, unit) {
-  const old = live.exs[a], did = old.sets.filter(ticked), kept = old.instead?.ex === e.id && routine?.exs.find((x) => x.ex === e.id), next = liveExercise(e, { sets: Math.max(1, old.sets.length - did.length), rest: old.rest, note: kept ? kept.note : '', unit });
+export function swapExercise(live, a, e, routine, unit, warm) {
+  const old = live.exs[a], did = old.sets.filter(ticked), kept = old.instead?.ex === e.id && routine?.exs.find((x) => x.ex === e.id), next = liveExercise(e, { sets: Math.max(1, old.sets.length - did.length), rest: old.rest, note: kept ? kept.note : '', unit, warmRest: old.warmRest, warm: did.length ? 0 : warm });
   const plan = old.instead || (routine?.exs.some((x) => x.ex === old.ex) ? { ex: old.ex, name: old.name } : null);
   if (plan && plan.ex !== e.id) next.instead = plan;
   for (const s of did) if (!s.done) { for (const k of ['L', 'R']) if (!s[k].done) delete s[k]; syncSides(s); } // the side that wasn't done is left out
   if (did.length) { old.sets = did; live.exs.splice(a + 1, 0, next); live.open = a + 1; } else live.exs[a] = next;
 }
-// The set to do next, and which side of it: { b, side }. b is -1 when all are done.
+// The set to do next, and which side of it: { b, side }. b is -1 when all are done. Warm-ups come first, until a set is done.
 export function nextAt(e, sides = e.sides) {
+  const warm = e.sets.some(ticked) ? -1 : (e.warm || []).findIndex((s) => !s.done);
+  if (warm >= 0) return { b: warm, side: WARM };
   if (!e.sides) return { b: e.sets.findIndex((s) => !s.done) };
   const order = sidesOf(sides), open = (b, side) => e.sets[b][side] && !e.sets[b][side].done, all = e.sets.map((_, b) => b);
   const ways = sides[1] ? order.flatMap((side) => all.map((b) => ({ b, side }))) : all.flatMap((b) => order.map((side) => ({ b, side })));
@@ -299,9 +320,10 @@ export function splitLive(e, sides) {
   if (sides) e.sides = sides; else delete e.sides;
   for (const s of e.sets) { if (sides) { const x = { ...s }; s.L = { ...x }; s.R = { ...x }; } else { const did = ticked(s); syncSides(s); delete s.L; delete s.R; s.done = did; } }
 }
-// Leaves out the next set of an exercise for today, and the exercise with it when that was its only one. With one side done, only the other.
+// Leaves out the next set (or warm-up) of an exercise for today, and the exercise with it when that was its only one. With one side done, only the other.
 export function skipSet(live, a, sides) {
   const { exs } = live, { sets } = exs[a], { b, side } = nextAt(exs[a], sides), s = sets[b];
+  if (isWarm(side)) { exs[a].warm.splice(b, 1); return; }
   if (ticked(s)) { delete s[side]; syncSides(s); } else sets.splice(b, 1);
   if (!sets.length) { exs.splice(a, 1); if (live.open > a || live.open === exs.length) live.open--; }
   if (exs.every((e) => e.sets.every((s) => s.done))) live.restEnd = null; // nothing left to rest for
@@ -309,16 +331,17 @@ export function skipSet(live, a, sides) {
 export function startWorkout(st, routine, now, id) {
   return {
     id, routine: routine.id, name: routine.name.trim() || 'Untitled', note: '', ...(manyGyms(st) && { gym: nextGym(st) }),
-    exs: routine.exs.map((e) => liveExercise(exerciseOf(e.ex, st), { ...e, unit: nextUnit(st, e.ex) })), start: now, pausedAt: null, pausedMs: 0, restEnd: null, open: 0, at: null,
+    exs: routine.exs.map((e) => liveExercise(exerciseOf(e.ex, st), { ...e, unit: nextUnit(st, e.ex), warm: warmBefore(st, e.ex)?.warm.length })), start: now, pausedAt: null, pausedMs: 0, restEnd: null, open: 0, at: null,
   };
 }
 // Both in seconds, from the saved times. Counting ticks would stop when the phone locks.
 export const elapsed = (live, now) => Math.max(0, Math.floor(((live.pausedAt ?? now) - live.start - live.pausedMs) / 1000));
 export const restLeft = (live, now) => (live.restEnd ? Math.max(0, Math.ceil((live.restEnd - (live.pausedAt ?? now)) / 1000)) : 0);
-// Another rest time for one exercise. A rest that is running after it gets longer or shorter with it.
-export function changeRest(live, a, secs, now) {
-  const e = live.exs[a], by = secs - e.rest; e.rest = secs;
-  if (live.restEnd && live.restEx === e.ex) moveRest(live, secs ? by : -Infinity, now);
+export const warmRest = (e) => e.warmRest ?? WARM_REST;
+// Another rest time for one exercise, or for its warm-ups. A rest that is running after it gets longer or shorter with it.
+export function changeRest(live, a, secs, now, warm = false) {
+  const e = live.exs[a], by = secs - (warm ? warmRest(e) : e.rest); e[warm ? 'warmRest' : 'rest'] = secs;
+  if (live.restEnd && live.restEx === e.ex && !!live.restWarm === warm) moveRest(live, secs ? by : -Infinity, now);
 }
 // Seconds more or less on the running rest. At nothing, it is over without the alert.
 export function moveRest(live, by, now) {
@@ -356,12 +379,12 @@ export function finishWorkout(live, now, unit, st) {
   const keep = (s) => ({ ...one(s), ...(s.L?.done && { L: one(s.L) }), ...(s.R?.done && { R: one(s.R) }) });
   return {
     id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), note: live.note.trim(), ...(unit && { unit }), ...(st && manyGyms(st) && { gym: gymOf(st, live) }),
-    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(on(e) && { machine: on(e) }), ...(e.unit && { unit: e.unit }), ...(e.instead && { instead: e.instead }), sets: e.sets.filter(ticked).map(keep) })).filter((e) => e.sets.length),
+    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(on(e) && { machine: on(e) }), ...(e.unit && { unit: e.unit }), ...(e.instead && { instead: e.instead }), ...(e.warm?.some(ticked) && { warm: e.warm.filter(ticked).map(one) }), sets: e.sets.filter(ticked).map(keep) })).filter((e) => e.sets.length),
   };
 }
 // How many sets an exercise came to. Sets that were not ticked were skipped, but one with nothing ticked keeps them all: the workout may just have ended early.
 const cameTo = (e) => e.sets.filter(ticked).length || e.sets.length;
-export const routineFrom = (live) => live.exs.map((e) => ({ ex: e.ex, sets: cameTo(e), rest: e.rest, note: e.keep }));
+export const routineFrom = (live) => live.exs.map((e) => ({ ex: e.ex, sets: cameTo(e), rest: e.rest, ...(e.warmRest != null && { warmRest: e.warmRest }), note: e.keep }));
 
 // What was done in place of an exercise on earlier days, the most often first: [{ ex, name, n, last }]. last: the latest day.
 export function standInsFor(st, id) {
@@ -410,14 +433,15 @@ export const readWeight = (text, unit) => +fromUnit(unit, parseFloat(text) || 0)
 
 /* ---------- spreadsheet ---------- */
 const q = (s) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-// One row per set, or two with left and right apart, with the weight in kg and as it was logged. One without a unit has no kg. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
+// One row per set, or two with left and right apart, with the weight in kg and as it was logged. One without a unit has no kg. Warm-ups come before an exercise's sets, with a yes behind them. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
 export function trainingCsv(st) {
-  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side,gym,machine'], called = (list, id) => (list || []).find((y) => y.id === id)?.name;
+  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side,gym,machine,warm_up'], called = (list, id) => (list || []).find((y) => y.id === id)?.name;
   for (const d of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[d]) {
       for (const e of w.exs) {
         const note = [e.note, w.note].filter(Boolean).join('; '), unit = unitIn(st, w, e), gym = called(st.gyms, gymOf(st, w)), machine = called(st.machines, placeOf(st, exerciseOf(e.ex, st), w, e).machine);
-        e.sets.forEach((set, i) => (isSplit(set) ? ['L', 'R'].filter((k) => set[k]) : ['']).forEach((k) => { const s = set[k] || set; lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : '', SIDES[k]?.toLowerCase(), gym, machine].map((x) => q(String(x ?? ''))).join(',')); }));
+        const row = (warm) => (set, i) => (isSplit(set) ? ['L', 'R'].filter((k) => set[k]) : ['']).forEach((k) => { const s = set[k] || set; lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : '', SIDES[k]?.toLowerCase(), gym, machine, warm].map((x) => q(String(x ?? ''))).join(',')); });
+        (e.warm || []).forEach(row('yes')); e.sets.forEach(row(''));
       }
     }
   }

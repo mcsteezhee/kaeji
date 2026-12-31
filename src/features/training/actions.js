@@ -1,7 +1,7 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
 import { noteOf, setNote } from '../../lib/notes.js';
-import { PART, PIECES, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineFrom, setsDone, SETS, SIDES, sideOf, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, withPer, withWay, worthAsking } from '../../lib/training.js';
+import { PART, PIECES, WARM, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, isWarm, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineFrom, setsDone, setAt, SETS, SIDES, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, warmBefore, warmRest, withPer, withWay, worthAsking } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { pageTop } from '../../app/keyboard.js';
 import { closeSheet } from '../../app/sheets.js';
@@ -21,7 +21,7 @@ import { canChoose, moreNames, openLiftPlace, openNames, openPlace, pickPlace, s
 import { MAX_SETS, openReNote, openRoutineEx, routineAt, saveReNote } from './routine.js';
 import { ask, openChanged, openDay, openMore, openNote, openRest, openSwap, restText, saveNote } from './sheets.js';
 import { grow } from './training.js';
-import { lastOf, liveEx, nextOf, showOpen, shown, underWay } from './workout.js';
+import { before, liveEx, nextOf, showOpen, shown, underWay, warmName } from './workout.js';
 
 const draw = () => { save(); render(); };
 const byId = (list, id) => list.find((x) => x.id === id);
@@ -44,22 +44,22 @@ export function resumeWorkout() {
   const { at, home } = state.live;
   if (!home) { ui.tab = 'training'; ui.tr = [{ p: 'home' }, { p: 'log' }]; }
   render();
-  if (at && state.live.exs[at[0]]?.sets[at[1]]) openPad(at[0], at[1], 'w', false, at[2]);
+  if (at && state.live.exs[at[0]] && setAt(state.live.exs[at[0]], at[1], at[2])) openPad(at[0], at[1], 'w', false, at[2]);
 }
 // set: numbers to put in it first (from the pad). Ticking takes what is shown, and starts the rest.
-// side: with left and right apart, only that one.
+// side: with left and right apart, only that one. Or WARM, for a warm-up.
 function tick(a, b, set, side) {
-  const L = state.live, e = L.exs[a], s = side ? e.sets[b][side] : e.sets[b], x = liveEx(a), k = amountOf(x);
-  if (s.done && !set) { s.done = false; if (side) syncSides(e.sets[b]); draw(); return; }
+  const L = state.live, e = L.exs[a], s = setAt(e, b, side), x = liveEx(a), k = amountOf(x), warm = isWarm(side);
+  if (s.done && !set) { s.done = false; if (side && !warm) syncSides(e.sets[b]); draw(); return; }
   const v = set || shown(a, b, side);
   if (!v.n) { openPad(a, b, v.w == null ? 'w' : 'n', false, side); return; } // nothing to go by yet
   let rests = true;
-  if (side) {
+  if (side && !warm) {
     const { sides, rest } = tickSide(e, b, side, { w: v.w ?? 0, [k]: v.n }, x.sides || e.sides);
     rests = rest; if (sides !== x.sides) setSides(e.ex, sides);
   } else { s.w = v.w ?? 0; s[k] = v.n; s.done = true; }
-  const rest = state.profile.restOn && rests ? e.rest : 0, left = L.exs.some((x) => x.sets.some((y) => !y.done)); // none after the last set
-  L.restEnd = rest && left ? (L.pausedAt ?? Date.now()) + rest * 1000 : null; L.restFor = rest; L.restEx = e.ex; L.over = false;
+  const rest = state.profile.restOn && rests ? (warm ? warmRest(e) : e.rest) : 0, left = L.exs.some((x) => x.sets.some((y) => !y.done)); // none after the last set
+  L.restEnd = rest && left ? (L.pausedAt ?? Date.now()) + rest * 1000 : null; L.restFor = rest; L.restEx = e.ex; L.restWarm = warm; L.over = false;
   if (L.restEnd) readySound();
   L.open = a; // it stays open after its last set, for one more or a note
   draw();
@@ -96,7 +96,8 @@ function saveWorkout(as, name) {
 // Another rest time for the exercise in the sheet, for next time too.
 function newRest(secs) {
   const e = state.live.exs[ui.trA], r = byId(state.routines, state.live.routine)?.exs.find((x) => x.ex === e.ex);
-  changeRest(state.live, ui.trA, secs, Date.now()); if (r) r.rest = secs;
+  const warm = !!ui.trWarm;
+  changeRest(state.live, ui.trA, secs, Date.now(), warm); if (r) r[warm ? 'warmRest' : 'rest'] = secs;
 }
 // Changes the exercises of the running workout. The same one stays open, wherever it goes.
 function change(fn, open) {
@@ -124,7 +125,7 @@ function addPicked() {
   if (p.to === 'live') {
     const { exs } = state.live;
     if (exs.every((e) => e.sets.every((s) => s.done))) state.live.open = exs.length;
-    exs.push(...list.map((e) => liveExercise(e, { rest: state.profile.restSecs, unit: nextUnit(state, e.id) })));
+    exs.push(...list.map((e) => liveExercise(e, { rest: state.profile.restSecs, unit: nextUnit(state, e.id), warm: warmBefore(state, e.id)?.warm.length })));
   } else byId(state.routines, p.id).exs.push(...list.map((e) => ({ ex: e.id, sets: SETS, rest: state.profile.restSecs, note: '' })));
   save(); goBack();
   if (p.to === 'live') showOpen();
@@ -134,7 +135,7 @@ function addPicked() {
 function swapIn(id, from = page()) {
   const { to, swap: a, id: rid } = from, e = exerciseOf(id, state), L = state.live, r = byId(state.routines, to === 'live' ? L.routine : rid), box = to === 'live' ? L : r;
   const { exs, open } = copy(box), was = exerciseOf(exs[a].ex, state, exs[a].name).name;
-  if (to === 'live') swapExercise(L, a, e, r, nextUnit(state, id)); else r.exs[a] = { ...r.exs[a], ex: id, note: '' };
+  if (to === 'live') swapExercise(L, a, e, r, nextUnit(state, id), warmBefore(state, id)?.warm.length); else r.exs[a] = { ...r.exs[a], ex: id, note: '' };
   save(); if (from === page()) goBack(); else render();
   if (to === 'live') showOpen();
   toast(`${e.name} instead of ${was}`, () => {
@@ -273,8 +274,8 @@ export const trainingActions = {
 
   trOpenEx: (b) => { const a = num(b, 'a'); state.live.open = state.live.open === a ? -1 : a; draw(); showOpen(); },
   trCopy: (b) => {
-    const a = num(b, 'a'), { side } = b.dataset, set = state.live.exs[a].sets[num(b, 'b')], s = side ? set[side] : set, last = lastOf(liveEx(a))?.sets[num(b, 'b')], was = last && (side ? sideOf(last, side) : last); if (!was) return;
-    delete s.t; s.r = null; if (comparable(state.live.exs[a], lastOf(liveEx(a)))) s.w = +was.w || 0; s[was.t != null ? 't' : 'r'] = was.t ?? was.r; if (side) syncSides(set); draw();
+    const a = num(b, 'a'), i = num(b, 'b'), { side } = b.dataset, e = state.live.exs[a], s = setAt(e, i, side), { was, last } = before(liveEx(a), i, side); if (!was) return;
+    delete s.t; s.r = null; if (comparable(e, last)) s.w = +was.w || 0; s[was.t != null ? 't' : 'r'] = was.t ?? was.r; if (side && !isWarm(side)) syncSides(e.sets[i]); draw();
   },
   trNext: (b) => { state.live.open = num(b, 'a'); draw(); showOpen(); },
   trTick: (b) => { tick(num(b, 'a'), num(b, 'b'), null, b.dataset.side); },
@@ -283,6 +284,7 @@ export const trainingActions = {
     const { id, v } = b.dataset; again(id, () => changeSides(id, v ? 'L' : null));
   },
   trAddSet: (b) => { const e = state.live.exs[num(b, 'a')]; e.sets.push(blankSet(e.sides)); draw(); },
+  trAddWarm: (b) => { const e = state.live.exs[num(b, 'a')]; if ((e.warm ||= []).length < MAX_SETS) e.warm.push(blankSet()); draw(); },
   trSwap: (b) => { if (!openSwap(num(b, 'a'))) trainingActions.trSwapAll(b); },
   trSwapTo: (b) => { closeSheet(); swapIn(b.dataset.id, { to: 'live', swap: num(b, 'a') }); },
   trSwapAll: (b) => { closeSheet(); swapPage('live', num(b, 'a'), liveEx(num(b, 'a'))); },
@@ -290,12 +292,12 @@ export const trainingActions = {
   trExUp: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') - 1)),
   trExDown: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') + 1)),
   trSkipSet: (b) => {
-    const L = state.live, a = num(b, 'a'), e = L.exs[a], { name } = liveEx(a), { b: i, side } = nextOf(a), s = e.sets[i], half = ticked(s) && s[side], { restEnd } = L;
+    const L = state.live, a = num(b, 'a'), e = L.exs[a], { name } = liveEx(a), { b: i, side } = nextOf(a), warm = isWarm(side), s = warm ? e.warm[i] : e.sets[i], called = warm ? warmName(e, i).toLowerCase() : `set ${i + 1}`, half = !warm && ticked(s) && s[side], { restEnd } = L;
     skipSet(L, a, liveEx(a).sides); const gone = !L.exs.includes(e), rested = restEnd && !L.restEnd;
     closeSheet(); draw();
-    toast(`${name}, set ${i + 1}${half ? `, ${SIDES[side].toLowerCase()}` : ''} skipped`, () => { // only the set comes back: a note written since stays
+    toast(`${name}, ${called}${half ? `, ${SIDES[side].toLowerCase()}` : ''} skipped`, () => { // only the set comes back: a note written since stays
       if (state.live !== L) return;
-      if (half) { s[side] = half; syncSides(s); } else e.sets.splice(i, 0, s);
+      if (half) { s[side] = half; syncSides(s); } else (warm ? e.warm : e.sets).splice(i, 0, s);
       if (gone) L.exs.splice(a, 0, e);
       L.open = L.exs.indexOf(e); if (rested) L.restEnd = restEnd;
       draw();
@@ -307,11 +309,11 @@ export const trainingActions = {
     change((l) => l.splice(a, 1), Math.min(a, state.live.exs.length - 2)); open = state.live;
     toast(`${name} removed`, () => { if (state.live === open) { open.exs.splice(a, 0, e); open.open = a; draw(); } });
   },
-  trRest: (b) => openRest(num(b, 'a')),
-  trRestNow: () => { const L = state.live; openRest(Math.max(0, L.exs.findIndex((e) => e.ex === L.restEx))); }, // the one it runs after
+  trRest: (b) => openRest(num(b, 'a'), !!b.dataset.warm),
+  trRestNow: () => { const L = state.live; openRest(Math.max(0, L.exs.findIndex((e) => e.ex === L.restEx)), !!L.restWarm); }, // the one it runs after
   trRestSet: (b) => { newRest(num(b, 'v')); closeSheet(); draw(); },
   trRestAdd: (b) => {
-    const rest = Math.min(900, Math.max(0, state.live.exs[ui.trA].rest + num(b, 'n')));
+    const rest = Math.min(900, Math.max(0, (ui.trWarm ? warmRest(state.live.exs[ui.trA]) : state.live.exs[ui.trA].rest) + num(b, 'n')));
     newRest(rest); draw();
     $('.tr-own-t b').textContent = restText(rest); document.querySelectorAll('[data-act="trRestSet"]').forEach((c) => c.setAttribute('aria-pressed', num(c, 'v') === rest));
   },
@@ -336,11 +338,11 @@ export const trainingActions = {
   trAllEx: () => { page().all = true; render(); },
 
   ...cycleActions,
+  trWarmUps: () => { state.ui.warmUps = !state.ui.warmUps; draw(); }, // in the logbook
   trView: (b) => { page().view = b.dataset.v; render(); },
   trMoreDays: (b) => { page().upto = num(b, 'n'); render(); },
   trCell: (b) => openCell({ ...b.dataset }),
   trCellNote: (b) => openCellNote({ ...b.dataset }),
-  trSwapped: (b) => { const { k } = b.dataset; page().open = page().open === k ? null : k; render(); $('.tr-pop')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, // clear of the bar at the bottom
   trOlder: (b) => { page().from = num(b, 'n'); render(); },
   trLift: (b) => go({ p: 'lift', id: b.dataset.id, name: b.dataset.name }),
   trLiftBy: (b) => { page().by = b.dataset.v; render(); },
@@ -356,6 +358,10 @@ export const trainingActions = {
   trPastAdd: (b) => { const { sets } = pastWorkout().exs[num(b, 'a')]; sets.push(copy(sets.at(-1))); draw(); },
   trPastSet: (b) => {
     const w = pastWorkout(), e = w.exs[num(b, 'a')], i = num(b, 'b');
+    if (b.dataset.side === WARM) {
+      const called = warmName(e, i), [s] = e.warm.splice(i, 1); draw();
+      toast(`${called} removed`, () => { e.warm.splice(i, 0, s); draw(); }); return;
+    }
     if (e.sets.length < 2) { dropExercise(w, num(b, 'a')); return; }
     const [s] = e.sets.splice(i, 1); draw();
     toast(`Set ${i + 1} removed`, () => { e.sets.splice(i, 0, s); draw(); });
@@ -374,7 +380,7 @@ export const trainingActions = {
     const p = ui.pad; if (p.f === 'w') { padBox('n'); return; }
     const v = padSet(); if (!v.n) { toast(p.k === 't' ? 'How many seconds?' : 'How many reps?'); return; }
     leaveSheet(); closeSheet();
-    if (p.past) { const s = pastWorkout().exs[p.a].sets[p.b]; Object.assign(p.side ? s[p.side] : s, { w: v.w, [p.k]: v.n }); if (p.side) syncSides(s); draw(); } else tick(p.a, p.b, v, p.side);
+    if (p.past) { const e = pastWorkout().exs[p.a]; Object.assign(setAt(e, p.b, p.side), { w: v.w, [p.k]: v.n }); if (p.side && !isWarm(p.side)) syncSides(e.sets[p.b]); draw(); } else tick(p.a, p.b, v, p.side);
   },
 };
 
@@ -400,14 +406,6 @@ export function submitTraining(kind, f) {
   if (kind === 'trReNote') { saveReNote(+f.dataset.i, f.dataset.of, f.elements.text.value, f.elements.where.value); closeSheet(); draw(); return true; }
   return false;
 }
-
-// What was done instead (in the logbook) closes on a touch anywhere else, and on Escape.
-function closeSwapped() {
-  const el = $('.tr-pop'); if (!el) return;
-  page().open = null; el.previousElementSibling.setAttribute('aria-expanded', false); el.remove();
-}
-document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.tr-pop, .tr-swd')) closeSwapped(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSwapped(); });
 
 document.addEventListener('change', ({ target: el }) => { if (el.dataset?.trBook != null) { Object.assign(page(), { routine: el.value, from: 0 }); render(); } });
 document.addEventListener('input', ({ target: el }) => {

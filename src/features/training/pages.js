@@ -3,7 +3,7 @@
 import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { SIDES, amount, exerciseOf, isSplit, saidPer, setsAll, showWeight, sideOf, unitIn } from '../../lib/training.js';
+import { SIDES, amount, exerciseOf, isSplit, runs, saidPer, setsAll, showWeight, sideOf, unitIn } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { esc, ui } from '../../app/state.js';
 import { gU } from '../../app/units.js';
@@ -56,6 +56,11 @@ export const whole = (n) => Math.round(n).toLocaleString('en');
 // "90 × 8", "12 reps" without weight, "45 s" for a hold.
 // say: the unit to put behind the weight.
 export const setText = (s, u, say = '') => { const n = amount(s); return +s.w ? `${kgText(s.w, u)}${say} × ${n}${s.t != null ? ' s' : ''}` : s.t != null ? `${n} s` : count(n, 'rep'); };
+// Some sets on one line: ["80 × 8, 8, 7"], or ["60 × 10", "70 × 8"] when the weight changes. Without weight: ["12, 10 reps"], ["45, 40 s"].
+export const runTexts = (sets, u, say = '') => runs(sets).map((l) => {
+  const [s] = l, n = l.map(amount).join(', ');
+  return +s.w ? `${kgText(s.w, u)}${say} × ${n}${s.t != null ? ' s' : ''}` : s.t != null ? `${n} s` : `${n} ${l.length === 1 && amount(s) === 1 ? 'rep' : 'reps'}`;
+});
 // With left and right apart: ["Left 10, 9", "Right 9, 9"], with the weights where they aren't all the same. Else nothing.
 export function sideLines(sets, u) {
   if (!sets.some(isSplit)) return [];
