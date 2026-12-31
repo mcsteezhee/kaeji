@@ -25,10 +25,14 @@ jobs:
       - run: npm run lint
       - run: npm test
 
-  # Walks through the main screens in WebKit, the engine iPhones use.
-  screens:
+  # Walks through the main screens in WebKit, the engine iPhones use. In four parts side by side: one alone came close to the time limit.
+  screens-part:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -38,6 +42,17 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps webkit
       - run: npm run screens
+        env:
+          SCREENS_PART: ${{ matrix.part }}/${{ strategy.job-total }}
+
+  # Passes only when every part did. One that failed, was stopped or never ran counts as a failure.
+  screens:
+    needs: screens-part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.screens-part.result }}" = success
 
   # Compiles the Android app, so a broken project shows up here. The APK can be downloaded from the run and installed on a phone.
   android:
