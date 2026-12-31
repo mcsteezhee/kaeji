@@ -1632,8 +1632,11 @@ test('an exercise swapped for one day says so in the logbook, and the routine st
   await act('trTab', '[data-p="book"]').click(); await routine('r1');
   // The other one has no place of its own: it is on the line of the day it was done in place of this one.
   assert.deepEqual(await page.locator('.tr-bk h3 button').allTextContents(), ['Lat pulldown', 'Romanian deadlift']);
-  const swap = inBook('Lat pulldown').locator('.tr-ln').first(); assert.match(await swap.innerText(), /pull-up[\s\S]*8 reps/i);
+  const swap = inBook('Lat pulldown').locator('.tr-lsw').first(); assert.match(await swap.innerText(), /pull-up[\s\S]*8 reps/i);
   for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []); }
+  // With warm-ups shown it still has the room of both columns, on a narrow phone too.
+  await put((s) => { s.ui.warmUps = true; for (const l of Object.values(s.workouts)) for (const w of l) for (const e of w.exs) if (!e.instead) e.warm = [{ w: 20, r: 10 }]; }); await reopen(); await openTraining(); await act('trTab', '[data-p="book"]').click();
+  await page.setViewportSize({ width: 320, height: 700 }); await page.locator('.tr-bk.warm .tr-lsw').first().waitFor(); assert.ok((await page.locator('.tr-bk.warm .tr-lsw .tr-ldid').first().boundingBox()).width > 150); assert.deepEqual(await trMisfits(), []); await page.setViewportSize({ width: 390, height: 700 });
   await swap.click(); await page.locator('.tr-p-lift h1', { hasText: /pull-up/i }).waitFor(); await act('trBack').click();
   await act('trView', '[data-v="days"]').click(); await act('trPast').first().click(); await page.locator('.tr-past', { hasText: 'Instead of Lat pulldown' }).waitFor();
 });

@@ -540,7 +540,7 @@ b.tr-which { display: block; line-height: 44px; }
 .tr-ldid > .tr-s, .tr-lside { display: block; }
 .tr-lside i { display: inline-block; width: 18px; font-style: normal; font-weight: 400; color: var(--mu); }
 .tr-ln.tr-lcols { min-height: 0; padding: 0; font-size: 13px; color: var(--mu); }
-.warm .tr-lsw { grid-template-columns: 58px minmax(0, 1fr); }
+.warm .tr-lsw .tr-ldid { grid-column: 2 / 4; }
 .tr-lsw .ic { display: inline-block; width: 12px; height: 12px; margin-left: 3px; vertical-align: -1px; }
 .tr-dot { display: inline-block; width: 5px; height: 5px; margin-left: 4px; border-radius: 50%; vertical-align: .55em; background: var(--tx); }
 .tr-save { margin-top: 10px; }
