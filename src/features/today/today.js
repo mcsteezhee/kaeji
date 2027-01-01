@@ -117,27 +117,33 @@ export function weightGoalHTML(lw) {
 
 export const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="kg-line">kaeji, like kg. Yes, the kilogram.</span><span class="muted sm">What you log stays on this device.</span><span class="fb-links"><button class="link" data-act="feedback">Share feedback</button><span class="muted">·</span><a class="link" href="${feedbackHref()}">Report a problem</a></span></footer>`;
 
-// On measurement day: logs the weight and the tape. On other days, tapping today's step is enough.
+// On measurement day: logs the weight and the tape. On other days, tapping today is enough.
 function measureButton(today) {
   const p = P();
   if (wo() || D.byDate.get(today)?.meas || !(p.measureFreq === 'daily' || C.dow(today) === p.measureDay)) return '';
   return `<button class="wk-log due" data-act="log" data-date="${today}" data-meas="1">${measIcon()} ${dev() ? 'Log body fat' : 'Measure today'}</button>`;
 }
 
-// The seven days from ws on. Each day is a step as tall as its weight. The steps only compare days within the week, so small changes show.
-function daysHTML(ws, today) {
+// The seven days from ws on: the dates, a line through the weights, and the weights. All of a day's column is one button that opens it.
+// The line only compares days within the week, so small changes show. Without any weight there is no line, and no room for it.
+const LINE = 48, EDGE = 8; // how high the line can go, and the room above and below it
+function daysHTML(ws, today, avg) {
   const p = P(), days = [...Array(7)].map((_, i) => C.addDays(ws, i));
-  const weights = days.map((d) => D.byDate.get(d)?.w ?? null);
-  const steps = C.stepHeights(weights);
+  const weights = days.map((d) => D.byDate.get(d)?.w ?? null), some = weights.some((w) => w != null);
+  const ys = C.dayHeights([...weights, avg ?? null]).map((h) => (h == null ? null : Math.round((EDGE + (1 - h) * LINE) * 10) / 10));
   const digits = Math.max(...weights.map((w) => rawW(w).replace(/\D/g, '').length)); // 100.23 has five: the numbers get narrower to fit
-  return `<div class="days ${digits > 3 ? `d${Math.min(digits, 5)}` : ''}">${days.map((d, i) => {
+  const x = (i) => i * 100 + 50, path = (gap) => C.dayLinks(weights).filter((l) => l.gap === gap).map((l) => `M${x(l.from)} ${ys[l.from]}L${x(l.to)} ${ys[l.to]}`).join('');
+  const line = some ? `<svg class="dl-w" viewBox="0 0 700 ${LINE + 2 * EDGE}" preserveAspectRatio="none" aria-hidden="true">
+      ${avg != null ? `<path class="av" d="M0 ${ys[7]}H700"/>` : ''}<path class="gap" d="${path(true)}"/><path d="${path(false)}"/></svg>` : '';
+  return `<div class="days ${some ? '' : 'none'} ${digits > 3 ? `d${Math.min(digits, 5)}` : ''}">${line}${days.map((d, i) => {
     const e = D.byDate.get(d), has = weights[i] != null, fut = d > today;
     const mday = !wo() && p.measureFreq === 'weekly' && C.dow(d) === p.measureDay;
     const label = `${C.DOW[C.dow(d)]} ${C.fmtDate(d)}: ${has ? `${rawW(weights[i])} ${mU()}` : fut ? 'not yet' : 'add weight'}${e?.meas ? ', measured' : mday ? ', measurement day' : ''}`;
     return `<button class="day ${has ? 'has' : ''} ${d === today ? 'today' : ''}" ${fut ? 'disabled' : ''} data-act="log" data-date="${d}" aria-label="${label}">
-      <span class="ds" ${has ? `style="height:${Math.round(27 + steps[i] * 39)}px"` : ''}>${has ? rawW(weights[i]) : fut ? '' : '+'}</span>
       <span class="dw">${C.DOW[C.dow(d)][0]}${mday || e?.meas ? `<span class="dm ${e?.meas ? 'done' : ''}">${e?.src === 'device' || (!e?.meas && dev()) ? I.bolt : I.tape}</span>` : ''}</span>
-      <span class="dn">${C.toDate(d).getUTCDate()}</span></button>`;
+      <span class="dn">${C.toDate(d).getUTCDate()}</span>
+      <span class="dp">${has ? `<i style="top:${ys[i]}px"></i>` : ''}</span>
+      <span class="ds">${has ? rawW(weights[i]) : fut ? '–' : '+'}</span></button>`;
   }).join('')}</div>`;
 }
 
@@ -146,19 +152,12 @@ export function weekStripHTML(today) {
   const now = C.weekStartOf(today, p.weekStart), oldest = C.weekStartOf(D.days[0]?.date || today, p.weekStart);
   // ui.wkBack: how many weeks back the arrows went, no further than the first entry.
   const back = ui.wkBack = Math.max(0, Math.min(ui.wkBack, C.daysBetween(oldest, now) / 7));
-  const ws = C.addDays(now, -7 * back);
-  const wk = D.weeks.find((w) => w.start === ws);
-  const lastWk = D.weeks.filter((w) => w.start < ws && w.w != null).at(-1);
-  const avg = wk?.w;
-  // With the weight at the top, this week's average and its change are there already.
-  const sum = wo() && !back && topNow() === 'weight' ? '' : `<div class="week-sum">
-      <span><span class="eyebrow">Avg</span> <b>${avg != null ? `${nd(toMass(avg))} ${mU()}` : '—'}</b></span>
-      <span class="wk-n"><span class="eyebrow">Days</span> <b>${wk?.n || 0}/7</b></span>
-      <span><span class="eyebrow">${back ? 'vs wk before' : 'vs last wk'}</span> ${avg != null && lastWk ? delta('w', avg - lastWk.w) : '<b>—</b>'}</span></div>`;
+  const ws = C.addDays(now, -7 * back), avg = D.weeks.find((w) => w.start === ws)?.w;
   return `<section class="card week">
     <div class="card-h"><button class="wk-go" data-act="stripShift" data-n="1" aria-label="Previous week" ${ws <= oldest ? 'disabled' : ''}>${I.chevL}</button>
-      <h2>${back > 1 ? C.fmtRange(ws, C.addDays(ws, 6)) : `<span class="wk-w">Weight </span>${back ? 'last' : 'this'} week`}</h2>${back ? `<button class="wk-go next" data-act="stripShift" data-n="-1" aria-label="Next week">${I.chev}</button>` : measureButton(today)}</div>
-    ${daysHTML(ws, today)}${sum}</section>`;
+      <div class="wk-name"><h2>${back > 1 ? C.fmtRange(ws, C.addDays(ws, 6)) : `<span class="wk-w">Weight </span>${back ? 'last' : 'this'} week`}</h2>
+        <p>Average <b>${avg != null ? nd(toMass(avg)) : '—'}</b>${avg != null ? ` ${mU()}` : ''}</p></div>${back ? `<button class="wk-go next" data-act="stripShift" data-n="-1" aria-label="Next week">${I.chev}</button>` : measureButton(today)}</div>
+    ${daysHTML(ws, today, avg)}</section>`;
 }
 
 export function tilesHTML(cur, prev) {

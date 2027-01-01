@@ -41,11 +41,16 @@ export function changeTone(good, up, gaining = false) {
   return gaining && good === 'down' ? 'flat' : 'bad';
 }
 
-// How tall each day's step is, 0 to 1 (null = no weight). A week that barely moves stays nearly level: the scale covers at least 0.6 kg.
-export function stepHeights(weights) {
+// How high each day's weight sits on the line, 0 to 1 (null = no weight). A week that barely moves stays nearly level: the scale covers at least 0.6 kg.
+export function dayHeights(weights) {
   const got = weights.filter((w) => w != null);
   const lo = Math.min(...got), span = Math.max(...got) - lo, scale = Math.max(span, 0.6);
   return weights.map((w) => (w == null ? null : (w - lo + (scale - span) / 2) / scale));
+}
+// The line through them: each weight to the next one, as [from, to] by place in the week. gap: there are days without a weight in between.
+export function dayLinks(weights) {
+  const at = weights.flatMap((w, i) => (w == null ? [] : [i]));
+  return at.slice(1).map((to, k) => ({ from: at[k], to, gap: to - at[k] > 1 }));
 }
 
 /* Accepts 2025-12-07, 7/12/2025 (day first), 7-Dec-2025, 7 Dec 2025, Dec 7, 2025, and Google Sheets serial numbers. */

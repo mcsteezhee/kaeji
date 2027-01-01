@@ -81,12 +81,19 @@ test('switching method keeps past readings; the current method wins when both ex
   near(dev[2].bf, 18);
 });
 
-test('weight steps: tallest for the heaviest day, level for one weight, gaps kept', () => {
-  assert.deepEqual(C.stepHeights([80, null, 79, 78]), [1, null, 0.5, 0]);
-  assert.deepEqual(C.stepHeights([80, null]), [0.5, null]);
-  const [a, b] = C.stepHeights([80.1, 80]);
+test('weight line: highest for the heaviest day, level for one weight, gaps kept', () => {
+  assert.deepEqual(C.dayHeights([80, null, 79, 78]), [1, null, 0.5, 0]);
+  assert.deepEqual(C.dayHeights([80, null]), [0.5, null]);
+  const [a, b] = C.dayHeights([80.1, 80]);
   near(a - b, 0.1 / 0.6);
-  assert.deepEqual(C.stepHeights([null, null]), [null, null]);
+  assert.deepEqual(C.dayHeights([null, null]), [null, null]);
+  assert.equal(C.dayHeights([80, null, 79, 78, 79])[4], 0.5); // the average, put after the days, doesn't move them
+});
+
+test('weight line: goes from weight to weight, and knows where days are missing', () => {
+  assert.deepEqual(C.dayLinks([80, 79, null, null, 78, null]), [{ from: 0, to: 1, gap: false }, { from: 1, to: 4, gap: true }]);
+  assert.deepEqual(C.dayLinks([null, 80, null]), []);
+  assert.deepEqual(C.dayLinks([null, null]), []);
 });
 
 test('change colours: more fat is grey, not bad, for someone gaining on purpose', () => {
