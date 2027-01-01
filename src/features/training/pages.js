@@ -12,7 +12,7 @@ export const page = () => (ui.tr ||= [{ p: 'home' }]).at(-1);
 export const atRoot = () => (ui.tr || []).length < 2;
 const show = (y = 0) => { render(); window.scrollTo(0, y); };
 export function go(p) { page().y = window.scrollY; ui.tr.push(p); show(); }
-export function goTab(p) { ui.tab = 'training'; ui.tr = [{ p }]; tidy(); show(); }
+export function goTab(p, more) { ui.tab = 'training'; ui.tr = [{ p, ...more }]; tidy(); show(); }
 // The tabs of the running workout: they take each other's place, so Back leaves the workout as before. The sets are where they were left.
 export const inSession = () => !!state.live && (page().p === 'log' || !!page().live);
 export function sessionTab(p) {

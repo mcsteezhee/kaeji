@@ -138,6 +138,7 @@
 .tr-cy .ic { flex: none; width: 13px; height: 13px; margin-right: -3px; stroke-width: 2.6; }
 .tr-cy-new { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .tr-sec + .tr-cy-new { margin-top: 18px; }
+.tr-cys { margin-top: 14px; } /* apart from the routines, as it isn't one */
 
 /* ---------- routine ---------- */
 .tr input, .tr textarea, .tr-sheet input, .tr-sheet textarea { font-family: var(--sans); border-radius: 12px; background: transparent; }

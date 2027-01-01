@@ -50,9 +50,10 @@ function week() {
 }
 
 export function homePage() {
-  const last = lastDone(state.workouts), today = C.todayKey(), free = !state.trainCycles.some((c) => !c.end || c.end >= today); // no cycle now or later
+  const last = lastDone(state.workouts), cycles = state.trainCycles.length;
   return `${hero(last)}<div class="tr-b">${week()}
     ${state.routines.length ? `<section class="tr-sec"><div class="tr-sec-h"><h2>Routines</h2><button class="tr-link" data-act="trNew">${I.plus}New</button></div>
-    ${state.routines.map((r) => `<button class="tr-row tr-rt" data-act="trRoutine" data-id="${esc(r.id)}">${figureThumb(mostTrained(r.exs, (e) => exerciseOf(e.ex, state, e.name)))}<span class="tr-n"><b>${nameOf(r)}</b></span><span class="tr-s">${r.exs.length ? count(r.exs.length, 'exercise') : 'Nothing added yet'}</span>${I.chev}</button>`).join('')}</section>
-    ${free ? `<div class="tr-cy-new"><span class="tr-s">Training in blocks of weeks?</span><button class="tr-link" data-act="trCycleNew">${I.plus}Training cycle</button></div>` : ''}` : ''}</div>`;
+    ${state.routines.map((r) => `<button class="tr-row tr-rt" data-act="trRoutine" data-id="${esc(r.id)}">${figureThumb(mostTrained(r.exs, (e) => exerciseOf(e.ex, state, e.name)))}<span class="tr-n"><b>${nameOf(r)}</b></span><span class="tr-s">${r.exs.length ? count(r.exs.length, 'exercise') : 'Nothing added yet'}</span>${I.chev}</button>`).join('')}</section>` : ''}
+    ${cycles ? `<button class="tr-row tr-rt tr-cys" data-act="trCycles"><span class="tr-n"><b>Training cycles</b></span><span class="tr-s">${cycles} so far</span>${I.chev}</button>`
+    : state.routines.length ? `<div class="tr-cy-new"><span class="tr-s">Training in blocks of weeks?</span><button class="tr-link" data-act="trCycleNew">${I.plus}Training cycle</button></div>` : ''}</div>`;
 }
