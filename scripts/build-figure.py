@@ -201,9 +201,13 @@ def finer(v, part, body, view):
         own['rhomboids'] = beneath(v, [(FINER['rhomboid_minor'], 0, 2), (FINER['rhomboid_major'], 0, 4)], part == P('rhomboids'))
         # The rotator cuff on the back of the shoulder blade, most of it under the traps and the delts. Its fibres fan out from the top of the arm bone.
         own['rotator-cuff'] = beneath(v, [(FINER['teres_minor'], (596, 330), 2), (FINER['infraspinatus'], (588, 322), 5), (FINER['supraspinatus'], 0, 2)], part == P('rotator-cuff'), join=15, beside=both(FINER['rhomboid_major'] | FINER['rhomboid_minor']))
+        # The soleus under the two heads of the upper calf, and the glute med under the glute max.
+        own['lower-calf'] = beneath(v, [(FINER['soleus'] & (y[:, :705] < 2812), 1, 4)], part == P('lower-calf'))
+        own['glute-med'] = beneath(v, [(FINER['glute_med'], (1480, 440), 5)], part == P('glute-med'))
         skull = g((part != P('skin')).astype(float), 2)
         own['neck-back'] = beneath(v, [(FINER['semispinalis'] & (y[:, :705] > 330), 1, 2), (FINER['splenius'] & (y[:, :705] > 330), 1, 3)], np.zeros(v.shape), skull)
         return v, part, fades, own
+    calf = g((part == P('lower-calf')).astype(float), 1.6); own['lower-calf'] = BLUE * np.clip((v / .96) ** .85, .1, 1)[..., None], calf
     grey = part == P('muscle')
     shin = both(FINER['leg_front']); near = nd.distance_transform_edt(shin == 0, return_distances=False, return_indices=True)
     part = np.where(grey & (y > 2235) & (y < 2860) & (nd.median_filter(shin[tuple(near)], 5) == 1) & nd.binary_dilation(shin > 0, iterations=3), P('tibialis'), part)
@@ -401,7 +405,7 @@ def build(view):
     masks, taps = {}, {}
     for m, side in app:
         mask = part == names.index(m)
-        if m == 'rotator-cuff': taps[m] = mask  # tapped only where it shows, or the rear delts and the traps couldn't be
+        if m in ('rotator-cuff', 'lower-calf', 'glute-med'): taps[m] = mask  # tapped only where it shows, or the rear delts and the traps couldn't be
         if m in own: mask = nd.gaussian_filter((own[m][1] > .3).astype(float), 1) > .5
         if side == view or mask.sum() > SHOWS: masks[m] = mask
     picture(grey, arch(body.astype(float)), f'assets/body/{view}.webp')

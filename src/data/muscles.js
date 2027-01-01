@@ -34,10 +34,10 @@ export const MUSCLES = [
   { id: 'inner-thigh', name: 'Adductors (inner thigh)', group: 'Glutes and hips', side: 'front' },
   { id: 'hip-flexors', name: 'Hip flexors', group: 'Glutes and hips', side: 'front', minor: true },
   { id: 'glute-max', name: 'Glute max', group: 'Glutes and hips', side: 'back' },
-  { id: 'glute-med', name: 'Glute med', group: 'Glutes and hips', side: 'back' },
+  { id: 'glute-med', name: 'Glute med', group: 'Glutes and hips', side: 'back', under: true },
   { id: 'outer-hamstring', name: 'Outer hamstring', group: 'Hamstrings', side: 'back' },
   { id: 'inner-hamstring', name: 'Inner hamstring', group: 'Hamstrings', side: 'back' },
   { id: 'upper-calf', name: 'Upper calf', group: 'Calves', side: 'back' },
-  { id: 'lower-calf', name: 'Lower calf', group: 'Calves', side: 'back' },
+  { id: 'lower-calf', name: 'Lower calf', group: 'Calves', side: 'back', under: true },
   { id: 'tibialis', name: 'Tibialis', group: 'Shins', side: 'front', minor: true },
 ];
