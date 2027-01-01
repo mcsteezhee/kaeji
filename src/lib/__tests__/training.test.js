@@ -47,6 +47,7 @@ test('muscles are named in a sentence', () => {
   assert.equal(T.partNames(['lats', 'glute-max', 'biceps']), 'Lats, glute max, biceps');
   assert.equal(T.partNames(['upper-chest', 'mid-chest', 'lower-chest', 'triceps']), 'Chest, triceps');
   assert.equal(T.partNames(['lats', 'biceps', 'triceps', 'forearms'], 2), 'Lats, biceps and 2 more');
+  assert.equal(T.partNames(['upper-calf', 'lower-calf', 'tibialis']), 'Calves, tibialis');
   assert.equal(T.groupNames(['lats', 'rhomboids', 'glute-max']), 'Back, glutes and hips');
 });
 
@@ -76,9 +77,10 @@ test('last time and bests look at every workout, whatever gym an older one names
 test('a set counts one for its main muscles and a half for the ones helping', () => {
   const st = mk({ workouts: { '2026-12-01': [did(LAT, s([50, 8], [50, 8], [50, 8]))], '2026-11-01': [did(LAT, s([50, 8]))] } });
   const n = T.muscleSets(st, '2026-11-25', '2026-12-01');
-  assert.deepEqual(n, { lats: 3, 'teres-major': 1.5, biceps: 1.5, forearms: 1.5 });
+  assert.deepEqual(n, { lats: 3, 'teres-major': 1.5, biceps: 1.5, forearms: 1.5, brachioradialis: 1.5 });
   assert.deepEqual([0, 1, 2, 3].map((x) => T.shade(x, 3)), [0, 1, 2, 3]);
   assert.ok(!T.missedParts(n).includes('biceps') && T.missedParts(n).includes('upper-chest'));
+  assert.ok(!T.missedParts({}).some((m) => ['tibialis', 'neck-front', 'serratus'].includes(m))); // few people train these, so they aren't named as missed
 });
 
 test('one rep max', () => {

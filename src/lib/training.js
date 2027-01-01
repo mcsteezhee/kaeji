@@ -260,7 +260,7 @@ export function muscleSets(st, from, to) {
 }
 // 0 (none) to 3, against the part trained most.
 export const shade = (n, most) => (!n ? 0 : n <= most * 0.34 ? 1 : n <= most * 0.67 ? 2 : 3);
-export const missedParts = (n) => MUSCLES.filter((m) => !n[m.id]).map((m) => m.id);
+export const missedParts = (n) => MUSCLES.filter((m) => !m.minor && !n[m.id]).map((m) => m.id);
 export const partsByGroup = () => GROUPS.map((g) => [g, MUSCLES.filter((m) => m.group === g)]);
 
 /* ---------- routines ---------- */

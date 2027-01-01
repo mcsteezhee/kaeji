@@ -23,7 +23,7 @@ export function musclesPage() {
   return `${tabHead()}<div class="tr-b">${chips(SPANS, 'trSpan', span, 'tr-wrap')}
     <div class="tr-map">${figureMap(164, (id) => (shade(n[id], most) ? `s${shade(n[id], most)}` : ''), 'trMuscle', ', redder where you trained more')}</div>
     <div class="tr-scale tr-s" aria-hidden="true">No sets<i></i><i class="s1"></i><i class="s2"></i><i class="s3"></i>Most</div>
-    <p class="tr-missed">${!most ? 'No workouts in this time yet.' : missed.length ? `<b>Not trained:</b> ${names}.` : 'Every muscle was trained.'}</p>
+    <p class="tr-missed">${!most ? 'No workouts in this time yet.' : missed.length ? `<b>Not trained:</b> ${names}.` : 'Every big muscle was trained.'}</p>
     ${partsByGroup().map(([g, parts]) => `<section><h2 class="tr-h2">${g}</h2>${parts.map((m) => `<button class="tr-row tr-line tr-mrow" data-act="trMuscle" data-id="${m.id}" aria-label="${m.name}, ${setsText(n[m.id])} sets"><span class="tr-n">${m.name}</span><span class="tr-meter"><i style="width:${most ? ((n[m.id] || 0) / most) * 100 : 0}%"></i></span><b>${setsText(n[m.id])}</b></button>`).join('')}</section>`).join('')}
     <p class="tr-s tr-hint">A set counts as 1 for each main muscle and ½ for each one that helps.</p>
     <p class="tr-s tr-credit">${CREDIT}</p></div>${tabRest()}`;

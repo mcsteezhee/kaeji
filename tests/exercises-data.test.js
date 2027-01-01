@@ -12,7 +12,7 @@ import * as script from '../scripts/build-exercises.mjs';
 test('every exercise has a unique id and name, equipment and a main muscle that exists', () => {
   const ids = new Set(), names = new Set(), parts = new Set(MUSCLES.map((m) => m.id));
   for (const e of EXERCISES) {
-    assert.match(e.id, /^ex-\d{4}$/); assert.ok(!ids.has(e.id), `duplicate id ${e.id}`); ids.add(e.id);
+    assert.match(e.id, /^(ex-\d{4}|kj-[a-z-]+)$/); assert.ok(!ids.has(e.id), `duplicate id ${e.id}`); ids.add(e.id);
     const n = e.name.toLowerCase(); assert.ok(n && !names.has(n), `${e.name} is there twice`); names.add(n);
     assert.ok(KITS.includes(e.kit), `${e.name}: ${e.kit}`);
     assert.ok(e.main.length, `${e.name} has no main muscle`);
@@ -30,8 +30,8 @@ test('the list knows which lifts take one dumbbell', () => {
   assert.ok(EXERCISES.every((e) => !e.one || e.kit === 'Dumbbells'));
 });
 
-test('the figure has 30 parts, each in a group and on a side', () => {
-  assert.equal(new Set(MUSCLES.map((m) => m.id)).size, 30);
+test('the figure has 37 parts, each in a group and on a side', () => {
+  assert.equal(new Set(MUSCLES.map((m) => m.id)).size, 37);
   for (const m of MUSCLES) assert.ok(GROUPS.includes(m.group) && ['front', 'back'].includes(m.side) && /^M[\d.ML Z]+Z$/.test(SHAPES[m.side][m.id]), m.id);
   for (const s of ['front', 'back']) for (const id of Object.keys(SHAPES[s])) assert.ok(MUSCLES.some((m) => m.id === id) && PIECES[s][id].length, id);
   assert.match(BODY, /BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4\.0 International/);
@@ -42,6 +42,7 @@ test('the big figure shows the part of the body that is trained', () => {
   assert.equal(heroView(['lats', 'glute-max']), 'top');
   assert.equal(heroView(['glute-max']), 'legs');
   assert.equal(heroView(['rectus-femoris', 'inner-thigh', 'upper-calf']), 'legs');
+  assert.equal(heroView(['hip-flexors']), 'legs'); assert.equal(heroView(['tibialis', 'upper-calf']), 'low'); assert.equal(heroView(['neck-front']), 'top');
   assert.equal(heroView(['mid-chest', 'rectus-femoris']), 'all');
   assert.equal(heroView(['gone']), 'top');
 });

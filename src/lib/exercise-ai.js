@@ -28,8 +28,8 @@ const plain = (s) => s.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 const one = (s) => plain(s).replace(/s$/, ''); // "Dumbbell" is as good as "Dumbbells"
 const BY_NAME = new Map(MUSCLES.map((m) => [one(m.name), [m.id]]));
 // A whole part of the body in one word, where that is clear.
-for (const g of GROUPS.filter((x) => ['Chest', 'Quads', 'Hamstrings', 'Calves'].includes(x))) BY_NAME.set(one(g), MUSCLES.filter((m) => m.group === g).map((m) => m.id));
-for (const [name, id] of [['glutes', 'glute-max'], ['upper calves', 'upper-calf'], ['lower calves', 'lower-calf']]) BY_NAME.set(one(name), [id]);
+for (const g of GROUPS.filter((x) => ['Chest', 'Neck', 'Quads', 'Hamstrings', 'Calves'].includes(x))) BY_NAME.set(one(g), MUSCLES.filter((m) => m.group === g).map((m) => m.id));
+for (const [name, id] of [['glutes', 'glute-max'], ['upper calves', 'upper-calf'], ['lower calves', 'lower-calf'], ['forearms', 'forearms'], ['forearm flexors', 'forearms'], ['grip', 'forearms'], ['inner thigh', 'inner-thigh'], ['adductors', 'inner-thigh'], ['serratus anterior', 'serratus'], ['tibialis anterior', 'tibialis'], ['shins', 'tibialis'], ['neck flexors', 'neck-front'], ['neck extensors', 'neck-back']]) BY_NAME.set(one(name), [id]);
 
 const listed = (s = '') => s.split(/[,;]/).map((x) => x.trim()).filter((x) => x && !/^(none|n\/?a|[-–—])\.?$/i.test(x));
 const KEYS = ['Main words', 'Helping words', 'Name', 'Main', 'Helping', 'With', 'Count']; // the last ones are only in replies to an older prompt
