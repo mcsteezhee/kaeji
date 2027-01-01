@@ -34,6 +34,7 @@ export function setup() {
   const u = state.ui, body = bodyItems(), lifts = liftItems(), has = (list, key) => list.some((x) => x.key === key), weighs = body.some((x) => x.all.length);
   const t = (u.trends ||= { body: [], lifts: [] });
   t.body = (t.body || []).filter((x) => weighs && has(body, x[0])); t.lifts = (t.lifts || []).filter((x) => has(lifts, x[0])); t.joined ||= [];
+  t.body = T.coloured(t.body, 'w'); t.lifts = T.coloured(t.lifts); // there were only four colours before 1.89.1
   if (typeof t.rows === 'object') t.rows = !!(t.rows?.body || t.rows?.lifts); // one for each chart, in 1.87.0
   const first = fallback(weighs, body, lifts); if (!first) return { first };
   if (!t.body.length && !t.lifts.length && first) t[first.body ? 'body' : 'lifts'] = T.turnOn([], first.key, first.body && 'w');

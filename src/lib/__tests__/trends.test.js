@@ -116,7 +116,7 @@ test('colours stay with what has them, and weight is always the first', () => {
   let l = T.turnOn([], 'bf', 'w'); assert.deepEqual(l, [['bf', 1]]);
   l = T.turnOn(l, 'w', 'w'); l = T.turnOn(l, 'fm', 'w'); assert.deepEqual(l, [['bf', 1], ['w', 0], ['fm', 2]]);
   l = T.turnOff(l, 'bf', 'w'); assert.deepEqual(l, [['w', 0], ['fm', 2]]); assert.deepEqual(T.turnOn(l, 'neck', 'w').at(-1), ['neck', 1]);
-  let g = []; for (const k of 'abcde') g = T.turnOn(g, k); assert.deepEqual(g.at(-1), ['e', -1]); assert.deepEqual(T.turnOff(g, 'b').at(-1), ['e', 1]); // takes the free one
+  let g = []; for (const k of 'abcdefghi') g = T.turnOn(g, k); assert.deepEqual(g.at(-1), ['i', -1]); assert.deepEqual(T.turnOff(g, 'b').at(-1), ['i', 1]); // takes the free one
 });
 test('lines go through every reading and never past them', () => {
   const P = [[0, 10], [10, 50], [20, 50], [30, 5], [40, 30]], ys = T.smooth(P).match(/-?[\d.]+ -?[\d.]+/g).map((s) => +s.split(' ')[1]);

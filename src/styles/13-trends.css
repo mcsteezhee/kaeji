@@ -1,7 +1,9 @@
 /* Trends: charts, switches and what follows from them. The colours of the lines are only used here: weight is always the ink, and the
    body and the lifts have a set each, so a colour never means two things. */
-:root { --b0: #111111; --b1: #a8164f; --b2: #7d7d7d; --b3: #0fa3d6; --l0: #1f5fbf; --l1: #d9482f; --l2: #12928a; --l3: #d99600; }
-[data-theme="dark"] { --b0: #f3f3f3; --b1: #ff9dbd; --b2: #8a8a8a; --b3: #5cc8f2; --l0: #4f8ff0; --l1: #ff7a5c; --l2: #35c4b5; --l3: #f2c14e; }
+:root { --b0: #111111; --b1: #a8164f; --b2: #7d7d7d; --b3: #0fa3d6; --l0: #1f5fbf; --l1: #d9482f; --l2: #12928a; --l3: #d99600; --b4: #6a5acd; --b5: #b5651d; --b6: #2e8b57;
+  --l4: #7a4fc4; --l5: #8a5a2b; --l6: #c2379a; --l7: #5e8c1f; }
+[data-theme="dark"] { --b0: #f3f3f3; --b1: #ff9dbd; --b2: #8a8a8a; --b3: #5cc8f2; --l0: #4f8ff0; --l1: #ff7a5c; --l2: #35c4b5; --l3: #f2c14e; --b4: #a79bff; --b5: #e0a060; --b6: #6fd19a;
+  --l4: #b394ff; --l5: #c99a6b; --l6: #ff85d8; --l7: #a5d65a; }
 
 /* beside the gear */
 .top:has(.an-when) { margin-bottom: 0; }
@@ -43,6 +45,9 @@
 .an-n small { display: block; font-size: 13px; line-height: 17px; color: var(--mu); font-variant-numeric: tabular-nums; } .an-n small b { font-weight: 700; color: var(--tx); }
 .an-v { text-align: right; font-size: 15px; font-weight: 600; font-stretch: 74%; line-height: 30px; color: var(--mu); white-space: nowrap; }
 .an-v b { font-size: 28px; font-weight: 800; letter-spacing: -.01em; color: var(--tx); } .an-v small { display: block; font-size: 13px; font-weight: 400; font-stretch: 100%; line-height: 17px; }
+/* four lines or more: one line of numbers each */
+.slim .an-r { grid-template-columns: 16px minmax(0, 1fr) minmax(86px, auto) 58px; align-items: center; min-height: 36px; padding-block: 2px; } .slim .an-dash { align-self: center; margin-top: 0; }
+.slim .an-n small:not(.an-pl), .slim .an-v small { display: none; } .slim .an-n b { line-height: 20px; } .slim .an-v { font-size: 13px; } .slim .an-v b { font-size: 20px; } .an-m { text-align: right; font-size: 14px; font-weight: 700; white-space: nowrap; } .an-lane .an-m { display: none; }
 .an-plot { position: relative; cursor: crosshair; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .an-plot svg { position: absolute; left: 0; top: 0; display: block; overflow: visible; pointer-events: none; }
 .an-plot path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -74,8 +79,11 @@
 .an-chips [aria-pressed="true"] span { background: var(--acc-fill); color: var(--acc-on); }
 
 /* the switches */
-.an-g { padding-top: 24px; }
-.an-gh { display: flex; justify-content: space-between; align-items: flex-end; padding: 0 18px 8px; } .an-gh .an-link { margin-bottom: -10px; }
+.an-note { padding-bottom: 14px; } .an-gyms + .an-g { margin-top: 14px; }
+.an-fold { position: relative; border-top: 1px solid var(--line); } .an-fold .an-link { position: absolute; right: 50px; top: 11px; }
+.an-fold h2 button { width: 100%; min-height: 66px; padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: left; } .an-fold:has(.an-link) span { padding-right: 62px; }
+.an-fold span { min-width: 0; } .an-fold small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--sans); font-size: 14px; font-weight: 400; letter-spacing: 0; line-height: 19px; color: var(--mu); }
+.an-fold .ic { flex: none; width: 20px; height: 20px; color: var(--mu); transition: transform .18s; } [aria-expanded="true"] > .ic { transform: rotate(180deg); }
 .an-row { display: flex; align-items: stretch; box-shadow: inset 0 -1px 0 var(--line); } .an-row.on { background: var(--card); }
 .an-rt { flex: 1; min-width: 0; min-height: 54px; padding-left: 18px; display: grid; grid-template-columns: 92px minmax(0, 1fr) 76px 42px; align-items: center; column-gap: 8px; text-align: left; }
 .an-row.long .an-rt { grid-template-columns: minmax(0, 1fr) 76px 42px; }
@@ -148,4 +156,4 @@
   .an-rt { grid-template-columns: minmax(0, 1fr) 76px 42px; } .an-sp, .an-few { display: none; } .an-hero b { font-size: 56px; } .an-chips span { min-width: 0; }
   .an-when { max-width: 168px; } .an-date b { font-size: 18px; } .an-date .ic { display: none; } .an-burn b { font-size: 23px; } .an-n small { font-size: 12px; } .an-v b { font-size: 24px; } .an-lift .an-rt { grid-template-columns: minmax(0, 1fr) auto; }
 }
-@media (prefers-reduced-motion: reduce) { .an-sw i, .an-sw i::after, .an-r { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .an-sw i, .an-sw i::after, .an-r, .an-fold .ic { transition: none; } }

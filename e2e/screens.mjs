@@ -713,35 +713,50 @@ function trendy() {
   return data;
 }
 const anSwitch = (name) => page.getByRole('switch', { name: `${name} on the chart`, exact: true });
+// Opens or closes a list on Trends.
+const unfold = (name) => page.locator('.an-fold h2 button', { hasText: name }).click();
 test('Trends: switches put lines over each other, the finger reads a day, and a tap picks a line', async () => {
   await open(trendy()); await tab('trends');
   await page.locator('#anHero', { hasText: 'Weight, 7-day average' }).waitFor();
+  assert.equal(await page.locator('.an-sw').count(), 0, 'the lists are closed at first'); await unfold('Measurements'); await unfold('Lifts');
   const at = anSwitch('Bench press'); await at.scrollIntoViewIfNeeded(); const y = (await at.boundingBox()).y; await at.click();
   assert.ok(Math.abs((await at.boundingBox()).y - y) < 2, 'the switch stays under the finger'); assert.equal(await at.getAttribute('aria-checked'), 'true');
-  for (const n of ['Body fat', 'Squat', 'Machine chest press']) await anSwitch(n).click();
-  assert.deepEqual(await page.locator('.an-tb .an-n > b').allTextContents(), ['Weight', 'Body fat', 'Bench press', 'Squat'], 'body and lifts are on one chart');
+  for (const n of ['Body fat', 'Machine chest press']) await anSwitch(n).click();
+  assert.deepEqual(await page.locator('.an-tb .an-n > b').allTextContents(), ['Weight', 'Body fat', 'Bench press'], 'body and lifts are on one chart');
   assert.deepEqual(await page.locator('.an-lane .an-n > b').allTextContents(), ['Machine chest press'], 'a level has a row of its own');
   assert.equal(await page.getByRole('button', { name: 'In kg' }).count(), 0, 'body fat is no weight'); await page.evaluate(() => scrollTo(0, 0));
   const plot = page.locator('.an-plot'), b = await plot.boundingBox(), when = page.locator('[data-live="when"]'), press = page.locator('.an-tb .an-r', { hasText: 'Bench press' }), high = async () => (await press.boundingBox()).height;
   assert.equal(await when.textContent(), 'Latest'); assert.equal(await press.locator('.an-v').textContent(), '90 kg × 5'); const overall = await press.locator('small').last().locator('b').textContent(), was = await high();
   await page.mouse.move(b.x + 200, b.y + 90); await page.mouse.down(); await page.mouse.move(b.x + 290, b.y + 90, { steps: 4 });
-  await page.waitForFunction(() => /^You touched (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ \w+$/.test(document.querySelector('[data-live="when"]').textContent)); const one = await when.textContent();
+  await page.waitForFunction(() => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ \w+$/.test(document.querySelector('[data-live="when"]').textContent)); const one = await when.textContent();
   assert.match(await press.locator('.an-v').textContent(), /^8\d kg × 5$/, 'what was lifted that day'); assert.match(await press.textContent(), /: [+−]?\d+\.\d% by then/);
   assert.ok((await press.textContent()).includes(`${overall} overall, to today`), 'the whole change stays'); assert.equal(await high(), was, 'nothing moves under the finger');
   await page.mouse.move(b.x + 20, b.y + 90); await page.waitForFunction((d) => document.querySelector('[data-live="when"]').textContent !== d, one);
   await page.mouse.up(); await page.mouse.move(2, 2); await page.locator('.an-cur').waitFor({ state: 'hidden' }); assert.equal(await page.locator('.an-tb .dim').count(), 0, 'reading a day picks nothing');
   const end = await page.locator('.an-e', { hasText: 'pts' }).boundingBox();
-  await page.mouse.click(end.x + 5, end.y + 6); await page.locator('.an-tb [aria-pressed="true"]', { hasText: 'Body fat' }).waitFor(); assert.equal(await page.locator('.an-tb .dim').count(), 3);
+  await page.mouse.click(end.x + 5, end.y + 6); await page.locator('.an-tb [aria-pressed="true"]', { hasText: 'Body fat' }).waitFor(); assert.equal(await page.locator('.an-tb .dim').count(), 2);
   await page.locator('.an-tb button', { hasText: 'Body fat' }).click(); assert.equal(await page.locator('.an-tb .dim').count(), 0);
-  await page.getByRole('button', { name: 'As rows' }).click(); assert.equal(await page.locator('.an-lane').count(), 5); await page.getByRole('button', { name: 'Overlay' }).click();
-  await reopen(); await tab('trends'); assert.equal(await page.locator('.an-sw[aria-checked="true"]').count(), 5, 'it is remembered');
+  await page.getByRole('button', { name: 'As rows' }).click(); assert.equal(await page.locator('.an-lane').count(), 4); await page.getByRole('button', { name: 'Overlay' }).click();
+  await reopen(); await tab('trends'); assert.deepEqual(await page.locator('.an-fold small').allTextContents(), ['Weight, Body fat', 'Bench press, Machine chest press'], 'closed, a list says what is on');
+  await unfold('Measurements'); await unfold('Lifts'); assert.equal(await page.locator('.an-sw[aria-checked="true"]').count(), 4, 'it is remembered');
   for (const s of await page.locator('.an-sw[aria-checked="true"]').evaluateAll((l) => l.map((e) => e.dataset.k))) await page.locator(`.an-sw[data-k="${s}"]`).click();
   await page.locator('#anHero', { hasText: 'Weight' }).waitFor(); // never nothing at all
   assert.deepEqual(await tooWide(), []); assert.deepEqual(errors, []);
 });
+test('Trends: many lines stay on one chart, with one line of numbers each, until rows are asked for', async () => {
+  const data = trendy(), add = ['ex-0027', 'ex-0031', 'ex-0091', 'ex-0334', 'ex-0585']; for (const [i, [w]] of Object.values(data.workouts).entries()) for (const [n, ex] of add.entries()) w.exs.push({ ex, sets: [{ w: 60 + n * 5 - i, r: 8 }] });
+  await open(data); await tab('trends'); await unfold('Measurements'); await anSwitch('Body fat').click(); await unfold('Lifts'); await page.locator('[data-act="anMore"]').click();
+  for (const k of ['ex-0025', 'ex-0043', 'ex-0032', 'ex-0198', ...add]) await page.locator(`.an-sw[data-k^="${k}"]`).click();
+  const rows = page.locator('.an-tb .an-r'); assert.equal(await rows.count(), 11); assert.equal(await page.locator('.an-lane').count(), 0);
+  const look = await rows.evaluateAll((l) => l.map((e) => ({ high: e.offsetHeight, over: e.scrollWidth > e.clientWidth, c: getComputedStyle(e.querySelector('.an-dash')).backgroundColor, m: e.querySelector('.an-m').textContent })));
+  assert.ok(look.every((r) => r.high < 45 && !r.over && /^[+−]?\d+\.\d(%| pts)$/.test(r.m)), JSON.stringify(look)); assert.equal(new Set(look.map((r) => r.c)).size, 11, 'no two in the same colour');
+  const ends = await page.locator('.an-e').evaluateAll((l) => l.map((e) => parseFloat(e.style.top))); assert.ok(ends.every((y, i) => y >= 0 && (!i || y > ends[i - 1] + 10)), `the numbers at the ends stay apart: ${ends}`);
+  await page.getByRole('button', { name: 'As rows' }).click(); assert.equal(await page.locator('.an-lane').count(), 11); await page.getByRole('button', { name: 'Overlay' }).click(); assert.equal(await rows.count(), 11);
+  assert.deepEqual(await tooWide(), []); assert.deepEqual(errors, []);
+});
 test('Trends: weights in kg or lb over each other, and a lift logged in the other unit as it was typed', async () => {
   const data = trendy(); Object.values(data.workouts).forEach(([w], i) => { if (i === 0) Object.assign(w.exs[0], { unit: 'lb', sets: [{ w: 77.1107, r: 6 }] }); });
-  await open(data); await tab('trends'); await anSwitch('Bench press').click();
+  await open(data); await tab('trends'); await unfold('Lifts'); await anSwitch('Bench press').click();
   const press = page.locator('.an-tb .an-r', { hasText: 'Bench press' }); assert.match(await press.locator('.an-v').textContent(), /^170 lb × 677\.1 kg$/);
   await page.getByRole('button', { name: 'In kg' }).click(); assert.match(await page.locator('.an-y').last().textContent(), /^\d+ kg$/); assert.equal(await page.locator('.an-zero').count(), 0);
   assert.ok((await page.locator('.an-e').allTextContents()).every((t) => /^\d+\.\d$/.test(t)));
@@ -752,7 +767,7 @@ test('Trends: weights in kg or lb over each other, and a lift logged in the othe
 test('Trends: lifts are found by a search and by routine, also with long names', async () => {
   const data = trendy(), long = 'Pull and posterior chain with extra arms (for workout '; for (const [i, id] of ['ex-0027', 'ex-0031', 'ex-0091', 'ex-0334'].entries()) for (const [w] of Object.values(data.workouts)) w.exs.push({ ex: id, sets: [{ w: 20 + i, r: 8 }] });
   const plan = (id, name, exs) => ({ id, name, exs: exs.map((ex) => ({ ex, sets: 3 })) }); data.routines = [plan('b', `${long}B)`, ['ex-0032', 'ex-0025']), plan('a', `${long}A)`, ['ex-0032', 'ex-0198']), plan('p', 'Push', ['ex-0025'])]; data.workouts[key()][0].routine = 'a';
-  await open(data); await tab('trends'); const names = () => page.locator('.an-lift .an-rn').allTextContents(), tabs = page.locator('.an-tabs button');
+  await open(data); await tab('trends'); await unfold('Lifts'); const names = () => page.locator('.an-lift .an-rn').allTextContents(), tabs = page.locator('.an-tabs button');
   assert.deepEqual(await tabs.allTextContents(), ['All', 'Pull and… (for workout A)', 'Pull and… (for workout B)', 'Push', 'Other']); assert.equal((await names()).length, 8);
   await page.getByRole('button', { name: 'Show all 10 lifts' }).click(); assert.equal((await names()).length, 10);
   await tabs.nth(2).click(); assert.deepEqual((await names()).sort(), ['Bench press', 'Deadlift']); await page.getByText(`${long}B)`, { exact: true }).waitFor();
@@ -764,7 +779,7 @@ test('Trends: lifts are found by a search and by routine, also with long names',
 });
 test('Trends: a machine in two gyms is two lines, or one', async () => {
   const data = trendy(); data.gyms = [{ id: 'g1', name: 'City gym' }, { id: 'g2', name: 'A gym with a very long name <b' }]; data.machines = []; Object.values(data.workouts).forEach(([w], i) => { w.gym = i % 2 ? 'g1' : 'g2'; });
-  await open(data); await tab('trends'); const city = 'Lat pulldown, City gym', names = () => page.locator('.an-tb .an-n > b').allTextContents();
+  await open(data); await tab('trends'); await unfold('Lifts'); const city = 'Lat pulldown, City gym', names = () => page.locator('.an-tb .an-n > b').allTextContents();
   for (const n of [city, 'Lat pulldown, A gym with a very long name <b']) await anSwitch(n).click();
   assert.equal(await page.getByRole('button', { name: 'In kg' }).count(), 0, 'two machines don’t compare'); assert.equal(await page.locator('.an-sep').count(), 0);
   assert.equal(await anSwitch('Bench press').count(), 1, 'a barbell is the same everywhere');
