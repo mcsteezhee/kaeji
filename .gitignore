@@ -8,3 +8,4 @@ kaeji-backup-*.json
 data/raw/
 supabase/seed.sql
 www
+supabase/seed-sources.sql

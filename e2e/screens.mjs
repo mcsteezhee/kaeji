@@ -1021,17 +1021,17 @@ test('searching the food list', async () => {
   await page.locator('#flRes').getByText('Laksa', { exact: true }).first().waitFor();
 });
 
-test('the food database adds matches below, and only gets the words typed', async () => {
+test('the food database adds matches, and only gets the words typed', async () => {
   const sent = [];
-  const extra = { id: 'off-123', name: 'Laksa crisps', serving: '1 packet', g: 60, u: null, kcal: 310, p: 4, c: 36, f: 17 };
+  const extra = { id: 'usda-123', name: 'Laksa crisps', serving: '1 packet', g: 60, u: null, kcal: 310, p: 4, c: 36, f: 17 };
   await context.route('**/rest/v1/rpc/search_foods', (r) => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: [extra] }); });
   await open(demo()); await openLogFood('Search');
   await page.locator('#flQ').fill('laksa');
   const row = page.locator('#flRes .lf-row', { hasText: 'Laksa crisps' });
   await row.waitFor();
   assert.doesNotMatch(await page.locator('#flRes .lf-row').first().textContent(), /crisps/); // the phone's own come first
-  assert.match(await page.locator('#flRes .lf-row').last().textContent(), /Laksa crisps/);
-  assert.deepEqual(sent, [{ q: 'laksa' }]);
+  assert.match(await row.textContent(), /US/); // says where it is from
+  assert.deepEqual(sent, [{ q: 'laksa', max_rows: 100 }]);
   await row.locator('.lf-tap').click();
   await page.locator('.lf-row.open', { hasText: 'Laksa crisps' }).waitFor();
   assert.equal(await page.locator('#flKcal').inputValue(), '310');

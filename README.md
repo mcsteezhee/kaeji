@@ -81,6 +81,7 @@ src/
   styles/             CSS split by area, loaded in number order
 tests/                project-level checks (offline cache, versions)
 scripts/serve.mjs     local preview server
+scripts/build-food-sources.mjs   foods from the US, Australia and the UK, for the food database only
 scripts/fetch-sgfoodid.mjs, build-foods.mjs  download SG FoodID and build the food list
 ```
 
@@ -112,10 +113,11 @@ Each food's id is HPB's own code (`hpb-F05060020`), so ids stay the same between
 
 ### The food database
 
-The same list is also in Supabase, so foods can be added or corrected without a release. `src/features/food/online.js` asks it once typing stops. The phone's own matches show at once and stay where they are; extra ones go below. With no internet, or no answer in 4 seconds, the phone's list is all there is.
+The same list is also in Supabase, with foods from the US (USDA FoodData Central, without branded foods), Australia (AFCD) and the UK (CoFID). Those three are only there: the app never downloads them, just the matches of a search. This way foods can be added or corrected without a release. `src/features/food/online.js` asks it once typing stops. The phone's own matches show at once; the database's are then put among them, best match first, or below them once a food is ticked. On a near tie the foods of the person's own part of the world come first, going by the time zone, which is never sent. With no internet, or no answer in 4 seconds, the phone's list is all there is.
 
 - `supabase/migrations/` holds the table, the search and the access rules. The key in the app can read the list and change nothing. Never put the secret key in this repo: it is public.
 - `node scripts/build-foods-sql.mjs` writes `supabase/seed.sql` (git-ignored) from `src/data/foods.js`. `npx supabase db push --include-seed --remote` sends it and any new migration; add `--dry-run` to look first.
+- `node scripts/build-food-sources.mjs --fetch` downloads the three other tables, checks them and writes `supabase/seed-sources.sql` (git-ignored), which the same push sends. Ids are each table's lasting codes. Put the new date in `src/data/sources.js`.
 - Near spellings are compared with every food in the table. That is fine for thousands; before adding millions, give that part of `search_foods` an index too.
 
 ## Exercise list

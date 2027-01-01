@@ -11,4 +11,4 @@ export function openSources() {
       ${list.map(([name, use, from, links]) => `<div class="src-i"><h4>${name}</h4><p class="src-u">${use}</p><p>${from}</p>${links.length ? `<div class="src-l">${links.map(link).join('')}</div>` : ''}</div>`).join('')}</section>`).join('')}</div>`, 'full', 'Sources and credits');
 }
 // At the very bottom of Settings. It names HPB, whose licence asks for a notice that is easy to see.
-export const sourcesLink = () => `<button class="src-go" data-act="sources"><b>Sources and credits${I.chev}</b><span>Food data from HPB’s SG FoodID, formulas and more</span></button>`;
+export const sourcesLink = () => `<button class="src-go" data-act="sources"><b>Sources and credits${I.chev}</b><span>Food data from HPB’s SG FoodID and others, formulas and more</span></button>`;

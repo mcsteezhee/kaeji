@@ -1,7 +1,7 @@
 // The food database: the website may reach it, and only a key that is safe to share is in the app.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { foodRow } from '../scripts/build-foods-sql.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -19,4 +19,11 @@ test('the key in the app is the public one', () => {
 test('a food becomes a row, with quotes made safe', () => {
   assert.equal(foodRow({ id: 'hpb-F1', name: "Mum's Crème", aka: ['x y'], serving: '1 cup', g: 200, u: 'ml', kcal: 10, p: 0, c: 1.5, f: 0 }, 'hpb', 'SG'),
     "('hpb-F1','hpb','SG','Mum''s Crème',array['x y'],'1 cup',200,'ml',10,0,1.5,0,array['mum s creme','x y'],'mum s creme | x y')");
+});
+
+test('foods from the US, Australia and the UK stay in the database: no file of the app has them', () => {
+  const files = ['src', 'assets'].flatMap((dir) => readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true }).map((f) => `${dir}/${f}`))
+    .filter((f) => /\.(js|json|css|html|csv|sql)$/.test(f) && !f.includes('__tests__'));
+  assert.ok(files.includes('src/data/foods.js'));
+  for (const f of files) assert.doesNotMatch(read(f), /\b(usda-(ndb|fndds)|afcd-F|cofid-)\d/, f);
 });
