@@ -42,14 +42,20 @@ test('forgives small differences in how an AI writes it', () => {
 });
 
 test('a muscle kaeji doesn’t have is left out and named', () => {
-  const r = readExercise(BLOCK.replace('Rhomboids', 'Serratus anterior'));
-  assert.deepEqual(r.ex.help, ['rotator-cuff']); assert.deepEqual(r.unknown, ['Serratus anterior']);
+  const r = readExercise(BLOCK.replace('Rhomboids', 'Diaphragm'));
+  assert.deepEqual(r.ex.help, ['rotator-cuff']); assert.deepEqual(r.unknown, ['Diaphragm']);
+});
+
+test('the finer muscles are known by what else they are called', () => {
+  const main = (words) => readExercise(`KAEJI EXERCISE\nName: X\nMain: ${words}`).ex.main;
+  assert.deepEqual(main('Serratus anterior, Tibialis anterior'), ['serratus', 'tibialis']); assert.deepEqual(main('Neck'), ['neck-front', 'neck-back']);
+  assert.deepEqual(main('Forearms'), ['forearms']); assert.deepEqual(main('Grip, Adductors, Inner thigh'), ['forearms', 'inner-thigh']);
 });
 
 test('says what is wrong with anything else', () => {
   assert.equal(readExercise(exercisePrompt(SAY)).error, 'own');
   assert.equal(readExercise('Hello').error, 'none'); assert.equal(readExercise('').error, 'none');
-  assert.equal(readExercise('KAEJI EXERCISE\nName: Neck curl\nMain: Neck').error, 'muscles');
+  assert.equal(readExercise('KAEJI EXERCISE\nName: Breathing\nMain: Diaphragm').error, 'muscles');
   assert.deepEqual(readExercise(`${exercisePrompt(SAY)}\n\n${BLOCK}`).ex, FACE, 'the whole chat, prompt and all');
   assert.deepEqual(readExercise(`${BLOCK.replace('Rear delts', 'Lats')}\n\nSorry, better:\n${BLOCK}`).ex, FACE, 'the last one counts');
 });

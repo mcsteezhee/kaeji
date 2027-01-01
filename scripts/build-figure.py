@@ -12,6 +12,7 @@ from multiprocessing import get_context
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
+from scipy.interpolate import splev, splprep
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 from skimage import measure
@@ -20,30 +21,37 @@ W, H, SCALE = 1650, 3300, 940 / 1410
 X, Y, W2, H2 = 120, 220, 1410, 3040
 SHOWS = 5500  # pixels: fewer than this on a side and the muscle isn't lit there
 src = sys.argv[1]
-names = json.load(open(f'{src}/names.json'))
+names = json.load(open(f'{src}/names.json')) + ['hip-flexors', 'tibialis', 'serratus', 'brachioradialis', 'forearm-extensors', 'neck-front', 'neck-back']
 app = re.findall(r"\{ id: '([^']+)'.*?side: '(\w+)'", open('src/data/muscles.js').read())
 RED = np.array([224, 48, 30]) / 255
 hexed = lambda s: np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)]) / 255
 LO, MID, HI = hexed('141416'), hexed('77777a'), hexed('e9e8e5')
-# Under the traps, so the render can't show them: drawn where they lie, in half pixels of the picture.
-RHOMBOIDS = [(350, 284), (350, 322), (349, 366), (325, 379), (300, 398), (287, 383), (276, 362), (270, 340), (296, 320), (325, 300)]
+# Where the finer muscles are, from the model itself (scripts/project-muscles.py). Left half; both() makes it the whole body.
+FINER = np.load('scripts/figure-muscles.npz')
+both = lambda half: np.concatenate([half, half[:, ::-1]], 1)
 
 
 # The cut-out muscles in rows, tallest first. Returns the picture and, for each muscle, its pieces: [x, y in it, x, y on the body, width, height].
-def pack(rgb, masks):
+# fades: where a muscle thins out into its tendon. own: what lies under another muscle has its own colours and edges, { muscle: (rgb, alpha) }.
+def pack(rgb, masks, fades, own):
     size = (940, round(H2 * SCALE))
-    small = np.asarray(Image.fromarray((np.clip(rgb, 0, 1) * 255).astype('uint8')).resize(size, Image.LANCZOS))
+    shrink = lambda c: np.asarray(Image.fromarray((np.clip(c, 0, 1) * 255).astype('uint8')).resize(size, Image.LANCZOS))
+    small = shrink(rgb)
     cut = []
     for m, mask in masks.items():
+        color = shrink(own[m][0]) if m in own else small
         lab, n = nd.label(nd.binary_closing(np.pad(mask, 8), iterations=3)[8:-8, 8:-8])
         count = np.bincount(lab.ravel())
         for k in range(1, n + 1):
             if count[k] < 500: continue
             soft = nd.gaussian_filter(nd.binary_dilation(nd.binary_fill_holes(lab == k), iterations=2).astype('f4'), 2)
-            a = np.asarray(Image.fromarray((np.clip(soft * 1.6 - .3, 0, 1) * 255).astype('uint8')).resize(size, Image.BOX))
+            soft = np.clip(soft * 1.6 - .3, 0, 1)
+            if m in fades: soft = soft * fades[m]
+            if m in own: soft = own[m][1] * (nd.binary_dilation(lab == k, iterations=14))
+            a = np.asarray(Image.fromarray((soft * 255).astype('uint8')).resize(size, Image.BOX))
             ys, xs = np.nonzero(a > 3)
             y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-            cut.append((m, x0, y0, np.dstack([small[y0:y1, x0:x1], a[y0:y1, x0:x1]])))
+            cut.append((m, x0, y0, np.dstack([color[y0:y1, x0:x1], a[y0:y1, x0:x1]])))
     cut.sort(key=lambda c: -c[3].shape[0])
     x = y = row = 0; at = []
     for *_, im in cut:
@@ -178,6 +186,101 @@ def half(v, part, body, view):
     return np.clip(v, 0, 1), part, body
 
 
+# ---- The finer muscles. Cuts them out of the render's grey parts along the model's own edges, and shapes what it hides.
+# Returns the light, the parts, and for pack(): fades, and how the ones that lie under others are lit.
+def finer(v, part, body, view):
+    y, x = np.mgrid[0:H2, 0:W2]; P = names.index; g = nd.gaussian_filter
+    ramp = lambda full, gone: np.clip((gone - y) / (gone - full), 0, 1)
+    fades, own = {}, {}
+    # The forearm is three: what bends the wrist, what lifts it, and the long one on the thumb's side. Each pixel goes to the nearest piece.
+    fore = part == P('forearms'); kind = both(FINER[f'arm_{view}'])
+    near = nd.distance_transform_edt(kind == 0, return_distances=False, return_indices=True); kind = nd.median_filter(kind[tuple(near)], 5)
+    part = np.where(fore & (kind == 1), P('brachioradialis'), np.where(fore & (kind == 2), P('forearm-extensors'), part))
+    fades['brachioradialis'] = ramp(1300, 1440)
+    if view == 'back':
+        own['rhomboids'] = lying(v, [(FINER['rhomboid_minor'], 0, 2), (FINER['rhomboid_major'], 0, 4)])
+        skull = g((part != P('skin')).astype(float), 2)
+        own['neck-back'] = lying(v, [(FINER['semispinalis'] & (y[:, :705] > 330), 1, 2), (FINER['splenius'] & (y[:, :705] > 330), 1, 3)], skull)
+        return v, part, fades, own
+    grey = part == P('muscle')
+    shin = both(FINER['leg_front']); near = nd.distance_transform_edt(shin == 0, return_distances=False, return_indices=True)
+    part = np.where(grey & (y > 2235) & (y < 2860) & (nd.median_filter(shin[tuple(near)], 5) == 1) & nd.binary_dilation(shin > 0, iterations=3), P('tibialis'), part)
+    fades['tibialis'] = ramp(2620, 2780)
+    strap = g(both(FINER['sartorius']).astype(float), 2) > .5
+    part = np.where(grey & strap & (y > 1310), P('hip-flexors'), part); fades['hip-flexors'] = ramp(2310, 2390)
+    v, part = serratus(v, part, body); v, part = neck(v, part, body)
+    return v, part, fades, own
+
+
+# A muscle under another, as if seen through it: lit by the light and shade of the back above it, with rounded edges and fibres of its own.
+# slabs: (where, 0 when its fibres follow its upper and lower edge or 1 its left and right one, bundles). Later ones lie on top.
+def lying(v, slabs, over=1):
+    low = nd.gaussian_filter(v, 11)[:, :705]; h, w = low.shape; y, x = np.mgrid[0:h, 0:w]
+    tone, alpha = low.copy(), np.zeros(low.shape)
+    fine, rough = (nd.gaussian_filter(np.random.default_rng(k).normal(size=(900, 900)), s) for k, s in ((1, (18, 1.1)), (2, (44, 3.2)))); fine, rough = fine / fine.std(), rough / rough.std()
+    for mask, way, bundles in slabs:
+        mask = nd.gaussian_filter(nd.binary_fill_holes(mask).astype(float), 2.5) > .5; on = mask.any(way); span = np.arange(mask.shape[1 - way])
+        first, last = (nd.gaussian_filter1d(np.interp(span, span[on], k[on]), 4) for k in (mask.argmax(way), mask.shape[way] - 1 - mask[::-1].argmax(0) if way == 0 else mask.shape[1] - 1 - mask[:, ::-1].argmax(1)))
+        a, b, across, along = (first[None], last[None], y, x) if way == 0 else (first[:, None], last[:, None], x, y)
+        t = np.clip((across - a) / np.maximum(b - a, 1), 0, 1); wide = np.median((last - first)[on])
+        look = lambda n: nd.map_coordinates(n, [(along * 1.3 + 60) % 899, (t * wide + 97 * bundles) % 899], order=1)
+        ridge = np.sqrt(np.clip(1 - (2 * ((t * bundles + .03 * look(rough)) % 1) - 1) ** 2, 0, 1)); deep = np.minimum(nd.distance_transform_edt(mask), 14)
+        rise = np.sqrt(np.clip(1 - (1 - deep / 14) ** 2, 0, 1)) * 5 + ridge * 3.4
+        down, _ = np.gradient(nd.gaussian_filter(rise, 1.1)); edge = np.clip(nd.gaussian_filter(mask.astype(float), 1.3), 0, 1)
+        mine = (.22 * .72 + .78 * low) * .96 + down * .17 + look(fine) * .038 + look(rough) * .03 - .17 * np.exp(-deep / 3.5)
+        shade = np.clip(nd.gaussian_filter(mask.astype(float), 4) * (1 - edge), 0, 1) * (alpha > .5)
+        tone = tone * (1 - .5 * shade) * (1 - edge) + mine * edge; alpha = np.maximum(alpha, edge)
+    tone *= 1 - .30 * np.exp(-((704.5 - x) / 9) ** 2)
+    rim = np.clip(nd.gaussian_filter(alpha, 5) - alpha, 0, 1) * .6; full = np.maximum(alpha, rim)
+    red = RED * np.clip((np.clip(tone, 0, 1)[..., None] / .96) ** .85, .1, 1) * (alpha / np.maximum(full, 1e-6))[..., None]
+    return np.dstack([both(red[..., k]) for k in range(3)]), both(full) * over
+
+
+# Slips that fan out from under the arm onto the ribs, to where the model's own muscle ends. In the render the one over it hides them.
+SLIPS = [([(430, 756), (462, 820), (500, 861), (535, 884)], [10, 18, 15, 2]), ([(430, 790), (453, 848), (487, 893), (523, 921)], [11, 19, 16, 2]),
+         ([(431, 830), (449, 883), (477, 926), (508, 952)], [11, 18, 15, 2]), ([(433, 868), (448, 917), (471, 957), (494, 981)], [10, 17, 14, 2]), ([(438, 910), (449, 952), (463, 988), (476, 1012)], [8, 14, 11, 2])]
+
+
+def serratus(v, part, body):
+    P = names.index; x0, y0, x1, y1 = 415, 735, 560, 1030; y, x = np.mgrid[y0:y1, x0:x1].astype(float); g = nd.gaussian_filter
+    ok = body & np.isin(part, [P('obliques'), P('muscle'), P('lower-chest')]); out = v.copy(); done = np.zeros(v.shape, bool)
+    for flip in (0, 1):
+        va, oa = (a[:, ::-1] if flip else a for a in (v, ok)); oa = oa & (np.arange(W2) < 600)
+        calm = g(np.where(oa, va, 0), 13) / np.maximum(g(oa.astype(float), 13), .02); calm = np.clip(calm * 1.04, 0, 1)[y0:y1, x0:x1]
+        tone, union = calm.copy(), np.zeros(calm.shape, bool); ok1 = oa[y0:y1, x0:x1]
+        for pts, wide in SLIPS[::-1]:
+            u = np.linspace(0, 1, 160); C = np.array(splev(u, splprep(np.array(pts, float).T, s=0)[0])).T; T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True)
+            k = ((x[..., None] - C[:, 0]) ** 2 + (y[..., None] - C[:, 1]) ** 2).argmin(-1); dx, dy = x - C[k, 0], y - C[k, 1]
+            t, r = dy * T[k, 0] - dx * T[k, 1], np.interp(u[k], np.linspace(0, 1, 4), wide); q = np.clip(t / np.maximum(r, 1), -1, 1)
+            m = (np.abs(t) < r) & (np.abs(dx * T[k, 0] + dy * T[k, 1]) < 2)
+            up, left = np.gradient(g(np.where(m, np.sqrt(1 - q * q * .96) * np.minimum(r, 18) * .55, 0), 1.2))
+            fib = nd.map_coordinates(FIBRES, [u[k] * 150 * .9 + 200, t * 1.3 + 450], order=1)
+            mine = calm * (1 - .30 * np.abs(q) ** 4) + .16 * (-.25 * left - .75 * up) * -1 + fib * .022 + .03 * (1 - q * q)
+            tone = tone * (1 - g(m.astype(float), 4) * .20 * ~m); a = g(m.astype(float), .9); tone = np.where(nd.binary_dilation(m, iterations=2), tone * (1 - a) + mine * a, tone); union |= m
+        union = nd.binary_opening(union & ok1, iterations=2); near = nd.binary_dilation(union, iterations=8) & ok1
+        side, hit = (a[:, ::-1] if flip else a for a in (out, done)); side[y0:y1, x0:x1] = np.where(near, np.clip(tone, 0, 1), side[y0:y1, x0:x1]); hit[y0:y1, x0:x1] |= union
+    return out, np.where(done, P('serratus'), part)
+
+
+# The two-headed strap from behind the ear to the breastbone and the collarbone. In the render a thin sheet of muscle covers it.
+def neck(v, part, body):
+    P = names.index; g = nd.gaussian_filter; y, x = np.mgrid[0:H2, 0:W2]; m = np.where(x < 705, x, 1409 - x)
+    skin = body & (part == P('muscle')) & (y > 395) & (y < 612) & (m > 555)
+    calm = g(np.where(skin, v, 0), 9) / np.maximum(g(skin.astype(float), 9), .02); calm = (calm + calm[:, ::-1]) / 2 * .93 + (v - g(v, 4)) * .2
+    e = g(skin.astype(float), 2); v = np.where(skin, calm * e + v * (1 - e), v)
+    strap = both(FINER['sternomastoid']); strap = (g(strap.astype(float), 2) > .5) & skin; strap = (g(strap.astype(float), 4) > .5) & nd.binary_dilation(strap, iterations=2)
+    # Its own roundness, from the model; the dip between its two heads starts at the notch over the collarbone and runs out upwards.
+    d = np.full((H2, 705), np.nan); d[250:650] = np.where(FINER['sternomastoid_depth'] < 32767, FINER['sternomastoid_depth'] / 50, np.nan)
+    at = nd.distance_transform_edt(np.isnan(d), return_distances=False, return_indices=True); down, side = np.gradient(g(d[tuple(at)], 2.2)); lit = both(np.clip(-side * .10 + down * .10, -.1, .1))
+    dip = np.interp(y, [455, 500, 540, 570], [640, 643, 650, 660]); gap = np.exp(-((m - dip) / 3.2) ** 2) * np.clip((y - 455) / 80, 0, 1) * (y < 585)
+    deep = np.minimum(nd.distance_transform_edt(strap), 8)
+    lines = nd.map_coordinates(FIBRES, [y * .9, (m + (y - 400) * -.22) * 1.1 + 300], order=1)
+    mine = calm * (1 - .36 * gap) + lit + .05 * np.sqrt(deep / 8) - .10 * np.exp(-deep / 2.2) + lines * .018
+    a = g(strap.astype(float), 1.1); shade = np.clip(g(strap.astype(float), 4) - a, 0, 1) * .5
+    v = np.where(skin, np.clip(v * (1 - shade) * (1 - a) + mine * a, 0, 1), v)
+    return v, np.where(strap, P('neck-front'), part)
+
+
 def picture(rgb, alpha, to):
     o = np.dstack([rgb * alpha[..., None], alpha])
     im = Image.fromarray((np.clip(o, 0, 1) * 255).astype('uint8'), 'RGBa')
@@ -197,6 +300,7 @@ def build(view):
     lats = nd.binary_dilation(part == names.index('lats'), iterations=16)
     body = body & ((nd.gaussian_filter(body.astype(float), 7) > .5) | ~lats)
     v, part, body = tidy(v, part, body, view)
+    v, part, fades, own = finer(v, part, body, view)
     v, empty = v[..., None], part < 0
     grey = np.where(v < .55, LO + (MID - LO) * v / .55, MID + (HI - MID) * (v - .55) / .45)
     grey[empty] = LO
@@ -204,13 +308,10 @@ def build(view):
     masks = {}
     for m, side in app:
         mask = part == names.index(m)
-        if m == 'rhomboids' and view == 'back':
-            im = Image.new('1', (W2, H2)); draw = ImageDraw.Draw(im)
-            for flip in (0, 1): draw.polygon([(2 * (705 - x if flip else x), 2 * y) for x, y in RHOMBOIDS], fill=1)
-            mask = nd.gaussian_filter(np.asarray(im).astype(float), 9) > .5
+        if m in own: mask = nd.gaussian_filter((own[m][1] > .6).astype(float), 1) > .5
         if side == view or mask.sum() > SHOWS: masks[m] = mask
     picture(grey, arch(body.astype(float)), f'assets/body/{view}.webp')
-    sheet, pieces = pack(red, masks)
+    sheet, pieces = pack(red, masks, fades, own)
     sheet.save(f'assets/body/{view}-red.webp', quality=86, method=6)
     return {m: path(k) for m, k in masks.items()}, pieces, sheet.height
 

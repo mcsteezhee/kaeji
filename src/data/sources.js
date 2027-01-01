@@ -29,6 +29,8 @@ export const SOURCES = [
   ['Training', [
     ['Estimated 1 rep max', 'What you could lift once.', 'Epley, Boyd Epley Workout, 1985.', []],
     ['Exercise list', 'Names, equipment and muscles.', EXERCISES, [['Exercises Dataset', 'https://github.com/hasaneyldrm/exercises-dataset']]],
+    ['Finer muscles', 'Which exercises train the hip flexors, serratus, brachioradialis and neck.', 'Andersson and others, 1997. Conley and others, 1997. Ludewig and others, 2004. Calatayud and others, 2014. Coratella and others, 2023. Where no study was found, kaeji goes by how the exercise moves.',
+      [['Hip flexors', 'https://doi.org/10.1007/s004210050135'], ['Neck', 'https://doi.org/10.1007/s004210050186'], ['Push-up plus', 'https://doi.org/10.1177/0363546503258911'], ['Push-ups', 'https://doi.org/10.3810/psm.2014.11.2097'], ['Curls', 'https://doi.org/10.3390/sports11030064']]],
     ['Body figure', 'The front and back that show your muscles.', BODY, [['BodyParts3D', 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html'], ['Licence', 'https://creativecommons.org/licenses/by/4.0/']]],
   ]],
 ];
