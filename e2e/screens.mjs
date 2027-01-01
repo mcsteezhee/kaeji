@@ -1060,8 +1060,11 @@ test('slow packaged products never hold up the basic foods, and are added when t
   await page.locator('#flQ').fill('quorbel');
   await page.locator('#flRes .lf-row', { hasText: 'Quorbel soup' }).waitFor({ timeout: 3000 });
   assert.equal(await page.locator('#flRes .lf-row', { hasText: 'Acme' }).count(), 0);
+  await page.locator('#flRes .lf-tap', { hasText: 'Quorbel soup' }).click(); // ticking meanwhile doesn't call them off
+  await page.locator('.lf-row.open', { hasText: 'Quorbel soup' }).waitFor();
   answer();
   await page.locator('#flRes .lf-row', { hasText: 'Acme Quorbel chips' }).waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('#flRes .lf-row').first().innerText().then((t) => t.includes('Quorbel soup')), true);
 });
 
 test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', async () => {
