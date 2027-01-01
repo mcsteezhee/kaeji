@@ -20,15 +20,16 @@ function bodyItems() {
   });
 }
 const LEAST = { level: 3, reps: 4, secs: 20, kg: 1 };
-export function liftItems() {
-  return T.liftsOf(state, C.todayKey(), state.ui.trends?.joined).map((l) => {
-    const kind = l.kind === 'kg' ? '' : l.kind, line = T.marked(l.pts);
-    return { key: l.key, id: l.id, body: false, name: l.place ? `${l.name}, ${l.place}` : l.name, title: l.name, place: l.place, gyms: l.gyms, kind, unit: { '': l.unit, level: '', reps: 'reps', secs: 's' }[kind], per: l.per, all: l.pts, line, calm: (from, to) => T.within(kind ? line : T.marked(T.lastThree(l.pts)), from, to), least: LEAST[l.kind],
-      put: (v) => (kind === 'level' ? String(+v.toFixed(1)) : v.toFixed(kind ? 0 : 1)) };
+// by: see liftsOf.
+export function liftItems(by = state.ui.trends?.by || 'max') {
+  return T.liftsOf(state, C.todayKey(), state.ui.trends?.joined, by).map((l) => {
+    const kind = l.kind === 'kg' ? '' : l.kind, line = T.marked(l.pts), go = kind ? null : by;
+    return { key: l.key, by: go, id: l.id, body: false, name: l.place ? `${l.name}, ${l.place}` : l.name, title: l.name, place: l.place, gyms: l.gyms, kind, unit: { '': l.unit, level: '', reps: 'reps', secs: 's' }[kind], per: l.per, all: l.pts, line, calm: (from, to) => T.within(kind || by === 'top' ? line : T.lastThree(line), from, to), least: LEAST[l.kind],
+      put: (v) => (kind === 'level' ? String(+v.toFixed(1)) : v.toFixed(kind || by === 'all' ? 0 : 1)) };
   });
 }
 
-// What is switched on, kept in state.ui.trends: { body: [[key, colour]], lifts: […], rows, kg, solo, joined }. Something is always on. rows: a row
+// What is switched on, kept in state.ui.trends: { body: [[key, colour]], lifts: […], rows, kg, solo, joined, by }. by: what lifts go by, see liftsOf. Something is always on. rows: a row
 // each, kg: over each other in kg or lb, not as a change in %. solo: the exercise whose name was tapped. joined: exercises that are one line in every gym.
 export function setup() {
   const u = state.ui, body = bodyItems(), lifts = liftItems(), has = (list, key) => list.some((x) => x.key === key), weighs = body.some((x) => x.all.length);
@@ -61,6 +62,7 @@ export const axisText = (v, dp, sign) => (sign && v > 0 ? '+' : '') + minus(v.to
 export function reading(x, p) {
   if (x.body) { const q = x.all.find((y) => y.d === p.d) || p; return { big: x.key === 'w' ? rawW(fromUnit(mU(), q.v)) : x.put(q.v), unit: x.unit === '%' ? '%' : x.unit, was: '' }; }
   if (x.kind === 'reps' || x.kind === 'secs') return { big: x.put(p.v), unit: x.unit, was: '' };
+  if (x.by === 'all') return { big: Math.round(p.v).toLocaleString('en'), unit: x.unit, was: '' };
   const { w, n, unit } = p.set; if (x.kind === 'level') return { big: String(w), unit: `level × ${n}`, was: '' };
   return { big: showWeight(w, unit), unit: `${unit} × ${n}`, was: unit === gU() ? '' : `${(+toUnit(gU(), w)).toFixed(1)} ${gU()}` };
 }

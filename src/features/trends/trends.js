@@ -36,13 +36,14 @@ function draw() {
   const units = new Set(lifts.map((x) => x.unit)), mass = !solo ? mU() : units.size === 1 && isMass(lifts[0]) ? lifts[0].unit : gU();
   const chart = makeChart({ items: [...body, ...lifts], from, to, end: dates.to, W, ticks: T.dateTicks(from, to, say, !!cycleNow()), hit: ui.anHit, rows: s.on.rows, inKg: solo || s.on.kg, mass, solo }), { one } = chart;
   now = { from, to, chart, one, lifts: s.lifts, on: lifts };
+  const est = (s.on.by || 'max') === 'max' ? s.lifts : liftItems('max'); // what is under the chart is always about the estimate
   const on = state.ui.range, chip = (k, l) => `<button data-act="anRange" data-v="${k}" aria-pressed="${on === k}"><span>${l}</span></button>`;
   el.innerHTML = `${one ? '<div class="an-hero" id="anHero"></div>' : solo ? `<h2 class="an-ex">${esc(ex.title)}</h2>` : ''}<div id="anCharts">${chart.html}</div>
     <div class="an-chips" role="group" aria-label="Dates">${CHIPS.map(([k, l]) => chip(k, l)).join('')}${cycles().length ? chip('cycle', 'Cycle') : ''}</div>
-    <p class="an-p an-note">${noteText(chart, solo, from, to)}</p>
+    ${lifts.some((x) => !x.kind) ? byHTML() : ''}<p class="an-p an-note">${noteText(chart, solo, from, to)}</p>
     ${ex?.gyms.length ? gymsHTML(ex, s.lifts.filter((x) => x.id === ex.id), from, to) : ''}
     ${s.body.length ? bodyHTML(s, body) : ''}${s.lifts.length ? liftsHTML(s, lifts) : ''}
-    ${sectionsHTML({ from, to, body, lifts, all: s.lifts })}`;
+    ${sectionsHTML({ from, to, body, lifts: lifts.map((x) => est.find((e) => e.key === x.key)).filter(Boolean), all: est })}`;
   slideTabs(tabsAt);
   read(null);
 }
@@ -54,12 +55,19 @@ function read(day) {
   chart.read($('#anCharts'), day);
   if (!one) return;
   const { a, z } = chart.hero(day), v = change(one, a.v, z.v), sole = T.within(one.line, from, now.to).length < 2, first = one.line.length < 2, avg = one.key === 'w' || (one.body && one.line.some((p) => p.n > 1));
-  const how = first && one.body ? '' : avg ? ', 7-day average' : one.body ? '' : { '': ', estimated 1-rep max', level: ', machine level', reps: ', most reps', secs: ', longest hold' }[one.kind];
+  const how = first && one.body ? '' : avg ? ', 7-day average' : one.body ? '' : { '': { top: ', heaviest set', max: ', estimated 1-rep max', all: ', total' }[one.by], level: ', machine level', reps: ', most reps', secs: ', longest hold' }[one.kind];
   // The big number is an average or an estimate, so this says what was weighed or lifted.
-  const did = (avg && !first) || (!one.body && ['', 'level'].includes(one.kind)) ? `<h3>${sayLong(z.d)}: <b>${readingText(one, z)}</b>${z.where ? `, ${esc(z.where)}` : ''}</h3>` : '';
+  const did = (avg && !first) || (!one.body && ['', 'level'].includes(one.kind)) ? `<h3>${sayLong(z.d)}: <b>${z.sets ? `${z.sets} set${z.sets === 1 ? '' : 's'}` : readingText(one, z)}</b>${z.where ? `, ${esc(z.where)}` : ''}</h3>` : '';
   $('#anHero').innerHTML = `<h2>${day == null ? esc(one.name) + how : sayLong(day)}</h2><div><p><b>${one.put(z.v)}</b><span>${one.unit ?? ''}</span></p>
     <p class="an-d">${sole ? '' : `<b>${diff(one, a.v, z.v)}${diffUnit(one)(v)}</b>`}<small>${first ? (one.body ? 'First reading' : 'First workout') : sole ? `on ${say(a.d)}` : `since ${say(a.d)}`}</small></p></div>${did}`;
 }
+// What lifts go by. Only for weights: reps, seconds and levels have one number.
+const BYS = [['top', 'Heaviest set'], ['max', 'Est. 1RM'], ['all', 'Total']];
+function byHTML() {
+  const on = state.ui.trends.by || 'max';
+  return `<div class="an-by"><b id="anBy">Lifts by</b><div class="seg sm" role="group" aria-labelledby="anBy">${BYS.map(([k, l]) => `<button class="chip ${on === k ? 'on' : ''}" data-act="anBy" data-k="${k}" aria-pressed="${on === k}">${l}</button>`).join('')}</div></div>`;
+}
+const GOES = { top: 'the heaviest set of each workout', max: 'your estimated 1-rep max', all: 'the total of each workout, weight times reps' };
 function noteText(c, solo, from, to) {
   const { one } = c, before = (c.broke ? 'The dotted part is a break: nothing was logged for a while. ' : '') + (c.switched ? 'The dashed line is where you changed how body fat is measured, so the two sides don’t compare. ' : '');
   if (one && one.line.length < 2) return one.body ? `Your first ${one.key === 'w' ? 'weigh-in' : 'reading'}. Add another day and your line starts here.` : 'Your first workout with this. Do it again and your line starts here.';
@@ -68,9 +76,9 @@ function noteText(c, solo, from, to) {
   if (one?.kind === 'level') return `${before}Each dot is a workout. The number above it is your reps.`;
   if (one) return `${before}Drag across the chart to read any day.`;
   if (!c.over.length && !c.lanes.length) return 'Not enough in these dates to draw a line. Pick a longer stretch.';
-  const has = (test) => c.over.some(test), lifts = has((x) => !x.body) && !solo, how = lifts ? ' Lifts use your estimated 1-rep max.' : '';
+  const has = (test) => c.over.some(test), lifts = has((x) => !x.body) && !solo, by = GOES[state.ui.trends.by || 'max'], how = lifts && has((x) => x.by) ? ` Lifts use ${by}.` : '';
   if (c.away.length) return `${before}${c.away.map((x) => esc(x.name)).join(' and ')} moved so much more that it gets its own row, so the others stay readable.`;
-  if (solo && c.over.length) return `${before}Your estimated 1-rep max in each place. Each dot is a workout. Drag to read any day.`;
+  if (solo && c.over.length) return `${before}${by[0].toUpperCase()}${by.slice(1)}, in each place. Each dot is a workout. Drag to read any day.`;
   if (c.inMass) return `${before}Small changes look flat here.${how}`;
   if (c.over.length) return `${before}Change in %.${how}`;
   return `${before}Each row has its own scale. Compare the shapes, not the heights.`;
@@ -152,6 +160,7 @@ export const trendsActions = {
     save(); again();
   },
   anCycle: (b) => { pickRange('cycle', b.dataset.id); save(); again(); syncDates(); },
+  anBy: (b) => { state.ui.trends.by = b.dataset.k; redraw(b); },
   anRows: (b) => { const t = state.ui.trends; t.rows = !t.rows; redraw(b); },
   anKg: (b) => { const t = state.ui.trends; t.kg = !t.kg; redraw(b); },
   anTab: (b) => { const q = $('#anQ'); if (q) q.value = ''; findLift({ anTab: b.dataset.k, anQ: '', anTop: null }); slideTabs($('.an-tabs').scrollLeft); },
@@ -182,6 +191,14 @@ function again() { const w = $('.an-when'); if (w) w.outerHTML = whenHTML(); dra
 export function setDay(el) { if (!el.value) return; pickDay(el.dataset.k, el.value); save(); again(); syncDates(); }
 // From a number on Home.
 export function openTrend(k) { state.ui.trends = { ...state.ui.trends, lifts: [], solo: null, body: T.turnOn([], k, 'w') }; ui.anHit = null; save(); ui.tab = 'trends'; render(); window.scrollTo(0, 0); }
+
+// From an exercise in the logbook: its line with the weight. key: in one gym or on one machine, else it is every one it was done on.
+export const canCompare = (id) => setup().body.length > 0 && liftItems().some((x) => x.id === id);
+export function openCompare(id, key, by) {
+  const its = liftItems().filter((x) => x.id === id), one = its.filter((x) => x.key === key); let lifts = [];
+  for (const x of one.length ? one : its) lifts = T.turnOn(lifts, x.key);
+  state.ui.trends = { ...state.ui.trends, body: T.turnOn([], 'w', 'w'), lifts, by, solo: null }; ui.anHit = null; save(); Object.assign(ui, { tab: 'trends', tr: null }); render(); window.scrollTo(0, 0);
+}
 
 /* ---------- a finger on the chart ---------- */
 export function mountTrends() {
