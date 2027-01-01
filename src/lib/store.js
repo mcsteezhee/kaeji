@@ -20,6 +20,7 @@ export const DEFAULT_PROFILE = {
   formula: 'metric',      // US Navy, metric (Hodgdon-Beckett) or imperial (DoD) form
   goalBF: null,
   goalW: null,            // goal weight in kg (weight-only mode)
+  goalWFrom: null,        // the weight it counts from, in kg; null = the first weekly average, see goalStart in lib/top.js
   trackMode: 'full',      // 'full' (weight + tape → body fat) | 'device' (weight + body fat typed in from a scale or scan) | 'weight' (weight only)
   energyUnit: 'kcal',     // 'kcal' | 'kJ', only for showing and typing: food and goals are always stored in kcal
   decimals: 1,            // 1 or 2, for weight, fat/lean mass and body fat %

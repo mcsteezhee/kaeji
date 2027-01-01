@@ -757,6 +757,27 @@ test('Trends: the first weigh-in, and someone who never weighs in', async () => 
   await put((s) => { s.workouts = {}; }); await reopen(); await tab('trends'); await page.getByText('Nothing to show yet').waitFor(); assert.deepEqual(errors, []);
 });
 
+test('a goal weight starts on the day it is set, and moving it on the way keeps the start', async () => {
+  const data = noTape(); data.profile.trackMode = 'weight'; // from about 79.6 down to about 78
+  await open(data);
+  const pill = page.locator('.hero .h-pill'), filled = page.locator('.hero .h-bar .on');
+  const set = async (kg) => { await pill.click(); await page.locator('.sheet [name="g"]').fill(kg); await page.getByRole('button', { name: 'Save goal' }).click(); await said('Goal saved'); };
+  await set('79');
+  assert.match(await pill.textContent(), /^(0\.\d|1\.0) kg to go$/, 'not reached by what was lost before');
+  assert.equal(await filled.count(), 0, 'an empty bar');
+  const { goalWFrom: from } = (await stored()).profile;
+  assert.ok(from > 77.9 && from < 78.3, `from now: ${from}`);
+  assert.match(await page.locator('.gbar-l').textContent(), /^78\.\d0% there79\.0$/);
+  await set('80');
+  assert.equal((await stored()).profile.goalWFrom, from, 'moved further');
+  await set('75');
+  assert.equal(await filled.count(), 0, 'the other direction starts again');
+  await pill.click(); await page.getByRole('button', { name: 'Remove goal' }).click(); await said('Goal removed');
+  assert.equal((await stored()).profile.goalWFrom, null);
+  await tab('settings'); await page.locator('[data-set="goalW"]').fill('79'); await page.locator('[data-set="goalW"]').blur(); await said('Saved');
+  assert.equal((await stored()).profile.goalWFrom, from, 'from Settings too');
+});
+
 test('a fat gain is red, but grey for someone who chose to gain weight', async () => {
   const data = demo();
   data.entries[key()].waist = 90;

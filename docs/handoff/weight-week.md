@@ -31,6 +31,6 @@ From top to bottom: the title with "Average 78.3 kg" under it, the day letters, 
 4. Android emulator: this is shared code.
 5. Pull request, every check green, merge, then the checks on `main` and the live version.
 
-## Found on the way, not changed
+## Found on the way, fixed in 1.86.1
 
-`weightGoal` (`src/lib/top.js`) always counts from the first week. Someone who went from 82 down to 75 and then sets a goal of 78 is told "Goal reached" at once. Starting from the weight on the day the goal was set would fix it. The owner has left the goal bar alone for now, so ask first.
+The goal bar always counted from the first week. Someone who went from 82 down to 75 and then set a goal of 78 was told "Goal reached" at once. Agreed with the owner on 1 Jan 2027 (`goalStart` in `src/lib/top.js`): a goal counts from the weekly average on the day it is set. Moving it on the way, in the same direction, keeps the start. A reached goal, or the other direction, starts again. Goals from before this go on counting from the first week until they start again.
