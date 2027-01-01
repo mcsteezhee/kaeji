@@ -2145,6 +2145,18 @@ test('the Gym page offers a training cycle under the routines, then has it besid
   await now.click(); assert.equal(await title(), 'Winter <b>strength</b> and powerlifting'); assert.equal(await offer.count(), 0);
 });
 
+test('the Gym page has a line to every training cycle, also when all of them are over', async () => {
+  const data = cycled(); data.trainCycles = [{ id: 'c2', name: 'Winter', start: key(30), end: key(3) }, { id: 'c1', name: 'Autumn', start: key(60), end: key(31) }];
+  await page.setViewportSize({ width: 320, height: 568 }); await open(data); await openTraining();
+  const all = page.locator('.tr-cys');
+  assert.match(await all.innerText(), /Training cycles\s*2 so far/); assert.equal(await page.locator('.tr-cy-new').count(), 0); assert.equal(await page.locator('.tr-cy').count(), 0);
+  assert.ok((await all.boundingBox()).height >= 44); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []);
+  await all.click(); assert.equal(await page.locator('.cy-row').count(), 3); await act('trBack').click(); await all.waitFor(); // and back
+  await all.click(); await act('trCycle', '[data-id="c1"]').click(); assert.equal(await title(), 'Autumn'); // one of them opens the logbook on it
+  await page.locator('.tr-tabs [data-p="home"]').click(); await all.click(); await act('trCycleNew').click(); await page.locator('#cyName').fill('Spring'); await act('trCycleSave').click(); await said('Saved');
+  assert.match(await all.innerText(), /3 so far/); assert.equal(await page.locator('.tr-cy b').textContent(), 'Spring');
+});
+
 test('the Training card on Home has the training cycle of today on one line, which opens the logbook', async () => {
   const name = 'Winter <b>strength</b> and powerlifting', card = page.locator('.th'), line = card.locator('.th-cy'), high = async () => (await card.boundingBox()).height;
   await page.setViewportSize({ width: 320, height: 568 }); await open(trained()); await card.waitFor(); assert.equal(await line.count(), 0); const before = await high();

@@ -6,7 +6,7 @@ import * as Y from '../../lib/cycles.js';
 import { workoutsIn } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { $, esc, toast, ui } from '../../app/state.js';
-import { chips, count, go, goBack, head, page, shortDay } from './pages.js';
+import { chips, count, go, goBack, goTab, head, page, shortDay } from './pages.js';
 
 // "31 January", with the weekday when asked, and the year when it is far from now.
 const longDay = (d, weekday) => new Date(`${d}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(weekday && { weekday: 'long' }), ...(Math.abs(C.daysBetween(d, C.todayKey())) > 180 && { year: 'numeric' }) }).replace(',', '');
@@ -90,7 +90,7 @@ function deleteCycle() {
 
 export const cycleActions = {
   trCycles: () => go({ p: 'cycles', on: cycleAt()?.id || 'all' }),
-  trCycle: (b) => show(b.dataset.id),
+  trCycle: ({ dataset: { id } }) => (ui.tr.some((p) => p.p === 'book') ? show(id) : goTab('book', { cycle: id })), // from the Gym page there is no logbook to go back to yet
   trCycleNew: () => { // it starts today, or once the one going on now is over
     const now = Y.cycleOn(state.trainCycles, C.todayKey()), start = now?.end ? C.addDays(now.end, 1) : C.todayKey();
     go({ p: 'cycle', kind: 'weeks', d: { name: '', start, end: Y.endAfter(start, 8) } });
