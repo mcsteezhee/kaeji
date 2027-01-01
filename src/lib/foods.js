@@ -1,7 +1,7 @@
 // The starter food list: search, portions and the user's own calorie edits. Pure logic, no DOM.
 //
 // A food in the list: { id, name, aka: [other names], serving: '1 plate', g: grams in one serving (ml if u is 'ml'),
-//   kcal, p, c, f (per serving) }. Its id starts with where it is from: 'hpb-', 'usda-', 'afcd-' or 'cofid-'.
+//   kcal, p, c, f (per serving) }. Its id starts with where it is from: 'hpb-', 'usda-', 'afcd-', 'cofid-' or 'off-' (packaged).
 // Ids never change between releases, so a user's edits and logged items keep pointing at the same food.
 // Edits are stored apart from the list, as { [id]: { kcal, p, c, f } }, holding only what the user changed.
 // That keeps the list replaceable (a new release, or later a server database) without touching anyone's edits.
@@ -55,11 +55,11 @@ export function searchFoods(list, query, limit = LIMIT) {
 export function fromServer(rows) {
   const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0, word = (v) => typeof v === 'string' && v.trim() !== '';
   return (Array.isArray(rows) ? rows : []).filter((r) => r && word(r.id) && /^[a-z]+-[A-Za-z0-9]+$/.test(r.id) && word(r.name) && word(r.serving) && MAC.every((k) => ok(r[k])))
-    .map((r) => ({ id: r.id, name: r.name, ...(Array.isArray(r.aka) && r.aka.some(word) && { aka: r.aka.filter(word) }), serving: r.serving, g: ok(r.g) && r.g > 0 ? r.g : null, kcal: r.kcal, p: r.p, c: r.c, f: r.f, ...(r.u === 'ml' && { u: 'ml' }) }));
+    .map((r) => ({ id: r.id, name: r.name, ...(word(r.brand) && { brand: r.brand }), ...(Array.isArray(r.aka) && r.aka.some(word) && { aka: r.aka.filter(word) }), serving: r.serving, g: ok(r.g) && r.g > 0 ? r.g : null, kcal: r.kcal, p: r.p, c: r.c, f: r.f, ...(r.u === 'ml' && { u: 'ml' }) }));
 }
 
 // Where a food's numbers are from, and the time zones where that table fits best. New Zealand, Ireland, Canada and Malaysia go with a
-// neighbour. The time zone is used because the language isn't enough (see start.js), and it never leaves the phone.
+// neighbour. The time zone is used because the language isn't enough (see start.js), and it never leaves the phone: of it, only the country is sent (online.js).
 const FROM = { hpb: 'Singapore', usda: 'US', afcd: 'Australia', cofid: 'UK' };
 const sourceOf = (f) => String(f.id).split('-')[0];
 export function homeSource(zone = '') {
@@ -67,6 +67,12 @@ export function homeSource(zone = '') {
   if (/^(Australia\/|Pacific\/(Auckland|Chatham)$)/.test(zone)) return 'afcd';
   if (/^(GB|Europe\/(London|Belfast|Dublin|Jersey|Guernsey|Isle_of_Man))$/.test(zone)) return 'cofid';
   return US.test(zone) || /^(Canada\/|America\/(Toronto|Vancouver|Edmonton|Winnipeg|Regina|Halifax|Moncton|St_Johns|Montreal)$)/.test(zone) ? 'usda' : null;
+}
+// The country of a time zone, as its two letters, or null. Small places go by the country whose shops they share.
+const SHOPS = { GG: 'GB', JE: 'GB', IM: 'GB', PR: 'US', VI: 'US', GU: 'US', AS: 'US', MP: 'US', VA: 'IT', SM: 'IT', LI: 'CH' };
+export function countryOf(zone, zones) {
+  const code = zone ? Object.keys(zones).find((c) => zones[c].split(' ').includes(zone)) : null;
+  return SHOPS[code] || code || null;
 }
 // Said beside a food from somewhere else, as the same dish can differ from country to country.
 export const fromWhere = (f, home) => (sourceOf(f) === home ? '' : FROM[sourceOf(f)] || '');
@@ -95,6 +101,17 @@ export function mixMatches(phone, online, query, home, limit = LIMIT) {
   const phrase = norm(query), words = phrase.split(' ');
   const all = [...phone, ...online].map((f) => { const s = score(f, words, phrase); return [s && s + (sourceOf(f) === home ? 1 : 0), f]; });
   return once(all.sort((a, b) => b[0] - a[0]).map((x) => x[1])).slice(0, limit);
+}
+// Packaged products go below the basic foods, unless a brand was typed: then the ones of that brand come first. A word that several
+// basic foods start with, such as milk, is no brand, or Milka would come before milk. Some room is kept for
+// them, so a search with many basic foods still shows a few.
+export const isPack = (f) => sourceOf(f) === 'off';
+export function withPacks(foods, packs, query, limit = LIMIT, room = 12) {
+  const words = norm(query).split(' ').filter((w) => w.length > 2 && foods.filter((f) => norm(f.name).startsWith(w)).length < 3), has = new Set(foods.map((f) => f.id));
+  const branded = (f) => norm(f.brand).split(' ').some((b) => words.some((w) => b.startsWith(w) || (b.length > 3 && w.startsWith(b))));
+  const fresh = packs.filter((f) => !has.has(f.id)), first = fresh.filter(branded), rest = fresh.filter((f) => !branded(f));
+  const keep = Math.max(0, limit - first.length - Math.min(rest.length, room));
+  return [...first, ...foods.slice(0, keep), ...rest].slice(0, limit);
 }
 // The database's extra ones below the phone's, so no row moves once someone has started ticking.
 export const addMatches = (phone, online, limit = LIMIT) => once([...phone, ...online]).slice(0, phone.length + limit);
