@@ -51,7 +51,7 @@ export function makeChart({ items, from, to, end, W, hit, rows, inKg, mass, solo
     const band = swing == null ? '' : parts(lines[0].pts).map((p) => `<path class="an-band" d="${T.smooth(p.map((q) => [X(q.d), Y(q.v + swing)]))}${T.smooth(p.map((q) => [X(q.d), Y(q.v - swing)]).reverse()).replace('M', 'L')}Z"/>`).join('');
     const body = [...lines].sort((a, b) => (a.key === hot) - (b.key === hot)).map((x) => {
       const p = paths(x.pts, X, Y, level), sole = x.pts.length < 2;
-      return `<g style="--c:${one ? 'var(--alone, var(--tx))' : x.color}" class="${dim(x) ? 'dim' : ''} ${x.key === hot ? 'hot' : ''}">${sole ? '' : `<path class="an-gap" d="${p.gaps}"/><path class="an-line" d="${p.line}"/>`}${level || solo ? `<path class="an-dots" d="${x.pts.map((q) => dot(X(q.d), Y(q.v))).join('')}"/>` : ''}</g>`;
+      return `<g style="--c:${x.color}" class="${dim(x) ? 'dim' : ''} ${x.key === hot ? 'hot' : ''}">${sole ? '' : `<path class="an-gap" d="${p.gaps}"/><path class="an-line" d="${p.line}"/>`}${level || solo ? `<path class="an-dots" d="${x.pts.map((q) => dot(X(q.d), Y(q.v))).join('')}"/>` : ''}</g>`;
     }).join('');
     // Where body fat went from the tape to a scale, or back: the two can be a few points apart.
     const way = [...new Map(lines.flatMap((x) => x.pts.filter((p, i) => i && p.cut === 'way').map((p) => [p.d, p.s]))).entries()];
@@ -95,7 +95,7 @@ export function makeChart({ items, from, to, end, W, hit, rows, inKg, mass, solo
     const live = (k) => box.querySelector(`[data-live="${CSS.escape(k)}"]`), put = (k, html) => { const e = live(k); if (e) e.innerHTML = html; };
     put('when', day == null ? 'Latest' : sayLong(day));
     if (live('main')) {
-      const dots = lines.map((x) => { const { z } = at(x, day), lead = one || x.key === 'w' ? 'lead' : '', c = `${lead} ${dim(x) ? 'dim' : ''}`, d = dot(X(z.d), one ? Y(z.v) : heightAt(x, z.d)); return `<path class="an-end ${c}" style="--c:${one ? 'var(--alone, var(--tx))' : x.color}" d="${d}"/><path class="an-pip ${c}" d="${d}"/>`; }).join('');
+      const dots = lines.map((x) => { const { z } = at(x, day), lead = one || x.key === 'w' ? 'lead' : '', c = `${lead} ${dim(x) ? 'dim' : ''}`, d = dot(X(z.d), one ? Y(z.v) : heightAt(x, z.d)); return `<path class="an-end ${c}" style="--c:${x.color}" d="${d}"/><path class="an-pip ${c}" d="${d}"/>`; }).join('');
       live('main').innerHTML = svg(W, HEIGHT, dots) + ends.map((e) => `<span class="an-e ${dim(e.x) || day != null ? 'dim' : ''}" style="left:${W - 53}px;top:${f(e.y - 7)}px">${e.text}</span>`).join('');
     }
     for (const x of [...over, ...lanes]) {

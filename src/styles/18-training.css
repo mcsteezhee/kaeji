@@ -614,7 +614,7 @@ b.tr-which { display: block; line-height: 44px; }
 .cy-foot p { margin: 0 0 14px; }
 
 /* ---------- one lift ---------- */
-.tr-lift { --alone: var(--l0); margin: -6px -20px 0; } .tr-lift > .seg { margin: 0 18px 8px; } .tr-lift .chip { position: relative; } .tr-lift .chip::before { content: ""; position: absolute; inset: -5px 0; } .tr-lift > .an-none { padding: 40px 18px; } .tr-lift b { font-variant-numeric: tabular-nums; } .tr-lift .an-note { padding-bottom: 12px; }
+.tr-lift { margin: -6px -20px 0; } .tr-lift > .seg { margin: 0 18px 8px; } .tr-lift .chip { position: relative; } .tr-lift .chip::before { content: ""; position: absolute; inset: -5px 0; } .tr-lift > .an-none { padding: 40px 18px; } .tr-lift b { font-variant-numeric: tabular-nums; } .tr-lift .an-note { padding-bottom: 12px; }
 .tr-lift .an-hero h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tr-cmp { width: 100%; min-height: 52px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; border-block: 1px solid var(--line); font-size: 15px; font-weight: 600; text-align: left; } .tr-cmp .ic { width: 18px; height: 18px; color: var(--mu); }
 .tr-lr .tr-n > .tr-best { margin-top: 3px; color: var(--tx); } .tr-n > .tr-best { white-space: normal; line-height: 1.3; }

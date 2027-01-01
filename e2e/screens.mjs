@@ -744,6 +744,15 @@ test('Trends: switches put lines over each other, the finger reads a day, and a 
   await page.locator('#anHero', { hasText: 'Weight' }).waitFor(); // never nothing at all
   assert.deepEqual(await tooWide(), []); assert.deepEqual(errors, []);
 });
+test('Trends: a line by itself keeps its colour, and only the weight is black', async () => {
+  const data = trendy(); data.ui = { ...data.ui, theme: 'light' }; await open(data); await tab('trends');
+  const line = () => page.evaluate(() => ['.an-line', '.an-end'].map((q) => getComputedStyle(document.querySelector(`#anCharts ${q}`)).stroke));
+  const only = async (name, text) => { await page.getByRole('button', { name: `Show only ${name}`, exact: true }).click(); await page.locator('#anHero', { hasText: text }).waitFor(); return line(); };
+  await page.locator('#anHero', { hasText: 'Weight' }).waitFor(); const ink = 'rgb(17, 17, 17)', blue = 'rgb(31, 95, 191)', pink = 'rgb(168, 22, 79)';
+  assert.deepEqual(await line(), [ink, ink]); await unfold('Measurements'); await unfold('Lifts');
+  assert.deepEqual(await only('Bench press', 'estimated 1-rep max'), [blue, blue], 'as in the logbook');
+  assert.deepEqual(await only('Body fat', 'Body fat'), [pink, pink]); assert.deepEqual(await only('Weight', '7-day average'), [ink, ink]); assert.deepEqual(errors, []);
+});
 test('Trends: many lines stay on one chart, with one line of numbers each, until rows are asked for', async () => {
   const data = trendy(), add = ['ex-0027', 'ex-0031', 'ex-0091', 'ex-0334', 'ex-0585']; for (const [i, [w]] of Object.values(data.workouts).entries()) for (const [n, ex] of add.entries()) w.exs.push({ ex, sets: [{ w: 60 + n * 5 - i, r: 8 }] });
   await open(data); await tab('trends'); await unfold('Measurements'); await anSwitch('Body fat').click(); await unfold('Lifts'); await page.locator('[data-act="anMore"]').click();
