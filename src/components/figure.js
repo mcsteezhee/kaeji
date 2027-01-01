@@ -15,8 +15,8 @@ export function mountFigures() {
   if (!document.getElementById('figures')) document.body.insertAdjacentHTML('beforeend', sprite());
 }
 
-// These lie under the traps. They are drawn over them, or they would vanish whenever the traps are lit too.
-const DEEP = ['rhomboids', 'neck-back'], deepLast = (a, b) => DEEP.includes(a) - DEEP.includes(b);
+// These lie under the traps (and the rear delts). They are drawn over them, or they would vanish whenever those are lit too.
+const DEEP = ['rhomboids', 'neck-back', 'rotator-cuff'], deepLast = (a, b) => DEEP.includes(a) - DEEP.includes(b);
 
 // One side. of(id): the class that lights a part ('main', 'help', 's1' to 's3') or nothing. act: makes every part something to tap.
 function side(s, w, vb, of, { act, label } = {}) {

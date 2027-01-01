@@ -199,6 +199,8 @@ def finer(v, part, body, view):
     fades['brachioradialis'] = ramp(1300, 1440)
     if view == 'back':
         own['rhomboids'] = lying(v, [(FINER['rhomboid_minor'], 0, 2), (FINER['rhomboid_major'], 0, 4)])
+        # The rotator cuff on the back of the shoulder blade, most of it under the traps and the delts. Its fibres fan out from the top of the arm bone.
+        own['rotator-cuff'] = lying(v, [(FINER['teres_minor'], (596, 330), 2), (FINER['infraspinatus'], (588, 322), 5), (FINER['supraspinatus'], 0, 2)])
         skull = g((part != P('skin')).astype(float), 2)
         own['neck-back'] = lying(v, [(FINER['semispinalis'] & (y[:, :705] > 330), 1, 2), (FINER['splenius'] & (y[:, :705] > 330), 1, 3)], skull)
         return v, part, fades, own
@@ -280,16 +282,18 @@ def chest(part):
 
 
 # A muscle under another, as if seen through it: lit by the light and shade of the back above it, with rounded edges and fibres of its own.
-# slabs: (where, 0 when its fibres follow its upper and lower edge or 1 its left and right one, bundles). Later ones lie on top.
+# slabs: (where, 0 when its fibres follow its upper and lower edge or 1 its left and right one, or the point they fan out from, bundles). Later ones lie on top.
 def lying(v, slabs, over=1):
     low = nd.gaussian_filter(v, 11)[:, :705]; h, w = low.shape; y, x = np.mgrid[0:h, 0:w]
     tone, alpha = low.copy(), np.zeros(low.shape)
     fine, rough = (nd.gaussian_filter(np.random.default_rng(k).normal(size=(900, 900)), s) for k, s in ((1, (18, 1.1)), (2, (44, 3.2)))); fine, rough = fine / fine.std(), rough / rough.std()
     for mask, way, bundles in slabs:
-        mask = nd.gaussian_filter(nd.binary_fill_holes(mask).astype(float), 2.5) > .5; on = mask.any(way); span = np.arange(mask.shape[1 - way])
+        mask = nd.gaussian_filter(nd.binary_fill_holes(mask).astype(float), 2.5) > .5; fan, way = (way, 0) if isinstance(way, tuple) else (None, way); on = mask.any(way); span = np.arange(mask.shape[1 - way])
         first, last = (nd.gaussian_filter1d(np.interp(span, span[on], k[on]), 4) for k in (mask.argmax(way), mask.shape[way] - 1 - mask[::-1].argmax(0) if way == 0 else mask.shape[1] - 1 - mask[:, ::-1].argmax(1)))
         a, b, across, along = (first[None], last[None], y, x) if way == 0 else (first[:, None], last[:, None], x, y)
         t = np.clip((across - a) / np.maximum(b - a, 1), 0, 1); wide = np.median((last - first)[on])
+        if fan:
+            turn, along = np.arctan2(y - fan[0], x - fan[1]), np.hypot(y - fan[0], x - fan[1]); lo, hi = np.percentile(turn[mask & (along > 60)], (1, 99)); t = np.clip((turn - lo) / (hi - lo), 0, 1)
         look = lambda n: nd.map_coordinates(n, [(along * 1.3 + 60) % 899, (t * wide + 97 * bundles) % 899], order=1)
         ridge = np.sqrt(np.clip(1 - (2 * ((t * bundles + .03 * look(rough)) % 1) - 1) ** 2, 0, 1)); deep = np.minimum(nd.distance_transform_edt(mask), 14)
         rise = np.sqrt(np.clip(1 - (1 - deep / 14) ** 2, 0, 1)) * 5 + ridge * 3.4
@@ -379,15 +383,16 @@ def build(view):
     grey = np.where(v < .55, LO + (MID - LO) * v / .55, MID + (HI - MID) * (v - .55) / .45)
     grey[empty] = LO
     red = RED * np.clip((v / .96) ** .85, .1, 1)
-    masks = {}
+    masks, taps = {}, {}
     for m, side in app:
         mask = part == names.index(m)
+        if m == 'rotator-cuff': taps[m] = mask  # tapped only where it shows, or the rear delts and the traps couldn't be
         if m in own: mask = nd.gaussian_filter((own[m][1] > .6).astype(float), 1) > .5
         if side == view or mask.sum() > SHOWS: masks[m] = mask
     picture(grey, arch(body.astype(float)), f'assets/body/{view}.webp')
     sheet, pieces = pack(red, masks, fades, own)
     sheet.save(f'assets/body/{view}-red.webp', quality=86, method=6)
-    return {m: path(k) for m, k in masks.items()}, pieces, sheet.height
+    return {m: path(taps.get(m, k)) for m, k in masks.items()}, pieces, sheet.height
 
 
 with get_context('fork').Pool(2) as pool: done = dict(zip(('front', 'back'), pool.map(build, ('front', 'back'))))

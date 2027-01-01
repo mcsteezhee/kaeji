@@ -20,9 +20,10 @@ ARM = {1: [1487],  # brachioradialis
        2: [1490, 1489, 1472, 1517, 1491, 1492, 1493, 1494, 1495, 1484, 1505],  # extensors, the long thumb muscles and the supinator
        3: [1473, 1518, 1474, 1516, 1475, 1499, 1496, 1497, 1498, 1502, 1503]}  # flexors and pronators
 LEG = {1: [1439], 2: [1406, 1408, 1409, 1410, 1411, 1414, 1415, 1440]}  # tibialis anterior, and what else is on the shin
-ALONE = {'sartorius': 1434, 'serratus': 1459, 'rhomboid_major': 1536, 'rhomboid_minor': 1537, 'sternomastoid': 1595, 'splenius': 1545, 'semispinalis': 1538}
+ALONE = {'sartorius': 1434, 'serratus': 1459, 'rhomboid_major': 1536, 'rhomboid_minor': 1537, 'sternomastoid': 1595, 'splenius': 1545, 'semispinalis': 1538,
+         'supraspinatus': 1506, 'infraspinatus': 1500, 'teres_minor': 1508}
 
-BEHIND = ('rhomboid_major', 'rhomboid_minor', 'splenius', 'semispinalis')  # seen from the back
+BEHIND = ('rhomboid_major', 'rhomboid_minor', 'splenius', 'semispinalis', 'supraspinatus', 'infraspinatus', 'teres_minor')  # seen from the back
 
 
 def load(n):
