@@ -2,6 +2,29 @@
 
 Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work through these before the App Store or Google Play release.
 
+## Before launch: data and the database, in this order (noted 2 Jan 2027)
+
+Details are in the sections below.
+
+1. [ ] **Keep logs safe on the phone.** See "Storage can be cleared by the phone".
+2. [ ] **Make Back up and the CSV exports work in the store apps.** See "Backup and CSV export do nothing in the store apps".
+3. [ ] **Move Supabase to a paid plan.** The free one pauses after about a week without use, and has 500 MB (about 255 MB used on 1 Jan 2027).
+4. [ ] **Take the food list out of the app.** Only after the paid plan. See "Before launch: take the food list out of the app".
+5. [ ] **Anonymous usage counts,** ready by launch so there are numbers from day one. See "Minimal usage tracking".
+6. [ ] **Decide on food reports.** See "Food reports".
+
+**Stays out of the database:**
+
+- **The exercise list** (`src/data/exercises.js`). It is about 18 KB compressed, the Gym code reads it directly, and it has to work in a gym with bad signal. Videos or animations would be different: keep those in file storage and download them when an exercise is opened.
+- **What people log.** Backup or sync through a server would need accounts and break the promise that logs stay on the device.
+
+## Food reports: "this food is wrong" or "food missing" (idea, 2 Jan 2027, not approved)
+
+- **Goal:** people help correct the food database, around launch.
+- **Ask before building:** it sends something new, so it needs a yes first, and a change to the food search rule in `CLAUDE.md`.
+- **Decide:** what a report holds (the food, what is wrong, perhaps the right numbers), with no name or id, and how spam is kept out.
+- **Change with it:** the privacy policy, and the App Store and Google Play privacy forms.
+
 ## New look: icon, opening screen and blob
 
 - The black and white look with lime details was built in 1.56.0. Its rules are in `docs/handoff/look/look.md`; follow them for new features.
