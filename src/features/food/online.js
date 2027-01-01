@@ -9,7 +9,7 @@ import { countryOf, fromServer } from '../../lib/foods.js';
 const SERVER = 'https://razbpovjlnlcvnrhbuum.supabase.co';
 // Made to be public: it can search the food list and change nothing (supabase/migrations).
 const KEY = 'sb_publishable_h1HoWLYEg51u98kGrngTFg_3xOpo7gO';
-const PAUSE = 300, PATIENCE = 4000, WAIT = 1000, REST = 30000; // ms: wait for typing to stop, for an answer, for products once the foods are in, and after a failure
+const PAUSE = 300, PATIENCE = 4000, LATER = 10000, WAIT = 1000, REST = 30000; // ms: wait for typing to stop, for foods, for products, for products before the foods are shown, and after a failure
 
 const COUNTRY = countryOf(Intl.DateTimeFormat().resolvedOptions().timeZone, ZONES);
 
@@ -28,23 +28,24 @@ export function askOnline(phrase, done) {
   if (phrase.length < 2 || (answers.has(phrase) && packs.has(phrase)) || navigator.onLine === false || Date.now() < restUntil) return;
   now = going = phrase;
   timer = setTimeout(async () => {
-    const mine = call = new AbortController(), late = setTimeout(() => mine.abort(), PATIENCE);
-    const ask = async (name, asked) => {
+    const mine = call = new AbortController();
+    const ask = async (name, patience, asked) => {
+      const late = new AbortController(), timer = setTimeout(() => late.abort(), patience);
+      mine.signal.addEventListener('abort', () => late.abort());
       try {
-        const r = await fetch(`${SERVER}/rest/v1/rpc/${name}`, { method: 'POST', signal: mine.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
+        const r = await fetch(`${SERVER}/rest/v1/rpc/${name}`, { method: 'POST', signal: late.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
           headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ q: phrase, ...asked }) });
         return r.ok ? fromServer(await r.json()) : null;
-      } catch { return null; /* offline, too slow, or typing went on */ }
+      } catch { return null; /* offline, too slow, or typing went on */ } finally { clearTimeout(timer); }
     };
-    const products = ask('search_products', { max_rows: 20, ...(COUNTRY && { near: COUNTRY }) }).then((found) => { if (found || call === mine) packs.set(phrase, found || []); return true; });
-    const foods = await ask('search_foods', { max_rows: 100 });
+    const products = ask('search_products', LATER, { max_rows: 20, ...(COUNTRY && { near: COUNTRY }) }).then((found) => { if (found) packs.set(phrase, found); return true; });
+    const foods = answers.get(phrase) || await ask('search_foods', PATIENCE, { max_rows: 100 });
     const both = await Promise.race([products, new Promise((r) => setTimeout(r, WAIT))]);
     if (call !== mine) return; // something else is being searched for by now
     now = null;
     if (foods) answers.set(phrase, foods); else restUntil = Date.now() + REST;
     done();
     if (!both) { await products; if (call === mine) done(); } // slow ones are added when they come
-    clearTimeout(late);
     if (call === mine) going = call = null;
   }, PAUSE);
 }
