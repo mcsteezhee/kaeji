@@ -2,6 +2,7 @@
 // A point is { d, v }: d is a day as a number (see dayNo), v the value in the unit that is shown. cut: the line doesn't run on to it,
 // because too long passed or the way of measuring changed, so that part is drawn dotted.
 import { DAY, isNum, slopePerDay, toKey, toT } from './calc.js';
+import { matchScore, norm } from './foods.js';
 import { PART, amount, comparable, exerciseOf, gymUnit, manyGyms, oneRepMax, placeOf, samePlace, showWeight, perOf, unitIn } from './training.js';
 
 export const dayNo = (key) => Math.round(toT(key) / DAY);
@@ -55,29 +56,60 @@ export function dwarfing(ends) {
 const kindOf = (days) => { const sets = days.flatMap((s) => s.sets); return sets.some((s) => s.t != null) ? 'secs' : !sets.some((s) => +s.w) ? 'reps' : days.at(-1).unit === 'none' ? 'level' : 'kg'; };
 // An estimate from more than 12 reps says little about one rep, so those sets only count for a lift that is mostly done that way.
 const LOW = 12;
-const best = (kind, sets, u) => Math.max(0, ...sets.map((s) => (kind === 'kg' ? oneRepMax(+showWeight(s.w, u), amount(s)) : kind === 'level' ? +s.w || 0 : (kind === 'secs') === (s.t != null) ? amount(s) : 0)));
-// Every exercise that was done, the most often first: [{ key, id, name, place, kind, unit, per, pts }]. A machine or a cable is apart
-// in each gym, and for each machine with a name, as it is in Training. Only days that can be held against the latest count.
-export function liftsOf(st, today) {
-  const by = new Map(), gym = gymUnit(st), called = (list, id) => (list || []).find((x) => x.id === id)?.name;
+const worth = (kind, s, u) => (kind === 'kg' ? oneRepMax(+showWeight(s.w, u), amount(s)) : kind === 'level' ? +s.w || 0 : (kind === 'secs') === (s.t != null) ? amount(s) : 0);
+// The set a day goes by, and what it is worth: [worth, set]. Of two alike, the one with more reps.
+const best = (kind, sets, u) => sets.reduce((m, s) => { const v = worth(kind, s, u); return v > m[0] || (v === m[0] && m[1] && amount(s) > amount(m[1])) ? [v, s] : m; }, [0, null]);
+// Every exercise that was done, the most often first: [{ key, id, name, place, gyms, kind, unit, per, pts, n }]. A machine or a cable is apart
+// in each gym, and for each machine with a name, as it is in Training, unless the exercise is in joined: then it is one line, with its id as
+// the key. place: only where there is more than one. gyms: the names of those it was done in, for a machine or a cable, when there are several.
+// Only days that can be held against the latest count. A point also has the set it goes by, set: { w, n, unit }, and where that was, on one line.
+export function liftsOf(st, today, joined = []) {
+  const by = new Map(), spots = new Map(), gym = gymUnit(st), called = (list, id) => (list || []).find((x) => x.id === id)?.name;
   for (const date of Object.keys(st.workouts || {}).sort()) for (const w of st.workouts[date]) for (const e of w.exs || []) {
     if (!e.sets?.length) continue;
-    const x = exerciseOf(e.ex, st, e.name), at = placeOf(st, x, w, e), key = [e.ex, at.gym, at.machine].filter(Boolean).join('@');
-    if (!by.has(key)) by.set(key, { key, id: e.ex, at, days: [] });
-    const l = by.get(key); l.x = x; l.days.push({ date, unit: unitIn(st, w, e), sets: e.sets });
+    const x = exerciseOf(e.ex, st, e.name), at = placeOf(st, x, w, e), spot = [e.ex, at.gym, at.machine].filter(Boolean).join('@'), one = joined.includes(e.ex), key = one ? e.ex : spot;
+    if (!spots.has(e.ex)) spots.set(e.ex, new Map()); spots.get(e.ex).set(spot, at);
+    if (!by.has(key)) by.set(key, { key, id: e.ex, at, one, days: [] });
+    const l = by.get(key); l.x = x; l.days.push({ date, unit: unitIn(st, w, e), sets: e.sets, at });
   }
-  const all = [...by.values()], recent = dayNo(today) - 180;
-  return all.map(({ key, id, x, at, days }) => {
+  const recent = dayNo(today) - 180;
+  const placeIn = (all, at) => (all.length < 2 ? '' : [all.some((o) => o.gym !== at.gym) && manyGyms(st) && called(st.gyms, at.gym), all.some((o) => o.gym === at.gym && !samePlace(o, at)) && called(st.machines, at.machine)].filter(Boolean).join(', '));
+  return [...by.values()].map(({ key, id, x, at, one, days }) => {
     const like = days.filter((s) => comparable(s, days.at(-1))), kind = kindOf(like), units = new Set(like.map((s) => s.unit)), unit = kind !== 'kg' ? null : units.size === 1 ? like[0].unit : gym;
-    const few = (s) => s.sets.filter((y) => amount(y) <= LOW), only = kind === 'kg' && like.filter((s) => few(s).some((y) => +y.w)).length * 2 >= like.length;
-    const on = new Map(); for (const s of like) { const v = best(kind, only ? few(s) : s.sets, unit); if (v > 0) on.set(s.date, Math.max(v, on.get(s.date) || 0)); }
-    const reps = new Map(kind === 'level' ? like.map((s) => [s.date, Math.max(...s.sets.filter((y) => +y.w === best(kind, s.sets)).map(amount))]) : []);
-    const pts = [...on].map(([date, v]) => ({ d: dayNo(date), v, ...(reps.has(date) && { reps: reps.get(date) }) }));
-    const others = all.filter((o) => o.id === id), apart = others.length > 1;
-    const place = apart ? [others.some((o) => o.at.gym !== at.gym) && manyGyms(st) && called(st.gyms, at.gym), others.some((o) => o.at.gym === at.gym && !samePlace(o.at, at)) && called(st.machines, at.machine)].filter(Boolean).join(', ') : '';
-    return { key, id, name: x.name, place, kind, unit, per: perOf(x), pts, n: pts.filter((p) => p.d >= recent).length };
+    const few = (s) => s.sets.filter((y) => amount(y) <= LOW), only = kind === 'kg' && like.filter((s) => few(s).some((y) => +y.w)).length * 2 >= like.length, all = [...spots.get(id).values()];
+    const on = new Map(); for (const s of like) {
+      const [v, set] = best(kind, only ? few(s) : s.sets, unit); if (!set || v <= (on.get(s.date)?.v || 0)) continue;
+      on.set(s.date, { d: dayNo(s.date), v, set: { w: +set.w || 0, n: amount(set), unit: s.unit }, ...(kind === 'level' && { reps: amount(set) }), ...(one && { where: placeIn(all, s.at) }) });
+    }
+    const pts = [...on.values()], gyms = [...new Set(all.map((o) => o.gym))].map((g) => called(st.gyms, g)).filter(Boolean);
+    return { key, id, name: x.name, place: one ? '' : placeIn(all, at), gyms: gyms.length > 1 ? gyms : [], kind, unit, per: perOf(x), pts, n: pts.filter((p) => p.d >= recent).length };
     // On an assisted machine more weight is more help, so its line would read the wrong way round. Left out until that is solved.
   }).filter((l) => l.pts.length && !(/^assisted\b/i.test(l.name) && ['kg', 'level'].includes(l.kind))).sort((a, b) => b.n - a.n || b.pts.length - a.pts.length || a.name.localeCompare(b.name));
+}
+
+/* ---------- finding a lift ---------- */
+// The routines that have a lift in them, the one done last first, and then the rest: [{ id, name, ids }]. ids: exercises. A lift can be in several.
+export const OTHER = '-';
+export function routineTabs(st, ids) {
+  const last = {}; for (const date of Object.keys(st.workouts || {}).sort()) for (const w of st.workouts[date]) if (w.routine) last[w.routine] = `${date} ${String(w.start || 0).padStart(15, '0')}`;
+  const tabs = (st.routines || []).map((r) => ({ id: r.id, name: r.name.trim() || 'Untitled', ids: [...new Set(r.exs.map((e) => e.ex))].filter((x) => ids.includes(x)) })).filter((r) => r.ids.length).sort((a, b) => (last[b.id] || '').localeCompare(last[a.id] || ''));
+  if (!tabs.length) return [];
+  const rest = ids.filter((x) => !tabs.some((r) => r.ids.includes(x)));
+  return rest.length ? [...tabs, { id: OTHER, name: 'Other', ids: rest }] : tabs;
+}
+// A long name loses its middle, as names that start alike often differ at the end: "Pull and… (for workout A)".
+export function shortName(name, most = 24) {
+  if (name.length <= most) return name;
+  const w = name.split(/\s+/); let a = w.shift(), z = w.pop() || '';
+  while (w.length && z.length + w.at(-1).length + 1 <= 15) z = `${w.pop()} ${z}`;
+  while (w.length && a.length + w[0].length + 1 <= 9) a += ` ${w.shift()}`;
+  const cut = (t, from) => (t.length <= 16 ? t : from ? t.slice(-15) : t.slice(0, 15)); // one endless word
+  return z ? `${cut(a)}… ${cut(z, true)}` : `${a.slice(0, 10)}…${a.slice(-10)}`;
+}
+// Those with every word of q in their name or place.
+export function findLifts(list, q) {
+  const phrase = norm(q), words = phrase.split(' '); if (!phrase) return list;
+  return list.filter((l) => matchScore([norm(`${l.name} ${l.place || ''}`)], words, phrase) > 0);
 }
 // The highest of a lift up to a day, and when it was first reached. beat: it was higher than something before it.
 export function bestOf(pts, to) {

@@ -4,8 +4,10 @@ import { state } from '../../lib/store.js';
 import * as C from '../../lib/calc.js';
 import * as T from '../../lib/trends.js';
 import { M, metricKeys } from '../../app/metrics.js';
+import { showWeight } from '../../lib/training.js';
+import { fromUnit, toUnit } from '../../lib/units.js';
 import { D } from '../../app/state.js';
-import { conv, nk, toMass, unitOf } from '../../app/units.js';
+import { conv, gU, mU, nk, rawW, toMass, unitOf } from '../../app/units.js';
 
 const NAMES = { bf: 'Body fat', w: 'Weight' }, ROWS = ['w', 'bf', 'fm', 'lbm', 'waist', 'neck', 'hip'];
 const minus = (s) => s.replace('-', '−');
@@ -18,19 +20,21 @@ function bodyItems() {
   });
 }
 const LEAST = { level: 3, reps: 4, secs: 20, kg: 1 };
-function liftItems() {
-  return T.liftsOf(state, C.todayKey()).map((l) => {
+export function liftItems() {
+  return T.liftsOf(state, C.todayKey(), state.ui.trends?.joined).map((l) => {
     const kind = l.kind === 'kg' ? '' : l.kind, line = T.marked(l.pts);
-    return { key: l.key, id: l.id, body: false, name: l.place ? `${l.name}, ${l.place}` : l.name, kind, unit: { '': l.unit, level: '', reps: 'reps', secs: 's' }[kind], per: l.per, all: l.pts, line, calm: (from, to) => T.within(kind ? line : T.marked(T.lastThree(l.pts)), from, to), least: LEAST[l.kind],
+    return { key: l.key, id: l.id, body: false, name: l.place ? `${l.name}, ${l.place}` : l.name, title: l.name, place: l.place, gyms: l.gyms, kind, unit: { '': l.unit, level: '', reps: 'reps', secs: 's' }[kind], per: l.per, all: l.pts, line, calm: (from, to) => T.within(kind ? line : T.marked(T.lastThree(l.pts)), from, to), least: LEAST[l.kind],
       put: (v) => (kind === 'level' ? String(+v.toFixed(1)) : v.toFixed(kind ? 0 : 1)) };
   });
 }
 
-// What is switched on, kept in state.ui.trends: { body: [[key, colour]], lifts: […], rows: { body, lifts } }. Something is always on.
+// What is switched on, kept in state.ui.trends: { body: [[key, colour]], lifts: […], rows, kg, solo, joined }. Something is always on. rows: a row
+// each, kg: over each other in kg or lb, not as a change in %. solo: the exercise whose name was tapped. joined: exercises that are one line in every gym.
 export function setup() {
   const u = state.ui, body = bodyItems(), lifts = liftItems(), has = (list, key) => list.some((x) => x.key === key), weighs = body.some((x) => x.all.length);
-  const t = (u.trends ||= { body: [], lifts: [], rows: {} });
-  t.body = (t.body || []).filter((x) => weighs && has(body, x[0])); t.lifts = (t.lifts || []).filter((x) => has(lifts, x[0])); t.rows ||= {};
+  const t = (u.trends ||= { body: [], lifts: [] });
+  t.body = (t.body || []).filter((x) => weighs && has(body, x[0])); t.lifts = (t.lifts || []).filter((x) => has(lifts, x[0])); t.joined ||= [];
+  if (typeof t.rows === 'object') t.rows = !!(t.rows?.body || t.rows?.lifts); // one for each chart, in 1.87.0
   const first = fallback(weighs, body, lifts); if (!first) return { first };
   if (!t.body.length && !t.lifts.length && first) t[first.body ? 'body' : 'lifts'] = T.turnOn([], first.key, first.body && 'w');
   return { body: weighs ? body : [], lifts, on: t, first };
@@ -50,3 +54,16 @@ export const pctText = (x, a, b) => `${signed((+x.put(b) / +x.put(a) - 1) * 100,
 export const withUnit = (x, v) => (x.kind === 'level' ? `level ${x.put(v)}` : x.put(v) + (x.unit === '%' ? '%' : x.unit ? ` ${x.unit}` : ''));
 export const fromTo = (x, a, b) => `${x.kind === 'level' ? 'level ' : ''}${x.put(a)} to ${x.kind === 'level' ? x.put(b) : withUnit(x, b)}`;
 export const axisText = (v, dp, sign) => (sign && v > 0 ? '+' : '') + minus(v.toFixed(dp));
+
+/* ---------- one reading ---------- */
+// What was weighed, measured or lifted at a point, as it was typed: { big, unit, was }. was: the same in the unit that is used now, where that is another one.
+export function reading(x, p) {
+  if (x.body) { const q = x.all.find((y) => y.d === p.d) || p; return { big: x.key === 'w' ? rawW(fromUnit(mU(), q.v)) : x.put(q.v), unit: x.unit === '%' ? '%' : x.unit, was: '' }; }
+  if (x.kind === 'reps' || x.kind === 'secs') return { big: x.put(p.v), unit: x.unit, was: '' };
+  const { w, n, unit } = p.set; if (x.kind === 'level') return { big: String(w), unit: `level × ${n}`, was: '' };
+  return { big: showWeight(w, unit), unit: `${unit} × ${n}`, was: unit === gU() ? '' : `${(+toUnit(gU(), w)).toFixed(1)} ${gU()}` };
+}
+export const readingText = (x, p) => { const r = reading(x, p); return x.kind === 'level' ? `level ${r.big} × ${p.set.n}` : `${r.big}${r.unit === '%' ? '' : ' '}${r.unit}`; };
+// How far a line went, as it says beside it: in % of where it began, but in points for what is a % itself, and in levels, reps or seconds.
+export const moved = (x, a, b) => (x.kind || x.unit === '%' ? diffText : pctText)(x, a, b);
+export const isMass = (x) => !x.kind && ['kg', 'lb'].includes(x.unit);

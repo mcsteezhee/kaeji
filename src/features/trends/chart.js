@@ -1,15 +1,16 @@
-// The charts on Trends. A panel is either one line with its own scale, or several: laid over each other as the change since the first day,
-// or a row each. draw() gives what stays the same, read(day) what follows the finger. Every layer shares one x for the days, so whatever
+// The chart on Trends. It is either one line with its own scale, or several: laid over each other, as the change since the first day or in
+// kg, or a row each. draw() gives what stays the same, read(day) what follows the finger. Every layer shares one x for the days, so whatever
 // else belongs to dates (such as a period later on) can be drawn under the lines with the same X.
 import { esc } from '../../app/state.js';
 import * as T from '../../lib/trends.js';
-import { axisText, diffText, fromTo, pctText, withUnit } from './items.js';
-import { say, sayLong } from './range.js';
+import { fromUnit, toUnit } from '../../lib/units.js';
+import { axisText, isMass, moved, reading, readingText, withUnit } from './items.js';
+import { say, sayEnd, sayLong } from './range.js';
 
-const LEFT = 18, TOP = 26, BOTTOM = 218, HEIGHT = 228, MOST = 4; // MOST: lines over each other before they get a row each
+const LEFT = 18, TOP = 14, BOTTOM = 206, HEIGHT = 216, MOST = 4, LANE = 68; // MOST: lines over each other before they get a row each
 const f = (n) => n.toFixed(1);
 const dot = (x, y) => `M${f(x)} ${f(y)}h.01`;
-const svg = (w, h, inner, cls = '') => `<svg class="${cls}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${inner}</svg>`;
+const svg = (w, h, inner) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${inner}</svg>`;
 const dash = (c) => `<i class="an-dash" style="--c:${c}"></i>`;
 
 // The path of a line, and apart from it the dotted part over a break.
@@ -20,113 +21,101 @@ function paths(pts, X, Y, level) {
   return { line: T.smooth(P, cut), gaps: pts.map((p, i) => (i && p.cut === 'break' ? T.straight([P[i - 1], P[i]]) : '')).join('') };
 }
 
-export function makePanel({ id, title, items, from, to, W, hit, rows, alone, ticks, wide }) {
-  const list = items.map((x) => ({ ...x, pts: x.calm(from, to) })), ok = list.filter((x) => x.pts.length > 1), miss = list.filter((x) => x.pts.length < 2);
-  const one = alone && list.length === 1 && T.within(list[0].line, from, to).length ? list[0] : null;
-  const same = ok.filter((x) => !x.kind), ends = same.map((x) => Math.abs(x.pts.at(-1).v / x.pts[0].v - 1) * 100);
-  const away = id === 'lifts' ? T.dwarfing(ends).map((i) => same[i]) : [], share = same.filter((x) => !away.includes(x));
+// items: what is on. rows: a row each. inKg: weights are drawn as they are, in mass ('kg' or 'lb'), where that is possible. solo: they are all one exercise,
+// so their place is enough to tell them apart, and each workout is drawn as it was.
+export function makeChart({ items, from, to, end, W, hit, rows, inKg, mass, solo, ticks }) {
+  const list = items.map((x) => { const day = T.within(x.line, from, to), calm = solo ? day : x.calm(from, to); return { ...x, pts: calm, days: x.body ? day : calm }; });
+  const ok = list.filter((x) => x.pts.length > 1), miss = list.filter((x) => x.pts.length < 2);
+  const one = list.length === 1 && T.within(list[0].line, from, to).length ? list[0] : null;
+  // Weights of one exercise on two machines don't compare, unless they are all there is to see.
+  const same = ok.filter((x) => !x.kind), twice = same.some((x) => x.id && same.some((y) => y !== x && y.id === x.id)), canMass = same.length > 1 && same.every(isMass) && (solo || !twice), inMass = canMass && !!inKg;
+  const away = one || inMass ? [] : T.dwarfing(same.map((x) => Math.abs(x.pts.at(-1).v / x.pts[0].v - 1) * 100)).map((i) => same[i]).filter((x) => !x.body), share = same.filter((x) => !away.includes(x));
   const crowd = share.length > MOST || share.some((x) => x.c < 0), inRows = crowd || !!rows, over = one ? [] : share.length > 1 && !inRows ? share : [], lanes = one ? [] : ok.filter((x) => !over.includes(x));
-  const mixed = over.length > 0 || !!wide, R = one ? W - 58 : mixed ? W - 64 : W - 120, // wide: as wide as the chart next to it, so a day is at the same place in both
-     X = (d) => LEFT + ((d - from) / (to - from)) * (R - LEFT), dayAt = (x) => Math.round(Math.min(to, Math.max(from, from + ((x - LEFT) / (R - LEFT)) * (to - from))));
-  const hot = ok.some((x) => x.key === hit) ? hit : null, pickable = over.some((x) => x.key === hot), dim = (x) => pickable && x.key !== hot;
-  const out = { id, one, over, lanes, miss, away, crowd, broke: false, switched: false, canToggle: !one && share.length > 1 && !crowd, inRows };
+  const R = one ? W - 58 : W - 64, X = (d) => LEFT + ((d - from) / (to - from)) * (R - LEFT), dayAt = (x) => Math.round(Math.min(to, Math.max(from, from + ((x - LEFT) / (R - LEFT)) * (to - from))));
+  const hot = over.some((x) => x.key === hit) ? hit : null, dim = (x) => hot && x.key !== hot;
+  const canToggle = !one && share.length > 1 && !crowd;
+  const out = { one, over, lanes, miss, away, crowd, broke: false, switched: false, inRows, inMass: inMass && over.length > 0, canToggle, canMass: canToggle && canMass && !inRows && !solo };
 
-  let Y = null, ends2 = [], main = ''; // the big chart: one line, or those over each other
-  const lines = one ? [{ ...one, pts: T.within(one.line, from, to) }] : over.map((x) => ({ ...x, real: x.pts, pts: T.asChange(x.pts) }));
+  let Y = null, ends = [], main = ''; // the big chart: one line, or those over each other
+  const scaled = (x) => (inMass ? x.pts.map((p) => ({ ...p, v: toUnit(mass, fromUnit(x.unit, p.v)) })) : T.asChange(x.pts));
+  const alone = one && T.within(one.line, from, to), lines = one ? [{ ...one, pts: alone, days: alone }] : over.map((x) => ({ ...x, pts: scaled(x) }));
   if (lines.length) {
-    const raw = one?.key === 'w' ? T.within(one.all, from, to) : [], swing = raw.length ? T.usualSwing(raw, lines[0].pts) : null;
-    const all = [...lines.flatMap((x) => x.pts.map((p) => p.v)), ...raw.map((p) => p.v), ...(one ? [] : [0])];
+    const raw = one?.key === 'w' ? T.within(one.all, from, to) : [], swing = raw.length ? T.usualSwing(raw, lines[0].pts) : null, change = !one && !inMass;
+    const all = [...lines.flatMap((x) => x.pts.map((p) => p.v)), ...raw.map((p) => p.v), ...(swing ? lines[0].pts.flatMap((p) => [p.v - swing, p.v + swing]) : []), ...(change ? [0] : [])];
     let lo = Math.min(...all), hi = Math.max(...all); const least = one ? one.least : 4;
     if (hi - lo < least) { const m = (lo + hi) / 2; lo = m - least / 2; hi = m + least / 2; }
     const pad = Math.max((hi - lo) * 0.08, 0.15); lo -= pad; hi += pad;
     Y = (v) => TOP + ((hi - v) / (hi - lo)) * (BOTTOM - TOP);
-    const t = T.ticks(lo, hi, one ? 3.5 : 2.4, !!one?.kind), level = one?.kind === 'level';
-    const grid = `<path class="an-grid" d="${t.at.map((v) => `M${LEFT} ${f(Y(v))}H${f(R)}`).join('')}"/>${one ? '' : `<path class="an-zero" d="M${LEFT} ${f(Y(0))}H${f(R)}"/>`}`;
+    const t = T.ticks(lo, hi, one || inMass ? 3.5 : 2.4, !!one?.kind), level = one?.kind === 'level', topmost = t.at.at(-1);
+    const grid = `<path class="an-grid" d="${t.at.map((v) => `M${LEFT} ${f(Y(v))}H${f(R)}`).join('')}"/>${change ? `<path class="an-zero" d="M${LEFT} ${f(Y(0))}H${f(R)}"/>` : ''}`;
     const band = swing == null ? '' : parts(lines[0].pts).map((p) => `<path class="an-band" d="${T.smooth(p.map((q) => [X(q.d), Y(q.v + swing)]))}${T.smooth(p.map((q) => [X(q.d), Y(q.v - swing)]).reverse()).replace('M', 'L')}Z"/>`).join('');
     const body = [...lines].sort((a, b) => (a.key === hot) - (b.key === hot)).map((x) => {
       const p = paths(x.pts, X, Y, level), sole = x.pts.length < 2;
-      return `<g style="--c:${one ? 'var(--tx)' : x.color}" class="${dim(x) ? 'dim' : ''} ${x.key === hot ? 'hot' : ''}">${sole ? '' : `<path class="an-gap" d="${p.gaps}"/><path class="an-line" d="${p.line}"/>`}${level ? `<path class="an-dots" d="${x.pts.map((q) => dot(X(q.d), Y(q.v))).join('')}"/>` : ''}</g>`;
+      return `<g style="--c:${one ? 'var(--tx)' : x.color}" class="${dim(x) ? 'dim' : ''} ${x.key === hot ? 'hot' : ''}">${sole ? '' : `<path class="an-gap" d="${p.gaps}"/><path class="an-line" d="${p.line}"/>`}${level || solo ? `<path class="an-dots" d="${x.pts.map((q) => dot(X(q.d), Y(q.v))).join('')}"/>` : ''}</g>`;
     }).join('');
     // Where body fat went from the tape to a scale, or back: the two can be a few points apart.
     const way = [...new Map(lines.flatMap((x) => x.pts.filter((p, i) => i && p.cut === 'way').map((p) => [p.d, p.s]))).entries()];
     out.switched = way.length > 0;
-    const ways = way.map(([d, s]) => `<path class="an-way" d="M${f(X(d))} ${TOP}V${BOTTOM}"/>`).join('');
+    const ways = way.map(([d]) => `<path class="an-way" d="M${f(X(d))} ${TOP}V${BOTTOM}"/>`).join('');
     const reps = level && lines[0].pts.every((p, i) => !i || X(p.d) - X(lines[0].pts[i - 1].d) >= 17) ? lines[0].pts.map((p) => `<span class="an-reps" style="left:${f(X(p.d))}px;top:${f(Y(p.v) - 20)}px">${p.reps}</span>`).join('') : '';
-    const axis = t.at.filter((v) => one || v).map((v) => `<span class="an-y" style="${one ? 'right:18px' : `left:${LEFT}px`};top:${f(Y(v) - (one ? 7 : 16))}px">${axisText(v, t.dp, !one)}${one && one.unit !== '%' ? '' : '%'}</span>`).join('');
+    const unit = (v) => (one ? (one.unit === '%' ? '%' : '') : change ? '%' : v === topmost ? ` ${mass}` : '');
+    const axis = t.at.filter((v) => !change || v).map((v) => `<span class="an-y" style="${one ? 'right:18px' : `left:${LEFT}px`};top:${f(Y(v) - (one ? 7 : 16))}px">${axisText(v, t.dp, change)}${unit(v)}</span>`).join('');
     main = `<div class="an-big" style="height:${HEIGHT}px">${svg(W, HEIGHT, grid + band + (raw.length ? `<path class="an-raw" d="${raw.map((q) => dot(X(q.d), Y(q.v))).join('')}"/>` : '') + ways + body)}${axis}${reps}${way.map(([d, s]) => `<span class="an-wl" style="${X(d) > W / 2 ? `right:${f(W - X(d) + 5)}px` : `left:${f(X(d) + 5)}px`};top:${BOTTOM - 16}px">${s === 'device' ? 'Scale or scan' : 'Tape'}</span>`).join('')}<div data-live="main"></div></div>`;
     // Labels at the end of each line, moved apart where they would touch.
-    ends2 = one ? [] : lines.map((x) => ({ x, y: Y(x.pts.at(-1).v), text: id === 'body' ? withUnit(x, x.real.at(-1).v) : `${pctText(x, x.real[0].v, x.real.at(-1).v)}` })).sort((a, b) => a.y - b.y);
-    ends2.forEach((e, i) => { if (i) e.y = Math.max(e.y, ends2[i - 1].y + 15); });
-    for (let i = ends2.length - 1; i >= 0; i--) ends2[i].y = Math.min(ends2[i].y, i === ends2.length - 1 ? BOTTOM : ends2[i + 1].y - 15);
+    ends = one ? [] : lines.map((x) => ({ x, y: Y(x.pts.at(-1).v), text: inMass ? f(x.pts.at(-1).v) : moved(x, x.days[0].v, x.days.at(-1).v) })).sort((a, b) => a.y - b.y);
+    ends.forEach((e, i) => { if (i) e.y = Math.max(e.y, ends[i - 1].y + 15); });
+    for (let i = ends.length - 1; i >= 0; i--) ends[i].y = Math.min(ends[i].y, i === ends.length - 1 ? BOTTOM : ends[i + 1].y - 15);
   }
   out.broke = [...lines, ...lanes].some((x) => x.kind !== 'level' && x.pts.some((p, i) => i && p.cut === 'break'));
 
-  const laneH = lanes.length === 1 && !mixed ? 110 : 70;
+  // The name of a line with its numbers. They change under the finger, so each has a place of its own and nothing moves.
+  const name = (x) => (solo && x.place ? x.place : x.title || x.name), under = (x) => (solo ? '' : x.place);
+  const head = (x) => `${dash(x.color)}<span class="an-n"><b>${esc(name(x))}</b>${under(x) ? `<small>${esc(under(x))}</small>` : ''}<small data-live="a ${esc(x.key)}"></small><small data-live="b ${esc(x.key)}"></small></span><span class="an-v" data-live="v ${esc(x.key)}"></span>`;
   const rowsOut = lanes.map((x) => {
-    const long = hot === x.key && x.name.length > 24, h = laneH + (long ? 20 : 0), v = x.pts.map((p) => p.v), hi = Math.max(...v), lo = Math.min(...v), mid = (hi + lo) / 2, tall = laneH - 38, sp = Math.max(hi - lo, x.least), top = long ? 48 : 28;
-    const y = (n) => top + 5 + (tall - 10) / 2 - ((n - mid) / sp) * (tall - 10), p = paths(x.pts, X, y, x.kind === 'level');
-    return { x, h, y, html: `<div class="an-lane ${mixed ? 'mixed' : ''} ${long ? 'long' : ''}" style="height:${h}px;--c:${x.color}">${svg(W, h, `<path class="an-gap" d="${p.gaps}"/><path class="an-line" d="${p.line}"/>`)}<div data-live="${esc(x.key)}"></div></div>` };
+    const { pts } = x, v = pts.map((p) => p.v), mid = (Math.max(...v) + Math.min(...v)) / 2, sp = Math.max(Math.max(...v) - Math.min(...v), x.least), y = (n) => LANE / 2 - ((n - mid) / sp) * (LANE - 20), p = paths(pts, X, y, x.kind === 'level');
+    return { x, y, pts, html: `<div class="an-lane" style="--c:${x.color}"><div class="an-r">${head(x)}</div><div class="an-lg" style="height:${LANE}px">${svg(W, LANE, `<path class="an-gap" d="${p.gaps}"/><path class="an-line" d="${p.line}"/>`)}<div data-live="l ${esc(x.key)}"></div></div></div>` };
   });
-  const xs = ticks.map(([d, text]) => [Math.max(X(d), text.startsWith('Week') ? 38 : 0), text]).filter(([x]) => x > 30).map(([x, text]) => `<span style="left:${f(x)}px">${text}</span>`).join('');
-  const gap = miss.map((x) => { const n = T.within(x.all, from, to), word = x.body ? 'reading' : 'workout'; return `<div class="an-miss">${dash(x.color)}<span><b>${esc(x.name)}</b>${n.length ? `One ${word} in these dates, ${withUnit(x, n[0].v)}. Two make a line.` : `No ${word}s in these dates.`}</span></div>`; }).join('');
-  const plot = one || ok.length ? `<div class="an-plot" data-plot="${id}">${main || '<div class="an-strip"></div>'}${rowsOut.map((r) => r.html).join('')}<div class="an-cur" hidden><b></b></div><div class="an-x">${xs}</div>
-      <input type="range" min="${from}" max="${to}" value="${to}" aria-label="Read a day on the ${title.toLowerCase()} chart" data-read></div>` : '';
-  out.html = `<section class="an-panel" data-panel="${id}">${one ? '' : `<div class="an-ph"><h2>${title}<span data-live="when"></span></h2>${out.canToggle ? `<button class="an-link" data-act="anRows" data-k="${id}">${inRows ? 'Overlay' : 'As rows'}</button>` : ''}</div>`}
-    ${over.length ? '<div class="an-tb" data-live="table"></div>' : ''}${plot}${one ? '' : gap}</section>`;
+  const xs = ticks.map(([d, text]) => [Math.max(X(d), text.startsWith('Week') ? 38 : 0), text]).filter(([x]) => x > 30).map(([x, text]) => `<span style="left:${f(x)}px">${text}</span>`).join(''), dates = `<div class="an-x">${xs}</div>`;
+  const gap = miss.map((x) => { const n = T.within(x.all, from, to), word = x.body ? 'reading' : 'workout'; return `<div class="an-miss">${dash(x.color)}<span><b>${esc(x.name)}</b>${n.length ? `One ${word} in these dates, ${readingText(x, n[0])}. Two make a line.` : `No ${word}s in these dates.`}</span></div>`; }).join('');
+  const plot = one || ok.length ? `<div class="an-plot">${main}${main && lanes.length ? dates : ''}${rowsOut.map((r) => r.html).join('')}${main && lanes.length ? '' : dates}<div class="an-cur" hidden></div>
+      <input type="range" min="${from}" max="${to}" value="${to}" aria-label="Read a day on the chart" data-read></div>` : '';
+  const link = (act, text) => `<button class="an-link" data-act="${act}">${text}</button>`;
+  out.html = `<section class="an-panel">${one ? '' : `<div class="an-ph"><h2 data-live="when"></h2><span>${canToggle ? link('anRows', inRows ? 'Overlay' : 'As rows') : ''}${out.canMass ? link('anKg', inMass ? 'In %' : `In ${mass}`) : ''}</span></div>`}
+    ${over.length ? `<div class="an-tb">${over.map((x) => `<button class="an-r ${dim(x) ? 'dim' : ''}" data-act="anPick" data-k="${esc(x.key)}" aria-pressed="${x.key === hot}">${head(x)}</button>`).join('')}</div>` : ''}${plot}${one ? '' : gap}</section>`;
 
-  const at = (x, day) => { const p = x.real || x.pts, z = day == null ? p.at(-1) : T.nearest(p, day); return { a: p[0], z, drawn: x.pts[p.indexOf(z)] }; };
-  const big = (x, a, z) => (id === 'body' || x.kind ? diffText(x, a.v, z.v) : pctText(x, a.v, z.v));
-  // How high a line is at x.
-  const heightAt = (l, x) => {
-    const d = from + ((x - LEFT) / (R - LEFT)) * (to - from), i = l.pts.findIndex((p) => p.d >= d); if (i < 1) return Y(l.pts.at(i).v);
+  const at = (x, day) => ({ a: x.days[0], z: day == null ? x.days.at(-1) : T.nearest(x.days, day) });
+  // How high a line is at a day.
+  const heightAt = (l, d) => {
+    const i = l.pts.findIndex((p) => p.d >= d); if (i < 1) return Y(l.pts.at(i).v);
     const [p, q] = [l.pts[i - 1], l.pts[i]]; return Y(p.v + ((q.v - p.v) * (d - p.d)) / (q.d - p.d));
   };
-  // The name of the picked line, in the place where it covers the least of it.
-  function tag(day) {
-    const x = lines.find((q) => q.key === hot), { a, z } = at(x, day), n = x.name.length, mid = day == null ? LEFT + (R - LEFT) / 2 : X(day);
-    const tall = (w) => 36 + 19 * Math.ceil((n * 7.6) / (w - 50)); let best = null;
-    for (const w of n > 25 ? [Math.min(306, W - 26), 248, 214] : [Math.max(206, 60 + n * 8)]) for (let px = LEFT; px <= W - 8 - w; px += 4) {
-      const h = tall(w); let t = Infinity, b = -Infinity; for (let i = 0; i <= 12; i++) { const q = px - 8 + ((w + 16) * i) / 12; if (q > R + 4) continue; const y = heightAt(x, Math.max(LEFT, q)); t = Math.min(t, y); b = Math.max(b, y); }
-      for (const [y, bad] of [[t - 10 - h, Math.max(0, 22 - (t - 10 - h))], [b + 10, Math.max(0, b + 10 + h - HEIGHT)]]) { const cost = bad * 50 + Math.abs(px + w / 2 - mid) + (y < t ? 0 : 12); if (!best || cost < best.cost) best = { cost, px, w, y: Math.max(22, Math.min(HEIGHT - h, y)) }; }
-    }
-    return `<div class="an-tag" style="left:${best.px}px;top:${f(best.y)}px;width:${best.w}px">${dash(x.color)}<b>${esc(x.name)}</b><span>${day == null ? fromTo(x, a.v, z.v) : `${say(z.d)}: ${withUnit(x, z.v)}`}, ${big(x, a, z)}</span></div>`;
-  }
+  const spoken = (x, day) => { const { z } = at(x, day); return `${x.name} ${readingText(x, z)}`; };
   // day: where the finger is, or null for the latest.
-  out.read = (root, day) => {
-    const box = root.querySelector(`[data-panel="${id}"]`), live = (k) => box?.querySelector(`[data-live="${CSS.escape(k)}"]`);
-    if (!box) return;
-    if (live('when')) live('when').textContent = day == null ? '' : ` to ${sayLong(day)}`;
+  out.read = (box, day) => {
+    const live = (k) => box.querySelector(`[data-live="${CSS.escape(k)}"]`), put = (k, html) => { const e = live(k); if (e) e.innerHTML = html; };
+    put('when', day == null ? 'Latest' : `You touched ${sayLong(day)}`);
     if (live('main')) {
-      const dots = lines.map((x) => { const { drawn } = at(x, day); return `<path class="an-end ${one || x.key === 'w' ? 'lead' : ''} ${dim(x) ? 'dim' : ''}" style="--c:${one ? 'var(--tx)' : x.color}" d="${dot(X(drawn.d), Y(drawn.v))}"/><path class="an-pip ${one || x.key === 'w' ? 'lead' : ''} ${dim(x) ? 'dim' : ''}" d="${dot(X(drawn.d), Y(drawn.v))}"/>`; }).join('');
-      live('main').innerHTML = svg(W, HEIGHT, dots) + (day == null ? ends2.map((e) => `<span class="an-e ${dim(e.x) ? 'dim' : ''}" style="left:${W - 53}px;top:${f(e.y - 7)}px">${e.text}</span>`).join('') : '') + (pickable ? tag(day) : '');
+      const dots = lines.map((x) => { const { z } = at(x, day), lead = one || x.key === 'w' ? 'lead' : '', c = `${lead} ${dim(x) ? 'dim' : ''}`, d = dot(X(z.d), one ? Y(z.v) : heightAt(x, z.d)); return `<path class="an-end ${c}" style="--c:${one ? 'var(--tx)' : x.color}" d="${d}"/><path class="an-pip ${c}" d="${d}"/>`; }).join('');
+      live('main').innerHTML = svg(W, HEIGHT, dots) + ends.map((e) => `<span class="an-e ${dim(e.x) || day != null ? 'dim' : ''}" style="left:${W - 53}px;top:${f(e.y - 7)}px">${e.text}</span>`).join('');
     }
-    if (live('table')) {
-      const tall = over.some((x) => x.name.length > 17);
-      live('table').innerHTML = [...lines].sort((p, q) => q.pts.at(-1).v - p.pts.at(-1).v).map((x) => { const { a, z } = at(x, day); return `<button data-act="anPick" data-p="${id}" data-k="${esc(x.key)}" aria-pressed="${x.key === hot}" class="${dim(x) ? 'dim' : ''} ${tall ? 'tall' : ''}">${dash(x.color)}<span>${esc(x.name)}</span><small>${fromTo(x, a.v, z.v)}</small><b>${big(x, a, z)}</b></button>`; }).join('');
+    for (const x of [...over, ...lanes]) {
+      const { a, z } = at(x, day), r = reading(x, z), now = `${sayLong(z.d)}${z.where ? `, ${esc(z.where)}` : ''}`, all = `<b>${moved(x, a.v, x.days.at(-1).v)}</b> overall`;
+      put(`a ${x.key}`, day == null ? now : `${now}: <b>${moved(x, a.v, z.v)}</b> by then`);
+      put(`b ${x.key}`, day == null ? `${all}, since ${say(a.d)}` : `${all}, to ${sayEnd(end)}`);
+      put(`v ${x.key}`, `<b>${r.big}</b> ${r.unit}${r.was ? `<small>${r.was}</small>` : ''}`);
     }
-    for (const r of rowsOut) {
-      const { a, z } = at(r.x, day);
-      live(r.x.key).innerHTML = `${svg(W, r.h, `<path class="an-end" d="${dot(X(z.d), r.y(z.v))}"/>`)}<div class="an-ln">${dash(r.x.color)}<b>${esc(r.x.name)}</b><small>${fromTo(r.x, a.v, z.v)}</small></div><strong>${diffText(r.x, a.v, z.v)}</strong>`;
-    }
+    for (const r of rowsOut) { const z = day == null ? r.pts.at(-1) : T.nearest(r.pts, at(r.x, day).z.d); put(`l ${r.x.key}`, svg(W, LANE, `<path class="an-end" d="${dot(X(z.d), r.y(z.v))}"/>`)); }
     const cur = box.querySelector('.an-cur'); if (!cur) return;
-    cur.hidden = day == null;
-    if (day != null) {
-      cur.style.left = `${f(X(day))}px`; const b = cur.firstChild; b.textContent = sayLong(day);
-      const w = b.offsetWidth; b.style.left = `${f(Math.min(W - 8 - w, Math.max(8, X(day) - w / 2)) - X(day))}px`;
-    }
-    const input = box.querySelector('[data-read]'); if (day != null) input.value = day; input.setAttribute('aria-valuetext', `${day == null ? say(to) : sayLong(day)}: ${[...lines, ...lanes].map((x) => `${x.name} ${withUnit(x, at(x, day).z.v)}`).join(', ')}`);
+    cur.hidden = day == null; if (day != null) cur.style.left = `${f(X(day))}px`;
+    const input = box.querySelector('[data-read]'); if (day != null) input.value = day; input.setAttribute('aria-valuetext', `${day == null ? say(to) : sayLong(day)}: ${[...lines, ...lanes].map((x) => (one ? `${x.name} ${withUnit(x, at(lines[0], day).z.v)}` : spoken(x, day))).join(', ')}`);
   };
   out.dayAt = dayAt;
   out.hero = (day) => at(lines[0], day);
   // Which line was tapped.
   out.near = (x, y) => {
-    if (one) return null;
-    if (over.length && y < HEIGHT) {
-      if (x > R + 6) { const e = ends2.reduce((p, q) => (Math.abs(q.y - y) < Math.abs(p.y - y) ? q : p)); return Math.abs(e.y - y) < 26 ? e.x.key : null; }
-      const [k, far] = lines.map((l) => [l.key, Math.abs(heightAt(l, x) - y)]).sort((p, q) => p[1] - q[1])[0]; return far < 30 ? k : null;
-    }
-    let t = over.length ? HEIGHT : 24; for (const r of rowsOut) { if (y < t + r.h) return r.x.key; t += r.h; }
-    return null;
+    if (!over.length || y > HEIGHT) return null;
+    if (x > R + 6) { const e = ends.reduce((p, q) => (Math.abs(q.y - y) < Math.abs(p.y - y) ? q : p)); return Math.abs(e.y - y) < 26 ? e.x.key : null; }
+    const [k, far] = lines.map((l) => [l.key, Math.abs(heightAt(l, from + ((x - LEFT) / (R - LEFT)) * (to - from)) - y)]).sort((p, q) => p[1] - q[1])[0]; return far < 30 ? k : null;
   };
   return out;
 }

@@ -57,7 +57,8 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - **Seen:** on this Mac's Android 16 and 17 emulators, the background around the cards on the calorie page is black or shows pieces of other parts of the page. On Settings the header repeats or rows go missing, and Trends does the same at 320 wide.
 - **Cause:** the emulator loses what is already drawn when the web view smooths curves (MSAA). On Android 16, starting the web view with `--gpu-rasterization-msaa-sample-count=0` makes all of these pages perfect (checked at 411 and 320 wide on 1.45.7); without it the glitch returns. kaeji's styles are not at fault.
 - **To test on an emulator without it** (Google APIs image, not Google Play): `adb root`, then `adb shell "echo '_ --gpu-rasterization-msaa-sample-count=0' > /data/local/tmp/webview-command-line"`, and restart kaeji.
-- **Left to do:** look at the calorie page, Settings and Trends once on a real Android phone.
+- **Seen again on 1 Jan 2027** (1.88.0, Android 17, 412 wide): after scrolling down Trends and picking a routine, the "Lifts" heading isn't drawn, though the page has it in the right place. Settings is worse. The same with the emulator's software graphics (`-gpu swiftshader`). That emulator is a Google Play image, so the setting above could not be tried.
+- **Left to do:** look at the calorie page, Settings and Trends (pick a routine under Lifts) once on a real Android phone.
 - **Tried and dropped:** `will-change` on `.view` leaves a stray strip between cards. On each card it clears the calorie page and Settings, but adds a glitch to Trends. It only moves the problem.
 - Also seen once: a black screen on the first launch right after the emulator started. Five cold starts after that were fine.
 
@@ -104,7 +105,7 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 
 ## Period tracker on Trends (when it is built)
 
-- Draw the days as bands behind the lines in `src/features/trends/chart.js`: in `makePanel`, next to `grid`, with the same `X(day)` as everything else, and the same in each lane. Both charts share one width, so a band is at the same place in both.
+- Draw the days as bands behind the lines in `src/features/trends/chart.js`: in `makeChart`, next to `grid`, with the same `X(day)` as everything else, and the same in each lane.
 - Body weight often rises for a few days around a period. Say so in the note under the chart when one is in view, so it isn't read as fat gained.
 - What is logged stays on the device, as everything else.
 
