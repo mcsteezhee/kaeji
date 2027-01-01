@@ -34,3 +34,8 @@ test('foods from the US, Australia and the UK, and packaged products, stay in th
   assert.ok(files.includes('src/data/foods.js'));
   for (const f of files) assert.doesNotMatch(read(f), /\b(usda-(ndb|fndds)|afcd-F|cofid-|off-)\d/, f);
 });
+
+test('Open Food Facts and its licence are credited in Settings, the only place that names them', () => {
+  const sources = read('src/data/sources.js');
+  for (const s of ['Contains data from Open Food Facts, available under the Open Database License', 'https://openfoodfacts.org', 'https://opendatacommons.org/licenses/odbl/1-0/', '/open-food-facts.html']) assert.ok(sources.includes(s), s);
+});

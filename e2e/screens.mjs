@@ -1037,13 +1037,13 @@ test('the food database adds matches, and only gets the words typed', async () =
   assert.equal(await page.locator('#flKcal').inputValue(), '310');
 });
 
-test('packaged products are below the basic foods, first when their brand is typed, and say where they are from', async () => {
+test('packaged products are below the basic foods, and first when their brand is typed', async () => {
   const sent = [], pack = { id: 'off-7613035833', name: 'Weetabix Original', brand: 'Weetabix', serving: '1 serving', g: 37.5, u: null, kcal: 136, p: 4.5, c: 26, f: 0.8 };
   await context.route('**/rest/v1/rpc/search_products', (r) => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: [pack] }); });
   await open(demo()); await openLogFood('Search');
   await page.locator('#flQ').fill('weetabix');
   await page.locator('#flRes .lf-row', { hasText: 'Weetabix Original' }).waitFor(); // also when the basic foods don't answer
-  await page.locator('.lf-src').getByRole('link', { name: 'Open Food Facts' }).waitFor();
+  assert.equal(await page.locator('#flRes a').count(), 0, 'the credit is in Settings only');
   const near = await page.evaluate(async () => (await import('/src/lib/foods.js')).countryOf(Intl.DateTimeFormat().resolvedOptions().timeZone, (await import('/src/data/zones.js')).ZONES));
   assert.deepEqual(sent, [{ q: 'weetabix', max_rows: 20, ...(near && { near }) }], 'the words and the country, nothing else');
   await page.locator('#flRes .lf-tap', { hasText: 'Weetabix Original' }).click();

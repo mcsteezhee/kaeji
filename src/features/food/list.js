@@ -112,8 +112,6 @@ function gotOnline() {
   const html = resultRows(q);
   if (html !== drawn) showRows(box, html);
 }
-// Open Food Facts asks to be named where its products are shown, with links to it and to its licence.
-const PACKS_FROM = '<p class="lf-note lf-src">Packaged foods: data from <a href="https://openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License</a>. Check the label if a number looks off.</p>';
 const HINT = 'Type a food or drink. Hawker dishes, kopi and teh, snacks and basics are all here.';
 
 // The rows: the ticked foods first, the last one ticked on top, whatever is being searched for. What a saved meal already had
@@ -125,7 +123,7 @@ function sheetRows(found, asking) {
   const rest = (found || (FOODS ? recent().filter((f) => !names.has(L.norm(f.name))) : [])).filter((f) => !has.has(f.id)), n = rest.length;
   const label = !found ? (n ? 'Recent' : '') : !n ? '' : found.length < L.LIMIT ? `${n} ${first.length ? 'more ' : ''}${n === 1 ? 'match' : 'matches'}` : first.length ? 'More matches' : `${n}+ matches`;
   const none = !FOODS ? FAILED : n ? '' : found ? (found.length ? '' : asking ? '<p class="lf-note">Looking for more…</p>' : '<p class="lf-note">Not on the list. Try another spelling, or enter it manually.</p>') : first.length ? '' : `<p class="lf-note">${HINT}</p>`;
-  return `${first.length ? `<div data-label="${pickedLabel()}">${first.map(foodRow).join('')}</div>${label ? `<p class="lf-more">${label}</p>` : ''}` : ''}<div data-label="${first.length ? '' : label}">${rest.map(foodRow).join('')}${none}${rest.some(L.isPack) ? PACKS_FROM : ''}</div>`;
+  return `${first.length ? `<div data-label="${pickedLabel()}">${first.map(foodRow).join('')}</div>${label ? `<p class="lf-more">${label}</p>` : ''}` : ''}<div data-label="${first.length ? '' : label}">${rest.map(foodRow).join('')}${none}</div>`;
 }
 // While typing on the phone's keyboard there is little room, so what was found is moved up, past the ticked foods.
 export function showFound() {
