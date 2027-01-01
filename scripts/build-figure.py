@@ -23,7 +23,7 @@ SHOWS = 5500  # pixels: fewer than this on a side and the muscle isn't lit there
 src = sys.argv[1]
 names = json.load(open(f'{src}/names.json')) + ['hip-flexors', 'tibialis', 'serratus', 'brachioradialis', 'forearm-extensors', 'neck-front', 'neck-back']
 app = re.findall(r"\{ id: '([^']+)'.*?side: '(\w+)'", open('src/data/muscles.js').read())
-RED = np.array([224, 48, 30]) / 255
+RED, BLUE = np.array([224, 48, 30]) / 255, np.array([38, 104, 224]) / 255
 hexed = lambda s: np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)]) / 255
 LO, MID, HI = hexed('141416'), hexed('77777a'), hexed('e9e8e5')
 # Where the finer muscles are, from the model itself (scripts/project-muscles.py). Left half; both() makes it the whole body.
@@ -198,11 +198,11 @@ def finer(v, part, body, view):
     part = np.where(fore & (kind == 1), P('brachioradialis'), np.where(fore & (kind == 2), P('forearm-extensors'), part))
     fades['brachioradialis'] = ramp(1300, 1440)
     if view == 'back':
-        own['rhomboids'] = lying(v, [(FINER['rhomboid_minor'], 0, 2), (FINER['rhomboid_major'], 0, 4)])
+        own['rhomboids'] = beneath(v, [(FINER['rhomboid_minor'], 0, 2), (FINER['rhomboid_major'], 0, 4)], part == P('rhomboids'))
         # The rotator cuff on the back of the shoulder blade, most of it under the traps and the delts. Its fibres fan out from the top of the arm bone.
-        own['rotator-cuff'] = lying(v, [(FINER['teres_minor'], (596, 330), 2), (FINER['infraspinatus'], (588, 322), 5), (FINER['supraspinatus'], 0, 2)])
+        own['rotator-cuff'] = beneath(v, [(FINER['teres_minor'], (596, 330), 2), (FINER['infraspinatus'], (588, 322), 5), (FINER['supraspinatus'], 0, 2)], part == P('rotator-cuff'))
         skull = g((part != P('skin')).astype(float), 2)
-        own['neck-back'] = lying(v, [(FINER['semispinalis'] & (y[:, :705] > 330), 1, 2), (FINER['splenius'] & (y[:, :705] > 330), 1, 3)], skull)
+        own['neck-back'] = beneath(v, [(FINER['semispinalis'] & (y[:, :705] > 330), 1, 2), (FINER['splenius'] & (y[:, :705] > 330), 1, 3)], np.zeros(v.shape), skull)
         return v, part, fades, own
     grey = part == P('muscle')
     shin = both(FINER['leg_front']); near = nd.distance_transform_edt(shin == 0, return_distances=False, return_indices=True)
@@ -279,6 +279,16 @@ def chest(part):
     line = lambda pts: nd.gaussian_filter1d(np.interp(np.arange(W2), *zip(*pts)), 12)[m]
     fan = np.isin(part, [P('upper-chest'), P('mid-chest')])
     return np.where(fan, np.where((y < line(UPPER)) | (part == P('upper-chest')), P('upper-chest'), np.where(y > line(LOWER), P('lower-chest'), P('mid-chest'))), part)
+
+
+# A muscle that lies under others, in blue: solid where it shows, and see-through where it is covered. There the light is that of the muscle
+# on top, with its edges and fibres, so it doesn't look laid over it. A little of its own fibres and a firmer rim keep its shape clear.
+def beneath(v, slabs, bare, over=1):
+    own, alpha = lying(v, slabs); g = nd.gaussian_filter; shape = nd.binary_fill_holes(alpha > .5); inside = nd.distance_transform_edt(shape)
+    fibre = own[..., 0] / RED[0]; fibre = np.where(nd.distance_transform_edt(alpha > .5) > 8, fibre - g(fibre, 7), 0); bare = g(bare.astype(float), 1.6)
+    lit = np.clip((np.clip(v + fibre * .35 * (1 - bare), 0, 1) / .96) ** .85, .1, 1)
+    see = .5 + .28 * np.exp(-(inside / 3.5) ** 2)
+    return BLUE * lit[..., None], np.maximum(g(shape.astype(float), 1.5) * see, bare) * over
 
 
 # A muscle under another, as if seen through it: lit by the light and shade of the back above it, with rounded edges and fibres of its own.
@@ -387,7 +397,7 @@ def build(view):
     for m, side in app:
         mask = part == names.index(m)
         if m == 'rotator-cuff': taps[m] = mask  # tapped only where it shows, or the rear delts and the traps couldn't be
-        if m in own: mask = nd.gaussian_filter((own[m][1] > .6).astype(float), 1) > .5
+        if m in own: mask = nd.gaussian_filter((own[m][1] > .3).astype(float), 1) > .5
         if side == view or mask.sum() > SHOWS: masks[m] = mask
     picture(grey, arch(body.astype(float)), f'assets/body/{view}.webp')
     sheet, pieces = pack(red, masks, fades, own)
