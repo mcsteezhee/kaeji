@@ -9,3 +9,4 @@ data/raw/
 supabase/seed.sql
 www
 supabase/seed-sources.sql
+supabase/seed-products-*.sql

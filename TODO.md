@@ -39,7 +39,7 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 
 ## Food search in the store forms
 
-- The words typed in the food search go to Supabase (1.84.0), with no name or id. Say so in the privacy policy, and check it against the App Store privacy label and Google Play's Data safety form.
+- The words typed in the food search go to Supabase (1.84.0), and the country with them (1.92.0), with no name or id. Say so in the privacy policy, and check it against the App Store privacy label and Google Play's Data safety form.
 - The free Supabase plan pauses a project that is not used for about a week. Move to a paid plan before the store release.
 
 ## Period in the + menu

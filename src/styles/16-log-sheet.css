@@ -72,6 +72,7 @@ button.lf-from { margin-left: -10px; padding: 0 10px 0 4px; }
 .lf-l b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .lf-row.on .lf-l b, .sv-row .lf-l b { font-weight: 700; }
 .lf-times { flex: none; white-space: nowrap; font-weight: 600; color: var(--tx2); }
+.lf-src { font-size: 13px; } .lf-src a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .lf-aside { flex: none; font-size: 13px; letter-spacing: -.01em; color: var(--tx2); }
 #flRes .lf-row:not(.on) .lf-l b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 .lf-k { flex: none; min-width: 26px; margin-left: auto; padding-left: 8px; text-align: right; font-family: var(--sans); font-stretch: 74%; font-size: 19px; font-weight: 750; letter-spacing: 0; }
