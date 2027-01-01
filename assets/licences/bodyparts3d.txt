@@ -5,4 +5,4 @@ Source: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html
 Licence: https://creativecommons.org/licenses/by/4.0/
 
 Changed for Kaeji: drawn as pictures of the front and the back, the lats and abs were modelled, the face was left out,
-and muscles were joined into Kaeji's own 30 parts and coloured.
+and muscles were joined into Kaeji's own 37 parts and coloured.
