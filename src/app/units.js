@@ -1,8 +1,7 @@
 // Unit conversion and number formatting. Which unit is used where is worked out in src/lib/units.js.
 import { I } from '../components/icons.js';
 import { CM_IN, KG_LB, feetInches, fromUnit, otherUnit, switchHeight, toUnit, unitsOf } from '../lib/units.js';
-import { changeTone, parseNum } from '../lib/calc.js';
-import { goalDirection } from '../lib/pet.js';
+import { parseNum } from '../lib/calc.js';
 import { M } from './metrics.js';
 import { P } from './state.js';
 
@@ -31,7 +30,6 @@ export const rawW = (kg) => {
   const x = +toMass(kg).toFixed(2);
   return Math.abs(x * 10 - Math.round(x * 10)) < 1e-6 ? x.toFixed(1) : x.toFixed(2);
 };
-export const fmtK = (k, v, withUnit = true) => (v == null ? '—' : `${nk(k, conv(k, v))}${withUnit ? (unitOf(k) === '%' ? '%' : ' ' + unitOf(k)) : ''}`);
 export const heightText = (cm) => {
   if (!cm) return '—';
   if (hU() === 'cm') return `${n1(cm)} cm`;
@@ -39,17 +37,6 @@ export const heightText = (cm) => {
 };
 export { parseNum };
 export const LIMITS = { w: [20, 400], neck: [15, 80], waist: [35, 260], hip: [40, 260], height: [90, 250], bf: [2, 75] };
-
-export function delta(k, d, { unit = true, sign = false } = {}) {
-  if (d == null || !Number.isFinite(d)) return '';
-  const v = M[k].group === 'pct' ? d : conv(k, d);
-  const d0 = dpK(k);
-  const r = +v.toFixed(d0);
-  const u = unit ? (unitOf(k) === '%' ? (sign ? ' pts' : '%') : ' ' + unitOf(k)) : '';
-  if (r === 0) return `<span class="dl flat">±0${u}</span>`;
-  const up = r > 0, cls = changeTone(M[k].good, up, goalDirection(P()) > 0); // gaining: picked in the calorie calculator
-  return `<span class="dl ${cls}"><span class="ar">${up ? '▲' : '▼'}</span>${Math.abs(r).toFixed(d0)}${u}</span>`;
-}
 
 /* ---------- fields with a unit you can tap ---------- */
 const shown = (g, m, dec) => (g === 'energy' ? String(+toEnergy(m).toFixed(eU() === 'kJ' ? 0 : 1)) : g === 'mass' && !dec ? rawW(m) : n1(toUnit(U()[g], m)));

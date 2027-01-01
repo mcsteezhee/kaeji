@@ -53,15 +53,20 @@ export function macroBars(t) {
   }).join('')}</div>`;
 }
 
+// Protein, carbs and fat under the calories: not for food that only has calories, and before anything is eaten only when there is a goal for one.
+function macroRow(t, eaten) {
+  const p = P(), goal = (k) => p[`${k}Goal`]; if (!(t.p + t.c + t.f > 0) && (eaten || !MAC.some(([k]) => goal(k)))) return '';
+  return `<div class="kt-m">${MAC.map(([k, label]) => `<div><span><i style="background:${macColor(k)}"></i>${label}</span><b>${Math.round(t[k])}<small>${goal(k) ? ` of ${goal(k)}` : ''} g</small></b></div>`).join('')}</div>`;
+}
 // Today's calories in one slim card on Home. It is the way to the Food page, so it opens it with or without a goal.
 export function foodTodayHTML() {
-  const t = F.totals(dayFood(C.todayKey())), g = dayGoal(), over = g && t.kcal > g;
+  const its = dayFood(C.todayKey()), t = F.totals(its), g = dayGoal(), over = g && t.kcal > g;
   // The whole card opens Food; the flame on it opens the streak.
   return `<section class="card kcal-today"><button class="kt-go" data-act="tab" data-tab="food" aria-label="Open Food"></button>
     <div class="kt-h"><h2 class="kt-t">${eName()}</h2>${streakChip()}${g
     ? `<span class="kt-s"><span>${kc(t.kcal)} of ${kc(g)}</span></span><span class="kt-n ${over ? 'over' : ''}">${kcLeft(g, t.kcal)}<small>${eU()} ${over ? 'over' : 'left'}</small></span>`
     : `<span class="kt-n">${kc(t.kcal)}<small>${eU()} eaten</small></span>`}${I.chev}</div>
-    ${g ? `<div class="kt-bar">${t.kcal ? `<i class="${over ? 'over' : ''}" style="width:${Math.min(100, (t.kcal / g) * 100)}%"></i>` : ''}</div>` : `<div class="kt-set">Set a calorie goal to see what’s left</div>`}</section>`;
+    ${g ? `<div class="kt-bar">${t.kcal ? `<i class="${over ? 'over' : ''}" style="width:${Math.min(100, (t.kcal / g) * 100)}%"></i>` : ''}</div>` : ''}${macroRow(t, its.length)}</section>`;
 }
 
 // With the calories at the top of Today, what was eaten takes the card's place. One line per meal; it opens Food too.

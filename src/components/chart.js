@@ -212,15 +212,3 @@ export function mountChart(root, cfg) {
     document.removeEventListener('pointerdown', onOutside);
   };
 }
-
-/* A tiny one-series sparkline for stat tiles. */
-export function sparkline(vals, color, w = 120, h = 34) {
-  const v = vals.filter((x) => x != null && Number.isFinite(x));
-  if (v.length < 2) return '';
-  const lo = Math.min(...v), hi = Math.max(...v), pad = 3;
-  const P = v.map((y, i) => [pad + (i / (v.length - 1)) * (w - pad * 2), pad + (1 - (y - lo) / (hi - lo || 1)) * (h - pad * 2)]);
-  const d = monotone(P);
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-    <path d="${d}" fill="none" stroke="${color}" stroke-width="2.25" vector-effect="non-scaling-stroke" stroke-linecap="round"/>
-  </svg>`;
-}

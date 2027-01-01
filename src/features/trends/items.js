@@ -11,7 +11,7 @@ import { conv, gU, mU, nk, rawW, toMass, unitOf } from '../../app/units.js';
 
 const NAMES = { bf: 'Body fat', w: 'Weight' }, ROWS = ['w', 'bf', 'fm', 'lbm', 'waist', 'neck', 'hip'];
 const minus = (s) => s.replace('-', '−');
-function bodyItems() {
+export function bodyItems() {
   return ROWS.filter((k) => metricKeys().includes(k)).map((k) => {
     const days = D.days.filter((d) => C.isNum(d[k])), comp = ['bf', 'fm', 'lbm'].includes(k);
     const all = days.map((d) => ({ d: T.dayNo(d.date), v: conv(k, d[k]), ...(comp && { s: d.src }) }));
@@ -20,9 +20,9 @@ function bodyItems() {
   });
 }
 const LEAST = { level: 3, reps: 4, secs: 20, kg: 1 };
-// by: see liftsOf.
-export function liftItems(by = state.ui.trends?.by || 'max') {
-  return T.liftsOf(state, C.todayKey(), state.ui.trends?.joined, by).map((l) => {
+// by and joined: see liftsOf.
+export function liftItems(by = state.ui.trends?.by || 'max', joined = state.ui.trends?.joined) {
+  return T.liftsOf(state, C.todayKey(), joined, by).map((l) => {
     const kind = l.kind === 'kg' ? '' : l.kind, line = T.marked(l.pts), go = kind ? null : by;
     return { key: l.key, by: go, id: l.id, body: false, name: l.place ? `${l.name}, ${l.place}` : l.name, title: l.name, net: l.net, place: l.place, gyms: l.gyms, kind, unit: { '': l.unit, level: '', reps: 'reps', secs: 's' }[kind], per: l.per, all: l.pts, line, calm: (from, to) => T.within(kind || by === 'top' ? line : T.lastThree(line), from, to), least: LEAST[l.kind],
       put: (v) => (kind === 'level' ? String(+v.toFixed(1)) : v.toFixed(kind || by === 'all' ? 0 : 1)) };

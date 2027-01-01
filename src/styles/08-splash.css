@@ -34,7 +34,3 @@
   .sp-full { opacity: 1; }
   @keyframes sp-fadeout { to { opacity: 0; visibility: hidden; } }
 }
-
-/* weight-only mode */
-.tiles.one { grid-template-columns: 1fr; }
-.tiles.five > :last-child { grid-column: 1 / -1; }

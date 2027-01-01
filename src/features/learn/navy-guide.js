@@ -1,7 +1,7 @@
 // The US Navy method page and its figure.
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { wo } from '../../app/metrics.js';
+import { dev, wo } from '../../app/metrics.js';
 import { openSheet } from '../../app/sheets.js';
 import { P, ui } from '../../app/state.js';
 
@@ -45,6 +45,7 @@ export function openGuide() {
   ];
   const cta = !p.sex || !p.height ? `<button class="btn primary big" data-act="closeSheet">Got it</button>` : wo()
     ? `<button class="btn primary big" data-act="enableBF">${I.tape} Turn on body-fat tracking</button>`
+    : dev() ? `<button class="btn primary big" data-act="guideTape">${I.tape} Measure with a tape instead</button>` // "Log measurements" would ask for the scale's number
     : `<button class="btn primary big" data-act="guideLog">${I.tape} Log measurements</button>`;
   openSheet(`<div class="learn">
     <div class="ln-hero">
@@ -114,4 +115,4 @@ export function openGuide() {
 // Small teaser card that opens the method page.
 export const methodCard = () => `<button class="ln-card" data-act="guide">
   <span class="ln-card-f">${navyFigure(false)}</span>
-  <span class="ln-card-t"><span class="eyebrow">${wo() ? 'Body fat, for free' : 'How kaeji measures body fat'}</span><b>The US Navy method</b><small>${wo() ? 'Add a tape measure to see fat and lean mass' : 'Why a tape is the cheapest way, and how to measure'}</small></span>${I.chev}</button>`;
+  <span class="ln-card-t"><b>The US Navy method</b><small>Why a tape is the cheapest way, and how to measure</small></span>${I.chev}</button>`;

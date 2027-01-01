@@ -1,10 +1,10 @@
-// Training on Home: this week and what is next. While a workout runs, the card is that workout.
+// Training on Home: the next workout. While a workout runs, the card is that workout.
 import { state } from '../../lib/store.js';
 import { figureThumb, mountFigures } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { cycleOn, weekText } from '../../lib/cycles.js';
-import { SIDES, clock, elapsed, exerciseOf, isWarm, lastDone, manyGyms, mostTrained, nextGym, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, sidesOf, ticked, workoutsIn } from '../../lib/training.js';
+import { SIDES, clock, elapsed, exerciseOf, helpsYou, isWarm, lastDone, manyGyms, mostTrained, nextGym, nextUp, partsIn, restLeft, setsAll, setsDone, setsIn, sidesOf, ticked, topSet, unitIn, workoutsIn } from '../../lib/training.js';
 import { $, P, esc } from '../../app/state.js';
 import { after, count, day, eachOf, kgText, liveUnit, nameIn, placeBtn, setText, sheetTop } from './pages.js';
 import { openSmall } from './sheets.js';
@@ -14,7 +14,7 @@ const nameOf = (r) => esc(r.name.trim() || 'Untitled');
 const mainOf = (exs) => partsIn(exs.map((e) => exerciseOf(e.ex, state, e.name))).main;
 let used = null; // the button that had the focus, so it can have it back
 
-// quiet: the week is at the top of Today already.
+// quiet: the week is at the top of Today already, so the card of someone without a routine doesn't say it again.
 export function trainingCard(quiet) {
   const el = document.activeElement;
   used = el?.closest?.('.th') ? el.dataset.act : null;
@@ -31,11 +31,19 @@ export function redrawCard() { const el = $('.th'); if (el && state.live) { el.o
 function idleCard(quiet) {
   const r = nextUp(state), today = C.todayKey(), from = C.weekStartOf(today, P().weekStart);
   if (!r?.exs.length && !Object.keys(state.workouts).length) return ''; // Training isn't used
-  const n = workoutsIn(state, from, today), sets = setsIn(state, from, today), last = r && lastDone(state.workouts)[r.id], c = cycleOn(state.trainCycles, today), at = c && weekText(c, today);
+  const c = cycleOn(state.trainCycles, today), at = c && weekText(c, today), cycle = c ? `<button class="th-cy" data-act="trTab" data-p="book" aria-label="${esc(c.name)}, ${at.toLowerCase()}. Open the logbook"><b>${esc(c.name)},</b><span>${at.toLowerCase()}</span>${I.chev}</button>` : '';
+  if (r?.exs.length) return `<section class="card th">${c ? `<div class="th-nx"><h2>Next workout</h2>${cycle}</div>` : `<button class="th-top" data-act="training"><h2>Next workout</h2>${I.chev}</button>`}
+    ${manyGyms(state) ? `<div class="th-pl">${placeBtn('trGym', nameIn(state.gyms, nextGym(state)), 'Gym', 'data-at="next"')}</div>` : ''}<div class="th-row">${figureThumb(mostTrained(r.exs, (e) => exerciseOf(e.ex, state, e.name)))}<button class="th-name" data-act="trNextUp" aria-label="Next: ${nameOf(r)}. Choose another routine"><span class="th-n"><b>${nameOf(r)}</b>${I.chevD}</span><span class="th-s th-last">${lastSet(r)}</span></button>
+    <button class="tr-btn th-go" data-act="trStart" data-id="${esc(r.id)}" data-home="1">Start</button></div></section>`;
+  const n = workoutsIn(state, from, today), sets = setsIn(state, from, today);
   return `<section class="card th"><button class="th-top" data-act="training"><h2>Training</h2><span class="th-s">${quiet ? '' : n ? `This week: <b>${n}</b> workout${n === 1 ? '' : 's'}, <b>${sets}</b> set${sets === 1 ? '' : 's'}` : 'None this week yet'}</span>${I.chev}</button>
-    ${c ? `<button class="th-cy" data-act="trTab" data-p="book" aria-label="${esc(c.name)}, ${at.toLowerCase()}. Open the logbook"><b>${esc(c.name)}</b><span class="th-s">${at}</span>${I.chev}</button>` : ''}
-    ${r?.exs.length && manyGyms(state) ? `<div class="th-pl">${placeBtn('trGym', nameIn(state.gyms, nextGym(state)), 'Gym', 'data-at="next"')}</div>` : ''}${r?.exs.length ? `<div class="th-row">${figureThumb(mostTrained(r.exs, (e) => exerciseOf(e.ex, state, e.name)))}<button class="th-name" data-act="trNextUp" aria-label="Next: ${nameOf(r)}. Choose another routine"><span class="th-n"><b>${nameOf(r)}</b>${I.chevD}</span><span class="th-s">Next. ${last ? `Last done ${day(last)}` : 'Not done yet'}</span></button>
-    <button class="tr-btn th-go" data-act="trStart" data-id="${esc(r.id)}" data-home="1">Start</button></div>` : ''}</section>`;
+    ${cycle}</section>`;
+}
+// What was lifted the last time this routine was done: the best set of its first exercise.
+function lastSet(r) {
+  const date = lastDone(state.workouts)[r.id], w = date && state.workouts[date].findLast((x) => x.routine === r.id), e = w?.exs.find((x) => x.sets?.length); if (!e) return date ? `Last done ${day(date)}` : 'Not done yet';
+  const x = exerciseOf(e.ex, state, e.name), u = unitIn(state, w, e);
+  return `Last time: ${esc(x.name)} ${setText(topSet(e.sets, helpsYou(x)), u, after(u))}`;
 }
 
 // The set to do now: in the open exercise, or the next one with sets left. null when all are done.

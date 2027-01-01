@@ -3,16 +3,13 @@
 import { state } from '../../lib/store.js';
 import * as C from '../../lib/calc.js';
 import { newestFirst, weekText } from '../../lib/cycles.js';
-import { SPANS, dayNo, keyOf } from '../../lib/trends.js';
-import { D, P, esc } from '../../app/state.js';
+import { RANGE_DAYS, dayNo, keyOf, rangeStart } from '../../lib/trends.js';
+import { D, esc } from '../../app/state.js';
 import { shortDay } from '../training/pages.js';
 
 export const CHIPS = [['1m', '1M'], ['3m', '3M'], ['6m', '6M'], ['1y', '1Y'], ['all', 'All']];
-const DAYS = { '1w': 7, '2w': 14, '3w': 21, ...SPANS }; // the weeks were in the app before 1.87.0 and can still be saved
 export const LEAST = 7; // days that are always in view
 
-// The first day of a range, counted back from today.
-export const rangeStart = (r, today = C.todayKey()) => (r === 'ytd' ? `${today.slice(0, 4)}-01-01` : DAYS[r] ? C.addDays(today, 1 - DAYS[r]) : null);
 export const cycles = () => newestFirst(state.trainCycles || []).filter((c) => c.start <= C.todayKey());
 export const cycleNow = () => (state.ui.range === 'cycle' && cycles().find((c) => c.id === state.ui.cycle)) || null;
 // The first day with anything on it.
@@ -24,14 +21,9 @@ export function span() {
   let to = today, from = first;
   if (c) { from = c.start; to = c.end && c.end < today ? c.end : today; }
   else if (u.range === 'custom' && u.from) { from = u.from; to = !u.to || u.to === 'now' || u.to > today ? today : u.to; }
-  else { const s = rangeStart(DAYS[u.range] || ['ytd', 'all'].includes(u.range) ? u.range : '3m'); if (s && s > first) from = s; }
+  else { const s = rangeStart(RANGE_DAYS[u.range] || ['ytd', 'all'].includes(u.range) ? u.range : '3m', today); if (s && s > first) from = s; }
   const most = C.addDays(to, 1 - LEAST);
   return { from: from > most ? most : from, to };
-}
-// The week Home compares with: the first one in the range.
-export function rangeBaseline(weeks, cur) {
-  const u = state.ui, c = cycleNow();
-  return C.baselineWeek(weeks, cur, c ? c.start : u.range === 'custom' ? u.from : rangeStart(u.range), P().weekStart);
 }
 export const pickRange = (r, id) => { state.ui.range = r; if (id) state.ui.cycle = id; };
 // Another first or last day. The other one moves along when they would be less than a week apart.

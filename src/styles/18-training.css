@@ -361,8 +361,13 @@ body:has(.tr-bar) #toast { bottom: calc(max(20px, calc(var(--safe-b) + 6px)) + 7
 .th-s b { font-size: 17px; font-weight: 800; font-stretch: 74%; color: var(--tx); }
 .th-cy { display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; margin: -12px 0 -8px; text-align: left; } /* the training cycle: big enough for a thumb, one line high in the card */
 .th-cy b { min-width: 0; font-size: 14.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.th-cy .th-s { flex: none; }
 .th-cy .ic { flex: none; width: 13px; height: 13px; margin-left: -4px; stroke-width: 2.6; }
+.th:not(.th-live) { padding: 6px 16px 14px; }
+@media (max-width: 359px) { .th-nx .th-cy b { display: none; } .th-nx .th-cy span::first-letter { text-transform: uppercase; } }
+.th-nx { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; } .th-nx h2 { flex: none; font-size: 18px; line-height: 1.25; }
+.th-nx .th-cy { min-width: 0; margin: 0; gap: 4px; font-size: 13.5px; color: var(--mu); } .th-nx .th-cy b { font-size: inherit; font-weight: 400; } .th-nx .th-cy span { flex: none; } .th-nx .th-cy .ic { width: 18px; height: 18px; margin: 0; stroke-width: 2; }
+.th-cy > span { flex: none; font-size: 13.5px; color: var(--mu); }
+.th-last { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .th-row { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 4px; }
 .th-name { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
 .th-name > button { text-align: left; }
