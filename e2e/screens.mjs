@@ -2536,7 +2536,9 @@ function comeback() {
 test('a row in the logbook has a small chart, and opens the exercise in the same dates', async () => {
   await page.setViewportSize({ width: 320, height: 640 }); await open(comeback()); await openTraining(); await page.getByRole('button', { name: 'Logbook', exact: true }).click();
   const on = () => act('trLiftSpan', '[aria-pressed="true"]').textContent(), rows = () => page.locator('.tr-lr').count(), heading = () => page.locator('.tr-b > .tr-h2').textContent();
-  const small = page.locator('.tr-bk-h .an-sp'), r = await small.boundingBox(); assert.ok(r.width > 50); await page.mouse.click(r.x + 20, r.y + 10); await page.locator('#trChart svg').first().waitFor(); // the whole row is one button
+  const small = page.locator('.tr-bk-h .an-sp'), r = await small.boundingBox(), line = (q) => page.locator(q).first().evaluate((e) => getComputedStyle(e).stroke), blue = 'rgb(31, 95, 191)'; // as lifts on Trends
+  assert.ok(r.width > 50); assert.equal(await line('.tr-bk-h .an-sp path'), blue); await page.mouse.click(r.x + 20, r.y + 10); await page.locator('#trChart svg').first().waitFor(); // the whole row is one button
+  assert.deepEqual([await line('#trChart .an-line'), await line('#trChart .an-end')], [blue, blue]);
   assert.equal(await on(), 'Cycle'); assert.equal(await rows(), 4); assert.equal(await heading(), 'Winter <b>block, 4 workouts'); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []);
   await act('trLiftSpan', '[data-v="all"]').click(); assert.equal(await rows(), 8); assert.equal(await heading(), 'Every session'); await page.locator('.tr-lift .an-note', { hasText: 'a break' }).waitFor();
   assert.deepEqual(await page.locator('.tr-lr').evaluateAll((l) => l.map((e) => (e.querySelector('.tr-best')?.textContent || '').replace(/ since .+/, ' since'))), ['Best since', 'Best since', 'Best since', 'Best since', '', 'New best', 'New best', '']);
