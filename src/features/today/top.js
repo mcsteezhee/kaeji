@@ -55,10 +55,10 @@ const SHOW = {
       pill: pill(MARK.level(C.CATEGORIES[P().sex === 'female' ? 'female' : 'male'].findIndex(([n]) => n === name)), name, 'data-act="bfScale"', `Level: ${name}. See the levels`) };
   },
   weight(v) {
-    const lw = weighed(), cur = lw.at(-1), w = v ?? cur.w, goal = P().goalW, unread = !wo() && !measured().length;
-    const g = goal && !unread && weightGoal(lw[0].w, cur.w, goal), kg = (x) => `${nd(toMass(x))} ${mU()}`;
+    const lw = weighed(), cur = lw.at(-1), w = v ?? cur.w, goal = P().goalW, unread = !wo() && !measured().length, from = P().goalWFrom ?? lw[0].w;
+    const g = goal && !unread && weightGoal(from, cur.w, goal), kg = (x) => `${nd(toMass(x))} ${mU()}`;
     return { num: nd(toMass(w)), unit: mU(), label: 'weekly average', line: changes('w', lw, rangeBaseline(lw, cur)),
-      bar: g ? parts(v == null ? g.prog : weightGoal(lw[0].w, w, goal).prog) : '',
+      bar: g ? parts(v == null ? g.prog : weightGoal(from, w, goal).prog) : '',
       pill: unread ? pill(MARK.level(-1), 'See your level', 'data-act="log" data-meas="1"')
         : pill(MARK.goal, !g ? 'Set a goal' : g.reached ? 'Goal reached' : `${kg(Math.abs(g.toGo))} to go`, 'data-act="goalW"') };
   },

@@ -93,8 +93,8 @@ export function weightProgressHTML(lw) {
 export function weightGoalHTML(lw) {
   const g = P().goalW;
   if (!g) return `<button class="cta subtle" data-act="goalW"><span class="cta-ic">${I.target}</span><span><b>Set a goal weight</b><span class="muted">See how far to go and an estimated date</span></span>${I.chev}</button>`;
-  const cur = lw.at(-1), first = lw[0];
-  const { toGo, reached, prog } = weightGoal(first.w, cur.w, g);
+  const cur = lw.at(-1), from = P().goalWFrom ?? lw[0].w;
+  const { toGo, reached, prog } = weightGoal(from, cur.w, g);
   const recent = lw.slice(-8).map((w) => ({ t: w.t, v: w.w }));
   const s = C.slopePerDay(recent);
   let eta = '';
@@ -106,7 +106,7 @@ export function weightGoalHTML(lw) {
   return `<section class="card goal">
     <div class="card-h"><h2>${I.target} Goal: ${nd(toMass(g))} ${mU()}</h2><button class="link" data-act="goalW">Edit</button></div>
     <div class="gbar"><i style="width:${prog * 100}%"></i></div>
-    <div class="gbar-l"><span>${nd(toMass(first.w))}</span><span>${Math.round(prog * 100)}% there</span><span>${nd(toMass(g))}</span></div>
+    <div class="gbar-l"><span>${nd(toMass(from))}</span><span>${Math.round(prog * 100)}% there</span><span>${nd(toMass(g))}</span></div>
     <div class="stats3">
       <div><span class="eyebrow">Now</span><b class="mid">${nd(toMass(cur.w))} <small>${mU()}</small></b><span class="muted sm">weekly average</span></div>
       <div><span class="eyebrow">${toGo >= 0 ? 'To lose' : 'To gain'}</span><b class="mid">${reached ? '0' : nd(toMass(Math.abs(toGo)))} <small>${mU()}</small></b></div>
