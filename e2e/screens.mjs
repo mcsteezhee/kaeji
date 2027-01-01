@@ -671,7 +671,7 @@ test('logging food from an AI reply', async () => {
   assert.equal(await from.count(), 0);
 });
 
-test('the weight steps fit five digits on the smallest iPhone, and open their day', async () => {
+test('the week\'s weights fit five digits on the smallest iPhone, and open their day', async () => {
   const data = demo();
   data.profile.decimals = 2;
   for (let i = 0; i < 35; i++) data.entries[key(i)].w = 100.23 + i * 0.05;
@@ -680,11 +680,27 @@ test('the weight steps fit five digits on the smallest iPhone, and open their da
   assert.deepEqual(await tooWide(), []);
   const over = await page.evaluate(() => [...document.querySelectorAll('.day.has .ds')].filter((e) => {
     const r = document.createRange(); r.selectNodeContents(e);
-    return r.getBoundingClientRect().width > e.getBoundingClientRect().width - 2;
+    return r.getBoundingClientRect().width > e.parentElement.getBoundingClientRect().width - 4; // room between two numbers
   }).map((e) => e.textContent));
   assert.deepEqual(over, []);
   await page.locator('.day.today').click();
   assert.equal(await page.locator('.sheet [name="date"]').inputValue(), key());
+});
+
+test('a missed day in the week is a + that fills it in, and the average follows', async () => {
+  const data = demo(); data.profile.weekStart = (new Date().getDay() + 1) % 7; // the week ends today, so all seven days can be filled in
+  delete data.entries[key(3)]; delete data.entries[key()];
+  await open(data);
+  const day = (n) => page.locator(`.week .day[data-date="${key(n)}"]`), avg = page.locator('.wk-name p');
+  assert.deepEqual([await day(3).locator('.ds').textContent(), await day(0).locator('.ds').textContent(), await day(1).locator('.ds').textContent()], ['+', '+', '78.05']);
+  assert.match(await page.locator('.dl-w .gap').getAttribute('d'), /^M250 [\d.]+L450 [\d.]+$/, 'dashed from the day before to the day after');
+  const was = await avg.textContent();
+  await day(3).click({ position: { x: 20, y: 90 } }); // on the line, where there is no point
+  assert.equal(await page.locator('.sheet [name="date"]').inputValue(), key(3));
+  await page.locator('.sheet [name="w"]').fill('90'); await page.locator('#wsGo').click(); await said('Logged');
+  assert.equal(await day(3).locator('.ds').textContent(), '90.0');
+  assert.equal(await page.locator('.dl-w .gap').getAttribute('d'), '');
+  assert.notEqual(await avg.textContent(), was);
 });
 
 test('a fat gain is red, but grey for someone who chose to gain weight', async () => {
@@ -712,7 +728,7 @@ test('the weight card goes back to earlier weeks, and forward to this one', asyn
   assert.ok(await page.locator('.day.has').count() > 0, 'stops at the first week with an entry');
   while (await page.getByRole('button', { name: 'Next week' }).count()) await page.getByRole('button', { name: 'Next week' }).click();
   assert.equal(await title.textContent(), 'Weight this week');
-  await page.locator('.day.today').click(); // today's step opens it, logged or not
+  await page.locator('.day.today').click(); // today opens it, logged or not
   await page.locator('.sheet [name="w"]').waitFor();
 });
 

@@ -1,7 +1,10 @@
 /* Week strip, tiles, progress and goal. Files load in number order; later files may override earlier ones. */
 /* ---------- week strip ---------- */
-.week .card-h { margin-bottom: 8px; gap: 2px; }
-.week .card-h h2 { display: block; flex: 1; min-width: 0; }
+.week .card-h { margin-bottom: 14px; gap: 2px; }
+.week .card-h h2 { display: block; line-height: 22px; }
+.wk-name { flex: 1; min-width: 0; }
+.wk-name p { margin: 2px 0 0; font-size: 13px; line-height: 16px; white-space: nowrap; color: var(--mu); }
+.wk-name b { font-size: 15px; font-weight: 650; font-stretch: 78%; color: var(--tx); }
 .wk-go { flex: none; display: grid; place-items: center; width: 34px; height: 40px; margin: -7px 0 -7px -11px; color: var(--tx2); }
 .wk-go.next { margin: -7px -11px -7px 0; }
 .wk-go .ic { width: 18px; height: 18px; }
@@ -11,31 +14,34 @@
 .wk-log { display: inline-flex; align-items: center; gap: 6px; margin: -5px 0; padding: 6px 11px; border-radius: 9px; font-size: 13px; font-weight: 650; background: var(--card); border: 1px solid var(--line2); }
 .wk-log .ic { width: 15px; height: 15px; }
 .wk-log.due { background: var(--volt); color: var(--ink); border-color: transparent; }
-.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 102px; }
-.day .ds { width: 100%; height: 28px; margin-bottom: 5px; padding-top: 5px; border-radius: 7px; border: 2px dashed var(--mu); color: var(--mu); text-align: center; white-space: nowrap; font-size: 16px; line-height: 17px; font-weight: 800; font-stretch: 74%; }
-.day:not(.has) .ds { padding-top: 3px; font-size: 18px; line-height: 18px; }
-.day.today .ds { border: 2px solid var(--acc); color: var(--acc); }
-.day.has .ds { border: 0; background: var(--card2); color: var(--tx); font-weight: 700; }
-.day.has.today .ds { background: var(--volt); color: var(--ink); }
-.day:disabled .ds { height: 5px; padding: 0; border: 0; background: var(--line2); }
-/* long numbers: narrower digits first, then smaller ones on small phones */
-.days.d4 .ds { font-size: min(16px, calc(6.2vw - 5.7px)); }
-.days.d5 .ds { font-size: min(16px, calc(5.9vw - 7.3px)); font-stretch: 62%; }
-@media (max-width: 369px) { .days.d4 .ds { font-stretch: 62%; } }
-.days .day:not(.has) .ds { font-size: 18px; font-stretch: 74%; }
-.day .dw { position: relative; font-size: 11px; line-height: 14px; color: var(--mu); }
-.day .dn { font-size: 15px; line-height: 16px; color: var(--tx2); }
-.day.today .dw, .day.today .dn { color: var(--tx); }
+.days { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.day { display: flex; flex-direction: column; align-items: center; padding: 4px 0; border-radius: 10px; color: var(--mu); }
+.day:active { background: var(--card2); }
+.day .dw { position: relative; font-size: 11px; line-height: 14px; }
+.day .dn { display: grid; place-items: center; width: 28px; height: 24px; margin-top: 4px; border-radius: 8px; font-size: 15px; line-height: 18px; color: var(--tx2); }
+.day.today .dw { color: var(--tx); }
+.day.today .dn { background: var(--acc-fill); color: var(--acc-on); }
 .day .dm { position: absolute; left: 100%; top: 1px; margin-left: 2px; color: var(--mu); }
 .day .dm .ic { display: block; width: 12px; height: 12px; }
 .day .dm.done { color: var(--tx); }
-.week-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); white-space: nowrap; }
-.week-sum b { font-size: 17px; font-weight: 700; font-stretch: 74%; }
-.week-sum .eyebrow { display: inline; }
-.week-sum .dl { padding: 0; background: none; color: var(--tx); font-size: 17px; font-weight: 700; font-stretch: 74%; }
-.week-sum .dl .ar { font-size: 11px; }
-@media (max-width: 379px) { .week-sum .wk-n { display: none; } }
+/* the line is drawn once over all seven, 58 down: under the dates. Its points belong to the days, so they stay round when it stretches */
+.dl-w { position: absolute; left: 0; top: 58px; width: 100%; height: 64px; pointer-events: none; fill: none; stroke: var(--acc-fill); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dl-w path { vector-effect: non-scaling-stroke; }
+.dl-w .gap { stroke: var(--mu); stroke-dasharray: 2 5; }
+.dl-w .av { stroke: var(--mu); stroke-width: 1; stroke-dasharray: 1 5; }
+.day .dp { position: relative; width: 100%; height: 64px; margin-top: 12px; }
+.day .dp i { position: absolute; z-index: 1; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--acc-fill); transform: translate(-50%, -50%); }
+.day.today .dp i { width: 12px; height: 12px; background: var(--card); border: 2.5px solid var(--acc-fill); }
+.days.none .dp { height: 0; margin-top: 8px; }
+.day .ds { display: grid; place-items: center; height: 26px; margin-top: 8px; white-space: nowrap; font-size: 16px; line-height: 18px; font-weight: 650; font-stretch: 78%; color: var(--tx2); }
+.day.today .ds { font-weight: 800; color: var(--tx); }
+.day:disabled .ds { color: var(--mu); }
+.days .day:not(.has, :disabled) .ds { width: 32px; border: 1.5px dashed var(--mu); border-radius: 8px; font-size: 18px; font-stretch: 78%; }
+.days .day.today:not(.has) .ds { border: 0; background: var(--acc-fill); color: var(--acc-on); }
+/* long numbers: narrower digits first, then smaller ones on small phones */
+.days.d4 .ds { font-size: min(16px, calc(6.2vw - 5.7px)); }
+.days.d5 .ds { font-size: min(15px, calc(6.1vw - 6.8px)); font-stretch: 62%; }
+@media (max-width: 369px) { .days.d4 .ds { font-stretch: 62%; } }
 .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .stats3 > div { display: flex; flex-direction: column; min-width: 0; }
 .stats3 .muted { margin-top: 3px; }
@@ -77,7 +83,6 @@
 .first h2 { font-size: 20px; letter-spacing: -.025em; }
 .first p { margin: 5px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--mu); }
 .first .days { margin-top: 16px; }
-.first .day { min-height: 66px; } /* no weights yet, so no room for tall steps */
 .first-l { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 18px; margin-top: 8px; }
 .first-l button { display: flex; align-items: center; gap: 7px; min-height: 44px; font-size: 14.5px; font-weight: 600; }
 .first-l .ic { width: 17px; height: 17px; }
