@@ -1,6 +1,6 @@
 /* Training: an off-white page, black buttons and thin lines, and one stone block on its first page. Red is only for worked muscles, volt for ticks and the New best dot. Files load in number order; later files may override earlier ones. */
-:root { --fg-main: #e0301e; --fg-help: #d98d84; --fg-off: #c9c9cc; --fg-s1: #d7a39c; --fg-s2: #dc6a5e; }
-[data-theme="dark"] { --fg-help: #96473f; --fg-off: #6b6b70; --fg-s1: #84514b; --fg-s2: #b03e32; }
+:root { --fg-main: #e0301e; --fg-help: #d98d84; --fg-off: #c9c9cc; --fg-s1: #d7a39c; --fg-s2: #dc6a5e; --fg-under: #2668e0; --fg-under-help: #8fb0ea; }
+[data-theme="dark"] { --fg-help: #96473f; --fg-off: #6b6b70; --fg-s1: #84514b; --fg-s2: #b03e32; --fg-under: #4a84f0; --fg-under-help: #3c5f9f; }
 .tr, .th, .tr-sheet, .tr-pad { --ring: rgba(17, 17, 17, .5); }
 [data-theme="dark"] :is(.tr, .th, .tr-sheet, .tr-pad) { --line2: rgba(243, 243, 243, .24); --ring: transparent; }
 
@@ -14,12 +14,17 @@
 .fg-help { opacity: .5; }
 .fg-s1 { opacity: .36; }
 .fg-s2 { opacity: .68; }
+/* What lies under another muscle is see-through already, so it fades less. */
+.fg-under.fg-help { opacity: .7; }
+.fg-under.fg-s1 { opacity: .5; }
+.fg-under.fg-s2 { opacity: .75; }
 .fig use[data-act] { cursor: pointer; }
 .fig-key { display: flex; justify-content: center; gap: 20px; margin-top: 14px; font-size: 13.5px; color: var(--tx2); }
 .fig-key span { display: flex; align-items: center; gap: 7px; }
 .fig-key i { width: 11px; height: 11px; border-radius: 50%; }
 .k-main { background: var(--fg-main); }
 .k-help { background: var(--fg-help); }
+.k-under { background: var(--fg-under); }
 
 /* ---------- page, header, text ---------- */
 .tr { display: block; margin: var(--safe-t) -14px 0; line-height: 1.35; animation: none; }
@@ -273,6 +278,8 @@
 .tr-parts :is(.main, .help) { border-color: var(--tx); color: var(--tx); }
 .tr-parts .main i { display: block; background: var(--fg-main); }
 .tr-parts .help i { display: block; background: var(--fg-help); }
+.tr-parts .main.under i { background: var(--fg-under); }
+.tr-parts .help.under i { background: var(--fg-under-help); }
 .tr-db + .tr-btn2.tr-wide, .tr-chips + .tr-btn2.tr-wide { margin: 24px 0 16px; }
 
 /* ---------- logging ---------- */

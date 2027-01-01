@@ -28,7 +28,7 @@ const muscles = (title, ids) => (ids.length ? `<h2 class="tr-h2">${title}</h2>${
 export function guidePage() {
   const e = exerciseOf(page().id, state, page().name), main = e.main.filter((m) => PART[m]), help = e.help.filter((m) => PART[m]);
   return `${head(esc(e.name), { sub: esc(e.kit), right: e.gone ? '' : `<button class="tr-link" data-act="trEdit" data-id="${esc(e.id)}">${I.pen}Edit</button>` })}<div class="tr-b">
-    ${figure(156, main, help)}${figureKey()}${muscles('Main', main)}${muscles('Helping', help)}
+    ${figure(156, main, help)}${figureKey([...main, ...help])}${muscles('Main', main)}${muscles('Helping', help)}
     ${main.length ? '' : '<p class="tr-sum">This exercise was deleted, so its muscles aren’t known.</p>'}</div>`;
 }
 
@@ -54,9 +54,9 @@ export function editPage() {
     ${byPiece(d) ? howMany(d) : ways(d)}
     <h2 class="tr-lab">Muscles</h2><p class="tr-s tr-tip">Tap once for main, twice for helping.</p>
     <button class="tr-btn2 tr-wide tr-from" data-act="trCopyFrom">Copy from another exercise</button>${id ? '' : `<button class="tr-link tr-ask-ai" data-act="trAskAI">Not sure? Ask your AI${I.chev}</button>`}
-    ${figureMap(156, of, 'trTapPart', ', to pick muscles. They are also listed below')}${figureKey()}
+    ${figureMap(156, of, 'trTapPart', ', to pick muscles. They are also listed below')}${figureKey([...d.main, ...d.help])}
     <p class="tr-sum">${d.main.length ? `${partNames(d.main, 4)}.` : 'No main muscle yet.'}${d.help.length ? ` Helped by ${helped(d.help)}.` : ''}</p>
-    ${partsByGroup().map(([g, list]) => `<fieldset class="tr-parts"><legend class="tr-s">${g}</legend><div class="tr-chips tr-wrap">${list.map((m) => `<button data-act="trTapPart" data-id="${m.id}" class="${of(m.id)}" aria-label="${m.name}, ${{ main: 'main', help: 'helping' }[of(m.id)] || 'not used'}"><i></i>${m.name}</button>`).join('')}</div></fieldset>`).join('')}
+    ${partsByGroup().map(([g, list]) => `<fieldset class="tr-parts"><legend class="tr-s">${g}</legend><div class="tr-chips tr-wrap">${list.map((m) => `<button data-act="trTapPart" data-id="${m.id}" class="${of(m.id)}${m.under ? ' under' : ''}" aria-label="${m.name}, ${{ main: 'main', help: 'helping' }[of(m.id)] || 'not used'}"><i></i>${m.name}</button>`).join('')}</div></fieldset>`).join('')}
     <h2 class="tr-lab">What you count</h2>${chips(COUNTS, 'trCount', weighed ? 'wr' : d.count, 'tr-wrap')}
     ${weighed && !byPiece(d) ? `<h2 class="tr-lab">The weight you enter is</h2>${chips(PERS.filter(([v]) => v !== (oneWay(d) ? 'hand' : 'side')), 'trPer', perOf(d), 'tr-wrap')}` : ''}
     ${e?.edited ? `<button class="tr-btn2 tr-wide" data-act="trOriginal">Back to the original</button><p class="tr-s tr-tip">On the list it is “${esc(originalOf(id).name)}”.</p>` : ''}

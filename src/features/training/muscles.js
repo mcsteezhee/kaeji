@@ -1,7 +1,7 @@
 // Which muscles are trained, and one muscle with the exercises for it.
 import { state } from '../../lib/store.js';
 import { CREDIT } from '../../data/figure.js';
-import { figureMap, figurePart } from '../../components/figure.js';
+import { KEY_UNDER, figureMap, figurePart } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { PART, allExercises, lastDays, missedParts, muscleSets, partsByGroup, shade, workoutsIn } from '../../lib/training.js';
@@ -21,8 +21,8 @@ export function musclesPage() {
   const span = spanNow(), n = setsOver(span), most = Math.max(0, ...Object.values(n)), missed = missedParts(n);
   const names = missed.map((m, i) => (i ? PART[m].name.toLowerCase() : PART[m].name)).join(', ');
   return `${tabHead()}<div class="tr-b">${chips(SPANS, 'trSpan', span, 'tr-wrap')}
-    <div class="tr-map">${figureMap(164, (id) => (shade(n[id], most) ? `s${shade(n[id], most)}` : ''), 'trMuscle', ', redder where you trained more')}</div>
-    <div class="tr-scale tr-s" aria-hidden="true">No sets<i></i><i class="s1"></i><i class="s2"></i><i class="s3"></i>Most</div>
+    <div class="tr-map">${figureMap(164, (id) => (shade(n[id], most) ? `s${shade(n[id], most)}` : ''), 'trMuscle', ', redder where you trained more, or bluer for muscles under others')}</div>
+    <div class="tr-scale tr-s" aria-hidden="true">No sets<i></i><i class="s1"></i><i class="s2"></i><i class="s3"></i>Most</div>${Object.keys(n).some((id) => n[id] && PART[id]?.under) ? `<div class="fig-key" aria-hidden="true">${KEY_UNDER}</div>` : ''}
     <p class="tr-missed">${!most ? 'No workouts in this time yet.' : missed.length ? `<b>Not trained:</b> ${names}.` : 'Every big muscle was trained.'}</p>
     ${partsByGroup().map(([g, parts]) => `<section><h2 class="tr-h2">${g}</h2>${parts.map((m) => `<button class="tr-row tr-line tr-mrow" data-act="trMuscle" data-id="${m.id}" aria-label="${m.name}, ${setsText(n[m.id])} sets"><span class="tr-n">${m.name}</span><span class="tr-meter"><i style="width:${most ? ((n[m.id] || 0) / most) * 100 : 0}%"></i></span><b>${setsText(n[m.id])}</b></button>`).join('')}</section>`).join('')}
     <p class="tr-s tr-hint">A set counts as 1 for each main muscle and ½ for each one that helps.</p>

@@ -200,7 +200,7 @@ def finer(v, part, body, view):
     if view == 'back':
         own['rhomboids'] = beneath(v, [(FINER['rhomboid_minor'], 0, 2), (FINER['rhomboid_major'], 0, 4)], part == P('rhomboids'))
         # The rotator cuff on the back of the shoulder blade, most of it under the traps and the delts. Its fibres fan out from the top of the arm bone.
-        own['rotator-cuff'] = beneath(v, [(FINER['teres_minor'], (596, 330), 2), (FINER['infraspinatus'], (588, 322), 5), (FINER['supraspinatus'], 0, 2)], part == P('rotator-cuff'))
+        own['rotator-cuff'] = beneath(v, [(FINER['teres_minor'], (596, 330), 2), (FINER['infraspinatus'], (588, 322), 5), (FINER['supraspinatus'], 0, 2)], part == P('rotator-cuff'), join=15, beside=both(FINER['rhomboid_major'] | FINER['rhomboid_minor']))
         skull = g((part != P('skin')).astype(float), 2)
         own['neck-back'] = beneath(v, [(FINER['semispinalis'] & (y[:, :705] > 330), 1, 2), (FINER['splenius'] & (y[:, :705] > 330), 1, 3)], np.zeros(v.shape), skull)
         return v, part, fades, own
@@ -283,8 +283,13 @@ def chest(part):
 
 # A muscle that lies under others, in blue: solid where it shows, and see-through where it is covered. There the light is that of the muscle
 # on top, with its edges and fibres, so it doesn't look laid over it. A little of its own fibres and a firmer rim keep its shape clear.
-def beneath(v, slabs, bare, over=1):
-    own, alpha = lying(v, slabs); g = nd.gaussian_filter; shape = nd.binary_fill_holes(alpha > .5); inside = nd.distance_transform_edt(shape)
+# join: closes gaps up to this wide, such as the blade's ridge in the rotator cuff; what is lit on top would shine through. beside: a neighbour it runs up to.
+def beneath(v, slabs, bare, over=1, join=0, beside=None):
+    own, alpha = lying(v, slabs); g = nd.gaussian_filter; shape = alpha > .5
+    if join:
+        beside = np.zeros(shape.shape, bool) if beside is None else beside; disc = np.hypot(*np.mgrid[-join:join + 1, -join:join + 1]) <= join
+        shape = nd.binary_closing(shape | beside, disc) & ~beside; shape = nd.binary_opening(shape, iterations=7)
+    shape = nd.binary_fill_holes(shape); inside = nd.distance_transform_edt(shape)
     fibre = own[..., 0] / RED[0]; fibre = np.where(nd.distance_transform_edt(alpha > .5) > 8, fibre - g(fibre, 7), 0); bare = g(bare.astype(float), 1.6)
     lit = np.clip((np.clip(v + fibre * .35 * (1 - bare), 0, 1) / .96) ** .85, .1, 1)
     see = .5 + .28 * np.exp(-(inside / 3.5) ** 2)

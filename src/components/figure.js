@@ -1,4 +1,4 @@
-// The body figure: a picture of the front and the back, and over it the muscles that are lit, each cut out in red.
+// The body figure: a picture of the front and the back, and over it the muscles that are lit, each cut out in red, or in blue when it lies under others.
 // The muscles are on the page once (a hidden sprite) and each figure only points at them, so a long list of small figures still scrolls smoothly.
 import { PIECES, SHAPES } from '../data/figure.js';
 import { PART } from '../lib/training.js';
@@ -16,12 +16,12 @@ export function mountFigures() {
 }
 
 // These lie under the traps (and the rear delts). They are drawn over them, or they would vanish whenever those are lit too.
-const DEEP = ['rhomboids', 'neck-back', 'rotator-cuff'], deepLast = (a, b) => DEEP.includes(a) - DEEP.includes(b);
+const under = (id) => !!PART[id].under, deepLast = (a, b) => under(a) - under(b);
 
 // One side. of(id): the class that lights a part ('main', 'help', 's1' to 's3') or nothing. act: makes every part something to tap.
 function side(s, w, vb, of, { act, label } = {}) {
   const [, , vw, vh] = vb.split(' ').map(Number);
-  const parts = Object.keys(SHAPES[s]).filter((id) => act || of(id)).sort(deepLast).map((id) => `<use href="#${ref(id, s)}" class="fg-${of(id) || 'off'}" ${act ? `data-act="${act}" data-id="${id}"` : ''}/>`);
+  const parts = Object.keys(SHAPES[s]).filter((id) => act || of(id)).sort(deepLast).map((id) => `<use href="#${ref(id, s)}" class="fg-${of(id) || 'off'}${under(id) ? ' fg-under' : ''}" ${act ? `data-act="${act}" data-id="${id}"` : ''}/>`);
   return `<svg class="fig" width="${w}" height="${Math.round(w * vh / vw)}" viewBox="${vb}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><use href="#fg-${s}"/>${parts.join('')}</svg>`;
 }
 const lit = (main, help = []) => (id) => (main.includes(id) ? 'main' : help.includes(id) ? 'help' : '');
@@ -56,4 +56,6 @@ export function figureThumb(main) {
 const WIDE = { Chest: '66 116 220 157', Back: '46 124 260 186', Shoulders: '46 112 260 186', Arms: '16 172 320 229', Core: '51 196 250 179', Calves: '51 520 250 179',
   rhomboids: '46 92 260 186', 'neck-front': '86 60 180 129', 'neck-back': '76 54 200 143', serratus: '66 156 220 157', 'hip-flexors': '0 318 352 285', tibialis: '51 545 250 179' };
 export const figurePart = (id) => side(PART[id].side, 350, WIDE[id] || WIDE[PART[id].group] || (PART[id].side === 'back' && PART[id].group !== 'Hamstrings' ? '41 280 270 193' : '41 360 270 193'), lit([id]));
-export const figureKey = () => '<div class="fig-key"><span><i class="k-main"></i>Main</span><span><i class="k-help"></i>Helping</span></div>';
+// ids: what is lit. Blue is only explained when there is some.
+export const KEY_UNDER = '<span><i class="k-under"></i>Underneath</span>';
+export const figureKey = (ids) => `<div class="fig-key"><span><i class="k-main"></i>Main</span><span><i class="k-help"></i>Helping</span>${ids.some((id) => PART[id]?.under) ? KEY_UNDER : ''}</div>`;
