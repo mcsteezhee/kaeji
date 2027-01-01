@@ -51,6 +51,35 @@ test('machines are apart in each gym, free weights are not', () => {
   const l = T.liftsOf(st({ '2026-01-01': { gym: 'a', list: [ex(pulldown, 50), ex(bench, 80)] }, '2026-01-02': { gym: 'b', list: [ex(pulldown, 70), ex(bench, 82)] } }, two), '2026-01-03');
   assert.deepEqual(l.map((x) => [x.key, x.place, x.pts.length]), [[bench, '', 2], [`${pulldown}@a`, 'City', 1], [`${pulldown}@b`, 'Home', 1]]);
 });
+test('a machine in two gyms can be one line, which still knows where each day was', () => {
+  const ex = (w, r = 5) => ({ ex: pulldown, sets: [{ w, r }] }), two = { gyms: [{ id: 'a', name: 'City' }, { id: 'b', name: 'Home' }], machines: [] };
+  const s = st({ '2026-01-01': { gym: 'a', list: [ex(50)] }, '2026-01-02': { gym: 'b', list: [ex(55)] }, '2026-01-03': { gym: 'a', list: [ex(60)] } }, two);
+  const [l, more] = T.liftsOf(s, '2026-01-04', [pulldown]); assert.equal(more, undefined);
+  assert.deepEqual([l.key, l.place, l.gyms, l.pts.map((p) => p.where)], [pulldown, '', ['City', 'Home'], ['City', 'Home', 'City']]);
+  const apart = T.liftsOf(s, '2026-01-04'); assert.deepEqual(apart.map((x) => [x.place, x.gyms.length, x.pts[0].where]), [['City', 2, undefined], ['Home', 2, undefined]]);
+  assert.deepEqual(T.liftsOf(st({ '2026-01-01': [ex(50)] }), '2026-01-04', [pulldown])[0].gyms, []); // one gym: nothing to join
+});
+test('two machines with a name in one gym say which, and joined they are one', () => {
+  const ex = (machine, w) => ({ ex: press, machine, sets: [{ w, r: 5 }] }), m = { gyms: [], machines: [{ id: 'm1', name: 'Old', of: press, gym: null }, { id: 'm2', name: 'New', of: press, gym: null }] };
+  const s = st({ '2026-01-01': [ex('m1', 50)], '2026-01-02': [ex('m2', 70)] }, m);
+  assert.deepEqual(T.liftsOf(s, '2026-01-03').map((l) => [l.place, l.gyms.length]).sort(), [['New', 0], ['Old', 0]]);
+});
+test('a day keeps the set it goes by, as it was typed', () => {
+  const day = (unit, ...sets) => ({ ex: bench, unit, sets: sets.map(([w, r]) => ({ w, r })) });
+  const [l] = T.liftsOf(st({ '2026-01-01': [day('lb', [77.1107, 6], [80, 1])], '2026-01-04': [day('kg', [80, 5], [80, 6])] }), '2026-01-10');
+  assert.equal(l.unit, 'kg'); assert.deepEqual(l.pts.map((p) => p.set), [{ w: 77.1107, n: 6, unit: 'lb' }, { w: 80, n: 6, unit: 'kg' }]);
+});
+test('lifts by routine: the last one done first, in two when they are in two, and the rest', () => {
+  const s = { routines: [{ id: 'a', name: 'Push', exs: [{ ex: 'x' }, { ex: 'y' }] }, { id: 'b', name: ' ', exs: [{ ex: 'y' }, { ex: 'never' }] }, { id: 'c', name: 'Empty', exs: [] }], workouts: { '2026-01-01': [{ routine: 'a' }], '2026-01-02': [{ routine: 'b' }] } };
+  assert.deepEqual(T.routineTabs(s, ['x', 'y', 'z']), [{ id: 'b', name: 'Untitled', ids: ['y'] }, { id: 'a', name: 'Push', ids: ['x', 'y'] }, { id: T.OTHER, name: 'Other', ids: ['z'] }]);
+  assert.deepEqual(T.routineTabs({ workouts: {} }, ['x']), []); assert.equal(T.routineTabs(s, ['x', 'y']).length, 2);
+});
+test('long names lose their middle, and a search goes by words', () => {
+  assert.deepEqual(['Legs', 'Pull and posterior chain (for workout A)', 'Pull and posterior chain (for workout B)'].map((n) => T.shortName(n)), ['Legs', 'Pull and… (for workout A)', 'Pull and… (for workout B)']);
+  for (const n of ['x'.repeat(60), `a ${'x'.repeat(58)}`, 'Push day, heavy bench and shoulders']) assert.ok(T.shortName(n).length <= 34, T.shortName(n));
+  const l = [{ name: 'Lat pulldown', place: 'City gym' }, { name: 'Lat pulldown', place: 'Work' }, { name: 'Bench press' }], n = (q) => T.findLifts(l, q).length;
+  assert.deepEqual([n(''), n('PULL'), n('pulldown'), n('lat'), n('lat city'), n('press bench'), n('zz')], [3, 2, 2, 2, 1, 1, 0]);
+});
 test('levels, reps, holds and assisted machines', () => {
   const l = (e) => T.liftsOf(st({ '2026-01-01': [e], '2026-01-02': [e] }), '2026-01-03')[0];
   const lv = l({ ex: press, unit: 'none', sets: [{ w: 5, r: 10 }, { w: 6, r: 8 }] });

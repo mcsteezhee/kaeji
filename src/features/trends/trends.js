@@ -4,14 +4,15 @@ import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import * as T from '../../lib/trends.js';
 import { $, esc, rt, ui } from '../../app/state.js';
-import { makePanel, spark } from './chart.js';
+import { gU, mU } from '../../app/units.js';
+import { makeChart, spark } from './chart.js';
 import { openDates, syncDates } from './dates.js';
-import { change, diff, diffUnit, setup } from './items.js';
+import { change, diff, diffUnit, isMass, liftItems, readingText, setup } from './items.js';
 import { CHIPS, cycleNow, cycles, pickDay, pickRange, say, sayLong, span, spanText } from './range.js';
 import { sectionsHTML } from './sections.js';
 import { render } from '../../app/render.js';
 
-const FIRST = 6; // lifts in the list before the rest is asked for
+const FIRST = 8; // lifts in the list before the rest is asked for
 
 export const viewSwitch = () => `<div class="seg sm vsw">${[['trends', 'Charts'], ['history', 'History']].map(([t, l]) => `<button class="chip ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${l}</button>`).join('')}</div>`;
 // The dates, beside the gear at the top.
@@ -21,7 +22,7 @@ export function whenHTML() {
 }
 export const trendsHTML = () => '<div id="an"></div>';
 
-let now = null; // what is drawn: { from, to, panels, one }
+let now = null; // what is drawn: { from, to, chart, one, lifts, on }
 
 const colour = (x, c) => (c < 0 ? 'var(--tx2)' : `var(--${x.body ? 'b' : 'l'}${c})`);
 const chosen = (list, on) => on.map(([key, c]) => { const x = list.find((q) => q.key === key); return { ...x, c, color: colour(x, c) }; });
@@ -30,61 +31,108 @@ function draw() {
   const el = $('#an'); if (!el) return;
   const s = setup(), dates = span(), from = T.dayNo(dates.from), to = T.dayNo(dates.to), W = Math.round(el.clientWidth);
   if (!s.first) { el.innerHTML = '<p class="an-none"><b>Nothing to show yet</b>Log a weigh-in or a workout and it appears here.</p>'; now = null; return; }
-  const body = chosen(s.body, s.on.body), lifts = chosen(s.lifts, s.on.lifts), [hp, hk] = ui.anHit || [], ticks = T.dateTicks(from, to, say, !!cycleNow());
-  const panel = (id, title, items, wide) => makePanel({ id, title, items, from, to, W, ticks, hit: hp === id ? hk : null, rows: s.on.rows[id], alone: body.length + lifts.length === 1, wide });
-  const make = (wide) => [...(body.length ? [panel('body', 'Body', body, wide)] : []), ...(lifts.length ? [panel('lifts', 'Lifts', lifts, wide)] : [])];
-  let panels = make(false); if (panels.length > 1 && panels.some((p) => p.over.length)) panels = make(true);
-  const one = panels[0].one;
-  now = { from, to, panels, one };
+  const body = chosen(s.body, s.on.body), lifts = chosen(s.lifts, s.on.lifts), tabsAt = $('.an-tabs')?.scrollLeft;
+  const ex = !body.length && lifts.every((x) => x.id === lifts[0].id) ? lifts[0] : null, solo = ex && lifts.length > 1 && s.on.solo === ex.id; // one exercise, and nothing else
+  const units = new Set(lifts.map((x) => x.unit)), mass = !solo ? mU() : units.size === 1 && isMass(lifts[0]) ? lifts[0].unit : gU();
+  const chart = makeChart({ items: [...body, ...lifts], from, to, end: dates.to, W, ticks: T.dateTicks(from, to, say, !!cycleNow()), hit: ui.anHit, rows: s.on.rows, inKg: solo || s.on.kg, mass, solo }), { one } = chart;
+  now = { from, to, chart, one, lifts: s.lifts, on: lifts };
   const on = state.ui.range, chip = (k, l) => `<button data-act="anRange" data-v="${k}" aria-pressed="${on === k}"><span>${l}</span></button>`;
-  el.innerHTML = `${one ? '<div class="an-hero" id="anHero"></div>' : ''}<div id="anCharts">${panels.map((p) => p.html).join('')}</div>
+  el.innerHTML = `${one ? '<div class="an-hero" id="anHero"></div>' : solo ? `<h2 class="an-ex">${esc(ex.title)}</h2>` : ''}<div id="anCharts">${chart.html}</div>
     <div class="an-chips" role="group" aria-label="Dates">${CHIPS.map(([k, l]) => chip(k, l)).join('')}${cycles().length ? chip('cycle', 'Cycle') : ''}</div>
-    <p class="an-p an-note">${noteText(panels, one, from, to)}</p>
-    ${s.body.length ? group('body', 'Measurements', s.body, body, s) : ''}${s.lifts.length ? group('lifts', 'Lifts', s.lifts, lifts, s) : ''}
+    <p class="an-p an-note">${noteText(chart, solo, from, to)}</p>
+    ${ex?.gyms.length ? gymsHTML(ex, s.lifts.filter((x) => x.id === ex.id), from, to) : ''}
+    ${s.body.length ? bodyHTML(s, body) : ''}${s.lifts.length ? liftsHTML(s, lifts) : ''}
     ${sectionsHTML({ from, to, body, lifts, all: s.lifts })}`;
+  slideTabs(tabsAt);
   read(null);
 }
 
-/* ---------- the charts ---------- */
+/* ---------- the chart ---------- */
 function read(day) {
   if (!now) return;
-  const { one, panels, from } = now, root = $('#anCharts');
-  for (const p of panels) p.read(root, day);
+  const { one, chart, from } = now;
+  chart.read($('#anCharts'), day);
   if (!one) return;
-  const { a, z } = panels[0].hero(day), v = change(one, a.v, z.v), sole = T.within(one.line, from, now.to).length < 2, first = one.line.length < 2;
-  const how = one.key === 'w' ? (first ? '' : ', 7-day average') : one.body ? (one.line.some((p) => p.n > 1) ? ', 7-day average' : '') : { '': ', estimated 1-rep max', level: ', machine level', reps: ', most reps', secs: ', longest hold' }[one.kind];
-  $('#anHero').innerHTML = `<h2>${day == null ? esc(one.name) + how : sayLong(day)}</h2><div><p><b>${one.put(z.v)}</b><span>${one.unit ?? ''}</span></p>
-    <p class="an-d">${sole ? '' : `<b>${diff(one, a.v, z.v)}${diffUnit(one)(v)}</b>`}<small>${first ? (one.body ? 'First reading' : 'First workout') : sole ? `on ${say(a.d)}` : `since ${say(a.d)}`}</small></p></div>`;
+  const { a, z } = chart.hero(day), v = change(one, a.v, z.v), sole = T.within(one.line, from, now.to).length < 2, first = one.line.length < 2, avg = one.key === 'w' || (one.body && one.line.some((p) => p.n > 1));
+  const how = first && one.body ? '' : avg ? ', 7-day average' : one.body ? '' : { '': ', estimated 1-rep max', level: ', machine level', reps: ', most reps', secs: ', longest hold' }[one.kind];
+  // The big number is an average or an estimate, so this says what was weighed or lifted.
+  const did = (avg && !first) || (!one.body && ['', 'level'].includes(one.kind)) ? `<h3>${sayLong(z.d)}: <b>${readingText(one, z)}</b>${z.where ? `, ${esc(z.where)}` : ''}</h3>` : '';
+  $('#anHero').innerHTML = `<h2>${day == null ? esc(one.name) + how : `You touched ${sayLong(day)}`}</h2><div><p><b>${one.put(z.v)}</b><span>${one.unit ?? ''}</span></p>
+    <p class="an-d">${sole ? '' : `<b>${diff(one, a.v, z.v)}${diffUnit(one)(v)}</b>`}<small>${first ? (one.body ? 'First reading' : 'First workout') : sole ? `on ${say(a.d)}` : `since ${say(a.d)}`}</small></p></div>${did}`;
 }
-function noteText(panels, one, from, to) {
-  const broke = panels.some((p) => p.broke) ? 'The dotted part is a break: nothing was logged for a while. ' : '', switched = panels.some((p) => p.switched) ? 'The dashed line is where you changed how body fat is measured, so the two sides don’t compare. ' : '';
-  const away = panels.flatMap((p) => p.away), over = panels.filter((p) => p.over.length), crowd = panels.find((p) => p.crowd), before = broke + switched;
+function noteText(c, solo, from, to) {
+  const { one } = c, before = (c.broke ? 'The dotted part is a break: nothing was logged for a while. ' : '') + (c.switched ? 'The dashed line is where you changed how body fat is measured, so the two sides don’t compare. ' : '');
   if (one && one.line.length < 2) return one.body ? `Your first ${one.key === 'w' ? 'weigh-in' : 'reading'}. Add another day and your line starts here.` : 'Your first workout with this. Do it again and your line starts here.';
   if (one && T.within(one.line, from, to).length < 2) return 'Only one in these dates. Pick a longer stretch to see a line.';
   if (one?.key === 'w') return `${before}Each dot is a weigh-in.${T.within(one.all, from, to).length >= 10 ? ' Four in five land in the shaded band: that is normal day-to-day swing.' : ''}`;
   if (one?.kind === 'level') return `${before}Each dot is a workout. The number above it is your reps.`;
   if (one) return `${before}Drag across the chart to read any day.`;
-  if (panels.every((p) => !p.over.length && !p.lanes.length)) return 'Not enough in these dates to draw a line. Pick a longer stretch.';
-  if (away.length) return `${before}${away.map((x) => esc(x.name)).join(' and ')} moved so much more that it gets its own row, so the others stay readable.`;
-  if (crowd) return `${before}With this many on, each gets a row of its own, so they never tangle. Every row has its own scale.`;
-  if (over.length) return `${before}${over.some((p) => p.id === 'body') ? 'The lines show % change since their first reading, so kg and % fit on one chart. ' : ''}${over.some((p) => p.id === 'lifts') ? 'Lifts are the average of your last three workouts. ' : ''}Tap a line or a name to pick it out. Drag to read any day.`;
+  if (!c.over.length && !c.lanes.length) return 'Not enough in these dates to draw a line. Pick a longer stretch.';
+  const has = (test) => c.over.some(test), lifts = has((x) => !x.body) && !solo, tap = 'Tap a line to pick it out. Drag to read any day.';
+  if (c.away.length) return `${before}${c.away.map((x) => esc(x.name)).join(' and ')} moved so much more that it gets its own row, so the others stay readable.`;
+  if (c.crowd) return `${before}With this many on, each gets a row of its own, so they never tangle. Every row has its own scale.`;
+  if (solo && c.over.length) return `${before}Your estimated 1-rep max in each place. Each dot is a workout. Drag to read any day.`;
+  if (c.inMass) return `${before}${lifts ? 'Lifts are drawn as your estimated 1-rep max, averaged over three workouts. ' : ''}Small changes look flat here. ${tap}`;
+  if (c.over.length) return `${before}The lines show % change, so everything fits on one chart. ${lifts ? 'For a lift that is your estimated 1-rep max, averaged over three workouts. ' : ''}${tap}`;
   return `${before}Each row has its own scale. Compare the shapes, not the heights.`;
 }
 
-/* ---------- the switches ---------- */
-function row(x, me, { from, to }) {
-  const pts = T.within(x.line, from, to), few = pts.length < 2, on = !!me, z = pts.at(-1), long = x.name.length > 22;
-  const count = x.line.length ? (pts.length ? (x.body ? '1 reading' : '1 workout') : 'not in these dates') : 'none yet', off = few && !on;
-  return `<div class="an-row ${on ? 'on' : ''} ${off ? 'few' : ''} ${long || (few && !pts.length) ? 'long' : ''}" style="--c:${on ? me.color : 'var(--mu)'}"><button class="an-rt" data-act="anOnly" data-p="${x.body ? 'body' : 'lifts'}" data-k="${esc(x.key)}" aria-label="Show only ${esc(x.name)}" ${few ? 'disabled' : ''}>
-      <span class="an-rn">${esc(x.name)}${few && (long || !pts.length) ? `<small>${count}</small>` : ''}</span>${long || (few && !pts.length) ? '' : few ? `<small class="an-few">${count}</small>` : spark(pts, from, to, x.least)}
-      <span class="an-rv">${z ? `${x.kind === 'level' ? '<small>level </small>' : ''}<b>${x.put(z.v)}</b><small> ${x.unit ?? ''}</small>` : '<b>–</b>'}</span><span class="an-rd">${few ? '' : diff(x, pts[0].v, z.v)}</span></button>
-    <button class="an-sw" role="switch" data-act="anSwitch" data-p="${x.body ? 'body' : 'lifts'}" data-k="${esc(x.key)}" aria-checked="${on}" aria-label="${esc(x.name)} on the chart" ${off ? 'disabled' : ''}><i></i></button></div>`;
+// One exercise that was done in more than one gym: a line for each, or one for all, and the last workouts with where they were.
+function gymsHTML(ex, its, from, to) {
+  const apart = !state.ui.trends.joined.includes(ex.id), g = ex.gyms.map(esc), all = g.length > 2 ? `${g.slice(0, -1).join(', ')} and ${g.at(-1)}` : g.join(' and ');
+  const last = its.flatMap((x) => T.within(x.line, from, to).map((p) => [p, p.where || x.place, x])).sort((a, b) => b[0].d - a[0].d).slice(0, 4);
+  return `<section class="an-gyms"><div class="an-sep"><div><b id="anSep">Separate for each gym</b><p class="an-p">${apart ? `${all} each have their own line.` : `${all} count as one.`} Only changes Trends.</p></div>
+      <div class="seg sm" role="group" aria-labelledby="anSep">${[[1, 'On'], [0, 'Off']].map(([v, l]) => `<button class="chip ${apart === !!v ? 'on' : ''}" data-act="anApart" data-k="${esc(ex.id)}" data-v="${v}" aria-pressed="${apart === !!v}">${l}</button>`).join('')}</div></div>
+    ${last.map(([p, where, x]) => `<div class="an-did"><span>${sayLong(p.d)}<small>${esc(where)}</small></span><b>${readingText(x, p)}</b></div>`).join('')}</section>`;
 }
-function group(id, title, list, on, s) {
-  const total = s.on.body.length + s.on.lifts.length, shown = id === 'body' || ui.anMore ? list : list.filter((x, i) => i < FIRST || on.some((o) => o.key === x.key)), dates = { from: now.from, to: now.to };
-  const only = total === 1 && on[0]?.key === s.first.key;
-  return `<section class="an-g"><div class="an-gh"><div><h2>${title}</h2><p class="an-p">${on.length ? `${on.length} on. Switch on as many as you like.` : 'None on. Switch any on to add them above.'}</p></div>${on.length && !only ? `<button class="an-link" data-act="anClear" data-k="${id}">Clear</button>` : ''}</div>
-    ${shown.map((x) => row(x, on.find((o) => o.key === x.key), dates)).join('')}${list.length > FIRST && id === 'lifts' && (shown.length < list.length || ui.anMore) ? `<button class="an-more" data-act="anMore">${ui.anMore ? 'Show fewer' : `Show all ${list.length} exercises`}</button>` : ''}</section>`;
+
+/* ---------- the switches ---------- */
+const swtch = (x, me, off) => `<button class="an-sw" role="switch" data-act="anSwitch" data-p="${x.body ? 'body' : 'lifts'}" data-k="${esc(x.key)}" aria-checked="${!!me}" aria-label="${esc(x.name)} on the chart" ${off ? 'disabled' : ''}><i></i></button>`;
+const top = (title, text, clear) => `<div class="an-gh"><div><h2>${title}</h2><p class="an-p" data-live="on">${text}</p></div>${clear ? `<button class="an-link" data-act="anClear" data-k="${clear}">Clear</button>` : ''}</div>`;
+// Whether there is something to clear: not when all that is on is what comes back by itself.
+const clears = (id, s, on) => on.length && !(s.on.body.length + s.on.lifts.length === 1 && on[0].key === s.first.key) && id;
+function bodyRow(x, me) {
+  const { from, to } = now, pts = T.within(x.line, from, to), few = pts.length < 2, z = pts.at(-1), off = few && !me;
+  const count = x.line.length ? (pts.length ? '1 reading' : 'not in these dates') : 'none yet';
+  return `<div class="an-row ${me ? 'on' : ''} ${off ? 'few' : ''} ${few && !pts.length ? 'long' : ''}" style="--c:${me ? me.color : 'var(--mu)'}"><button class="an-rt" data-act="anOnly" data-p="body" data-k="${esc(x.key)}" aria-label="Show only ${esc(x.name)}" ${few ? 'disabled' : ''}>
+      <span class="an-rn">${esc(x.name)}${few && !pts.length ? `<small>${count}</small>` : ''}</span>${few && !pts.length ? '' : few ? `<small class="an-few">${count}</small>` : spark(pts, from, to, x.least)}
+      <span class="an-rv">${z ? `<b>${x.put(z.v)}</b><small> ${x.unit ?? ''}</small>` : '<b>–</b>'}</span><span class="an-rd">${few ? '' : diff(x, pts[0].v, z.v)}</span></button>${swtch(x, me, off)}</div>`;
+}
+const bodyHTML = (s, on) => `<section class="an-g">${top('Measurements', on.length ? `${on.length} on. Switch on as many as you like.` : 'None on. Switch any on to add them above.', clears('body', s, on))}${s.body.map((x) => bodyRow(x, on.find((o) => o.key === x.key))).join('')}</section>`;
+
+// A lift with its last set in these dates.
+function liftRow(x, me) {
+  const pts = T.within(x.line, now.from, now.to), few = pts.length < 2, off = few && !me, sub = [x.place && esc(x.place), few && (pts.length ? '1 workout in these dates' : 'Not in these dates')].filter(Boolean).join(', ');
+  return `<div class="an-row an-lift ${me ? 'on' : ''} ${off ? 'few' : ''}" style="--c:${me ? me.color : 'var(--mu)'}"><button class="an-rt" data-act="anOnly" data-p="lifts" data-k="${esc(x.key)}" aria-label="Show only ${esc(x.name)}" ${few ? 'disabled' : ''}>
+      <span class="an-rn">${esc(x.title)}${sub ? `<small>${sub}</small>` : ''}</span><b class="an-set">${readingText(x, x.all.findLast((p) => p.d <= now.to) || x.all[0])}</b></button>${swtch(x, me, off)}</div>`;
+}
+// The rows under the search and the routines. What was on when the page opened, or when another routine was picked, comes first. Not right
+// when a switch is tapped, or the list would move under the finger.
+function rowsHTML() {
+  const { lifts, on } = now, q = (ui.anQ || '').trim(), tab = T.routineTabs(state, lifts.map((x) => x.id)).find((t) => t.id === ui.anTab), first = ui.anTop ||= on.map((x) => x.key);
+  const all = T.findLifts(tab && !q ? lifts.filter((x) => tab.ids.includes(x.id)) : lifts, q), list = [...all.filter((x) => first.includes(x.key)), ...all.filter((x) => !first.includes(x.key))];
+  const cut = !tab && !q && !ui.anMore, shown = cut ? list.filter((x, i) => i < FIRST || on.some((o) => o.key === x.key)) : list;
+  return `${tab && !q && T.shortName(tab.name) !== tab.name ? `<p class="an-p an-full">${esc(tab.name)}</p>` : ''}${shown.map((x) => liftRow(x, on.find((o) => o.key === x.key))).join('')}${list.length ? '' : `<p class="an-p an-no">No lift called “${esc(q)}” in your workouts.</p>`}
+    ${!tab && !q && (shown.length < list.length || (ui.anMore && list.length > FIRST)) ? `<button class="an-more" data-act="anMore">${ui.anMore ? 'Show fewer' : `Show all ${list.length} lifts`}</button>` : ''}`;
+}
+function liftsHTML(s, on) {
+  const tabs = T.routineTabs(state, s.lifts.map((x) => x.id)), now = !(ui.anQ || '').trim() && tabs.some((t) => t.id === ui.anTab) ? ui.anTab : '';
+  return `<section class="an-g">${top('Lifts', on.length ? `${on.length} on the chart. ${s.lifts.length > FIRST ? 'They stay at the top.' : 'Switch on as many as you like.'}` : 'None on. Switch any on to add them above.', clears('lifts', s, on))}
+    ${s.lifts.length > FIRST || ui.anQ ? `<label class="tr-find an-find">${I.search}<input id="anQ" type="search" aria-label="Search your lifts" placeholder="Search your lifts" value="${esc(ui.anQ || '')}" autocomplete="off" enterkeyhint="search"></label>` : ''}
+    ${tabs.length ? `<div class="an-tabs" role="group" aria-label="Routines">${[{ id: '', name: 'All' }, ...tabs].map((t) => `<button data-act="anTab" data-k="${esc(t.id)}" aria-pressed="${t.id === now}" ${T.shortName(t.name) === t.name ? '' : `aria-label="${esc(t.name)}"`}>${esc(T.shortName(t.name))}</button>`).join('')}</div>` : ''}
+    <div id="anLifts">${rowsHTML()}</div></section>`;
+}
+// The routines stay where they were scrolled to, with the picked one in sight.
+function slideTabs(at) {
+  const el = $('.an-tabs'); if (!el) return; if (at) el.scrollLeft = at;
+  const b = el.querySelector('[aria-pressed="true"]'), x = b.offsetLeft - el.offsetLeft, room = el.clientWidth - b.offsetWidth - 48;
+  if (x - el.scrollLeft < 18 || x - el.scrollLeft > room) el.scrollTo({ left: x - 48, behavior: at == null || still() ? 'auto' : 'smooth' });
+}
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Another search or routine. Only the rows are drawn again, so the keyboard stays up. A search goes through everything.
+function findLift(more) {
+  Object.assign(ui, more); $('#anLifts').innerHTML = rowsHTML(); const q = (ui.anQ || '').trim();
+  for (const b of document.querySelectorAll('.an-tabs button')) b.setAttribute('aria-pressed', b.dataset.k === (q ? '' : ui.anTab || ''));
 }
 
 /* ---------- what can be done ---------- */
@@ -103,27 +151,43 @@ export const trendsActions = {
     save(); again();
   },
   anCycle: (b) => { pickRange('cycle', b.dataset.id); save(); again(); syncDates(); },
-  anRows: (b) => { const r = state.ui.trends.rows, k = b.dataset.k; r[k] = !r[k]; redraw(b); },
-  anPick: (b) => { pick(b.dataset.p, b.dataset.k); draw(); document.querySelector(`#an [data-act="anPick"][data-k="${CSS.escape(b.dataset.k)}"]`)?.focus({ preventScroll: true }); },
+  anRows: (b) => { const t = state.ui.trends; t.rows = !t.rows; redraw(b); },
+  anKg: (b) => { const t = state.ui.trends; t.kg = !t.kg; redraw(b); },
+  anTab: (b) => { const q = $('#anQ'); if (q) q.value = ''; findLift({ anTab: b.dataset.k, anQ: '', anTop: null }); slideTabs($('.an-tabs').scrollLeft); },
+  anApart: (b) => {
+    const t = state.ui.trends, id = b.dataset.k, was = now.lifts.filter((x) => x.id === id).map((x) => x.key), joined = t.joined.filter((x) => x !== id);
+    if (b.dataset.v === '0') joined.push(id); if (joined.length === t.joined.length) return; t.joined = joined;
+    t.lifts = t.lifts.filter((x) => !was.includes(x[0])); ui.anHit = null; allOf(id); redraw(b);
+  },
+  anPick: (b) => { pick(b.dataset.k); draw(); document.querySelector(`#an [data-act="anPick"][data-k="${CSS.escape(b.dataset.k)}"]`)?.focus({ preventScroll: true }); },
   anMore: (b) => { ui.anMore = !ui.anMore; redraw(b); },
-  anOnly: (b) => { const { p, k } = b.dataset; Object.assign(state.ui.trends, { body: [], lifts: [], [p]: T.turnOn([], k, own(p)) }); ui.anHit = null; save(); draw(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
-  anSwitch: (b) => { const { p, k } = b.dataset, t = state.ui.trends, on = t[p].some((x) => x[0] === k); t[p] = (on ? T.turnOff : T.turnOn)(t[p], k, own(p)); if (ui.anHit?.[1] === k) ui.anHit = null; redraw(b); },
-  anClear: (b) => { state.ui.trends[b.dataset.k] = []; ui.anHit = null; redraw(b); },
+  anOnly: (b) => {
+    const { p, k } = b.dataset, x = now.lifts.find((y) => p === 'lifts' && y.key === k); Object.assign(state.ui.trends, { body: [], lifts: [] }); ui.anHit = null;
+    if (x) allOf(x.id, k); else state.ui.trends.body = T.turnOn([], k, 'w');
+    save(); draw(); window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
+  },
+  anSwitch: (b) => { const { p, k } = b.dataset, t = state.ui.trends, on = t[p].some((x) => x[0] === k); t[p] = (on ? T.turnOff : T.turnOn)(t[p], k, own(p)); t.solo = null; if (ui.anHit === k) ui.anHit = null; redraw(b); },
+  anClear: (b) => { Object.assign(state.ui.trends, { [b.dataset.k]: [], solo: null }); ui.anHit = null; redraw(b); },
 };
-const pick = (p, k) => { const was = ui.anHit; ui.anHit = k && !(was?.[0] === p && was[1] === k) ? [p, k] : null; };
+// Shows one exercise in every place it was done in, as far as there is a line to draw there. key: in any case this one.
+function allOf(id, key) {
+  const t = state.ui.trends, its = liftItems().filter((x) => x.id === id), { from, to } = now, some = its.filter((x) => x.key === key || T.within(x.line, from, to).length > 1);
+  t.lifts = []; for (const x of some.length ? some : its) t.lifts = T.turnOn(t.lifts, x.key); t.solo = id;
+}
+const pick = (k) => { ui.anHit = k && ui.anHit !== k ? k : null; };
 // The dates changed: the button at the top too.
 function again() { const w = $('.an-when'); if (w) w.outerHTML = whenHTML(); draw(); }
 export function setDay(el) { if (!el.value) return; pickDay(el.dataset.k, el.value); save(); again(); syncDates(); }
 // From a number on Home.
-export function openTrend(k) { state.ui.trends = { ...state.ui.trends, lifts: [], body: T.turnOn([], k, 'w') }; ui.anHit = null; save(); ui.tab = 'trends'; render(); window.scrollTo(0, 0); }
+export function openTrend(k) { state.ui.trends = { ...state.ui.trends, lifts: [], solo: null, body: T.turnOn([], k, 'w') }; ui.anHit = null; save(); ui.tab = 'trends'; render(); window.scrollTo(0, 0); }
 
 /* ---------- a finger on the chart ---------- */
 export function mountTrends() {
-  ui.anHit = null; draw();
+  Object.assign(ui, { anHit: null, anQ: '', anTop: null }); draw();
   const el = $('#an'); let down = null, due = 0, last = null;
-  const plotAt = (e) => e.target.closest?.('.an-plot'), panelOf = (plot) => now.panels.find((p) => p.id === plot.dataset.plot);
+  const plotAt = (e) => e.target.closest?.('.an-plot');
   const show = (day) => { last = day; if (!due) due = requestAnimationFrame(() => { due = 0; read(last); }); };
-  const dayOf = (e, plot) => panelOf(plot).dayAt(e.clientX - plot.getBoundingClientRect().left);
+  const dayOf = (e, plot) => now.chart.dayAt(e.clientX - plot.getBoundingClientRect().left);
   const done = () => { down = null; if (last != null) show(null); };
   el.addEventListener('pointerdown', (e) => { const plot = plotAt(e); if (!plot || (e.pointerType === 'mouse' && e.button)) return; down = { plot, x: e.clientX, y: e.clientY, moved: false }; show(dayOf(e, plot)); });
   el.addEventListener('pointermove', (e) => {
@@ -132,13 +196,14 @@ export function mountTrends() {
     show(dayOf(e, plot));
   });
   el.addEventListener('pointerup', (e) => {
-    const d = down; if (!d) return; const r = d.plot.getBoundingClientRect(), id = d.plot.dataset.plot, p = panelOf(d.plot); done();
-    if (d.moved || p.one) return;
-    pick(id, p.near(e.clientX - r.left, e.clientY - r.top)); draw();
+    const d = down; if (!d) return; const r = d.plot.getBoundingClientRect(); done();
+    if (d.moved || !now.chart.over.length) return;
+    const was = ui.anHit; pick(now.chart.near(e.clientX - r.left, e.clientY - r.top)); if (ui.anHit !== was) draw();
   });
   el.addEventListener('pointercancel', done); el.addEventListener('pointerleave', () => { if (!down) done(); });
   window.addEventListener('pointerup', done);
-  el.addEventListener('input', (e) => { if (e.target.matches('[data-read]')) show(+e.target.value); });
+  el.addEventListener('input', (e) => { if (e.target.matches('[data-read]')) show(+e.target.value); if (e.target.id === 'anQ') findLift({ anQ: e.target.value }); });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'anQ') e.target.blur(); });
   el.addEventListener('focusout', (e) => { if (e.target.matches('[data-read]')) show(null); });
   let wide = innerWidth; const size = () => { if (innerWidth !== wide) { wide = innerWidth; draw(); } };
   window.addEventListener('resize', size);

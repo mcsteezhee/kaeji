@@ -1,5 +1,8 @@
 {
   "Trends: switches put lines over each other, the finger reads a day, and a tap picks a line": 5,
+  "Trends: weights in kg or lb over each other, and a lift logged in the other unit as it was typed": 2.5,
+  "Trends: lifts are found by a search and by routine, also with long names": 2.5,
+  "Trends: a machine in two gyms is two lines, or one": 3,
   "Trends: the dates are beside the gear, with a start, an end and the training cycles": 3,
   "Trends: the first weigh-in, and someone who never weighs in": 4,
   "the blob walks instead of only popping up": 25.5,
