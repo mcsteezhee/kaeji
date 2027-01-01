@@ -9,7 +9,8 @@ import { initPager, turnTo as turnPage } from './pager.js';
 import { initPlusMenu } from './plus-menu.js';
 import { initSwipeBack } from './swipe-back.js';
 import { backUnder, closeSheet, openOver } from './sheets.js';
-import { $, P, checkUpdate, commit, copyText, recompute, toast, ui } from './state.js';
+import { $, D, P, checkUpdate, commit, copyText, recompute, toast, ui } from './state.js';
+import { goalStart } from '../lib/top.js';
 import { LIMITS, eName, eU, fieldValue, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
 import { drawDraft, openFoodAI, promptText, readReply, sizeText, syncDraft, wipeWords } from '../features/food/ai-flow.js';
@@ -53,6 +54,12 @@ function dismiss() {
   leaveMeal(); leaveSheet();
   if (ui.tab !== 'food') ui.foodDate = null; // a day picked in the Log food sheet lasts as long as the sheet
   keepFeedback(); closeSheet();
+}
+// A goal weight, and where it counts from.
+function setGoalW(goal) {
+  const p = P(), lw = D.weeks.filter((w) => w.w != null);
+  p.goalWFrom = goal == null ? null : goalStart({ first: lw[0]?.w, start: p.goalWFrom, cur: lw.at(-1)?.w, old: p.goalW, goal });
+  p.goalW = goal;
 }
 const putBack = (date, before) => { restoreFood(date, before); commit('Restored'); petReact('undo'); };
 const setSearch = (q) => { ui.flQ = q; $('#flQ').value = q; };
@@ -376,7 +383,7 @@ export const actions = {
   goal: () => openGoal(),
   goalW: () => openGoalW(),
   bfScale: () => openScale(),
-  clearGoalW: () => { P().goalW = null; closeSheet(); commit('Goal removed'); },
+  clearGoalW: () => { setGoalW(null); closeSheet(); commit('Goal removed'); },
   clearGoal: () => { P().goalBF = null; closeSheet(); commit('Goal removed'); },
   guide: () => openOver(openGuide),
   bfTips: () => openOver(openBfTips),
@@ -447,7 +454,7 @@ document.addEventListener('change', (e) => {
     let v = t.value;
     if (k === 'height') { const cm = fieldValue(t, parseNum(v)); if (!(cm >= LIMITS.height[0] && cm <= LIMITS.height[1])) { toast('That height looks off'); render(); return; } v = Math.round(cm * 10) / 10; }
     else if (k === 'goalBF') { const n = parseNum(v); v = n && n > 2 && n < 60 ? n : null; }
-    else if (k === 'goalW') { const kg = fieldValue(t, parseNum(v)); v = kg >= LIMITS.w[0] && kg <= LIMITS.w[1] ? Math.round(kg * 1000) / 1000 : null; }
+    else if (k === 'goalW') { const kg = fieldValue(t, parseNum(v)); v = kg >= LIMITS.w[0] && kg <= LIMITS.w[1] ? Math.round(kg * 1000) / 1000 : null; setGoalW(v); }
     else if (k === 'trackMode') {
       state.ui.metrics = v === 'weight' ? ['w'] : ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
       p[k] = v; p.ready = true;
@@ -549,7 +556,7 @@ document.addEventListener('submit', (e) => {
   if (kind === 'goalW') {
     const kg = fieldValue(f.g, parseNum(f.g.value));
     if (!(kg >= LIMITS.w[0] && kg <= LIMITS.w[1])) { toast('Enter a realistic goal weight'); return; }
-    P().goalW = Math.round(kg * 1000) / 1000; closeSheet(); commit('Goal saved'); petReact('goalSet');
+    setGoalW(Math.round(kg * 1000) / 1000); closeSheet(); commit('Goal saved'); petReact('goalSet');
   }
   if (kind === 'writeIn') {
     const it = readFoodForm(f); if (!it) return;

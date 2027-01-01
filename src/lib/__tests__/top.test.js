@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { derive } from '../calc.js';
-import { SETTLE, against, count, gymWeek, moves, pickTop, settle, topData, weightGoal } from '../top.js';
+import { SETTLE, against, count, goalStart, gymWeek, moves, pickTop, settle, topData, weightGoal } from '../top.js';
 
 const today = '2026-12-31', none = { bf: null, weight: false, food: false, gym: false };
 
@@ -41,6 +41,22 @@ test('the way to a goal weight, losing and gaining', () => {
   assert.deepEqual(weightGoal(70, 71, 74), { toGo: -3, reached: false, prog: 0.25 });
   assert.equal(weightGoal(80, 81, 76).prog, 0, 'the wrong way is an empty bar');
   assert.deepEqual([weightGoal(80, 75, 76), weightGoal(70, 75, 74), weightGoal(76, 77, 76)].map((g) => [g.reached, g.prog]), [[true, 1], [true, 1], [true, 1]]);
+});
+
+test('a goal weight counts from the day it is set, and keeps its start when it only moves', () => {
+  const from = (o) => goalStart({ first: 82, start: null, cur: 78, old: null, ...o });
+  assert.equal(from({ cur: 75, goal: 78 }), 75, 'lost, now gaining');
+  assert.deepEqual(weightGoal(75, 75, 78), { toGo: -3, reached: false, prog: 0 });
+  assert.equal(from({ first: 70, cur: 80, goal: 76 }), 80, 'gained, now losing');
+  assert.equal(from({ start: 82, old: 75, goal: 74 }), 82, 'further');
+  assert.equal(from({ start: 82, old: 75, goal: 76 }), 82, 'easier');
+  assert.equal(from({ start: 82, old: 75, goal: 80 }), 78, 'the other direction');
+  assert.equal(from({ start: 82, old: 78, goal: 75 }), 78, 'the old one was reached');
+  assert.equal(from({ start: 82, old: 75, goal: 75 }), 82, 'the same one again');
+  assert.equal(from({ old: 75, goal: 74 }), null, 'one from before there was a start goes on from the first week');
+  assert.equal(from({ cur: 75, old: 78, goal: 77 }), 75, 'unless it was called reached too early');
+  assert.equal(from({ cur: 75.02, goal: 75 }), null, 'staying where you are is not a new start');
+  assert.equal(from({ first: undefined, cur: undefined, goal: 75 }), null, 'before the first weigh-in');
 });
 
 test('the workouts of a week, by day, with two on one day', () => {

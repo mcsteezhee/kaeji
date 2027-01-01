@@ -20,11 +20,21 @@ export function pickTop(choice, has, today) {
   return TOPS.find((k) => has[k] && !(k === 'bf' && has.weight && daysBetween(has.bf, today) > OLD_DAYS)) || null;
 }
 
-// How far along a goal weight is, from the first weekly average (or down from it, or up).
+// How far along a goal weight is, down or up from where it started: see goalStart. Without a start, that is the first weekly average.
 export function weightGoal(first, cur, goal) {
   const span = first - goal, toGo = cur - goal; // positive when losing
   const reached = span > 0 ? cur <= goal : span < 0 ? cur >= goal : true;
   return { toGo, reached, prog: reached ? 1 : Math.max(0, Math.min(1, (first - cur) / span)) };
+}
+
+// Where a new goal weight counts from: the weekly average of now, so it can't be reached by what was lost or gained before it.
+// Someone still on the way who only moves the goal, in the same direction, keeps their start. start null: the first weekly average.
+export function goalStart({ first, start, cur, old, goal }) {
+  if (cur == null) return null;
+  if (goal === old || Math.abs(cur - goal) < 0.05) return start; // the same goal, or there already: nothing to start
+  const from = start ?? first;
+  const onTheWay = old != null && !weightGoal(from, cur, old).reached && (from - goal) * (cur - goal) > 0;
+  return onTheWay ? start : cur;
 }
 
 // The week's workouts: how many, on which of its seven days, and how many the week before.
