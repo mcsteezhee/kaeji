@@ -31,7 +31,7 @@
 .an-hero span { font-size: 20px; font-weight: 600; color: var(--mu); }
 .an-hero .an-d { padding-bottom: 5px; flex-direction: column; align-items: flex-end; gap: 0; }
 .an-hero .an-d b { font-size: 24px; line-height: 1.1; white-space: nowrap; }
-#an .an-hero h3 { margin: 6px 0 0; font-family: var(--sans); font-size: 14px; font-weight: 400; letter-spacing: 0; line-height: 19px; color: var(--mu); } #an .an-hero h3 b { font-size: inherit; font-weight: 700; font-stretch: 100%; letter-spacing: 0; line-height: inherit; color: var(--tx); }
+:is(#an, .tr-lift) .an-hero h3 { margin: 6px 0 0; font-family: var(--sans); font-size: 14px; font-weight: 400; letter-spacing: 0; line-height: 19px; color: var(--mu); } :is(#an, .tr-lift) .an-hero h3 b { font-size: inherit; font-weight: 700; font-stretch: 100%; letter-spacing: 0; line-height: inherit; color: var(--tx); }
 .an-hero .an-d small { color: var(--mu); font-size: 13px; line-height: 1.45; white-space: nowrap; }
 
 /* the charts */
@@ -77,6 +77,9 @@
 .an-chips button { flex: 1; min-width: 0; height: 44px; display: grid; place-items: center; }
 .an-chips span { min-width: 44px; padding: 6px 8px; border-radius: 9px; font-size: 13.5px; font-weight: 650; line-height: 18px; text-align: center; color: var(--tx2); }
 .an-chips [aria-pressed="true"] span { background: var(--acc-fill); color: var(--acc-on); }
+
+.an-by { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px 2px; } .an-by > b { font-size: 15px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 370px) { .an-by { flex-direction: column; align-items: stretch; gap: 6px; } .an-by .seg { display: flex; } .an-by .chip { flex: 1; } }
 
 /* the switches */
 .an-note { padding-bottom: 14px; } .an-gyms + .an-g { margin-top: 14px; }
@@ -153,7 +156,7 @@
 .an-cy[aria-pressed="true"] b { font-weight: 750; } .an-cy[aria-pressed="true"] .ic { visibility: visible; }
 
 @media (max-width: 359px) {
-  .an-rt { grid-template-columns: minmax(0, 1fr) 76px 42px; } .an-sp, .an-few { display: none; } .an-hero b { font-size: 56px; } .an-chips span { min-width: 0; }
+  .an-rt { grid-template-columns: minmax(0, 1fr) 76px 42px; } .an-rt .an-sp, .an-few { display: none; } .an-hero b { font-size: 56px; } .an-chips span { min-width: 0; }
   .an-when { max-width: 168px; } .an-date b { font-size: 18px; } .an-date .ic { display: none; } .an-burn b { font-size: 23px; } .an-n small { font-size: 12px; } .an-v b { font-size: 24px; } .an-lift .an-rt { grid-template-columns: minmax(0, 1fr) auto; }
 }
 @media (prefers-reduced-motion: reduce) { .an-sw i, .an-sw i::after, .an-r, .an-fold .ic { transition: none; } }

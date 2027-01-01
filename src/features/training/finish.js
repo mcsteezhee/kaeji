@@ -1,10 +1,11 @@
 // The end of a workout: what it came to, and each exercise's best set against last time.
 import { state } from '../../lib/store.js';
 import { figure } from '../../components/figure.js';
-import { PIECES, exerciseOf, finishWorkout, isBest, partsIn, sessionsOf, setsAll, ticked, topSet, amount, comparable, gymUnit, lifted, perOf, placeOf, samePlace, saidPer, timesOf, unitIn } from '../../lib/training.js';
+import { PIECES, bestSince, exerciseOf, finishWorkout, isBest, partsIn, sessionsOf, setsAll, ticked, topSet, amount, comparable, gymUnit, lifted, perOf, placeOf, samePlace, saidPer, timesOf, unitIn } from '../../lib/training.js';
+import { todayKey } from '../../lib/calc.js';
 import { esc } from '../../app/state.js';
 import { gU } from '../../app/units.js';
-import { after, count, head, insteadOf, inUnit, kgText, own, setText, sideLines, whole } from './pages.js';
+import { after, bestTag, count, head, insteadOf, inUnit, kgText, own, setText, sideLines, sinceTag, whole } from './pages.js';
 import { lastOf } from './workout.js';
 
 // What both sides did when they are apart. Else "Two dumbbells, 60 kg together", where the weight of a set is only one hand's or one side's. set: its best one.
@@ -34,8 +35,9 @@ export function finishPage() {
     <h2 class="tr-h2">Best set, against last time</h2>
     ${w.exs.map((e) => {
     const x = exerciseOf(e.ex, state, e.name), top = topSet(e.sets), u = unitIn(state, w, e), last = lastOf(x);
+    const was = sessionsOf(state, e.ex).filter((s) => samePlace(s, placeOf(state, x, w, e))), now = { date: todayKey(), unit: u, sets: e.sets };
     const [text, cls] = last && !comparable(e, last) ? ['New unit', ''] : against(top, last && topSet(last.sets), u);
-    return `<div class="tr-row tr-fr"><span class="tr-n">${esc(x.name)}${together(x, e.sets, top, u)}${isBest(e, sessionsOf(state, e.ex).filter((s) => samePlace(s, placeOf(state, x, w, e)))) ? '<span class="tr-best"><i></i>New best</span>' : ''}${insteadOf(e)}</span><b>${setText(top, u, own(u))}</b><span class="tr-s ${cls}">${text}</span></div>`;
+    return `<div class="tr-row tr-fr"><span class="tr-n">${esc(x.name)}${together(x, e.sets, top, u)}${isBest(now, was) ? bestTag : sinceTag(bestSince(now, was))}${insteadOf(e)}</span><b>${setText(top, u, own(u))}</b><span class="tr-s ${cls}">${text}</span></div>`;
   }).join('')}
     <textarea id="trHow" class="tr-in" rows="1" aria-label="How did it go?" placeholder="How did it go?">${esc(L.note)}</textarea>
     <button class="tr-btn" data-act="trSave">Save workout</button>

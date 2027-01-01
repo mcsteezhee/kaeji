@@ -11,8 +11,10 @@ import { download, openBackup } from '../settings/export.js';
 import { readySound } from './alert.js';
 import { openCell, openCellNote, openExport, saveCellNote } from './book.js';
 import { openExs, openNextUp } from './card.js';
-import { cycleActions } from './cycles.js';
+import { cycleActions, cycleAt } from './cycles.js';
 import { describeActions } from './describe.js';
+import { openCompare } from '../trends/trends.js';
+import { shownLift } from './lift.js';
 import { changeSides, checkSides, formOf, setPer, setSides, setWay } from './exercise.js';
 import { openPad, padBox, padKey, padMenu, padSet, padStep, setPadPer, setPadUnit } from './pad.js';
 import { amountOf, atRoot, count, go, goBack, goTab, inSession, page, pastWorkout, sessionTab } from './pages.js';
@@ -346,8 +348,10 @@ export const trainingActions = {
   trCell: (b) => openCell({ ...b.dataset }),
   trCellNote: (b) => openCellNote({ ...b.dataset }),
   trOlder: (b) => { page().from = num(b, 'n'); render(); },
-  trLift: (b) => go({ p: 'lift', id: b.dataset.id, name: b.dataset.name }),
+  trLift: (b) => go({ p: 'lift', id: b.dataset.id, name: b.dataset.name, cycle: cycleAt()?.id }),
   trLiftBy: (b) => { page().by = b.dataset.v; render(); },
+  trLiftSpan: (b) => { page().range = b.dataset.v; render(); },
+  trCompare: () => openCompare(...shownLift()),
   trExport: () => openExport(),
   trCsv: () => { download(`kaeji-training-${C.todayKey()}.csv`, trainingCsv(state), 'text/csv'); closeSheet(); toast('Spreadsheet saved'); },
   trBackup: () => openBackup(),

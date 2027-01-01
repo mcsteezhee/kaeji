@@ -9,6 +9,7 @@ import { esc, ui } from '../../app/state.js';
 import { gU } from '../../app/units.js';
 import { after, count, day, head, insteadOf, inUnit, kgText, nameIn, own, page, pastWorkout, placeBtn, runTexts, setText, sheetTop, shortDay, sideLines, unitName } from './pages.js';
 import { cycleAt, cycleSub } from './cycles.js';
+import { smallLine } from './lift.js';
 import { sumUp } from './finish.js';
 import { openSmall } from './sheets.js';
 import { NUMBER, tabHead, tabRest, warmName } from './workout.js';
@@ -66,7 +67,7 @@ function row(ex, name, cols, all, routine, c) {
   };
   // A best from another page or another routine is under the name.
   const far = top && !here.includes(top) ? `<button class="tr-far" ${data(top)}>${bestMark}<span class="tr-s">${runTexts([topSet(top.sets)], top.unit, own(top.unit))[0]}, ${shortDay(top.date)}</span></button>` : '';
-  return `<section class="tr-bk ${warm ? 'warm' : ''}"><div class="tr-bk-h"><h3><button data-act="trLift" data-id="${esc(ex)}" data-name="${esc(x.name)}">${esc(x.name)}${tag}</button></h3>${gain(a, z, z?.unit === 'none' || same ? z?.unit : gU())}</div>${why}${far}
+  return `<section class="tr-bk ${warm ? 'warm' : ''}"><div class="tr-bk-h"><h3><button data-act="trLift" data-id="${esc(ex)}" data-name="${esc(x.name)}">${esc(x.name)}${tag}</button></h3>${gain(a, z, z?.unit === 'none' || same ? z?.unit : gU()) || (sessionsOf(state, ex).length === 1 ? '<span class="tr-s">First workout</span>' : '')}${smallLine(x, c)}${I.chev}</div>${why}${far}
     ${warm ? '<div class="tr-ln tr-lcols" aria-hidden="true"><span></span><span>Warm-up</span><span>Sets</span></div>' : ''}${at.map((s, i) => line(cols[i], s)).reverse().join('')}</section>`;
 }
 // The exercises to show, in the order of the latest day. One that only stood in for another is on that one's line.
@@ -85,7 +86,7 @@ function byExercise(all, c) {
   const pick = list.length < 2 ? `<b class="tr-which">${name}</b>` : `<label class="tr-which"><b>${name}</b>${I.chevD}<select data-tr-book aria-label="Routine">${list.map(([v, n]) => `<option value="${esc(v)}" ${v === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   return `<div class="tr-range">${pick}${last ? `<button class="tr-ib" data-act="trOlder" data-n="${from + LINES}" aria-label="Earlier workouts" ${from >= last ? 'disabled' : ''}>${I.chevL}</button><button class="tr-ib" data-act="trOlder" data-n="${Math.max(0, from - LINES)}" aria-label="Later workouts" ${from ? '' : 'disabled'}>${I.chev}</button>` : ''}</div>
     <div class="tr-book">${rowsOf(cols, routine).map(([ex, n]) => row(ex, n, cols, its, routine, c)).join('')}</div>
-    <p class="tr-s tr-hint">Weights are in ${gU()} unless it says otherwise. Best is ${c ? 'your best in this cycle' : 'your best so far'}, and a dot after a date means you wrote something. Tap a day or a name to open it.</p>`;
+    <p class="tr-s tr-hint">Weights are in ${gU()} unless it says otherwise. Best is ${c ? 'your best in this cycle' : 'your best so far'}, and a dot after a date means you wrote something. Tap a name to see it over time, or a day to open it.</p>`;
 }
 
 // Every workout with what was written, under the week of the cycle or the month it was in.
