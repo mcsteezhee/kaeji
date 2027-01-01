@@ -1,3 +1,6 @@
+-- Loads pg_trgm in this session: until then Supabase doesn't allow its threshold to be set on a function.
+select extensions.similarity('a', 'b');
+
 -- The same search as before, made fast: "like all" can't use the index, so the two longest words are looked up in it first.
 -- Every word has to start a word of the name. near: a country code, whose products come first.
 create or replace function public.search_products(q text, max_rows int default 20, near text default null)
