@@ -156,7 +156,7 @@ function saveExercise() {
   if (!e.main.length) { toast('Pick at least one main muscle'); return; }
   const base = id && originalOf(id), own = byId(state.exOwn, id);
   if (base) { const x = exerciseEdit(base, e); if (x) state.exEdits[id] = x; else delete state.exEdits[id]; }
-  else if (own) { delete own.per; delete own.sides; delete own.sided; Object.assign(own, e); }
+  else if (own) { delete own.per; delete own.sides; delete own.sided; delete own.helps; Object.assign(own, e); }
   else {
     const made = { id: newId('own'), ...e }; state.exOwn.unshift(made);
     page().changed = false; delete state.ui.exAsk;
@@ -245,6 +245,7 @@ export const trainingActions = {
     const { id, v } = b.dataset; if (id) { again(id, () => setPer(id, v)); return; }
     form((d) => { page().d = withPer(oneWay(d) && !PIECES[d.kit] ? withWay(d, true) : d, v); });
   },
+  trHelps: (b) => form((d) => { if (b.dataset.v) d.helps = true; else delete d.helps; }),
   trWay: (b) => {
     const { id, v } = b.dataset; if (id) again(id, () => setWay(id, !!v)); else form((d) => { page().d = withWay(d, !!v); });
   },

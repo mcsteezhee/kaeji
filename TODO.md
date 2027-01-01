@@ -119,7 +119,6 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 
 ## Trends, what is left
 
-- Assisted machines (more weight is more help) are left out of Trends. Their bests in Training are counted the wrong way round too: 35 to 20 kg of help should be a best.
 - A switch between the tape and a scale is marked on the line, but the change in the list still runs across it.
 
 ## If Training has to come out again

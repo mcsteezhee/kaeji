@@ -38,6 +38,13 @@ export const withPer = ({ per: _, ...e }, per) => ({ ...e, count: 'wr', ...(per 
 export const byPiece = (e) => !!PIECES[e.kit] && ['wr', 'side'].includes(e.count);
 export const oneWay = (e) => e.count === 'side' || oneSided(e);
 export const withWay = ({ per: _, ...e }, one) => ({ ...e, count: e.count === 'side' ? 'wr' : e.count, sided: one });
+// Exercises where the weight is help, as on an assisted pull-up machine, so less of it is harder. Your own say so with helps, which also
+// overrules the list. In SELF you lift all of yourself, so what you lifted is your weight without the help. A band gives less help at the
+// top, and in the others only a part of you moves.
+const SELF = new Set(['ex-0017', 'ex-0015', 'ex-1431', 'ex-1432', 'ex-0572', 'ex-0009', 'ex-0019', 'ex-2364']), HELPS = new Set([...SELF, 'ex-0970', 'ex-0971', 'ex-3235']);
+export const canHelp = (e) => ['wr', 'side'].includes(e.count) && !['Barbell', 'Dumbbells', 'Kettlebell', 'Smith machine'].includes(e.kit);
+export const helpsYou = (e) => canHelp(e) && (e.helps ?? HELPS.has(e.id));
+export const liftsSelf = (e) => helpsYou(e) && SELF.has(e.id);
 // Left and right can only differ where each has a weight of its own, or its own turn.
 export const canSplit = (e) => (byPiece(e) ? perOf(e) !== 'total' : oneWay(e));
 // For the unit of a weight: "kg a side" is only said of a machine or bar set to it. One dumbbell, kettlebell or cable, or a one-arm lift, needs no word for it.
@@ -66,6 +73,7 @@ export function exerciseEdit(base, e) {
   const out = {};
   for (const k of ['name', 'kit', 'main', 'help', 'count', 'per', 'sides']) if (!same(base[k], e[k])) out[k] = e[k];
   if (oneSided(base) !== oneSided(e)) out.sided = oneSided(e);
+  if (helpsYou(base) !== helpsYou(e)) out.helps = helpsYou(e);
   return Object.keys(out).length ? out : null;
 }
 
@@ -118,7 +126,8 @@ export const isWarm = (side) => side === WARM;
 export const setAt = (e, b, side) => (isWarm(side) ? e.warm?.[b] : side ? e.sets[b]?.[side] : e.sets[b]);
 const kg = (s) => +s.w || 0;
 export const amount = (s) => +(s.t ?? s.r) || 0; // reps, or seconds
-const more = (a, b) => kg(a) > kg(b) || (kg(a) === kg(b) && amount(a) > amount(b));
+// helps: the weight is help, so less is more. No weight is then no help at all.
+const more = (a, b, helps) => (helps ? kg(a) < kg(b) : kg(a) > kg(b)) || (kg(a) === kg(b) && amount(a) > amount(b));
 /* Left and right logged apart. Such a set is still one set: { w, r, L: { w, r }, R: { w, r } }, where its own w and r are the weaker
    side's, so bests and charts go by that one. A side that was skipped isn't there. An exercise has sides when this is on for it:
    the side to start with, 'L' or 'R', and twice ('LL') for someone who does all sets of one side first. */
@@ -136,7 +145,10 @@ export function syncSides(s) {
 }
 export const ticked = (s) => !!(s.done || s.L?.done || s.R?.done); // also when only one side is
 // The heaviest set, and of those the one with the most reps. Without weight that is the most reps, or the longest.
-export const topSet = (sets) => sets.reduce((m, s) => (!m || more(s, m) ? s : m), null);
+// helps: the one with the least help.
+export const topSet = (sets, helps) => (helps ? sets.map(needier) : sets).reduce((m, s) => (!m || more(s, m, helps) ? s : m), null);
+// A set goes by its weaker side. Where the weight is help, that is the one that needed the most.
+export const needier = (s) => { const [a, b] = [s.L, s.R].filter(Boolean); return a && b ? { ...s, ...(more(a, b, true) ? b : a) } : s; };
 // The unit an exercise was done in: 'kg', 'lb' or 'none', for a machine that doesn't say. Weights are kept in kg, and as the plain
 // number without a unit. A workout keeps the gym's unit of that day, and an exercise its own only where that is another one.
 const known = (u) => (['kg', 'lb', 'none'].includes(u) ? u : null);
@@ -158,8 +170,8 @@ export function switchUnit(st, w, ex, unit) {
     if (unit === (known(w.unit) || gymUnit(st))) delete e.unit; else e.unit = unit;
   }
 }
-// Everything lifted in some exercises of a workout, in kg, with both dumbbells, kettlebells or cables. Those without a unit can't be added up.
-export const lifted = (st, exs) => exs.reduce((n, e) => n + (bare(e) ? 0 : volume(e.sets, timesOf(exerciseOf(e.ex, st, e.name)))), 0);
+// Everything lifted in some exercises of a workout, in kg, with both dumbbells, kettlebells or cables. Those without a unit can't be added up, and help wasn't lifted.
+export const lifted = (st, exs) => exs.reduce((n, e) => { const x = exerciseOf(e.ex, st, e.name); return n + (bare(e) || helpsYou(x) ? 0 : volume(e.sets, timesOf(x))); }, 0);
 // times: see timesOf. With left and right apart, it is what each side did.
 export const volume = (sets, times = 1) => sets.reduce((n, s) => n + (isSplit(s) ? volume([s.L, s.R].filter(Boolean)) : s.t == null ? kg(s) * amount(s) * times : 0), 0);
 // Sets in a row with the same weight go together: [[a, b], [c]], in the order they were done.
@@ -202,13 +214,13 @@ export function usedPlaces(st) {
   return ids;
 }
 
-// Every time an exercise was done, oldest first.
+// Every time an exercise was done, oldest first. helps: its weight is help, so what compares them goes the other way.
 export function sessionsOf(st, ex) {
-  const out = [], x = exerciseOf(ex, st);
+  const out = [], x = exerciseOf(ex, st), helps = helpsYou(x);
   for (const date of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[date]) {
       const its = (w.exs || []).filter((e) => e.ex === ex), sets = its.flatMap((e) => e.sets || []), warm = its.flatMap((e) => e.warm || []);
-      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), unit: unitIn(st, w, its[0]), own: its[0].unit, ...placeOf(st, x, w, its[0]), sets, ...(warm.length && { warm }) });
+      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), unit: unitIn(st, w, its[0]), own: its[0].unit, ...placeOf(st, x, w, its[0]), sets, ...(warm.length && { warm }), ...(helps && { helps }) });
     }
   }
   return out;
@@ -230,16 +242,16 @@ export function suggestWarm(e, b, last, count) {
 
 // Heavier than ever before, or as heavy as the heaviest with more reps in one set. A first session is never a best.
 export function isBest(session, earlier) {
-  const top = topSet(session.sets);
-  const old = top && topSet(earlier.filter((s) => comparable(s, session)).flatMap((s) => s.sets).filter((s) => (s.t == null) === (top.t == null)));
-  return !!old && more(top, old);
+  const { helps } = session, top = topSet(session.sets, helps);
+  const old = top && topSet(earlier.filter((s) => comparable(s, session)).flatMap((s) => s.sets).filter((s) => (s.t == null) === (top.t == null)), helps);
+  return !!old && more(top, old, helps);
 }
 // The day something as heavy was last lifted, when that was at least three months before, for a comeback after a break. Else null: also for a
 // best of all time, and for the first workout back, which has beaten nothing yet. session: with its date.
 export const LONG = 91;
 export function bestSince(session, earlier) {
-  const top = topSet(session.sets), list = earlier.filter((s) => comparable(s, session)).map((s) => ({ date: s.date, top: topSet(s.sets) })).filter((s) => top && (s.top.t == null) === (top.t == null));
-  const i = list.findLastIndex((s) => !more(top, s.top)); return i >= 0 && i < list.length - 1 && daysBetween(list[i].date, session.date) >= LONG ? list[i].date : null;
+  const { helps } = session, top = topSet(session.sets, helps), list = earlier.filter((s) => comparable(s, session)).map((s) => ({ date: s.date, top: topSet(s.sets, helps) })).filter((s) => top && (s.top.t == null) === (top.t == null));
+  const i = list.findLastIndex((s) => !more(top, s.top, helps)); return i >= 0 && i < list.length - 1 && daysBetween(list[i].date, session.date) >= LONG ? list[i].date : null;
 }
 // Each with best, and since: see bestSince.
 export const withBests = (sessions) => sessions.map((s, i) => { const was = sessions.slice(0, i).filter((o) => samePlace(o, s)), best = isBest(s, was); return { ...s, best, since: best ? null : bestSince(s, was) }; });
@@ -247,7 +259,7 @@ export const withBests = (sessions) => sessions.map((s, i) => { const was = sess
 // The best of some sessions, for the logbook: the first one with the heaviest set. Only those that can be held against the latest, so in the same place.
 export function topSession(sessions) {
   const last = sessions.at(-1), timed = (s) => topSet(s.sets).t != null;
-  return sessions.filter((s) => comparable(s, last) && samePlace(s, last) && timed(s) === timed(last)).reduce((m, s) => (!m || more(topSet(s.sets), topSet(m.sets)) ? s : m), null);
+  return sessions.filter((s) => comparable(s, last) && samePlace(s, last) && timed(s) === timed(last)).reduce((m, s) => (!m || more(topSet(s.sets, s.helps), topSet(m.sets, s.helps), s.helps) ? s : m), null);
 }
 // A workout's exercise that has the note, or the one a new note goes to.
 export const notedIn = (w, ex) => w.exs.find((e) => e.ex === ex && e.note) || w.exs.find((e) => e.ex === ex);

@@ -22,6 +22,7 @@ function paths(pts, X, Y, level) {
 }
 
 // items: what is on. rows: a row each. inKg: weights are drawn as they are, in mass ('kg' or 'lb'), where that is possible. solo: they are all one exercise,
+// flip: an item whose numbers are below zero so that less is higher, and are shown without the minus.
 // so their place is enough to tell them apart, and each workout is drawn as it was.
 export function makeChart({ items, from, to, end, W, hit, rows, inKg, mass, solo, ticks }) {
   const list = items.map((x) => { const day = T.within(x.line, from, to), calm = solo ? day : x.calm(from, to); return { ...x, pts: calm, days: x.body ? day : calm }; });
@@ -59,7 +60,7 @@ export function makeChart({ items, from, to, end, W, hit, rows, inKg, mass, solo
     const ways = way.map(([d]) => `<path class="an-way" d="M${f(X(d))} ${TOP}V${BOTTOM}"/>`).join('');
     const reps = level && lines[0].pts.every((p, i) => !i || X(p.d) - X(lines[0].pts[i - 1].d) >= 17) ? lines[0].pts.map((p) => `<span class="an-reps" style="left:${f(X(p.d))}px;top:${f(Y(p.v) - 20)}px">${p.reps}</span>`).join('') : '';
     const unit = (v) => (one ? (one.unit === '%' ? '%' : '') : change ? '%' : v === topmost ? ` ${mass}` : '');
-    const axis = t.at.filter((v) => !change || v).map((v) => `<span class="an-y" style="${one ? 'right:18px' : `left:${LEFT}px`};top:${f(Y(v) - (one ? 7 : 16))}px">${axisText(v, t.dp, change)}${unit(v)}</span>`).join('');
+    const axis = t.at.filter((v) => (one?.flip ? v <= 0 : !change || v)).map((v) => `<span class="an-y" style="${one ? 'right:18px' : `left:${LEFT}px`};top:${f(Y(v) - (one ? 7 : 16))}px">${axisText(one?.flip ? Math.abs(v) : v, t.dp, change)}${unit(v)}</span>`).join('');
     main = `<div class="an-big" style="height:${HEIGHT}px">${svg(W, HEIGHT, grid + band + (raw.length ? `<path class="an-raw" d="${raw.map((q) => dot(X(q.d), Y(q.v))).join('')}"/>` : '') + ways + body)}${axis}${reps}${way.map(([d, s]) => `<span class="an-wl" style="${X(d) > W / 2 ? `right:${f(W - X(d) + 5)}px` : `left:${f(X(d) + 5)}px`};top:${BOTTOM - 16}px">${s === 'device' ? 'Scale or scan' : 'Tape'}</span>`).join('')}<div data-live="main"></div></div>`;
     // Labels at the end of each line, moved apart where they would touch.
     ends = one ? [] : lines.map((x) => ({ x, y: Y(x.pts.at(-1).v), text: inMass ? f(x.pts.at(-1).v) : moved(x, x.days[0].v, x.days.at(-1).v) })).sort((a, b) => a.y - b.y);

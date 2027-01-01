@@ -105,7 +105,15 @@ test('levels, reps, holds and assisted machines', () => {
   const lv = l({ ex: press, unit: 'none', sets: [{ w: 5, r: 10 }, { w: 6, r: 8 }] });
   assert.deepEqual([lv.kind, lv.unit, lv.pts[0].v, lv.pts[0].reps], ['level', null, 6, 8]);
   assert.deepEqual([l({ ex: 'ex-0652', sets: [{ r: 9 }, { r: 7 }] }).kind, l({ ex: 'ex-0652', sets: [{ r: 9 }, { r: 7 }] }).pts[0].v], ['reps', 9]);
-  assert.equal(l({ ex: 'ex-0464', sets: [{ t: 45 }] }).kind, 'secs'); assert.equal(l({ ex: assisted, sets: [{ w: 30, r: 8 }] }), undefined);
+  assert.equal(l({ ex: 'ex-0464', sets: [{ t: 45 }] }).kind, 'secs'); assert.equal(l({ ex: assisted, sets: [{ w: 30, r: 8 }] }), undefined, 'without a weight, what was lifted is not known');
+});
+test('an assisted lift goes by your weight minus the help', () => {
+  const day = (w, r = 8) => [{ ex: assisted, sets: [{ w: w + 5, r }, { w, r }] }], s = { ...st({ '2026-01-01': day(35), '2026-01-08': day(20), '2026-06-01': day(10) }), entries: { '2026-01-02': { w: 77.12 }, '2026-01-09': { w: 76 } } };
+  const on = (by, x = s) => T.liftsOf(x, '2026-06-02', [], by)[0]; assert.deepEqual(on('top').pts.map((p) => [T.keyOf(p.d), p.v]), [['2026-01-01', 42.1], ['2026-01-08', 56]]); // the last has no weight within a month
+  assert.ok(on('top').net); assert.equal(on('all').pts[1].v, (56 + 51) * 8); assert.equal(on('max').pts[1].v, 71);
+  const only = (ex) => T.liftsOf({ ...s, workouts: { '2026-01-01': [{ id: 'a', unit: 'kg', exs: [{ ex, name: ex, sets: [{ w: 20, r: 8 }] }] }] } }, '2026-01-03').length;
+  assert.deepEqual(['ex-0572', 'ex-0970', 'ex-3235', 'ex-0841'].map(only), [1, 0, 0, 1]); // a machine, a band, a cable, and a weighted pull-up as before
+  assert.equal(T.withoutHelp(77.1107, 20, 'lb'), 125.91); assert.equal(T.withoutHelp(60, 80, 'kg'), 0);
 });
 test('an exercise that was deleted keeps its line, and no workouts is no lifts', () => {
   assert.equal(T.liftsOf(st({ '2026-01-01': [{ ex: 'own-gone', name: 'My press', sets: [{ w: 40, r: 5 }] }] }), '2026-01-03')[0].name, 'My press');

@@ -12,7 +12,7 @@ const workout = () => (ui.place.at === 'live' ? state.live : pastWorkout());
 const gymNow = () => (ui.place.at === 'next' ? nextGym(state) : gymOf(state, workout()));
 const entry = () => workout().exs[ui.place.a];
 const machineNow = () => { const e = entry(), x = exerciseOf(e.ex, state, e.name); return { x, gym: gymNow(), machine: (ui.place.at === 'live' ? livePlace(state, x) : placeOf(state, x, workout(), e)).machine }; };
-const lastIn = (x, at) => { const s = lastTime(state, x, at); return s && setText(topSet(s.sets), s.unit, after(s.unit)); };
+const lastIn = (x, at) => { const s = lastTime(state, x, at); return s && setText(topSet(s.sets, s.helps), s.unit, after(s.unit)); };
 const listOf = () => { if (ui.place.of === 'gym') return state.gyms; const { x, gym } = machineNow(); return machinesOf(state, x, gym); };
 const pick = (act, id, name, sub, on, i) => `<div class="tr-row"><button class="tr-tap" data-act="${act}" data-id="${esc(id)}" aria-pressed="${on}"><span class="tr-n"><b>${name}</b><span class="tr-s">${sub}</span></span><span class="tr-tick">${I.check}</span></button>${i == null ? '' : `<button class="tr-ib" data-act="trPlaceEdit" data-i="${i}" aria-label="Rename ${name}">${I.pen}</button>`}</div>`;
 
@@ -76,7 +76,7 @@ export function liftPlace(x) {
 export const machineName = (s) => esc(state.machines.find((m) => m.id === s.machine)?.name || '');
 export function openLiftPlace() {
   const x = exerciseOf(page().id, state, page().name), { at, spots } = liftPlace(x), order = manyGyms(state) ? state.gyms.map((g) => g.id) : [null], named = spots.some((s) => s.machine);
-  const sub = (s) => `${setText(topSet(s.sets), s.unit, after(s.unit))} on ${shortDay(s.date)}`, line = (key, name, text) => pick('trLiftPick', key, name, text, key === at);
+  const sub = (s) => `${setText(topSet(s.sets, s.helps), s.unit, after(s.unit))} on ${shortDay(s.date)}`, line = (key, name, text) => pick('trLiftPick', key, name, text, key === at);
   const rows = order.map((gym) => {
     const its = spots.filter((s) => s.gym === gym), g = gym && esc(state.gyms.find((y) => y.id === gym).name); if (!its.length) return '';
     if (!named) return line(keyOf(its[0]), g, sub(its[0]));
@@ -90,5 +90,5 @@ export function openLiftPlace() {
 export function elsewhere(x) {
   const here = livePlace(state, x), s = here.gym || here.machine ? sessionsOf(state, x.id).findLast((y) => !samePlace(y, here)) : null; if (!s) return '';
   const name = s.gym !== here.gym ? esc(state.gyms.find((g) => g.id === s.gym).name) : machineName(s);
-  return `<p class="tr-s tr-first">First time ${s.gym !== here.gym ? 'here' : 'on this one'}. ${name}: ${setText(topSet(s.sets), s.unit, after(s.unit))}</p>`;
+  return `<p class="tr-s tr-first">First time ${s.gym !== here.gym ? 'here' : 'on this one'}. ${name}: ${setText(topSet(s.sets, s.helps), s.unit, after(s.unit))}</p>`;
 }

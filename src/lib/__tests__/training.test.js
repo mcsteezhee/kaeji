@@ -60,6 +60,19 @@ test('a new best is heavier, or as heavy with more reps', () => {
   assert.equal(T.isBest({ sets: s([200, 5]) }, []), false); // a first session
 });
 
+test('where the weight is help, less is better', () => {
+  const A = 'ex-0017', on = (date, ...l) => ({ [date]: [{ id: date, unit: 'kg', exs: [{ ex: A, name: 'x', sets: s(...l) }] }] }), st = mk({ workouts: { ...on('2026-01-01', [35, 8]), ...on('2026-01-08', [40, 9], [37.5, 8]), ...on('2026-01-15', [30, 8]), ...on('2026-01-22', [30, 9]), ...on('2026-06-01', [32.5, 8]), ...on('2026-06-08', [30, 8]) } });
+  const all = T.sessionsOf(st, A); assert.deepEqual(T.withBests(all).map((x) => x.best), [false, false, true, true, false, false]); assert.equal(T.withBests(all)[5].since, '2026-01-22'); assert.equal(T.topSession(all).date, '2026-01-22');
+  assert.deepEqual(T.topSet(s([30, 8], [25, 6], [25, 7], [40, 12]), true), s([25, 7])[0]); assert.equal(T.topSet(s([5, 8], [0, 3]), true).w, 0);
+  const split = { w: 20, r: 8, L: { w: 20, r: 8 }, R: { w: 30, r: 8 } }; assert.equal(T.topSet([split], true).w, 30, 'a set goes by the side that needed the most'); assert.equal(T.topSet([split]).w, 20);
+  const exs = [{ ex: A, sets: s([30, 10]) }, { ex: LAT, sets: s([50, 10]) }]; assert.equal(T.lifted(st, exs), 500, 'help was not lifted');
+});
+test('which exercises have help for a weight, and your own or a changed one', () => {
+  const st = mk(), x = (id) => T.exerciseOf(id, st); assert.deepEqual(['ex-0017', 'ex-0572', 'ex-2364', 'ex-0970', 'ex-0971', 'ex-3235', 'ex-1758', 'ex-0841', 'ex-1451'].map((id) => T.helpsYou(x(id))), [true, true, true, true, true, true, false, false, false]);
+  assert.deepEqual(T.allExercises(st).filter(T.helpsYou).length, 11); assert.deepEqual(T.allExercises(st).filter(T.liftsSelf).length, 8);
+  const base = T.originalOf('ex-0017'), e = { ...base }; delete e.id; assert.equal(T.exerciseEdit(base, { ...e, helps: true }), null); assert.deepEqual(T.exerciseEdit(base, e), { helps: false }); st.exEdits = { 'ex-0017': { helps: false } }; assert.equal(T.helpsYou(x('ex-0017')), false);
+  st.exOwn = [{ id: 'own-1', name: 'Assisted pistol squat', kit: 'Cable', main: ['glute-max'], helps: true }]; assert.ok(T.helpsYou(x('own-1'))); assert.ok(!T.liftsSelf(x('own-1'))); st.exOwn[0].kit = 'Barbell'; assert.equal(T.helpsYou(x('own-1')), false);
+});
 test('after a break, a workout says since when it is the best', () => {
   const on = (date, ...l) => ({ date, sets: s(...l) }), old = [on('2026-04-01', [80, 5]), on('2026-05-25', [90, 5]), on('2026-11-27', [70, 5]), on('2026-12-04', [75, 5])], since = (x, l = old) => T.bestSince(x, l);
   assert.equal(since(on('2026-12-11', [85, 5])), '2026-05-25'); assert.equal(since(on('2026-12-11', [90, 5])), '2026-05-25', 'as heavy counts as more');

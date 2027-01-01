@@ -2,7 +2,7 @@
 import { state } from '../../lib/store.js';
 import { figure, figureKey, figureMap } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
-import { COUNTS, KITS, PART, PERS, PIECES, byPiece, canSplit, exerciseEdit, exerciseOf, kitOf, oneWay, originalOf, partNames, partsByGroup, perOf, splitLive, withPer, withWay } from '../../lib/training.js';
+import { COUNTS, KITS, PART, PERS, PIECES, byPiece, canHelp, canSplit, exerciseEdit, exerciseOf, helpsYou, kitOf, oneWay, originalOf, partNames, partsByGroup, perOf, splitLive, withPer, withWay } from '../../lib/training.js';
 import { esc } from '../../app/state.js';
 import { chips, head, page } from './pages.js';
 
@@ -21,7 +21,7 @@ export function setSides(id, sides) {
 }
 function keep(id, next) {
   const base = originalOf(id), own = state.exOwn.find((e) => e.id === id);
-  if (own) { delete own.per; delete own.sides; delete own.sided; Object.assign(own, next); return; }
+  if (own) { delete own.per; delete own.sides; delete own.sided; delete own.helps; Object.assign(own, next); return; }
   const edit = exerciseEdit(base, next); if (edit) state.exEdits[id] = edit; else delete state.exEdits[id];
 }
 const muscles = (title, ids) => (ids.length ? `<h2 class="tr-h2">${title}</h2>${ids.map((m) => `<button class="tr-row tr-line" data-act="trMuscle" data-id="${m}"><span class="tr-n">${PART[m].name}</span><span class="tr-s">${PART[m].group}</span>${I.chev}</button>`).join('')}` : '');
@@ -33,7 +33,7 @@ export function guidePage() {
 }
 
 // The open form is page().d, so it stays while the page is drawn again.
-export const formOf = (id) => { const { name, kit, main, help, count, per, one, two, sided, sides } = exerciseOf(id, state); return { name, kit, main: [...main], help: [...help], count, ...(per && { per }), ...(one && { one }), ...(two && { two }), ...(sided != null && { sided }), ...(sides && { sides }) }; };
+export const formOf = (id) => { const { name, kit, main, help, count, per, one, two, sided, sides } = exerciseOf(id, state), helps = helpsYou(exerciseOf(id, state)); return { name, kit, main: [...main], help: [...help], count, ...(per && { per }), ...(one && { one }), ...(two && { two }), ...(sided != null && { sided }), ...(sides && { sides }), ...(helps && { helps }) }; };
 // How many dumbbells, kettlebells or cables, in place of the question below. The weight is always that of one of them.
 const HOW_MANY = [['total', 'One'], ['hand', 'Two'], ['side', 'One, each side']];
 // id: for the exercise itself, from its sheet. Without it, for the open form.
@@ -45,6 +45,8 @@ export function sidesHTML(id) {
   const e = exerciseOf(id, state); if (e.gone) return '';
   return `<div class="tr-how">${byPiece(e) ? howMany(e, id) : ways(e, id)}</div>${canSplit(e) || e.sides ? `<div class="tr-row tr-sides"><span class="tr-n"><b>Log left and right separately</b><span class="tr-s">For when your sides differ</span></span><span class="seg sm" role="group" aria-label="Log left and right separately">${[['1', 'On'], ['', 'Off']].map(([v, l]) => `<button class="chip ${!!v === !!e.sides ? 'on' : ''}" data-act="trSides" data-id="${esc(id)}" data-v="${v}" aria-pressed="${!!v === !!e.sides}">${l}</button>`).join('')}</span></div>` : ''}`;
 }
+// Whether its weight is help, for the form.
+const helpRow = (d) => `<div class="tr-row tr-sides tr-helps"><span class="tr-n"><b id="trHelps">The weight helps you</b><span class="tr-s">${d.helps ? 'Less weight is harder, so your best is the least help' : 'For assisted exercises, where less weight is harder'}</span></span><span class="seg sm" role="group" aria-labelledby="trHelps">${[['1', 'On'], ['', 'Off']].map(([v, l]) => `<button class="chip ${!!v === !!d.helps ? 'on' : ''}" data-act="trHelps" data-v="${v}" aria-pressed="${!!v === !!d.helps}">${l}</button>`).join('')}</span></div>`;
 const helped = (help) => partNames(help, 4).toLowerCase();
 export function editPage() {
   const { id, d } = page(), of = (m) => (d.main.includes(m) ? 'main' : d.help.includes(m) ? 'help' : ''), e = id && exerciseOf(id, state), weighed = ['wr', 'side'].includes(d.count);
@@ -59,6 +61,7 @@ export function editPage() {
     ${partsByGroup().map(([g, list]) => `<fieldset class="tr-parts"><legend class="tr-s">${g}</legend><div class="tr-chips tr-wrap">${list.map((m) => `<button data-act="trTapPart" data-id="${m.id}" class="${of(m.id)}${m.under ? ' under' : ''}" aria-label="${m.name}, ${{ main: 'main', help: 'helping' }[of(m.id)] || 'not used'}"><i></i>${m.name}</button>`).join('')}</div></fieldset>`).join('')}
     <h2 class="tr-lab">What you count</h2>${chips(COUNTS, 'trCount', weighed ? 'wr' : d.count, 'tr-wrap')}
     ${weighed && !byPiece(d) ? `<h2 class="tr-lab">The weight you enter is</h2>${chips(PERS.filter(([v]) => v !== (oneWay(d) ? 'hand' : 'side')), 'trPer', perOf(d), 'tr-wrap')}` : ''}
+    ${canHelp(d) ? helpRow(d) : ''}
     ${e?.edited ? `<button class="tr-btn2 tr-wide" data-act="trOriginal">Back to the original</button><p class="tr-s tr-tip">On the list it is “${esc(originalOf(id).name)}”.</p>` : ''}
     ${e?.own ? '<button class="tr-del" data-act="trDelEx">Delete exercise</button>' : ''}</div>`;
 }

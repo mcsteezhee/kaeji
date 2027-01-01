@@ -1,7 +1,7 @@
 // The end of a workout: what it came to, and each exercise's best set against last time.
 import { state } from '../../lib/store.js';
 import { figure } from '../../components/figure.js';
-import { PIECES, bestSince, exerciseOf, finishWorkout, isBest, partsIn, sessionsOf, setsAll, ticked, topSet, amount, comparable, gymUnit, lifted, perOf, placeOf, samePlace, saidPer, timesOf, unitIn } from '../../lib/training.js';
+import { PIECES, bestSince, exerciseOf, finishWorkout, helpsYou, isBest, partsIn, sessionsOf, setsAll, ticked, topSet, amount, comparable, gymUnit, lifted, perOf, placeOf, samePlace, saidPer, timesOf, unitIn } from '../../lib/training.js';
 import { todayKey } from '../../lib/calc.js';
 import { esc } from '../../app/state.js';
 import { gU } from '../../app/units.js';
@@ -12,11 +12,12 @@ import { lastOf } from './workout.js';
 const line = (t) => `<span class="tr-s tr-both">${t}</span>`;
 const together = (x, sets, set, u) => { const apart = sideLines(sets, u).join('. '); return apart ? line(apart) : !+set.w || timesOf(x) < 2 ? '' : line(saidPer(x) === 'total' ? 'Both sides counted' : `${PIECES[x.kit] ? `Two ${PIECES[x.kit][1]}` : perOf(x) === 'side' ? 'Both sides' : 'Both hands'}, ${kgText(set.w * 2, u)}${after(u)} together`); };
 
-// "Up 2.5 kg", "Down 1 rep", "Same". b is null the first time. u: the unit to say it in.
-export function against(a, b, u) {
+// "Up 2.5 kg", "Down 1 rep", "Same", or "2.5 kg less" where the weight is help. b is null the first time. u: the unit to say it in.
+export function against(a, b, u, helps) {
   if (!b || (a.t == null) !== (b.t == null)) return ['First time', ''];
-  const dw = +(inUnit(a.w, u) - inUnit(b.w, u)).toFixed(2), dn = amount(a) - amount(b), d = dw || dn;
+  const dw = +(inUnit(a.w, u) - inUnit(b.w, u)).toFixed(2), dn = amount(a) - amount(b), d = (helps ? -dw : dw) || dn;
   if (!d) return ['Same', ''];
+  if (helps && dw) return [`${Math.abs(dw)}${after(u)} ${dw < 0 ? 'less' : 'more'}`, dw < 0 ? 'up' : 'down'];
   return [`${d > 0 ? 'Up' : 'Down'} ${dw ? `${Math.abs(dw)}${after(u)}` : a.t != null ? `${Math.abs(dn)} s` : count(Math.abs(dn), 'rep')}`, d > 0 ? 'up' : 'down'];
 }
 // The big numbers and the figure. Also on a saved workout's page. An imported one may have no time, so no minutes show.
@@ -34,10 +35,10 @@ export function finishPage() {
     ${left ? `<div class="tr-left"><span>${left === 1 ? '1 set isn’t' : `${left} sets aren’t`} ticked, so ${left === 1 ? 'it counts' : 'they count'} as skipped.</span><button class="tr-link" data-act="trBack">Go back</button></div>` : ''}
     <h2 class="tr-h2">Best set, against last time</h2>
     ${w.exs.map((e) => {
-    const x = exerciseOf(e.ex, state, e.name), top = topSet(e.sets), u = unitIn(state, w, e), last = lastOf(x);
-    const was = sessionsOf(state, e.ex).filter((s) => samePlace(s, placeOf(state, x, w, e))), now = { date: todayKey(), unit: u, sets: e.sets };
-    const [text, cls] = last && !comparable(e, last) ? ['New unit', ''] : against(top, last && topSet(last.sets), u);
-    return `<div class="tr-row tr-fr"><span class="tr-n">${esc(x.name)}${together(x, e.sets, top, u)}${isBest(now, was) ? bestTag : sinceTag(bestSince(now, was))}${insteadOf(e)}</span><b>${setText(top, u, own(u))}</b><span class="tr-s ${cls}">${text}</span></div>`;
+    const x = exerciseOf(e.ex, state, e.name), helps = helpsYou(x), top = topSet(e.sets, helps), u = unitIn(state, w, e), last = lastOf(x);
+    const was = sessionsOf(state, e.ex).filter((s) => samePlace(s, placeOf(state, x, w, e))), now = { date: todayKey(), unit: u, sets: e.sets, helps };
+    const [text, cls] = last && !comparable(e, last) ? ['New unit', ''] : against(top, last && topSet(last.sets, helps), u, helps);
+    return `<div class="tr-row tr-fr"><span class="tr-n">${esc(x.name)}${helps && !sideLines(e.sets, u).length ? '' : together(x, e.sets, top, u)}${isBest(now, was) ? bestTag : sinceTag(bestSince(now, was))}${insteadOf(e)}</span><b>${setText(top, u, own(u))}</b><span class="tr-s ${cls}">${text}</span></div>`;
   }).join('')}
     <textarea id="trHow" class="tr-in" rows="1" aria-label="How did it go?" placeholder="How did it go?">${esc(L.note)}</textarea>
     <button class="tr-btn" data-act="trSave">Save workout</button>

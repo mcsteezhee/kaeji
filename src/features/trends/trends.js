@@ -70,18 +70,19 @@ function byHTML() {
 const GOES = { top: 'the heaviest set of each workout', max: 'your estimated 1-rep max', all: 'the total of each workout, weight times reps' };
 function noteText(c, solo, from, to) {
   const { one } = c, before = (c.broke ? 'The dotted part is a break: nothing was logged for a while. ' : '') + (c.switched ? 'The dashed line is where you changed how body fat is measured, so the two sides don’t compare. ' : '');
+  const less = !solo && [...(one ? [one] : []), ...c.over, ...c.lanes].some((x) => x.net) ? ' An assisted exercise goes by your weight minus the help.' : '';
   if (one && one.line.length < 2) return one.body ? `Your first ${one.key === 'w' ? 'weigh-in' : 'reading'}. Add another day and your line starts here.` : 'Your first workout with this. Do it again and your line starts here.';
   if (one && T.within(one.line, from, to).length < 2) return 'Only one in these dates. Pick a longer stretch to see a line.';
   if (one?.key === 'w') return `${before}Each dot is a weigh-in.${T.within(one.all, from, to).length >= 10 ? ' Four in five land in the shaded band: that is normal day-to-day swing.' : ''}`;
   if (one?.kind === 'level') return `${before}Each dot is a workout. The number above it is your reps.`;
-  if (one) return `${before}Drag across the chart to read any day.`;
+  if (one) return `${before}Drag across the chart to read any day.${less}`;
   if (!c.over.length && !c.lanes.length) return 'Not enough in these dates to draw a line. Pick a longer stretch.';
   const has = (test) => c.over.some(test), lifts = has((x) => !x.body) && !solo, by = GOES[state.ui.trends.by || 'max'], how = lifts && has((x) => x.by) ? ` Lifts use ${by}.` : '';
   if (c.away.length) return `${before}${c.away.map((x) => esc(x.name)).join(' and ')} moved so much more that it gets its own row, so the others stay readable.`;
   if (solo && c.over.length) return `${before}${by[0].toUpperCase()}${by.slice(1)}, in each place. Each dot is a workout. Drag to read any day.`;
-  if (c.inMass) return `${before}Small changes look flat here.${how}`;
-  if (c.over.length) return `${before}Change in %.${how}`;
-  return `${before}Each row has its own scale. Compare the shapes, not the heights.`;
+  if (c.inMass) return `${before}Small changes look flat here.${how}${less}`;
+  if (c.over.length) return `${before}Change in %.${how}${less}`;
+  return `${before}Each row has its own scale. Compare the shapes, not the heights.${less}`;
 }
 
 // One exercise that was done in more than one gym: a line for each, or one for all, and the last workouts with where they were.

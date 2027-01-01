@@ -139,7 +139,7 @@ export function deleteBurn(date, id) {
    Warm-ups are beside the sets, in warm: [{ w, r }], and count for nothing.
    With left and right apart it also has L and R, each { w, r }, and its own w and r are the weaker side's. See lib/training.js.
    instead: { ex, name } on a workout's exercise is what the routine asked for, when it was swapped that day.
-   exOwn: [{ id: 'own-…', name, kit, main, help, count, per?, sides? }]. exEdits: { [exercise id]: what was changed }.
+   exOwn: [{ id: 'own-…', name, kit, main, help, count, per?, sides?, helps? }]. exEdits: { [exercise id]: what was changed }.
    exNotes: { [exercise id]: the note that shows wherever it is done }. See lib/notes.js.
    gyms: [{ id, name }], and machines: [{ id, name, gym, of }], of: an exercise id, 'Cable' or 'Smith machine'. A workout has gym and its exercises
    machine, both ids. Without one it is the first. See placeOf() in lib/training.js.
