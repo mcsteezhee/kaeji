@@ -57,7 +57,7 @@ function read(day) {
   const how = first && one.body ? '' : avg ? ', 7-day average' : one.body ? '' : { '': ', estimated 1-rep max', level: ', machine level', reps: ', most reps', secs: ', longest hold' }[one.kind];
   // The big number is an average or an estimate, so this says what was weighed or lifted.
   const did = (avg && !first) || (!one.body && ['', 'level'].includes(one.kind)) ? `<h3>${sayLong(z.d)}: <b>${readingText(one, z)}</b>${z.where ? `, ${esc(z.where)}` : ''}</h3>` : '';
-  $('#anHero').innerHTML = `<h2>${day == null ? esc(one.name) + how : `You touched ${sayLong(day)}`}</h2><div><p><b>${one.put(z.v)}</b><span>${one.unit ?? ''}</span></p>
+  $('#anHero').innerHTML = `<h2>${day == null ? esc(one.name) + how : sayLong(day)}</h2><div><p><b>${one.put(z.v)}</b><span>${one.unit ?? ''}</span></p>
     <p class="an-d">${sole ? '' : `<b>${diff(one, a.v, z.v)}${diffUnit(one)(v)}</b>`}<small>${first ? (one.body ? 'First reading' : 'First workout') : sole ? `on ${say(a.d)}` : `since ${say(a.d)}`}</small></p></div>${did}`;
 }
 function noteText(c, solo, from, to) {
@@ -68,12 +68,11 @@ function noteText(c, solo, from, to) {
   if (one?.kind === 'level') return `${before}Each dot is a workout. The number above it is your reps.`;
   if (one) return `${before}Drag across the chart to read any day.`;
   if (!c.over.length && !c.lanes.length) return 'Not enough in these dates to draw a line. Pick a longer stretch.';
-  const has = (test) => c.over.some(test), lifts = has((x) => !x.body) && !solo, tap = 'Tap a line to pick it out. Drag to read any day.';
+  const has = (test) => c.over.some(test), lifts = has((x) => !x.body) && !solo, how = lifts ? ' Lifts use your estimated 1-rep max.' : '';
   if (c.away.length) return `${before}${c.away.map((x) => esc(x.name)).join(' and ')} moved so much more that it gets its own row, so the others stay readable.`;
-  if (c.crowd) return `${before}With this many on, each gets a row of its own, so they never tangle. Every row has its own scale.`;
   if (solo && c.over.length) return `${before}Your estimated 1-rep max in each place. Each dot is a workout. Drag to read any day.`;
-  if (c.inMass) return `${before}${lifts ? 'Lifts are drawn as your estimated 1-rep max, averaged over three workouts. ' : ''}Small changes look flat here. ${tap}`;
-  if (c.over.length) return `${before}The lines show % change, so everything fits on one chart. ${lifts ? 'For a lift that is your estimated 1-rep max, averaged over three workouts. ' : ''}${tap}`;
+  if (c.inMass) return `${before}Small changes look flat here.${how}`;
+  if (c.over.length) return `${before}Change in %.${how}`;
   return `${before}Each row has its own scale. Compare the shapes, not the heights.`;
 }
 
@@ -88,9 +87,10 @@ function gymsHTML(ex, its, from, to) {
 
 /* ---------- the switches ---------- */
 const swtch = (x, me, off) => `<button class="an-sw" role="switch" data-act="anSwitch" data-p="${x.body ? 'body' : 'lifts'}" data-k="${esc(x.key)}" aria-checked="${!!me}" aria-label="${esc(x.name)} on the chart" ${off ? 'disabled' : ''}><i></i></button>`;
-const top = (title, text, clear) => `<div class="an-gh"><div><h2>${title}</h2><p class="an-p" data-live="on">${text}</p></div>${clear ? `<button class="an-link" data-act="anClear" data-k="${clear}">Clear</button>` : ''}</div>`;
+// Measurements and lifts are closed at first and say what is on. ui.anOpen: { body, lifts }, until the page is opened again.
+const top = (id, title, on, clear) => `<div class="an-fold"><h2><button data-act="anFold" data-k="${id}" aria-expanded="${!!ui.anOpen[id]}"><span>${title}<small>${[...new Set(on.map((x) => esc(x.title || x.name)))].join(', ') || 'None on'}</small></span>${I.chevD}</button></h2>${clear && ui.anOpen[id] ? `<button class="an-link" data-act="anClear" data-k="${id}">Clear</button>` : ''}</div>`;
 // Whether there is something to clear: not when all that is on is what comes back by itself.
-const clears = (id, s, on) => on.length && !(s.on.body.length + s.on.lifts.length === 1 && on[0].key === s.first.key) && id;
+const clears = (s, on) => on.length && !(s.on.body.length + s.on.lifts.length === 1 && on[0].key === s.first.key);
 function bodyRow(x, me) {
   const { from, to } = now, pts = T.within(x.line, from, to), few = pts.length < 2, z = pts.at(-1), off = few && !me;
   const count = x.line.length ? (pts.length ? '1 reading' : 'not in these dates') : 'none yet';
@@ -98,7 +98,7 @@ function bodyRow(x, me) {
       <span class="an-rn">${esc(x.name)}${few && !pts.length ? `<small>${count}</small>` : ''}</span>${few && !pts.length ? '' : few ? `<small class="an-few">${count}</small>` : spark(pts, from, to, x.least)}
       <span class="an-rv">${z ? `<b>${x.put(z.v)}</b><small> ${x.unit ?? ''}</small>` : '<b>–</b>'}</span><span class="an-rd">${few ? '' : diff(x, pts[0].v, z.v)}</span></button>${swtch(x, me, off)}</div>`;
 }
-const bodyHTML = (s, on) => `<section class="an-g">${top('Measurements', on.length ? `${on.length} on. Switch on as many as you like.` : 'None on. Switch any on to add them above.', clears('body', s, on))}${s.body.map((x) => bodyRow(x, on.find((o) => o.key === x.key))).join('')}</section>`;
+const bodyHTML = (s, on) => `<section class="an-g">${top('body', 'Measurements', on, clears(s, on))}${ui.anOpen.body ? s.body.map((x) => bodyRow(x, on.find((o) => o.key === x.key))).join('') : ''}</section>`;
 
 // A lift with its last set in these dates.
 function liftRow(x, me) {
@@ -116,8 +116,9 @@ function rowsHTML() {
     ${!tab && !q && (shown.length < list.length || (ui.anMore && list.length > FIRST)) ? `<button class="an-more" data-act="anMore">${ui.anMore ? 'Show fewer' : `Show all ${list.length} lifts`}</button>` : ''}`;
 }
 function liftsHTML(s, on) {
+  const head = top('lifts', 'Lifts', on, clears(s, on)); if (!ui.anOpen.lifts) return `<section class="an-g">${head}</section>`;
   const tabs = T.routineTabs(state, s.lifts.map((x) => x.id)), now = !(ui.anQ || '').trim() && tabs.some((t) => t.id === ui.anTab) ? ui.anTab : '';
-  return `<section class="an-g">${top('Lifts', on.length ? `${on.length} on the chart. ${s.lifts.length > FIRST ? 'They stay at the top.' : 'Switch on as many as you like.'}` : 'None on. Switch any on to add them above.', clears('lifts', s, on))}
+  return `<section class="an-g">${head}
     ${s.lifts.length > FIRST || ui.anQ ? `<label class="tr-find an-find">${I.search}<input id="anQ" type="search" aria-label="Search your lifts" placeholder="Search your lifts" value="${esc(ui.anQ || '')}" autocomplete="off" enterkeyhint="search"></label>` : ''}
     ${tabs.length ? `<div class="an-tabs" role="group" aria-label="Routines">${[{ id: '', name: 'All' }, ...tabs].map((t) => `<button data-act="anTab" data-k="${esc(t.id)}" aria-pressed="${t.id === now}" ${T.shortName(t.name) === t.name ? '' : `aria-label="${esc(t.name)}"`}>${esc(T.shortName(t.name))}</button>`).join('')}</div>` : ''}
     <div id="anLifts">${rowsHTML()}</div></section>`;
@@ -160,6 +161,7 @@ export const trendsActions = {
     t.lifts = t.lifts.filter((x) => !was.includes(x[0])); ui.anHit = null; allOf(id); redraw(b);
   },
   anPick: (b) => { pick(b.dataset.k); draw(); document.querySelector(`#an [data-act="anPick"][data-k="${CSS.escape(b.dataset.k)}"]`)?.focus({ preventScroll: true }); },
+  anFold: (b) => { const k = b.dataset.k; ui.anOpen[k] = !ui.anOpen[k]; if (k === 'lifts') Object.assign(ui, { anTop: null, anQ: '' }); redraw(b); },
   anMore: (b) => { ui.anMore = !ui.anMore; redraw(b); },
   anOnly: (b) => {
     const { p, k } = b.dataset, x = now.lifts.find((y) => p === 'lifts' && y.key === k); Object.assign(state.ui.trends, { body: [], lifts: [] }); ui.anHit = null;
@@ -183,7 +185,7 @@ export function openTrend(k) { state.ui.trends = { ...state.ui.trends, lifts: []
 
 /* ---------- a finger on the chart ---------- */
 export function mountTrends() {
-  Object.assign(ui, { anHit: null, anQ: '', anTop: null }); draw();
+  Object.assign(ui, { anHit: null, anQ: '', anTop: null, anOpen: {} }); draw();
   const el = $('#an'); let down = null, due = 0, last = null;
   const plotAt = (e) => e.target.closest?.('.an-plot');
   const show = (day) => { last = day; if (!due) due = requestAnimationFrame(() => { due = 0; read(last); }); };

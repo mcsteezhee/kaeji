@@ -161,8 +161,8 @@ export function burned(st, from, to, today) {
 }
 
 /* ---------- what is switched on ---------- */
-// [[key, colour]], colour a place in the set of four, or -1 when they are all taken. Whatever stays on keeps its colour. Weight (own) is always the first colour.
-export const COLOURS = 4;
+// [[key, colour]], colour a place in the set of eight, or -1 when they are all taken. Whatever stays on keeps its colour. Weight (own) is always the first colour.
+export const COLOURS = 8;
 export function coloured(list, own) {
   const used = new Set(list.map((x) => x[1])), free = () => { for (let c = own ? 1 : 0; c < COLOURS; c++) if (!used.has(c)) { used.add(c); return c; } return -1; };
   return list.map(([k, c]) => [k, own && k === own ? 0 : c >= 0 ? c : free()]);
