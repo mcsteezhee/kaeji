@@ -3,11 +3,13 @@ import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import * as T from '../../lib/trends.js';
-import { $, esc, rt, ui } from '../../app/state.js';
-import { gU, mU } from '../../app/units.js';
+import { $, P, esc, measured, rt, ui } from '../../app/state.js';
+import { wo } from '../../app/metrics.js';
+import { gU, mU, n1 } from '../../app/units.js';
 import { makeChart, spark } from './chart.js';
 import { openDates, syncDates } from './dates.js';
 import { change, diff, diffUnit, isMass, liftItems, readingText, setup } from './items.js';
+import { addToHome, notOnHome } from '../today/moving.js';
 import { CHIPS, cycleNow, cycles, pickDay, pickRange, say, sayLong, span, spanText } from './range.js';
 import { sectionsHTML } from './sections.js';
 import { render } from '../../app/render.js';
@@ -22,7 +24,7 @@ export function whenHTML() {
 }
 export const trendsHTML = () => '<div id="an"></div>';
 
-let now = null; // what is drawn: { from, to, chart, one, lifts, on }
+let now = null; // what is drawn: { from, to, chart, one, lifts, on, seen }, on: the lifts that are switched on, seen: those and the measurements
 
 const colour = (x, c) => (c < 0 ? 'var(--tx2)' : `var(--${x.body ? 'b' : 'l'}${c})`);
 const chosen = (list, on) => on.map(([key, c]) => { const x = list.find((q) => q.key === key); return { ...x, c, color: colour(x, c) }; });
@@ -35,12 +37,12 @@ function draw() {
   const ex = !body.length && lifts.every((x) => x.id === lifts[0].id) ? lifts[0] : null, solo = ex && lifts.length > 1 && s.on.solo === ex.id; // one exercise, and nothing else
   const units = new Set(lifts.map((x) => x.unit)), mass = !solo ? mU() : units.size === 1 && isMass(lifts[0]) ? lifts[0].unit : gU();
   const chart = makeChart({ items: [...body, ...lifts], from, to, end: dates.to, W, ticks: T.dateTicks(from, to, say, !!cycleNow()), hit: ui.anHit, rows: s.on.rows, inKg: solo || s.on.kg, mass, solo }), { one } = chart;
-  now = { from, to, chart, one, lifts: s.lifts, on: lifts };
+  now = { from, to, chart, one, lifts: s.lifts, on: lifts, seen: [...body, ...lifts] };
   const est = (s.on.by || 'max') === 'max' ? s.lifts : liftItems('max'); // what is under the chart is always about the estimate
   const on = state.ui.range, chip = (k, l) => `<button data-act="anRange" data-v="${k}" aria-pressed="${on === k}"><span>${l}</span></button>`;
   el.innerHTML = `${one ? '<div class="an-hero" id="anHero"></div>' : solo ? `<h2 class="an-ex">${esc(ex.title)}</h2>` : ''}<div id="anCharts">${chart.html}</div>
     <div class="an-chips" role="group" aria-label="Dates">${CHIPS.map(([k, l]) => chip(k, l)).join('')}${cycles().length ? chip('cycle', 'Cycle') : ''}</div>
-    ${lifts.some((x) => !x.kind) ? byHTML() : ''}<p class="an-p an-note">${noteText(chart, solo, from, to)}</p>
+    ${lifts.some((x) => !x.kind) ? byHTML() : ''}<p class="an-p an-note">${noteText(chart, solo, from, to)}</p>${notOnHome([...body, ...lifts]).length ? '<button class="an-link an-home" data-act="anHome">Add to Home</button>' : ''}
     ${ex?.gyms.length ? gymsHTML(ex, s.lifts.filter((x) => x.id === ex.id), from, to) : ''}
     ${s.body.length ? bodyHTML(s, body) : ''}${s.lifts.length ? liftsHTML(s, lifts) : ''}
     ${sectionsHTML({ from, to, body, lifts: lifts.map((x) => est.find((e) => e.key === x.key)).filter(Boolean), all: est })}`;
@@ -107,7 +109,12 @@ function bodyRow(x, me) {
       <span class="an-rn">${esc(x.name)}${few && !pts.length ? `<small>${count}</small>` : ''}</span>${few && !pts.length ? '' : few ? `<small class="an-few">${count}</small>` : spark(pts, from, to, x.least)}
       <span class="an-rv">${z ? `<b>${x.put(z.v)}</b><small> ${x.unit ?? ''}</small>` : '<b>–</b>'}</span><span class="an-rd">${few ? '' : diff(x, pts[0].v, z.v)}</span></button>${swtch(x, me, off)}</div>`;
 }
-const bodyHTML = (s, on) => `<section class="an-g">${top('body', 'Measurements', on, clears(s, on))}${ui.anOpen.body ? s.body.map((x) => bodyRow(x, on.find((o) => o.key === x.key))).join('') : ''}</section>`;
+const bodyHTML = (s, on) => `<section class="an-g">${top('body', 'Measurements', on, clears(s, on))}${ui.anOpen.body ? s.body.map((x) => bodyRow(x, on.find((o) => o.key === x.key))).join('') + ffmiRow() : ''}</section>`;
+// Worked out from the lean mass and the height, so there is no line for it.
+function ffmiRow() {
+  const w = measured().findLast((x) => x.lbm != null && T.dayNo(x.start) <= now.to), f = w && !wo() && C.ffmi(w.lbm, w.height || P().height);
+  return f ? `<div class="an-ffmi"><span>FFMI<small>Normalised ${n1(f.normal)}</small></span><b>${n1(f.value)}</b></div>` : '';
+}
 
 // A lift with its last set in these dates.
 function liftRow(x, me) {
@@ -162,6 +169,7 @@ export const trendsActions = {
   },
   anCycle: (b) => { pickRange('cycle', b.dataset.id); save(); again(); syncDates(); },
   anBy: (b) => { state.ui.trends.by = b.dataset.k; redraw(b); },
+  anHome: () => addToHome(notOnHome(now.seen), () => { if ($('#an')) draw(); else render(); }),
   anRows: (b) => { const t = state.ui.trends; t.rows = !t.rows; redraw(b); },
   anKg: (b) => { const t = state.ui.trends; t.kg = !t.kg; redraw(b); },
   anTab: (b) => { const q = $('#anQ'); if (q) q.value = ''; findLift({ anTab: b.dataset.k, anQ: '', anTop: null }); slideTabs($('.an-tabs').scrollLeft); },
@@ -190,9 +198,6 @@ const pick = (k) => { ui.anHit = k && ui.anHit !== k ? k : null; };
 // The dates changed: the button at the top too.
 function again() { const w = $('.an-when'); if (w) w.outerHTML = whenHTML(); draw(); }
 export function setDay(el) { if (!el.value) return; pickDay(el.dataset.k, el.value); save(); again(); syncDates(); }
-// From a number on Home.
-export function openTrend(k) { state.ui.trends = { ...state.ui.trends, lifts: [], solo: null, body: T.turnOn([], k, 'w') }; ui.anHit = null; save(); ui.tab = 'trends'; render(); window.scrollTo(0, 0); }
-
 // From an exercise in the logbook: its line with the weight. key: in one gym or on one machine, else it is every one it was done on.
 export const canCompare = (id) => setup().body.length > 0 && liftItems().some((x) => x.id === id);
 export function openCompare(id, key, by) {

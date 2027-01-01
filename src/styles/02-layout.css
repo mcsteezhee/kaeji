@@ -44,12 +44,6 @@
 .wm { display: inline-flex; align-items: flex-start; font-family: var(--display); font-size: 25px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
 .wm .tm { font-family: var(--mono); font-size: .3em; font-weight: 700; letter-spacing: 0; text-transform: lowercase; line-height: 1; padding: .28em .36em .24em; margin: .06em 0 0 .12em; border-radius: .26em;
   background: var(--volt); color: var(--ink); }
-.brand-foot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0 6px; text-align: center; }
-.brand-foot .wm { font-size: 26px; color: var(--tx2); }
-.kg-line { font-size: 13px; font-weight: 650; color: #a8801a; }
-[data-theme="dark"] .kg-line { color: #e6c35c; }
-.fb-links { display: flex; gap: 8px; align-items: center; font-size: 13px; }
-.fb-links .link { font-size: 13px; }
 a.btn { text-decoration: none; }
 .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--card); border: 1px solid var(--line2); color: var(--tx); transition: transform .12s; }
 .icon-btn:active { transform: scale(.94); }
@@ -100,10 +94,6 @@ a.btn { text-decoration: none; }
 .h-ar.up { clip-path: polygon(0 100%, 100% 100%, 50% 0); }
 .h-st { margin: -14px 0; padding: 14px 0; } .h-st:not(:last-child) { margin-bottom: -30px; padding-bottom: 30px; } /* the pill lies over the top of it */
 
-.dl { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 13px; padding: 3px 8px 3px 7px; border-radius: 7px; background: var(--card2); color: var(--tx2); white-space: nowrap; }
-.dl .ar { font-size: 8.5px; }
-.dl.good { color: var(--good); background: var(--good-bg); }
-.dl.bad { color: var(--bad); background: var(--bad-bg); }
 
 .gauge { position: relative; display: flex; gap: 4px; margin: 20px 0 4px; }
 button.gauge { width: 100%; text-align: left; padding: 0; }
@@ -169,22 +159,7 @@ button.gauge { width: 100%; text-align: left; padding: 0; }
 .card-h h2 .ic { color: var(--acc); width: 18px; }
 .card-h > .muted.sm { font-family: var(--mono); font-size: 10.5px; letter-spacing: .02em; }
 .eyebrow { display: block; font-size: 9.5px; letter-spacing: .02em; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mid { display: block; font-size: 24px; line-height: 1.05; margin-top: 4px; }
-.mid small { font-family: var(--sans); font-stretch: 100%; font-size: 12px; color: var(--mu); font-weight: 600; letter-spacing: 0; }
-.mid .dl { font-family: var(--sans); font-stretch: 100%; letter-spacing: 0; vertical-align: middle; }
 .link { color: var(--acc); font-weight: 650; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: var(--hi-line); }
 [data-theme="dark"] .link { text-decoration: none; }
 .link .ic { width: 17px; height: 17px; }
 .link.pad { padding: 12px 4px 4px; }
-
-/* ---------- CTA ---------- */
-.cta { display: flex; align-items: center; gap: 14px; text-align: left; width: 100%; padding: 14px 16px; border-radius: var(--r);
-  background: var(--card); color: var(--tx); border: 1px solid var(--line2); }
-.cta:active { transform: scale(.985); }
-.cta > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
-.cta .muted { font-size: 13px; }
-.cta-ic { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--ink); color: var(--volt); flex: none; }
-.cta > .ic { color: var(--mu); }
-[data-theme="dark"] .cta-ic { background: #000; }
-.cta.subtle { border-style: dashed; }
-.cta.subtle .cta-ic, [data-theme="dark"] .cta.subtle .cta-ic { background: var(--card2); color: var(--acc); border: 1px solid var(--line); }

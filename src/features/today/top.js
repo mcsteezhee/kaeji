@@ -14,7 +14,7 @@ import { dayFood, kc, kcLeft } from '../food/food.js';
 import { totals } from '../food/model.js';
 import { dayGoal } from '../food/week.js';
 import { streakNow } from '../streak/streak.js';
-import { rangeBaseline } from '../trends/range.js';
+import { homeWeek, homeSince } from './moving.js';
 
 export const topNow = () => pickTop(P().top, topData(state, D), C.todayKey());
 const weighed = () => D.weeks.filter((w) => w.w != null);
@@ -38,12 +38,12 @@ function change(d, text) {
   const r = +d; // from toFixed, so what rounds to nothing is nothing
   return `<span>${r ? `<i class="h-ar ${r > 0 ? 'up' : ''}" role="img" aria-label="${r > 0 ? 'Up' : 'Down'}"></i>` : ''}<b>${r ? d.replace('-', '') : '±0'}</b> ${text}</span>`;
 }
-// The two changes of a weekly number k: since the one before, and since the first in the range that is picked in Trends.
+// The two changes of a weekly number k: since the one before, and since the day that is picked under What's moving.
 function changes(k, list, first) {
   const cur = list.at(-1), prev = list.at(-2), by = (w) => nk(k, conv(k, cur[k]) - conv(k, w[k]));
   if (!prev) return `<span class="h-say">First ${k === 'bf' ? 'reading' : 'week'}. Changes show from the next one.</span>`;
   const vs = against(cur, prev, C.todayKey(), P().weekStart), since = (w) => `since ${C.fmtDate(w.start)}`;
-  return change(by(prev), vs !== 'week' ? since(prev) : k === 'bf' ? 'this week' : 'vs last week') + (first && first.start < prev.start ? change(by(first), since(first)) : '');
+  return change(by(prev), vs !== 'week' ? since(prev) : k === 'bf' ? 'this week' : 'vs last week') + (first && first.start < prev.start ? change(by(first), `since ${homeSince(first)}`) : '');
 }
 
 /* ---------- what each shows ---------- */
@@ -51,13 +51,13 @@ function changes(k, list, first) {
 const SHOW = {
   bf(v) {
     const MW = measured(), cur = MW.at(-1), bf = v ?? cur.bf, name = C.categoryOf(P().sex, cur.bf);
-    return { num: nd(bf), unit: '%', label: 'body fat', bar: parts(Math.min(1, Math.max(0, bf / 100)), ['cf', 'cl']), line: changes('bf', MW, rangeBaseline(MW, cur)),
+    return { num: nd(bf), unit: '%', label: 'body fat', bar: parts(Math.min(1, Math.max(0, bf / 100)), ['cf', 'cl']), line: changes('bf', MW, homeWeek(MW, cur)),
       pill: pill(MARK.level(C.CATEGORIES[P().sex === 'female' ? 'female' : 'male'].findIndex(([n]) => n === name)), name, 'data-act="bfScale"', `Level: ${name}. See the levels`) };
   },
   weight(v) {
     const lw = weighed(), cur = lw.at(-1), w = v ?? cur.w, goal = P().goalW, unread = !wo() && !measured().length, from = P().goalWFrom ?? lw[0].w;
     const g = goal && !unread && weightGoal(from, cur.w, goal), kg = (x) => `${nd(toMass(x))} ${mU()}`;
-    return { num: nd(toMass(w)), unit: mU(), label: 'weekly average', line: changes('w', lw, rangeBaseline(lw, cur)),
+    return { num: nd(toMass(w)), unit: mU(), label: 'weekly average', line: changes('w', lw, homeWeek(lw, cur)),
       bar: g ? parts(v == null ? g.prog : weightGoal(from, w, goal).prog) : '',
       pill: unread ? pill(MARK.level(-1), 'See your level', 'data-act="log" data-meas="1"')
         : pill(MARK.goal, !g ? 'Set a goal' : g.reached ? 'Goal reached' : `${kg(Math.abs(g.toGo))} to go`, 'data-act="goalW"') };

@@ -126,7 +126,9 @@ function parts(pts) {
   const out = [[]]; pts.forEach((p, i) => { if (i && p.cut) out.push([]); out.at(-1).push(p); });
   return out.filter((p) => p.length > 1);
 }
-export const spark = (pts, from, to, least) => {
+// end: with a dot on the last one. It then keeps its shape, or the dot would be an oval.
+export const spark = (pts, from, to, least, end) => {
+  const x = (p) => 2 + ((p.d - from) / (to - from || 1)) * (end ? 82 : 84), y = (p) => 13 - ((p.v - mid) / sp) * 20;
   const v = pts.map((p) => p.v), lo = Math.min(...v), hi = Math.max(...v), sp = Math.max(hi - lo, least), mid = (lo + hi) / 2;
-  return `<svg class="an-sp" viewBox="0 0 88 26" preserveAspectRatio="none" aria-hidden="true"><path d="${T.straight(pts.map((p) => [2 + ((p.d - from) / (to - from)) * 84, 13 - ((p.v - mid) / sp) * 20]))}"/></svg>`;
+  return `<svg class="an-sp" viewBox="0 0 88 26" ${end ? '' : 'preserveAspectRatio="none"'} aria-hidden="true"><path d="${T.straight(pts.map((p) => [x(p), y(p)]))}"/>${end ? `<circle cx="${x(pts.at(-1)).toFixed(1)}" cy="${y(pts.at(-1)).toFixed(1)}" r="3"/>` : ''}</svg>`;
 };

@@ -40,10 +40,11 @@ import { applyBackup, buildBackup, foodCsv } from '../lib/backup.js';
 import { csvText, download, openBackup } from '../features/settings/export.js';
 import { keepFeedback, openFeedback, pickFeedback, sendFeedback } from '../features/settings/feedback.js';
 import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.js';
+import { movingActions, setHomeDay } from '../features/today/moving.js';
 import { openStreak, streakMonth } from '../features/streak/streak.js';
 import { setUsualRest } from '../lib/training.js';
 import { deleteExercise, dropFromRoutine, leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
-import { openTrend, setDay, trendsActions } from '../features/trends/trends.js';
+import { setDay, trendsActions } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
 
@@ -176,11 +177,14 @@ export const actions = {
   ...trainingActions,
   ...trendsActions,
   ...startActions,
+  ...movingActions,
   page: (b) => turnPage(b.dataset.tab, document.activeElement === b), // a name that had the focus hands it to the page it opened
   tab: (b) => { ui.tab = b.dataset.tab; ui.wkBack = 0; ui.tr = null; render(); window.scrollTo(0, 0); },
   log: (b) => openLog(b.dataset.date, !!b.dataset.meas),
   // "Log measurements" at the end of How to measure: back to the weight it was opened from, or a new one.
   guideLog: () => { if (backUnder()) openTape(); else openLog(null, true); },
+  // From a scale or scan to the tape, as under Tracking in Settings.
+  guideTape: () => { const p = P(), was = p.trackMode; p.trackMode = 'full'; closeSheet(); commit('Body fat from the tape', () => { p.trackMode = was; commit('Undone'); }); },
   wsOpen: (b) => openRow(b.dataset.k),
   wsTape: () => openTape(),
   wsHeight: () => openHeight(),
@@ -370,7 +374,6 @@ export const actions = {
   applyUpdate: () => location.reload(),
   weekShift: (b) => openWeek(C.addDays(ui.weekDate, +b.dataset.n)),
   delEntry: () => { if (confirm(`Delete everything logged on ${C.fmtDate(ui.logDate, { year: true })}?`)) { deleteEntry(ui.logDate); closeSheet(); commit('Entry deleted'); } },
-  trendOf: (b) => openTrend(b.dataset.k),
   hist: (b) => { const s = b.dataset.s; const sec = b.closest('.hweek'); const open = sec.classList.toggle('open'); if (open) { ui.histOpen.add(s); ui.histOpen.delete('_closed' + s); } else { ui.histOpen.delete(s); ui.histOpen.add('_closed' + s); } },
   goal: () => openGoal(),
   goalW: () => openGoalW(),
@@ -433,6 +436,7 @@ document.addEventListener('change', (e) => {
   if (a === 'logDate' && t.value) openLog(t.value > C.todayKey() ? C.todayKey() : t.value);
   if (a === 'weekDate' && t.value) openWeek(t.value);
   if (a === 'anDay') setDay(t);
+  if (a === 'mvDay') setHomeDay(t);
   if (a === 'importFile' && t.files[0]) { t.files[0].text().then((txt) => { const box = $('#impText'); if (box) box.value = txt; importPreview(txt); }); }
   if (t.dataset.set) {
     const k = t.dataset.set, p = P();

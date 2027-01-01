@@ -1,5 +1,4 @@
 // For body fat typed in from a scale or scan: how to get readings you can compare week to week.
-import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { openSheet, sheetHead } from '../../app/sheets.js';
 import { P } from '../../app/state.js';
@@ -30,8 +29,3 @@ export function openBfTips() {
     </section>
     </div>`);
 }
-
-// Small card on Today that opens the tips.
-export const bfTipsCard = () => `<button class="ln-card" data-act="bfTips">
-  <span class="ln-card-f">${I.bolt}</span>
-  <span class="ln-card-t"><span class="eyebrow">Body fat from your scale or scan</span><b>Steady readings</b><small>Same time, same hydration, same device</small></span>${I.chev}</button>`;

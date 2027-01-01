@@ -51,6 +51,7 @@
   --band-tx2: #bcbcbc;
   --fat: #bcff00;           /* at the top of Today; the charts' own are in PAL (src/app/metrics.js) */
   --lean: #f3f3f3;
+  --cob: #0047ab;           /* Home's own graphs: the week's weights and What's moving */
   --stone: #dcdcdb;         /* the block at the top of Gym */
   --shadow: none;
   color-scheme: light;
@@ -79,6 +80,7 @@
   --good-bg: rgba(95, 224, 143, .11);
   --bad-bg: rgba(255, 129, 112, .11);
   --band: #0c0c0c;
+  --cob: #5c8ff2;
   --stone: #232323;
   --shadow: none;
   color-scheme: dark;
@@ -105,10 +107,10 @@ b { font-weight: 650; }
 h1, h2, h3 { margin: 0; font-family: var(--display); letter-spacing: -.03em; font-weight: 700; }
 
 /* the two type voices */
-.eyebrow, .lab, .cpanel-h, .hw-s small, .day .dw, .gseg span, .gbar-l, .chart .yl, .chart .xl, .sp-tag {
+.eyebrow, .lab, .cpanel-h, .hw-s small, .day .dw, .gseg span, .chart .yl, .chart .xl, .sp-tag {
   font-family: var(--mono); font-weight: 500; text-transform: uppercase; letter-spacing: .04em;
 }
-.mid, .tv, .hw-s > span, .inp.xl input, .day .dn, .chart .el-v {
+.hw-s > span, .inp.xl input, .day .dn, .chart .el-v {
   font-stretch: 74%; font-weight: 800; letter-spacing: -.01em;
 }
 

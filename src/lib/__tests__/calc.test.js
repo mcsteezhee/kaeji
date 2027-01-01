@@ -96,11 +96,8 @@ test('weight line: goes from weight to weight, and knows where days are missing'
   assert.deepEqual(C.dayLinks([null, null]), []);
 });
 
-test('change colours: more fat is grey, not bad, for someone gaining on purpose', () => {
-  assert.equal(C.changeTone('down', true), 'bad');
-  assert.equal(C.changeTone('down', true, true), 'flat');
-  assert.equal(C.changeTone('down', false, true), 'good');
-  assert.equal(C.changeTone('up', false, true), 'bad'); // losing lean mass
-  assert.equal(C.changeTone('up', true, true), 'good');
-  assert.equal(C.changeTone('none', true, true), 'flat');
+test('FFMI: lean mass against height, and as if someone were 1.80 m', () => {
+  const f = C.ffmi(64.8, 180); assert.ok(Math.abs(f.value - 20) < 1e-9 && Math.abs(f.normal - 20) < 1e-9);
+  assert.ok(C.ffmi(64.8, 170).normal > C.ffmi(64.8, 170).value);
+  assert.equal(C.ffmi(64.8, null), null);
 });

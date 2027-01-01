@@ -1,7 +1,7 @@
 // Trends: the lines, and what is worked out from them. Pure logic, no DOM.
 // A point is { d, v }: d is a day as a number (see dayNo), v the value in the unit that is shown. cut: the line doesn't run on to it,
 // because too long passed or the way of measuring changed, so that part is drawn dotted.
-import { DAY, isNum, slopePerDay, toKey, toT } from './calc.js';
+import { DAY, addDays, isNum, slopePerDay, toKey, toT } from './calc.js';
 import { matchScore, norm } from './foods.js';
 import { PART, amount, comparable, exerciseOf, gymUnit, helpsYou, liftsSelf, manyGyms, needier, oneRepMax, placeOf, samePlace, showWeight, perOf, timesOf, unitIn, volume } from './training.js';
 import { fromUnit, toUnit } from './units.js';
@@ -55,6 +55,9 @@ export function dwarfing(ends) {
 /* ---------- lifts ---------- */
 // How long a range is, in days.
 export const SPANS = { '1m': 31, '3m': 92, '6m': 183, '1y': 366 };
+export const RANGE_DAYS = { '1w': 7, '2w': 14, '3w': 21, ...SPANS }; // the weeks were in the app before 1.87.0 and can still be saved
+// The first day of a range, counted back from today. null for all of it.
+export const rangeStart = (r, today) => (r === 'ytd' ? `${today.slice(0, 4)}-01-01` : RANGE_DAYS[r] ? addDays(today, 1 - RANGE_DAYS[r]) : null);
 // What the chart of one exercise shows: { range, from, to }. days: the days it was done on. picked: a range, 'all' or 'cycle'. Until one is picked it
 // is the training cycle, else the last three months, as far as two workouts are in there, which make a line. cycle: { start, end } or null.
 export function liftSpan(days, today, picked, cycle) {

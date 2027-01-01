@@ -1,43 +1,30 @@
-// The Today screen, under its black block (top.js): this week, tiles, progress and goals.
-import { sparkline } from '../../components/chart.js';
+// The Today screen, under its black block (top.js): the calories, the next workout, the week's weights, what's moving (moving.js) and the tape method.
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
 import { shownOn } from '../../lib/start.js';
 import { state } from '../../lib/store.js';
-import { M, dev, measIcon, wo } from '../../app/metrics.js';
-import { wordmark } from '../../app/render.js';
-import { weightGoal } from '../../lib/top.js';
-import { D, P, esc, measured, ui } from '../../app/state.js';
-import { conv, delta, fmtK, mU, n1, nd, nk, rawW, toMass, unitOf } from '../../app/units.js';
+import { dev, measIcon, wo } from '../../app/metrics.js';
+import { D, P, esc, ui } from '../../app/state.js';
+import { mU, nd, rawW, toMass } from '../../app/units.js';
 import { eatenTodayHTML, foodTodayHTML } from '../food/food.js';
-import { bfTipsCard } from '../learn/bf-tips.js';
-import { methodCard as navyCard } from '../learn/navy-guide.js';
+import { methodCard } from '../learn/navy-guide.js';
 import { trainingCard } from '../training/card.js';
-import { feedbackHref } from '../settings/settings.js';
-import { rangeBaseline } from '../trends/range.js';
+import { movingHTML } from './moving.js';
 import { topNow } from './top.js';
 
 /* ---------- home ---------- */
-// The learn card at the bottom: the tape method, or tips for scale and scan readings.
-const methodCard = () => (dev() ? bfTipsCard() : navyCard());
-// Below the weights, and at the top while a workout runs.
+// A running workout is at the top, else the next one is under the calories.
 const training = (running) => (!!state.live === running ? trainingCard(topNow() === 'gym') : '');
 export function homeHTML() {
   const today = C.todayKey();
-  const MW = measured(), cur = MW.at(-1), prev = MW.at(-2), first = MW[0];
-  if (wo()) return homeWeightHTML(today);
   if (!D.days.length) return startHTML(today);
-  let h = training(true) + food() + weekStripHTML(today) + gym();
-  h += tilesHTML(cur, prev);
-  if (cur) h += progressHTML(cur, rangeBaseline(MW, cur) || first);
-  if (cur) h += goalHTML(cur, MW);
-  return h + also() + methodCard() + brandFoot();
+  return training(true) + food() + gym() + weekStripHTML(today) + movingHTML() + also() + methodCard();
 }
 
 /* ---------- before the first weigh-in ---------- */
 // What was picked on the first page comes first. The rest is a line each, until it is used.
 function startHTML(today) {
-  return training(true) + (shownOn(state).weight ? firstWeighIn(today) : '') + food() + gym() + also() + (wo() ? '' : methodCard());
+  return training(true) + (shownOn(state).weight ? firstWeighIn(today) : '') + food() + gym() + movingHTML() + also() + (wo() ? '' : methodCard());
 }
 const food = () => (topNow() === 'food' ? eatenTodayHTML() : shownOn(state).food ? foodTodayHTML() : '');
 // Picked but not used yet: how to begin. Otherwise the card, where training is used (and at the top while a workout runs).
@@ -62,61 +49,7 @@ function firstRoutine() {
     <button class="tr-btn" ${r ? `data-act="trPick" data-id="${esc(r.id)}"` : 'data-act="trNew"'}>${I.plus}${r ? 'Add exercises' : 'New routine'}</button></section>`;
 }
 
-/* ---------- weight-only mode ---------- */
-export const weightWeeks = () => D.weeks.filter((w) => w.w != null);
-
-export function homeWeightHTML(today) {
-  if (!D.days.length) return startHTML(today);
-  const lw = weightWeeks();
-  return training(true) + food() + weekStripHTML(today) + gym() + tilesHTML() + (lw.length ? weightProgressHTML(lw) + weightGoalHTML(lw) : '') + also() + methodCard() + brandFoot();
-}
-
-export function weightProgressHTML(lw) {
-  const cur = lw.at(-1), first = rangeBaseline(lw, cur) || lw[0];
-  const weeks = Math.max(1, Math.round(C.daysBetween(first.end, cur.end) / 7));
-  const slope = C.slopePerDay(lw.slice(-5).map((w) => ({ t: w.t, v: w.w })));
-  const perWk = slope != null ? slope * 7 : null;
-  const pctBW = perWk != null && cur.w ? (perWk / cur.w) * 100 : null;
-  const dW = cur.w - first.w;
-  const inR = lw.filter((w) => w.start >= first.start);
-  const lo = Math.min(...inR.map((w) => w.w)), hi = Math.max(...inR.map((w) => w.w));
-  return `<section class="card">
-    <div class="card-h"><h2>Progress</h2><span class="muted sm">${weeks} week${weeks > 1 ? 's' : ''} since week of ${C.fmtDate(first.start)}</span></div>
-    <div class="plist"><div class="prow"><span><i style="background:${M.w.color}"></i>${M.w.label}</span><span class="pv">${nd(toMass(first.w))} → <b>${nd(toMass(cur.w))}</b> ${mU()}</span>${delta('w', dW)}</div></div>
-    <div class="stats3">
-      <div><span class="eyebrow">Weekly pace</span><b class="mid">${perWk != null ? `${perWk > 0 ? '+' : ''}${nd(toMass(perWk), 2)} <small>${mU()}/wk</small>` : '—'}</b><span class="muted sm">${pctBW != null ? `${pctBW > 0 ? '+' : ''}${n1(pctBW, 2)}% of body weight` : 'needs 2+ weeks'}</span></div>
-      <div><span class="eyebrow">Lowest · highest</span><b class="mid">${nd(toMass(lo))}<small> · ${nd(toMass(hi))}</small></b><span class="muted sm">weekly averages</span></div>
-      <div><span class="eyebrow">Weigh-ins</span><b class="mid">${D.days.filter((d) => d.w != null).length}</b><span class="muted sm">${lw.length} week${lw.length === 1 ? '' : 's'}</span></div>
-    </div></section>`;
-}
-
-export function weightGoalHTML(lw) {
-  const g = P().goalW;
-  if (!g) return `<button class="cta subtle" data-act="goalW"><span class="cta-ic">${I.target}</span><span><b>Set a goal weight</b><span class="muted">See how far to go and an estimated date</span></span>${I.chev}</button>`;
-  const cur = lw.at(-1), from = P().goalWFrom ?? lw[0].w;
-  const { toGo, reached, prog } = weightGoal(from, cur.w, g);
-  const recent = lw.slice(-8).map((w) => ({ t: w.t, v: w.w }));
-  const s = C.slopePerDay(recent);
-  let eta = '';
-  if (reached) eta = 'Goal reached. Set a new one in Settings.';
-  else if (s != null && recent.length >= 3 && ((toGo > 0 && s < -0.0005) || (toGo < 0 && s > 0.0005))) {
-    const days = Math.abs(toGo / s);
-    eta = `At your recent pace (${s * 7 > 0 ? '+' : ''}${nd(toMass(s * 7), 2)} ${mU()}/week) you’d reach it around <b>${C.fmtDate(C.addDays(cur.end, Math.round(days)), { year: true })}</b> · ~${Math.ceil(days / 7)} weeks.`;
-  } else eta = recent.length < 3 ? 'An estimated date appears after 3 weeks of weigh-ins.' : 'Your weight isn’t moving toward the goal lately, so there’s no date estimate yet.';
-  return `<section class="card goal">
-    <div class="card-h"><h2>${I.target} Goal: ${nd(toMass(g))} ${mU()}</h2><button class="link" data-act="goalW">Edit</button></div>
-    <div class="gbar"><i style="width:${prog * 100}%"></i></div>
-    <div class="gbar-l"><span>${nd(toMass(from))}</span><span>${Math.round(prog * 100)}% there</span><span>${nd(toMass(g))}</span></div>
-    <div class="stats3">
-      <div><span class="eyebrow">Now</span><b class="mid">${nd(toMass(cur.w))} <small>${mU()}</small></b><span class="muted sm">weekly average</span></div>
-      <div><span class="eyebrow">${toGo >= 0 ? 'To lose' : 'To gain'}</span><b class="mid">${reached ? '0' : nd(toMass(Math.abs(toGo)))} <small>${mU()}</small></b></div>
-      <div><span class="eyebrow">Goal</span><b class="mid">${nd(toMass(g))} <small>${mU()}</small></b></div>
-    </div>
-    <p class="muted sm eta">${eta}</p></section>`;
-}
-
-export const brandFoot = () => `<footer class="brand-foot">${wordmark()}<span class="kg-line">kaeji, like kg. Yes, the kilogram.</span><span class="muted sm">What you log stays on this device.</span><span class="fb-links"><button class="link" data-act="feedback">Share feedback</button><span class="muted">·</span><a class="link" href="${feedbackHref()}">Report a problem</a></span></footer>`;
-
+/* ---------- the week's weights ---------- */
 // On measurement day: logs the weight and the tape. On other days, tapping today is enough.
 function measureButton(today) {
   const p = P();
@@ -155,90 +88,6 @@ export function weekStripHTML(today) {
   const ws = C.addDays(now, -7 * back), avg = D.weeks.find((w) => w.start === ws)?.w;
   return `<section class="card week">
     <div class="card-h"><button class="wk-go" data-act="stripShift" data-n="1" aria-label="Previous week" ${ws <= oldest ? 'disabled' : ''}>${I.chevL}</button>
-      <div class="wk-name"><h2>${back > 1 ? C.fmtRange(ws, C.addDays(ws, 6)) : `<span class="wk-w">Weight </span>${back ? 'last' : 'this'} week`}</h2>
-        <p>Average <b>${avg != null ? nd(toMass(avg)) : '—'}</b>${avg != null ? ` ${mU()}` : ''}</p></div>${back ? `<button class="wk-go next" data-act="stripShift" data-n="-1" aria-label="Next week">${I.chev}</button>` : measureButton(today)}</div>
-    ${daysHTML(ws, today, avg)}</section>`;
-}
-
-export function tilesHTML(cur, prev) {
-  const MW = measured();
-  const recent = D.weeks.slice(-12);
-  const recentM = MW.slice(-12);
-  const lw = D.weeks.filter((w) => w.w != null);
-  const tile = (k, val, d, spark, sub) => `<button class="tile" data-act="trendOf" data-k="${k}">
-      <span class="tl"><i style="background:${M[k].color}"></i>${M[k].label}</span>
-      <span class="tv">${val}</span><span class="td">${d || '<span class="muted sm">—</span>'}${sub ? `<span class="muted sm">${sub}</span>` : ''}</span>${spark}</button>`;
-  const v = (k, x) => (x == null ? '—' : `${nk(k, conv(k, x))}<small>${unitOf(k)}</small>`);
-  const wNow = lw.at(-1), wPrev = lw.at(-2);
-  if (wo()) return `<section class="tiles one">${tile('w', v('w', wNow?.w), wNow && wPrev ? delta('w', wNow.w - wPrev.w) : '', sparkline(recent.map((w) => toMass(w.w)), M.w.color), 'week avg')}</section>`;
-  const bf = cur && topNow() !== 'bf' ? tile('bf', v('bf', cur.bf), prev ? delta('bf', cur.bf - prev.bf) : '', sparkline(recentM.map((w) => w.bf), M.bf.color)) : '';
-  return `<section class="tiles ${bf && 'five'}">
-    ${tile('w', v('w', wNow?.w), wNow && wPrev ? delta('w', wNow.w - wPrev.w) : '', sparkline(recent.map((w) => toMass(w.w)), M.w.color), 'week avg')}${bf}
-    ${tile('fm', v('fm', cur?.fm), cur && prev ? delta('fm', cur.fm - prev.fm) : '', sparkline(recentM.map((w) => w.fm), M.fm.color))}
-    ${tile('lbm', v('lbm', cur?.lbm), cur && prev ? delta('lbm', cur.lbm - prev.lbm) : '', sparkline(recentM.map((w) => w.lbm), M.lbm.color))}
-    ${tile('waist', v('waist', cur?.waist), cur && prev ? delta('waist', cur.waist - prev.waist) : '', sparkline(recentM.map((w) => w.waist), M.waist.color))}
-  </section>`;
-}
-
-export function progressHTML(cur, first) {
-  const p = P();
-  const weeks = Math.max(1, Math.round(C.daysBetween(first.end, cur.end) / 7));
-  const dW = cur.w - first.w, dF = cur.fm - first.fm, dL = cur.lbm - first.lbm;
-  let insight = '';
-  if (first !== cur && Number.isFinite(dW) && Number.isFinite(dF)) {
-    if (dW < -0.2 && dF < 0) {
-      const share = Math.round((dF / dW) * 100);
-      insight = dL >= 0
-        ? `Recomposition: you lost <b>${fmtK('fm', -dF)}</b> of fat while lean mass went <b>up ${fmtK('lbm', dL)}</b>.`
-        : `<b>${Math.min(100, share)}%</b> of the weight you’ve lost was fat.`;
-    } else if (dF < 0 && dL > 0) insight = `Recomposition: fat <b>down ${fmtK('fm', -dF)}</b>, lean <b>up ${fmtK('lbm', dL)}</b>.`;
-    else if (dW > 0.2 && dL > 0) insight = `<b>${Math.round(Math.max(0, (dL / dW) * 100))}%</b> of the weight you’ve gained is lean mass.`;
-  }
-  // pace: slope of weekly average weight over the last 4 weeks with data
-  const lw = D.weeks.filter((w) => w.w != null).slice(-5);
-  const slope = C.slopePerDay(lw.map((w) => ({ t: w.t, v: w.w })));
-  const perWk = slope != null ? slope * 7 : null;
-  const pctBW = perWk != null && lw.at(-1)?.w ? (perWk / lw.at(-1).w) * 100 : null;
-  const hM = (cur.height || p.height) / 100;
-  const ffmi = cur.lbm != null && hM > 0 ? cur.lbm / (hM * hM) : null; // no height yet in scale-or-scan mode: no FFMI
-  const ffmiN = ffmi != null ? ffmi + 6.1 * (1.8 - hM) : null;
-  const row = (k, d, extra = '') => `<div class="prow"><span><i style="background:${M[k].color}"></i>${M[k].label}</span><span class="pv">${fmtK(k, first[k])} → <b>${fmtK(k, cur[k])}</b></span>${delta(k, d, { sign: true })}${extra}</div>`;
-  return `<section class="card">
-    <div class="card-h"><h2>Progress</h2><span class="muted sm">${weeks} week${weeks > 1 ? 's' : ''} since week of ${C.fmtDate(first.start)}</span></div>
-    ${insight ? `<p class="insight">${I.bolt}<span>${insight}</span></p>` : ''}
-    <div class="plist">${row('bf', cur.bf - first.bf)}${row('w', dW)}${row('fm', dF)}${row('lbm', dL)}${cur.waist != null && first.waist != null ? row('waist', cur.waist - first.waist) : ''}</div>
-    <div class="stats3">
-      <div><span class="eyebrow">Weekly pace</span><b class="mid">${perWk != null ? `${perWk > 0 ? '+' : ''}${nd(toMass(perWk), 2)} <small>${mU()}/wk</small>` : '—'}</b><span class="muted sm">${pctBW != null ? `${pctBW > 0 ? '+' : ''}${n1(pctBW, 2)}% of body weight` : 'needs 2+ weeks'}</span></div>
-      <div><span class="eyebrow">FFMI</span><b class="mid">${n1(ffmi)}</b><span class="muted sm">${ffmiN != null ? `normalised ${n1(ffmiN)}` : ''}</span></div>
-      <div><span class="eyebrow">Measured</span><b class="mid">${measured().length}</b><span class="muted sm">${D.days.filter((d) => d.w != null).length} weigh-ins</span></div>
-    </div></section>`;
-}
-
-export function goalHTML(cur, MW) {
-  const g = P().goalBF;
-  if (!g) return `<button class="cta subtle" data-act="goal"><span class="cta-ic">${I.target}</span><span><b>Set a body-fat goal</b><span class="muted">See your goal weight and an estimated date</span></span>${I.chev}</button>`;
-  const first = MW[0];
-  const targetW = cur.lbm != null ? cur.lbm / (1 - g / 100) : null;
-  const toLose = targetW != null ? cur.w - targetW : null;
-  const span = first.bf - g;
-  const prog = span > 0 ? Math.max(0, Math.min(1, (first.bf - cur.bf) / span)) : cur.bf <= g ? 1 : 0;
-  const recent = MW.slice(-8).map((w) => ({ t: w.t, v: w.bf }));
-  const s = C.slopePerDay(recent);
-  let eta = '';
-  if (cur.bf <= g) eta = 'Goal reached. Set a new one in Settings.';
-  else if (s != null && s < -0.0005 && recent.length >= 3) {
-    const days = (cur.bf - g) / -s;
-    const when = C.addDays(cur.end, Math.round(days));
-    eta = `At your recent pace (${n1(s * 7, 2)} pts/week) you’d reach it around <b>${C.fmtDate(when, { year: true })}</b> · ~${Math.ceil(days / 7)} weeks.`;
-  } else eta = recent.length < 3 ? 'An estimated date appears after 3 measured weeks.' : 'Body fat is flat or rising lately, so there’s no date estimate yet.';
-  return `<section class="card goal">
-    <div class="card-h"><h2>${I.target} Goal: ${n1(g)}% body fat</h2><button class="link" data-act="goal">Edit</button></div>
-    <div class="gbar"><i style="width:${prog * 100}%"></i></div>
-    <div class="gbar-l"><span>${nd(first.bf)}%</span><span>${Math.round(prog * 100)}% there</span><span>${n1(g)}%</span></div>
-    <div class="stats3">
-      <div><span class="eyebrow">Goal weight</span><b class="mid">${targetW != null ? `${nd(toMass(targetW))} <small>${mU()}</small>` : '—'}</b><span class="muted sm">if lean mass holds</span></div>
-      <div><span class="eyebrow">Fat to lose</span><b class="mid">${toLose != null ? `${nd(toMass(Math.max(0, toLose)))} <small>${mU()}</small>` : '—'}</b></div>
-      <div><span class="eyebrow">To go</span><b class="mid">${nd(Math.max(0, cur.bf - g))} <small>pts</small></b></div>
-    </div>
-    <p class="muted sm eta">${eta}</p></section>`;
+      <h2>${back > 1 ? C.fmtRange(ws, C.addDays(ws, 6)) : `<span class="wk-w">Weight </span>${back ? 'last' : 'this'} week`}</h2>${avg != null ? `<p><b>${nd(toMass(avg))}</b> ${mU()} average</p>` : ''}${back ? `<button class="wk-go next" data-act="stripShift" data-n="-1" aria-label="Next week">${I.chev}</button>` : ''}</div>
+    ${daysHTML(ws, today, avg)}${back ? '' : measureButton(today)}</section>`;
 }

@@ -33,14 +33,6 @@ export const fmtRange = (a, b) => {
   return `${A.getUTCDate()} ${MON[A.getUTCMonth()]} – ${B.getUTCDate()} ${MON[B.getUTCMonth()]}`;
 };
 
-// The colour of a change: 'good', 'bad' or 'flat' (grey). good: the direction that is good for this metric, 'up', 'down' or 'none'.
-// Someone gaining weight on purpose puts on some fat too, so that is grey for them, not bad.
-export function changeTone(good, up, gaining = false) {
-  if (good === 'none') return 'flat';
-  if (up === (good === 'up')) return 'good';
-  return gaining && good === 'down' ? 'flat' : 'bad';
-}
-
 // How high each day's weight sits on the line, 0 to 1 (null = no weight). A week that barely moves stays nearly level: the scale covers at least 0.6 kg.
 export function dayHeights(weights) {
   const got = weights.filter((w) => w != null);
@@ -110,6 +102,9 @@ export const categoryOf = (sex, bf) => {
   for (const [n, lo] of c) if (bf >= lo) r = n;
   return r;
 };
+
+// Lean mass against height, and the same as if someone were 1.80 m. null without a height.
+export const ffmi = (lbm, cm) => { const m = cm / 100, value = lbm / (m * m); return m > 0 ? { value, normal: value + 6.1 * (1.8 - m) } : null; };
 
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 export const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
