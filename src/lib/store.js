@@ -39,7 +39,7 @@ export const DEFAULT_PROFILE = {
   bmrMethod: 'mifflin',   // 'mifflin' | 'katch' (uses measured lean mass)
 };
 
-const DEFAULT_UI = { range: '3m', view: 'weekly', mode: 'values', metrics: ['bf', 'fm', 'lbm'], table: false, from: null, to: null, theme: 'light' };
+const DEFAULT_UI = { range: '3m', from: null, to: null, theme: 'light' };
 
 function fresh() {
   return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, burn: {}, meals: [], foodEdits: {},

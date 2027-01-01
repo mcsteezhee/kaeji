@@ -22,7 +22,7 @@ Chosen by the owner on 27 Dec 2026 and built in 1.56.0. Use these rules for anyt
 | Top of Today | 111111 | 0c0c0c |
 | Training's top block | dcdcdb | 232323 |
 
-At the top of Today, fat is lime and lean white. In the charts it is the other way round: on dark cards fat is white and lean lime, on white cards black (111111) and a darker lime (6b9400), because white and lime don't show there. On Food, protein is teal, carbs amber and fat violet (`macColor` in `src/app/metrics.js`): never black, which is the calories. Every other line in Trends keeps its own colour (`PAL` in `src/app/metrics.js`).
+At the top of Today, fat is lime and lean white. In the charts it is the other way round: on dark cards fat is white and lean lime, on white cards black (111111) and a darker lime (6b9400), because white and lime don't show there. On Food, protein is teal, carbs amber and fat violet (`macColor` in `src/app/metrics.js`): never black, which is the calories. The lines on Trends have two sets of their own, at the top of `src/styles/13-trends.css`: weight is always the ink, the other measurements wine, grey and sky, and lifts blue, red, teal and amber. A colour stays with a line while it is on, and no line is lime.
 
 ## Where lime goes
 - Your number: the main figure on Home, LEFT on Food, today's weight.

@@ -250,7 +250,7 @@ test('Home stays as it was for someone from before the first page had picks', as
 
 test('every tab opens and fits the screen', async () => {
   await open(demo());
-  for (const [t, text] of [['home', 'Weight this week'], ['food', 'Logged'], ['trends', 'Composition'], ['settings', 'Your data']]) {
+  for (const [t, text] of [['home', 'Weight this week'], ['food', 'Logged'], ['trends', 'Measurements'], ['settings', 'Your data']]) {
     await tab(t);
     await page.locator('#app').getByText(text).first().waitFor();
     assert.deepEqual(await tooWide(), [], `${t} is wider than the screen`);
@@ -697,10 +697,64 @@ test('a missed day in the week is a + that fills it in, and the average follows'
   const was = await avg.textContent();
   await day(3).click({ position: { x: 20, y: 90 } }); // on the line, where there is no point
   assert.equal(await page.locator('.sheet [name="date"]').inputValue(), key(3));
+  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.accept(); });
   await page.locator('.sheet [name="w"]').fill('90'); await page.locator('#wsGo').click(); await said('Logged');
+  assert.match(asked, /^90\.0 kg on .*, and 78\.\d+ kg on .*\. Is that right\?$/, 'a weight far from the days around it');
   assert.equal(await day(3).locator('.ds').textContent(), '90.0');
   assert.equal(await page.locator('.dl-w .gap').getAttribute('d'), '');
   assert.notEqual(await avg.textContent(), was);
+});
+
+// Trends: demo() with eight workouts of six exercises, and two training cycles.
+function trendy() {
+  const data = demo(), ex = (id, w, r = 5) => ({ ex: id, sets: [{ w, r }, { w, r }] });
+  data.workouts = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [key(i * 4), [{ id: `t${i}`, name: 'Day', start: 0, end: 1, unit: 'kg', exs: [ex('ex-0025', 90 - i), ex('ex-0043', 120 - i * 2), ex('ex-0032', 150 - i), ex('ex-0198', 70 - i), ex('ex-0652', 0, 12 - i), { ...ex('ex-0577', 9 - Math.floor(i / 2)), unit: 'none' }] }]]));
+  data.trainCycles = [{ id: 'now', name: 'Peaking', start: key(20), end: key(-7) }, { id: 'open', name: 'Base', start: key(34), end: key(21) }];
+  return data;
+}
+const anSwitch = (name) => page.getByRole('switch', { name: `${name} on the chart`, exact: true });
+test('Trends: switches put lines over each other, the finger reads a day, and a tap picks a line', async () => {
+  await open(trendy()); await tab('trends');
+  await page.locator('#anHero', { hasText: 'Weight, 7-day average' }).waitFor();
+  const at = anSwitch('Bench press'); await at.scrollIntoViewIfNeeded(); const y = (await at.boundingBox()).y; await at.click();
+  assert.ok(Math.abs((await at.boundingBox()).y - y) < 2, 'the switch stays under the finger'); assert.equal(await at.getAttribute('aria-checked'), 'true');
+  for (const n of ['Body fat', 'Squat', 'Machine chest press']) await anSwitch(n).click();
+  assert.deepEqual(await page.locator('[data-panel="body"] .an-tb span').allTextContents().then((l) => l.sort()), ['Body fat', 'Weight']);
+  assert.deepEqual(await page.locator('[data-panel="lifts"] .an-ln b').allTextContents(), ['Machine chest press'], 'a level has a row of its own');
+  await page.evaluate(() => scrollTo(0, 0));
+  const plot = page.locator('[data-plot="body"]'), b = await plot.boundingBox(), cur = page.locator('.an-cur b').first();
+  await page.mouse.move(b.x + 200, b.y + 90); await page.mouse.down(); await page.mouse.move(b.x + 120, b.y + 90, { steps: 4 });
+  await page.waitForFunction(() => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ \w+$/.test(document.querySelector('.an-cur b').textContent)); const one = await cur.textContent();
+  assert.ok((await page.locator('[data-live="when"]').first().textContent()).endsWith(one)); assert.equal(await page.locator('.an-cur b').nth(1).textContent(), one, 'the same day on both charts');
+  await page.mouse.move(b.x + 20, b.y + 90); await page.waitForFunction((d) => document.querySelector('.an-cur b').textContent !== d, one);
+  assert.ok((await cur.boundingBox()).x >= 0, 'the day stays on the screen at the edge');
+  await page.mouse.up(); await page.mouse.move(2, 2); await page.locator('.an-cur').first().waitFor({ state: 'hidden' }); assert.equal(await page.locator('.an-tag').count(), 0, 'reading a day picks nothing');
+  const end = await page.locator('[data-panel="body"] .an-e', { hasText: '%' }).boundingBox();
+  await page.mouse.click(end.x + 5, end.y + 6); await page.locator('.an-tag', { hasText: 'Body fat' }).waitFor();
+  await page.locator('[data-panel="body"] .an-tb button', { hasText: 'Body fat' }).click(); assert.equal(await page.locator('.an-tag').count(), 0);
+  await reopen(); await tab('trends'); assert.equal(await page.locator('.an-sw[aria-checked="true"]').count(), 5, 'it is remembered');
+  for (const s of await page.locator('.an-sw[aria-checked="true"]').evaluateAll((l) => l.map((e) => e.dataset.k))) await page.locator(`.an-sw[data-k="${s}"]`).click();
+  await page.locator('#anHero', { hasText: 'Weight' }).waitFor(); // never nothing at all
+  assert.deepEqual(await tooWide(), []); assert.deepEqual(errors, []);
+});
+test('Trends: the dates are beside the gear, with a start, an end and the training cycles', async () => {
+  await open(trendy()); await tab('trends');
+  const when = page.locator('.top .an-when'); await when.click(); const sheet = page.getByRole('dialog', { name: 'Dates' });
+  const set = (k, d) => page.locator(`#anI-${k}`).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, d);
+  await page.locator('#anI-from').evaluate((e) => { e.dataset.same = '1'; }); await set('from', key(13));
+  assert.equal(await page.locator('#anLen').textContent(), '2 weeks'); assert.equal(await page.locator('#anI-from[data-same]').count(), 1, 'the wheel on an iPhone stays open');
+  await set('to', key(20)); assert.equal(await page.locator('#anLen').textContent(), '1 week'); // an end before the start takes the start along
+  await sheet.getByRole('button', { name: /Base/ }).click(); assert.equal(await sheet.getByRole('button', { name: /Base/ }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Done' }).click(); assert.match(await when.textContent(), /^Base/); await page.locator('.an-x', { hasText: 'Week 1' }).waitFor();
+  await page.locator('.an-chips button', { hasText: '1M' }).click(); await page.locator('.an-chips button', { hasText: 'Cycle' }).click();
+  assert.match(await when.textContent(), /^PeakingWeek 3 of 4$/); assert.deepEqual(errors, []);
+});
+test('Trends: the first weigh-in, and someone who never weighs in', async () => {
+  const data = trendy(), first = { ...demo(), entries: { [key()]: { w: 74.5 } }, food: {} };
+  await open(first); await tab('trends'); await page.locator('.an-note', { hasText: 'Your first weigh-in' }).waitFor(); assert.equal(await page.getByText('Training cycles').count(), 0);
+  await put((s, w) => { s.entries = {}; s.workouts = w; }, data.workouts); await reopen(); await tab('trends');
+  await page.locator('#anHero', { hasText: 'estimated 1-rep max' }).waitFor(); assert.equal(await page.getByRole('heading', { name: 'Measurements' }).count(), 0);
+  await put((s) => { s.workouts = {}; }); await reopen(); await tab('trends'); await page.getByText('Nothing to show yet').waitFor(); assert.deepEqual(errors, []);
 });
 
 test('a goal weight starts on the day it is set, and moving it on the way keeps the start', async () => {

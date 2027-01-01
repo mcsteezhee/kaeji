@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION on every deploy so installed apps download the new files.
-const VERSION = 'kaeji-v1.86.1';
+const VERSION = 'kaeji-v1.87.0';
 // Every file the app needs offline. tests/sw-assets.test.js fails if a file is missing here.
 const ASSETS = [
   '/',
@@ -55,6 +55,7 @@ const ASSETS = [
   '/src/lib/start.js',
   '/src/lib/top.js',
   '/src/lib/training.js',
+  '/src/lib/trends.js',
   '/src/styles/01-base.css',
   '/src/styles/02-layout.css',
   '/src/styles/03-today.css',
@@ -65,8 +66,8 @@ const ASSETS = [
   '/src/styles/08-splash.css',
   '/src/styles/09-learn.css',
   '/src/styles/10-food.css',
-  '/src/styles/11-trends-range.css',
   '/src/styles/12-food-pickers.css',
+  '/src/styles/13-trends.css',
   '/src/styles/14-pet.css',
   '/src/styles/15-streak.css',
   '/src/styles/16-log-sheet.css',
@@ -124,7 +125,12 @@ const ASSETS = [
   '/src/features/training/places.js',
   '/src/features/training/training.js',
   '/src/features/training/workout.js',
+  '/src/features/trends/chart.js',
+  '/src/features/trends/dates.js',
   '/src/features/trends/history.js',
+  '/src/features/trends/items.js',
+  '/src/features/trends/range.js',
+  '/src/features/trends/sections.js',
   '/src/features/trends/trends.js',
 ];
 

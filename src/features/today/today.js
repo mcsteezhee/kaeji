@@ -14,7 +14,7 @@ import { bfTipsCard } from '../learn/bf-tips.js';
 import { methodCard as navyCard } from '../learn/navy-guide.js';
 import { trainingCard } from '../training/card.js';
 import { feedbackHref } from '../settings/settings.js';
-import { rangeBaseline } from '../trends/trends.js';
+import { rangeBaseline } from '../trends/range.js';
 import { topNow } from './top.js';
 
 /* ---------- home ---------- */

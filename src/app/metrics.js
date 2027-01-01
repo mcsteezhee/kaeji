@@ -42,9 +42,3 @@ export const measIcon = () => (dev() ? I.bolt : I.tape);
 // Sex and height are asked in the log sheet, the first time body fat is logged.
 export const needsSetup = () => { const p = P(); return !p.ready && p.trackMode !== 'weight' && (!p.sex || (!dev() && !p.height)); };
 export const metricKeys = () => (wo() ? ['w'] : dev() ? ['bf', 'fm', 'lbm', 'w', 'waist'] : ORDER.filter((k) => !M[k].female || P().sex === 'female'));
-export const PRESETS = [
-  ['Composition', ['bf', 'fm', 'lbm']],
-  ['Scale', ['w', 'fm', 'lbm']],
-  ['Tape', ['waist', 'neck', 'hip']],
-  ['Fat vs waist', ['bf', 'waist']],
-];

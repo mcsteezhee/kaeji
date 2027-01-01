@@ -40,7 +40,6 @@ export const I = {
   food: ic('<path d="M4.2 2.8v5M7.5 2.8v5M10.8 2.8v5" stroke-width="1.7"/><path d="M3.35 7.2h8.3v.9a4.15 4.15 0 0 1-8.3 0z" fill="currentColor" stroke="none"/><path d="M7.5 11v9.8" stroke-width="2.4"/><ellipse cx="17" cy="7.2" rx="3.7" ry="5.2" fill="currentColor" stroke="none"/><path d="M17 11v9.8" stroke-width="2.4"/>'),
   dots: ic('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2" stroke-linecap="round"/>'),
   copy: ic('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
-  table: ic('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>'),
   flame: ic('<path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8a7 7 0 0 0 7 7z"/>'),
   bolt: ic('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
   user: ic('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),

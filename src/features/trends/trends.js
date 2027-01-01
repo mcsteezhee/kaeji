@@ -1,203 +1,146 @@
-// The Trends chart: ranges, metrics, values / change %, data table.
-import { state } from '../../lib/store.js';
-import { mountChart } from '../../components/chart.js';
+// Trends: every measurement and every lift on one page. At the top a chart of what is switched on, under it the switches, then what follows from them.
+import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { M, PRESETS, dev, metricKeys, wo } from '../../app/metrics.js';
-import { $, D, P, rt, ui } from '../../app/state.js';
-import { conv, dp, lU, mU, n1, nd, nk, toMass, unitOf } from '../../app/units.js';
+import * as T from '../../lib/trends.js';
+import { $, esc, rt, ui } from '../../app/state.js';
+import { makePanel, spark } from './chart.js';
+import { openDates, syncDates } from './dates.js';
+import { change, diff, diffUnit, setup } from './items.js';
+import { CHIPS, cycleNow, cycles, pickDay, pickRange, say, sayLong, span, spanText } from './range.js';
+import { sectionsHTML } from './sections.js';
+import { render } from '../../app/render.js';
 
-/* ---------- trends ---------- */
-export const RANGES = [['1w', '1W', 7], ['2w', '2W', 14], ['3w', '3W', 21], ['1m', '1M', 31], ['3m', '3M', 92], ['6m', '6M', 183], ['ytd', 'YTD', null], ['1y', '1Y', 366], ['all', 'All', null], ['custom', 'Custom', null]];
-export const SHORT = ['1w', '2w', '3w']; // too few weeks for a weekly line, so these always draw daily
-export const effView = () => (SHORT.includes(state.ui.range) ? 'daily' : state.ui.view);
-// Start of a preset range, counted back from today (YTD = 1 January this year).
-export function rangeStart(r, today = C.todayKey()) {
-  if (r === 'ytd') return today.slice(0, 4) + '-01-01';
-  const d = RANGES.find((x) => x[0] === r)?.[2];
-  return d ? C.addDays(today, -(d - 1)) : null;
-}
-// The week the Today screen compares against, following the date range chosen on Trends.
-export function rangeBaseline(weeks, cur) {
-  const u = state.ui;
-  const from = u.range === 'custom' ? u.from : rangeStart(u.range);
-  return C.baselineWeek(weeks, cur, from, P().weekStart);
-}
-export const dataSpan = () => (D.days.length ? [D.days[0].date, D.days.at(-1).date] : [C.todayKey(), C.todayKey()]);
+const FIRST = 6; // lifts in the list before the rest is asked for
 
 export const viewSwitch = () => `<div class="seg sm vsw">${[['trends', 'Charts'], ['history', 'History']].map(([t, l]) => `<button class="chip ${ui.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${l}</button>`).join('')}</div>`;
+// The dates, beside the gear at the top.
+export function whenHTML() {
+  const { name, sub } = spanText();
+  return `<button class="an-when" data-act="anDates" aria-label="Change dates, now ${name}${sub ? `, ${sub}` : ''}"><span><b>${name}</b>${I.chevD}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
+}
+export const trendsHTML = () => '<div id="an"></div>';
 
-export function trendsHTML() {
-  const u = state.ui;
-  const keys = metricKeys();
-  u.metrics = u.metrics.filter((k) => keys.includes(k));
-  if (wo() && !u.metrics.length) u.metrics = ['w'];
-  const chip = (act, val, cur, label) => `<button class="chip ${cur === val ? 'on' : ''}" data-act="${act}" data-v="${val}">${label}</button>`;
-  const presetOn = (ks) => { const a = ks.filter((k) => keys.includes(k)); return a.length === u.metrics.length && a.every((k) => u.metrics.includes(k)); };
-  return viewSwitch() + `
-    <div class="controls">
-      <div class="seg sm">${SHORT.includes(u.range) ? `<button class="chip" disabled title="Short ranges show every day">Weekly</button><button class="chip on" disabled>Daily</button>` : chip('view', 'weekly', u.view, 'Weekly') + chip('view', 'daily', u.view, 'Daily')}</div>
-    </div>
-    <div class="rbar" role="group" aria-label="Date range">${RANGES.filter(([v]) => v !== 'custom').map(([v, l]) => `<button class="rb ${u.range === v ? 'on' : ''}" data-act="range" data-v="${v}" aria-pressed="${u.range === v}">${l}</button>`).join('')}<button class="rb rb-cal ${u.range === 'custom' ? 'on' : ''}" data-act="range" data-v="custom" aria-label="Custom dates" aria-pressed="${u.range === 'custom'}">${I.calendar}</button></div>
-    ${u.range === 'custom' ? (() => {
-      const lo = dataSpan()[0], today = C.todayKey(), now = u.to === 'now';
-      return `<div class="custom-range">
-        <label class="cr-pill"><small>From</small><b>${C.fmtDate(u.from, { year: true })}</b><input type="date" value="${u.from}" min="${lo}" max="${today}" data-act-change="rangeFrom" aria-label="From date"></label>
-        <span class="cr-arrow">→</span>
-        <label class="cr-pill"><small>To</small><b>${now ? 'Now' : C.fmtDate(u.to, { year: true })}</b><input type="date" value="${now ? today : u.to}" min="${lo}" max="${today}" data-act-change="rangeTo" aria-label="To date"></label>
-      </div>
-      <div class="cr-quick"><span>Jump to</span>
-        <button class="link ${u.from === lo ? 'on' : ''}" data-act="rangeStart">First entry</button>
-        <button class="link ${now ? 'on' : ''}" data-act="rangeNow">Today</button></div>`;
-    })() : ''}
-    ${wo() ? '' : `<div class="presets">${PRESETS.map(([n, ks], i) => (ks.filter((k) => keys.includes(k)).length < 2 ? '' : `<button class="preset ${presetOn(ks) ? 'on' : ''}" data-act="preset" data-i="${i}">${n}</button>`)).join('')}</div>
-    <div class="mchips" role="group" aria-label="Metrics on the chart">${keys.map((k) => `<button class="mchip ${u.metrics.includes(k) ? 'on' : ''}" data-act="metric" data-k="${k}" aria-pressed="${u.metrics.includes(k)}" style="--c:${M[k].color}"><i></i>${M[k].label}</button>`).join('')}</div>`}
-    <section class="card chart-card">
-      <div class="card-h"><div class="seg sm">${chip('mode', 'values', u.mode, 'Values')}${chip('mode', 'change', u.mode, 'Change %')}</div>
-        <button class="icon-btn sm ${u.table ? 'on' : ''}" data-act="table" aria-label="Show data table">${I.table}</button></div>
-      <div id="chart" class="chart"></div>
-      <p class="muted sm chart-note" id="chartNote"></p>
-    </section>
-    <div id="dtable"></div>`;
+let now = null; // what is drawn: { from, to, panels, one }
+
+const colour = (x, c) => (c < 0 ? 'var(--tx2)' : `var(--${x.body ? 'b' : 'l'}${c})`);
+const chosen = (list, on) => on.map(([key, c]) => { const x = list.find((q) => q.key === key); return { ...x, c, color: colour(x, c) }; });
+
+function draw() {
+  const el = $('#an'); if (!el) return;
+  const s = setup(), dates = span(), from = T.dayNo(dates.from), to = T.dayNo(dates.to), W = Math.round(el.clientWidth);
+  if (!s.first) { el.innerHTML = '<p class="an-none"><b>Nothing to show yet</b>Log a weigh-in or a workout and it appears here.</p>'; now = null; return; }
+  const body = chosen(s.body, s.on.body), lifts = chosen(s.lifts, s.on.lifts), [hp, hk] = ui.anHit || [], ticks = T.dateTicks(from, to, say, !!cycleNow());
+  const panel = (id, title, items, wide) => makePanel({ id, title, items, from, to, W, ticks, hit: hp === id ? hk : null, rows: s.on.rows[id], alone: body.length + lifts.length === 1, wide });
+  const make = (wide) => [...(body.length ? [panel('body', 'Body', body, wide)] : []), ...(lifts.length ? [panel('lifts', 'Lifts', lifts, wide)] : [])];
+  let panels = make(false); if (panels.length > 1 && panels.some((p) => p.over.length)) panels = make(true);
+  const one = panels[0].one;
+  now = { from, to, panels, one };
+  const on = state.ui.range, chip = (k, l) => `<button data-act="anRange" data-v="${k}" aria-pressed="${on === k}"><span>${l}</span></button>`;
+  el.innerHTML = `${one ? '<div class="an-hero" id="anHero"></div>' : ''}<div id="anCharts">${panels.map((p) => p.html).join('')}</div>
+    <div class="an-chips" role="group" aria-label="Dates">${CHIPS.map(([k, l]) => chip(k, l)).join('')}${cycles().length ? chip('cycle', 'Cycle') : ''}</div>
+    <p class="an-p an-note">${noteText(panels, one, from, to)}</p>
+    ${s.body.length ? group('body', 'Measurements', s.body, body, s) : ''}${s.lifts.length ? group('lifts', 'Lifts', s.lifts, lifts, s) : ''}
+    ${sectionsHTML({ from, to, body, lifts, all: s.lifts })}`;
+  read(null);
 }
 
-export function seriesFor(k, view, t0, t1) {
-  const inR = (t) => t >= t0 && t <= t1;
-  if (view === 'weekly') {
-    const rows = D.weeks.filter((w) => w[k] != null && inR(w.t));
-    return { pts: rows.map((w) => ({ t: w.t, v: conv(k, w[k]), row: w })), dots: [] };
-  }
-  if (k === 'w') {
-    const rows = D.days.filter((d) => d.w != null && inR(d.t));
-    return { pts: rows.map((d) => ({ t: d.t, v: toMass(d.trend), row: d })), dots: rows.map((d) => ({ t: d.t, v: toMass(d.w), row: d, raw: true })) };
-  }
-  const rows = D.days.filter((d) => d[k] != null && inR(d.t));
-  return { pts: rows.map((d) => ({ t: d.t, v: conv(k, d[k]), row: d })), dots: [] };
+/* ---------- the charts ---------- */
+function read(day) {
+  if (!now) return;
+  const { one, panels, from } = now, root = $('#anCharts');
+  for (const p of panels) p.read(root, day);
+  if (!one) return;
+  const { a, z } = panels[0].hero(day), v = change(one, a.v, z.v), sole = T.within(one.line, from, now.to).length < 2, first = one.line.length < 2;
+  const how = one.key === 'w' ? (first ? '' : ', 7-day average') : one.body ? (one.line.some((p) => p.n > 1) ? ', 7-day average' : '') : { '': ', estimated 1-rep max', level: ', machine level', reps: ', most reps', secs: ', longest hold' }[one.kind];
+  $('#anHero').innerHTML = `<h2>${day == null ? esc(one.name) + how : sayLong(day)}</h2><div><p><b>${one.put(z.v)}</b><span>${one.unit ?? ''}</span></p>
+    <p class="an-d">${sole ? '' : `<b>${diff(one, a.v, z.v)}${diffUnit(one)(v)}</b>`}<small>${first ? (one.body ? 'First reading' : 'First workout') : sole ? `on ${say(a.d)}` : `since ${say(a.d)}`}</small></p></div>`;
+}
+function noteText(panels, one, from, to) {
+  const broke = panels.some((p) => p.broke) ? 'The dotted part is a break: nothing was logged for a while. ' : '', switched = panels.some((p) => p.switched) ? 'The dashed line is where you changed how body fat is measured, so the two sides don’t compare. ' : '';
+  const away = panels.flatMap((p) => p.away), over = panels.filter((p) => p.over.length), crowd = panels.find((p) => p.crowd), before = broke + switched;
+  if (one && one.line.length < 2) return one.body ? `Your first ${one.key === 'w' ? 'weigh-in' : 'reading'}. Add another day and your line starts here.` : 'Your first workout with this. Do it again and your line starts here.';
+  if (one && T.within(one.line, from, to).length < 2) return 'Only one in these dates. Pick a longer stretch to see a line.';
+  if (one?.key === 'w') return `${before}Each dot is a weigh-in.${T.within(one.all, from, to).length >= 10 ? ' Four in five land in the shaded band: that is normal day-to-day swing.' : ''}`;
+  if (one?.kind === 'level') return `${before}Each dot is a workout. The number above it is your reps.`;
+  if (one) return `${before}Drag across the chart to read any day.`;
+  if (panels.every((p) => !p.over.length && !p.lanes.length)) return 'Not enough in these dates to draw a line. Pick a longer stretch.';
+  if (away.length) return `${before}${away.map((x) => esc(x.name)).join(' and ')} moved so much more that it gets its own row, so the others stay readable.`;
+  if (crowd) return `${before}With this many on, each gets a row of its own, so they never tangle. Every row has its own scale.`;
+  if (over.length) return `${before}${over.some((p) => p.id === 'body') ? 'The lines show % change since their first reading, so kg and % fit on one chart. ' : ''}${over.some((p) => p.id === 'lifts') ? 'Lifts are the average of your last three workouts. ' : ''}Tap a line or a name to pick it out. Drag to read any day.`;
+  return `${before}Each row has its own scale. Compare the shapes, not the heights.`;
 }
 
+/* ---------- the switches ---------- */
+function row(x, me, { from, to }) {
+  const pts = T.within(x.line, from, to), few = pts.length < 2, on = !!me, z = pts.at(-1), long = x.name.length > 22;
+  const count = x.line.length ? (pts.length ? (x.body ? '1 reading' : '1 workout') : 'not in these dates') : 'none yet', off = few && !on;
+  return `<div class="an-row ${on ? 'on' : ''} ${off ? 'few' : ''} ${long || (few && !pts.length) ? 'long' : ''}" style="--c:${on ? me.color : 'var(--mu)'}"><button class="an-rt" data-act="anOnly" data-p="${x.body ? 'body' : 'lifts'}" data-k="${esc(x.key)}" aria-label="Show only ${esc(x.name)}" ${few ? 'disabled' : ''}>
+      <span class="an-rn">${esc(x.name)}${few && (long || !pts.length) ? `<small>${count}</small>` : ''}</span>${long || (few && !pts.length) ? '' : few ? `<small class="an-few">${count}</small>` : spark(pts, from, to, x.least)}
+      <span class="an-rv">${z ? `${x.kind === 'level' ? '<small>level </small>' : ''}<b>${x.put(z.v)}</b><small> ${x.unit ?? ''}</small>` : '<b>–</b>'}</span><span class="an-rd">${few ? '' : diff(x, pts[0].v, z.v)}</span></button>
+    <button class="an-sw" role="switch" data-act="anSwitch" data-p="${x.body ? 'body' : 'lifts'}" data-k="${esc(x.key)}" aria-checked="${on}" aria-label="${esc(x.name)} on the chart" ${off ? 'disabled' : ''}><i></i></button></div>`;
+}
+function group(id, title, list, on, s) {
+  const total = s.on.body.length + s.on.lifts.length, shown = id === 'body' || ui.anMore ? list : list.filter((x, i) => i < FIRST || on.some((o) => o.key === x.key)), dates = { from: now.from, to: now.to };
+  const only = total === 1 && on[0]?.key === s.first.key;
+  return `<section class="an-g"><div class="an-gh"><div><h2>${title}</h2><p class="an-p">${on.length ? `${on.length} on. Switch on as many as you like.` : 'None on. Switch any on to add them above.'}</p></div>${on.length && !only ? `<button class="an-link" data-act="anClear" data-k="${id}">Clear</button>` : ''}</div>
+    ${shown.map((x) => row(x, on.find((o) => o.key === x.key), dates)).join('')}${list.length > FIRST && id === 'lifts' && (shown.length < list.length || ui.anMore) ? `<button class="an-more" data-act="anMore">${ui.anMore ? 'Show fewer' : `Show all ${list.length} exercises`}</button>` : ''}</section>`;
+}
+
+/* ---------- what can be done ---------- */
+// Draws it again with a button where it was: switching one on makes the charts above it taller. b: the button that was pressed.
+function redraw(b) {
+  const find = () => b && [...document.querySelectorAll(`#an [data-act="${b.dataset.act}"]`)].find((e) => e.dataset.k === b.dataset.k && e.dataset.p === b.dataset.p), y = b?.getBoundingClientRect().top;
+  save(); draw(); const again = find(); if (!again) return;
+  window.scrollBy(0, again.getBoundingClientRect().top - y); again.focus({ preventScroll: true });
+}
+const own = (id) => (id === 'body' ? 'w' : null);
+export const trendsActions = {
+  anDates: () => openDates(),
+  anRange: (b) => {
+    const k = b.dataset.v;
+    if (k === 'cycle') { if (cycleNow()) { openDates(); return; } const c = cycles(); pickRange('cycle', (c.find((x) => !x.end || x.end >= C.todayKey()) || c[0]).id); } else pickRange(k);
+    save(); again();
+  },
+  anCycle: (b) => { pickRange('cycle', b.dataset.id); save(); again(); syncDates(); },
+  anRows: (b) => { const r = state.ui.trends.rows, k = b.dataset.k; r[k] = !r[k]; redraw(b); },
+  anPick: (b) => { pick(b.dataset.p, b.dataset.k); draw(); document.querySelector(`#an [data-act="anPick"][data-k="${CSS.escape(b.dataset.k)}"]`)?.focus({ preventScroll: true }); },
+  anMore: (b) => { ui.anMore = !ui.anMore; redraw(b); },
+  anOnly: (b) => { const { p, k } = b.dataset; Object.assign(state.ui.trends, { body: [], lifts: [], [p]: T.turnOn([], k, own(p)) }); ui.anHit = null; save(); draw(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
+  anSwitch: (b) => { const { p, k } = b.dataset, t = state.ui.trends, on = t[p].some((x) => x[0] === k); t[p] = (on ? T.turnOff : T.turnOn)(t[p], k, own(p)); if (ui.anHit?.[1] === k) ui.anHit = null; redraw(b); },
+  anClear: (b) => { state.ui.trends[b.dataset.k] = []; ui.anHit = null; redraw(b); },
+};
+const pick = (p, k) => { const was = ui.anHit; ui.anHit = k && !(was?.[0] === p && was[1] === k) ? [p, k] : null; };
+// The dates changed: the button at the top too.
+function again() { const w = $('.an-when'); if (w) w.outerHTML = whenHTML(); draw(); }
+export function setDay(el) { if (!el.value) return; pickDay(el.dataset.k, el.value); save(); again(); syncDates(); }
+// From a number on Home.
+export function openTrend(k) { state.ui.trends = { ...state.ui.trends, lifts: [], body: T.turnOn([], k, 'w') }; ui.anHit = null; save(); ui.tab = 'trends'; render(); window.scrollTo(0, 0); }
+
+/* ---------- a finger on the chart ---------- */
 export function mountTrends() {
-  const u = state.ui;
-  const el = $('#chart'), note = $('#chartNote');
-  const view = effView();
-  const src = view === 'weekly' ? D.weeks : D.days;
-  const allT = src.map((r) => r.t);
-  if (!u.metrics.length) { el.innerHTML = `<div class="chart-empty">Pick at least one metric above.</div>`; note.textContent = ''; renderTable([], 0, 0); return; }
-  if (!allT.length) { el.innerHTML = `<div class="chart-empty">No data yet. Log a weigh-in to start your chart.</div>`; return; }
-  const tMax = Math.max(...allT);
-  // weekly points sit on the week's last day, so start the axis at the first week's first day
-  const tMin = view === 'weekly' ? Math.min(...D.weeks.map((w) => C.toT(w.start))) : Math.min(...allT);
-  const today = C.todayKey(), rs = rangeStart(u.range, today);
-  // Presets count back from today. Weekly points sit on a week's last day, so a weekly range runs to the end of this week.
-  let t0 = rs ? C.toT(view === 'weekly' ? C.weekStartOf(rs, P().weekStart) : rs) : tMin;
-  let t1 = rs ? Math.max(C.toT(today), view === 'weekly' ? Math.min(tMax, C.toT(C.addDays(C.weekStartOf(today, P().weekStart), 6))) : 0) : tMax;
-  if (u.range === 'all') t1 = Math.max(tMax, view === 'weekly' ? tMax : C.toT(today));
-  if (u.range === 'custom' && u.from && u.to) {
-    const to = u.to === 'now' ? C.todayKey() : u.to; // "Now" always means today, so it keeps moving forward
-    t0 = C.toT(u.from);
-    // weekly points sit on the week's last day, so stretch the end to cover the week that contains "To"
-    t1 = view === 'weekly' ? C.toT(C.addDays(C.weekStartOf(to, P().weekStart), 6)) : C.toT(to);
-    if (view === 'weekly') t0 = C.toT(C.weekStartOf(u.from, P().weekStart));
-  }
-  if (t1 - t0 < 6 * C.DAY) { t0 -= 3 * C.DAY; t1 += 3 * C.DAY; }
-
-  const series = u.metrics.map((k) => ({ k, ...seriesFor(k, view, t0, t1) }));
-  // Where body fat switched between the tape and a scale or scan: a dashed line, since the two can differ by a few points.
-  const marks = [];
-  if (u.metrics.some((k) => ['bf', 'fm', 'lbm'].includes(k))) {
-    const ms = src.filter((r) => r.src && r.bf != null && r.t >= t0 && r.t <= t1);
-    for (let i = 1; i < ms.length; i++) if (ms[i].src !== ms[i - 1].src) marks.push({ t: ms[i].t, label: ms[i].src === 'device' ? 'Scale/scan' : 'Tape' });
-  }
-  const fmtDec = (k, v) => `${nk(k, v)}${unitOf(k) === '%' ? '%' : ' ' + unitOf(k)}`;
-  const sgn = (v, d = 1) => `${v > 0 ? '+' : ''}${n1(v, d)}`;
-  const tipFor = (k) => (t, q) => {
-    const r = q.row;
-    let s = fmtDec(k, q.raw ? toMass(r.w) : conv(k, view === 'weekly' ? r[k] : k === 'w' ? r.w : r[k]));
-    if (k === 'w' && view === 'weekly') s += ` · ${r.n} weigh-in${r.n === 1 ? '' : 's'}`;
-    if (k === 'w' && view === 'daily') s += ` · 7-day ${nd(toMass(r.trend))}`;
-    if (q.chg != null) s += k === 'bf' ? ` · ${sgn(q.pts, dp())} pts (${sgn(q.chg)}%)` : ` (${sgn(q.chg)}%)`;
-    return s;
-  };
-  let panels;
-  if (u.mode === 'change') {
-    const base = Math.min(...series.filter((s) => s.pts.length).map((s) => s.pts[0].t));
-    const sr = series.map((s) => {
-      const b = s.pts[0]?.v;
-      const ch = (q) => ({ ...q, v: ((q.v / b) - 1) * 100, chg: ((q.v / b) - 1) * 100, pts: q.v - b });
-      // Body fat is itself a percentage, so its label speaks in points; the line still sits at its relative change.
-      const endLabel = s.k === 'bf' ? (q) => [`Body fat ${sgn(q.chg, 0)}%`, `${sgn(q.pts, dp())} pts`] : null;
-      return { key: s.k, label: M[s.k].label, short: M[s.k].short, color: M[s.k].color, dash: M[s.k].dash, pts: b ? s.pts.map(ch) : [], dots: b ? s.dots.map(ch) : [], tip: tipFor(s.k), endLabel };
-    });
-    panels = [{ title: 'Relative change', sub: Number.isFinite(base) ? (view === 'weekly' ? `since week of ${C.fmtDate(C.toKey(new Date(base - 6 * C.DAY)))}` : `since ${C.fmtDate(C.toKey(new Date(base)))}`) : '', zero: true, height: 300, fmt: (v) => `${v > 0 ? '+' : ''}${n1(v)}%`, series: sr }];
-  } else {
-    const groups = [['pct', 'Body fat', '%'], ['mass', 'Mass', mU()], ['len', 'Tape', lU()]];
-    const used = groups.filter(([g]) => series.some((s) => M[s.k].group === g));
-    // Same unit, but very different levels (e.g. lean 66 kg vs fat 16 kg) would flatten both lines on one scale,
-    // so such series get their own panel. Series whose ranges sit close together share one.
-    const toS = (s) => ({ key: s.k, label: M[s.k].label, short: M[s.k].short, color: M[s.k].color, dash: M[s.k].dash, pts: s.pts, dots: s.dots, tip: tipFor(s.k) });
-    const ext = (s) => { const v = [...s.pts, ...s.dots].map((q) => q.v); return v.length ? [Math.min(...v), Math.max(...v)] : null; };
-    panels = [];
-    for (const [g, title, unit] of used) {
-      const clusters = [];
-      for (const s of series.filter((x) => M[x.k].group === g)) {
-        const e = ext(s);
-        const fit = e && clusters.find((c) => {
-          const lo = Math.min(c.lo, e[0]), hi = Math.max(c.hi, e[1]);
-          return hi - lo <= 2.5 * Math.max(c.span, e[1] - e[0], 0.8);
-        });
-        if (fit) { fit.lo = Math.min(fit.lo, e[0]); fit.hi = Math.max(fit.hi, e[1]); fit.span = Math.max(fit.span, e[1] - e[0]); fit.s.push(s); }
-        else clusters.push({ lo: e ? e[0] : 0, hi: e ? e[1] : 0, span: e ? e[1] - e[0] : 0, s: [s] });
-      }
-      for (const c of clusters) panels.push({
-        title: c.s.length === 1 && clusters.length > 1 ? M[c.s[0].k].label : title, sub: unit,
-        fmt: (v) => `${n1(v, g === 'len' ? 1 : dp())}${unit === '%' ? '%' : ''}`, series: c.s.map(toS),
-      });
-    }
-    const hEach = [0, 290, 220, 180, 160][panels.length] || 140;
-    panels.forEach((p) => { p.height = hEach; });
-  }
-  // Ticks on real calendar points: days for short ranges, week starts for a few months, month starts beyond that.
-  const spanD = (t1 - t0) / C.DAY, k0 = C.toKey(new Date(t0)), xt = [];
-  let fmtX;
-  if (spanD <= 24) {
-    const step = Math.ceil((spanD + 1) / 7);
-    for (let d = k0; C.toT(d) <= t1; d = C.addDays(d, step)) xt.push(C.toT(d));
-    fmtX = spanD <= 8 ? (t) => C.DOW[C.dow(C.toKey(new Date(t)))].slice(0, 3) : (t) => C.fmtDate(C.toKey(new Date(t)));
-  } else if (spanD <= 120) {
-    const step = 7 * Math.ceil(spanD / 7 / 5);
-    for (let d = C.weekStartOf(C.addDays(k0, 6), P().weekStart); C.toT(d) <= t1; d = C.addDays(d, step)) xt.push(C.toT(d));
-    fmtX = (t) => C.fmtDate(C.toKey(new Date(t)));
-  } else {
-    const months = Math.round(spanD / 30.4), step = [1, 2, 3, 4, 6, 12, 24].find((m) => months / m <= 5) || 24;
-    let y = +k0.slice(0, 4), m = +k0.slice(5, 7); // first month start after t0
-    if (k0.slice(8) !== '01') m += 1;
-    for (;;) { if (m > 12) { y += Math.floor((m - 1) / 12); m = ((m - 1) % 12) + 1; } const t = Date.UTC(y, m - 1, 1); if (t > t1) break; xt.push(t); m += step; }
-    const yrs = new Set(xt.map((t) => new Date(t).getUTCFullYear())).size > 1;
-    fmtX = (t) => { const d = new Date(t); return d.toLocaleString('en', { month: 'short', timeZone: 'UTC' }) + (yrs && d.getUTCMonth() === 0 ? ` ’${String(d.getUTCFullYear()).slice(2)}` : ''); };
-  }
-  const fmtTip = (t) => {
-    const k = C.toKey(new Date(t));
-    if (view === 'weekly') { const w = D.weeks.find((x) => x.t === t); return w ? `Week ${C.fmtRange(w.start, w.end)}` : C.fmtDate(k, { year: true }); }
-    return C.fmtDate(k, { wd: true, year: true });
-  };
-  rt.disposeChart = mountChart(el, { t0, t1, fmtX, fmtTip, panels, marks, xTicks: xt.length >= 2 ? xt : null, mr: u.mode === 'change' && u.metrics.includes('bf') ? 96 : 84 });
-  const basis = { week: 'that week’s average weight', trail7: 'the 7-day average weight', day: 'that day’s weight' }[P().weightBasis];
-  const chgNote = u.mode === 'change'
-    ? ` Lines show relative change, so kg, cm and % can be compared on one chart.${u.metrics.includes('bf') ? ' Body fat is labelled in percentage points (20% → 15% is −5 pts), with its relative change beside it.' : ''}` : '';
-  note.innerHTML = (view === 'weekly'
-    ? `Each point is one ${C.DOW[P().weekStart]}–${C.DOW[(P().weekStart + 6) % 7]} week: average weight${wo() ? '' : dev() ? ', plus body-fat readings averaged over the week' : ', plus tape measures averaged over the week'}. Drag across the chart to read values.`
-    : `Dots are single weigh-ins; the weight line is a 7-day average. Fat and lean mass use ${basis}. Drag across the chart to read values.`) + chgNote
-    + (SHORT.includes(u.range) && !wo() && P().measureFreq === 'weekly' ? ` You measure ${dev() ? 'body fat' : 'the tape'} weekly, so short ranges show one body-fat reading per week.` : '')
-    + (marks.length ? ' The dashed line marks where you switched between the tape and a scale or scan, so readings either side aren’t directly comparable.' : '');
-  renderTable(series, t0, t1);
-}
-
-export function renderTable(series, t0, t1) {
-  const box = $('#dtable');
-  if (!box) return;
-  if (!state.ui.table) { box.innerHTML = ''; return; }
-  const ks = metricKeys();
-  const rows = (effView() === 'weekly' ? D.weeks : D.days).filter((r) => r.t >= t0 && r.t <= t1).slice().reverse();
-  const head = `<tr><th>${effView() === 'weekly' ? 'Week' : 'Date'}</th>${ks.map((k) => `<th><i style="background:${M[k].color}"></i>${M[k].short}<small>${unitOf(k)}</small></th>`).join('')}</tr>`;
-  const body = rows.map((r) => `<tr><td>${effView() === 'weekly' ? C.fmtRange(r.start, r.end) : C.fmtDate(r.date, { wd: true })}</td>${ks.map((k) => `<td>${r[k] != null ? nk(k, conv(k, r[k])) : '<span class="muted">·</span>'}${k === 'w' && effView() === 'weekly' && r.n ? `<small> ×${r.n}</small>` : ''}</td>`).join('')}</tr>`).join('');
-  box.innerHTML = `<section class="card tbl-card"><div class="tbl-wrap"><table class="tbl"><thead>${head}</thead><tbody>${body || `<tr><td colspan="9" class="muted">No rows in this range</td></tr>`}</tbody></table></div></section>`;
+  ui.anHit = null; draw();
+  const el = $('#an'); let down = null, due = 0, last = null;
+  const plotAt = (e) => e.target.closest?.('.an-plot'), panelOf = (plot) => now.panels.find((p) => p.id === plot.dataset.plot);
+  const show = (day) => { last = day; if (!due) due = requestAnimationFrame(() => { due = 0; read(last); }); };
+  const dayOf = (e, plot) => panelOf(plot).dayAt(e.clientX - plot.getBoundingClientRect().left);
+  const done = () => { down = null; if (last != null) show(null); };
+  el.addEventListener('pointerdown', (e) => { const plot = plotAt(e); if (!plot || (e.pointerType === 'mouse' && e.button)) return; down = { plot, x: e.clientX, y: e.clientY, moved: false }; show(dayOf(e, plot)); });
+  el.addEventListener('pointermove', (e) => {
+    const plot = down?.plot || (e.pointerType === 'mouse' && plotAt(e)); if (!plot?.isConnected) { if (e.pointerType === 'mouse' && last != null) show(null); return; }
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
+    show(dayOf(e, plot));
+  });
+  el.addEventListener('pointerup', (e) => {
+    const d = down; if (!d) return; const r = d.plot.getBoundingClientRect(), id = d.plot.dataset.plot, p = panelOf(d.plot); done();
+    if (d.moved || p.one) return;
+    pick(id, p.near(e.clientX - r.left, e.clientY - r.top)); draw();
+  });
+  el.addEventListener('pointercancel', done); el.addEventListener('pointerleave', () => { if (!down) done(); });
+  window.addEventListener('pointerup', done);
+  el.addEventListener('input', (e) => { if (e.target.matches('[data-read]')) show(+e.target.value); });
+  el.addEventListener('focusout', (e) => { if (e.target.matches('[data-read]')) show(null); });
+  let wide = innerWidth; const size = () => { if (innerWidth !== wide) { wide = innerWidth; draw(); } };
+  window.addEventListener('resize', size);
+  rt.disposeChart = () => { window.removeEventListener('resize', size); window.removeEventListener('pointerup', done); cancelAnimationFrame(due); now = null; };
 }

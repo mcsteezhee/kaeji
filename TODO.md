@@ -102,6 +102,17 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 - Built in 1.67.0: a name and dates, used to look through the logbook. The one going on now is on the Gym page (1.68.0) and the Training card on Home (1.69.0).
 - Still to do with the Gym trends: one lift with each cycle as a line of its own, all starting at week 1.
 
+## Period tracker on Trends (when it is built)
+
+- Draw the days as bands behind the lines in `src/features/trends/chart.js`: in `makePanel`, next to `grid`, with the same `X(day)` as everything else, and the same in each lane. Both charts share one width, so a band is at the same place in both.
+- Body weight often rises for a few days around a period. Say so in the note under the chart when one is in view, so it isn't read as fat gained.
+- What is logged stays on the device, as everything else.
+
+## Trends, what is left
+
+- Assisted machines (more weight is more help) are left out of Trends. Their bests in Training are counted the wrong way round too: 35 to 20 kg of help should be a best.
+- A switch between the tape and a scale is marked on the line, but the change in the list still runs across it.
+
 ## If Training has to come out again
 
 - It came in with #77 (1.51.0). The version before is 1.50.0.
