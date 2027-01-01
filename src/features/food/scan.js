@@ -50,7 +50,8 @@ export async function mountScan() {
   }
   const now = $('#scCam'); if (!now) return;
   if (scan.off) { now.innerHTML = `<p>${scan.off}</p>`; return; }
-  now.prepend(video); video.play().catch(() => {});
+  if (video.parentElement !== now) { now.prepend(video); video.srcObject = stream; } // the sheet was drawn again
+  video.play().catch(() => {});
   const track = stream?.getVideoTracks()[0]; $('.sc-light').hidden = !track?.getCapabilities?.().torch;
 }
 export async function scanLight(b) {
@@ -83,15 +84,15 @@ function look() {
 
 async function gotCode(code) {
   const scan = ui.scan, mine = state.scanned?.[fullCode(code)];
-  scan.miss = null;
-  if (mine) { lit(); scan.said = 'Scan the next one'; found({ raw: { ...mine, src: 'manual' } }, code); return; }
-  say('Looking it up…'); drawMiss();
+  scan.miss = null; drawMiss();
+  if (mine) { lit(); say('Scan the next one'); found({ raw: { ...mine, src: 'manual' } }, code); return; }
+  say('Looking it up…');
   const food = await askBarcode(fullCode(code));
   if (ui.scan !== scan || last !== code && last) return; // closed, or on to the next one
-  scan.said = 'Scan the next one';
+  say('Scan the next one');
   if (food) { lit(); found({ food }, code); return; }
   scan.miss = { code, why: food === null ? 'missing' : 'offline' };
-  say(scan.said); drawMiss();
+  drawMiss();
 }
 export const scanAgain = () => { const { code } = ui.scan.miss; gotCode(code); };
 function say(text) { ui.scan.said = text; const e = $('#scSaid'); if (e) e.textContent = text; }

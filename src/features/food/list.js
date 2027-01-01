@@ -88,7 +88,7 @@ export function openScan() {
     if (food && !tickOf(food.id)) online.set(food.id, food);
     const t = food ? tickOf(food.id) : ticks().find((x) => x.code === code);
     ui.flPick = t || addTick(food?.id, raw); if (raw) ui.flPick.code = code;
-    openFoodList(); $('.lf-body').scrollTop = 0; showOpen();
+    drawFoodResults(); syncLog(); $('.lf-body').scrollTop = 0; showOpen(); // only the list: some browsers stop a camera picture that is moved
   });
   openFoodList();
 }
