@@ -316,6 +316,7 @@
 .tr-was b { font-size: 15px; font-weight: 650; color: var(--tx); }
 .tr-how { margin-bottom: 14px; }
 .tr-sides .chip { min-width: 48px; min-height: 44px; }
+.tr-helps { margin-top: 18px; }
 /* Left and right of one set. */
 .tr-pair { padding: 4px 0; }
 .tr-pair + .tr-pair { border-top: 1px solid var(--line); }

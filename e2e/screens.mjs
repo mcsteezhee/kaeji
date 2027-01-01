@@ -2645,6 +2645,35 @@ test('an exercise can be laid over the weight, by its heaviest set', async () =>
   await by('Total').click(); await page.locator('.an-note', { hasText: 'weight times reps' }).waitFor(); assert.match(await page.locator('.an-tb .an-v').nth(1).textContent(), /^[\d,]+ kg$/);
   await reopen(); await tab('trends'); assert.equal(await by('Total').getAttribute('aria-pressed'), 'true', 'it is remembered'); await page.getByText('Your highest estimated 1-rep max').waitFor(); assert.deepEqual(errors, []);
 });
+// An assisted pull-up that needed less help each week, with one bad day, and a weight for most days.
+function assisted(ex = 'ex-0017', over = {}) {
+  const data = trained(over), w = Object.values(data.workouts)[0][0]; data.workouts = {}; data.live = null;
+  [[60, 35], [50, 30], [40, 37.5], [21, 25], [14, 22.5], [7, 20]].forEach(([n, kg]) => { data.workouts[key(n)] = [{ ...w, id: `k${n}`, routine: 'r1', exs: [{ ex, name: 'Assisted', note: '', sets: sets(kg, 8) }] }]; });
+  data.routines = [{ id: 'r1', name: 'Back', exs: [{ ex, sets: 1, rest: 0, note: '' }] }]; return data;
+}
+test('on an assisted machine, less help is better: the logbook, the exercise, Trends and the finish page', async () => {
+  const data = assisted(); await page.setViewportSize({ width: 320, height: 640 }); await open(data); await openTraining(); await page.getByRole('button', { name: 'Logbook', exact: true }).click();
+  const bk = page.locator('.tr-bk'); assert.match(await bk.locator('.tr-gain').textContent(), /^17\.5 kg less help since/); assert.match(await bk.locator('.tr-ln', { hasText: 'Best' }).textContent(), /20 × 8/); assert.deepEqual(await tooWide(), []);
+  await act('trLift').click(); const big = (t) => page.locator('#trNow p').first().filter({ hasText: t }).waitFor(); await big(/^20kg help$/); assert.match(await page.locator('#trNow .an-d').textContent(), /^15 kg less/);
+  const ys = (await page.locator('#trChart .an-y').allTextContents()).map(Number), tops = await page.locator('#trChart .an-y').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().top)); assert.ok(ys.length > 1 && ys.every((v, i) => v >= 0 && (!i || (v < ys[i - 1]) === (tops[i] < tops[i - 1]))), `less help is higher: ${ys}`);
+  assert.deepEqual(await page.locator('.tr-lr').evaluateAll((l) => l.map((e) => !!e.querySelector('.tr-best'))), [true, true, true, false, true, false]); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []);
+  await act('trLiftBy', '[data-v="net"]').click(); await page.locator('#trNow h3', { hasText: /kg, minus 20 kg of help/ }).waitFor(); const [, had] = /: ([\d.]+) kg, minus/.exec(await page.locator('#trNow h3').textContent()); await big(new RegExp(`^${+(had - 20).toFixed(2)}kg$`)); assert.deepEqual(await tooWide(), []);
+  await act('trCompare').click(); assert.deepEqual(await page.locator('.an-tb .an-n > b').allTextContents(), ['Weight', 'Assisted pull-up']); await page.locator('.an-note', { hasText: 'your weight minus the help' }).waitFor(); assert.match(await page.locator('.an-tb .an-v').nth(1).textContent(), new RegExp(`^${+(had - 20).toFixed(2)} kg × 8`));
+  await page.evaluate(async () => { const T = await import('/src/lib/training.js'), { state, save } = await import('/src/lib/store.js'), { go } = await import('/src/features/training/pages.js'); state.live = T.startWorkout(state, state.routines[0], Date.now() - 6e5, 'w9'); Object.assign(state.live.exs[0].sets[0], { w: 17.5, r: 8, done: true }); save(); const { ui } = await import('/src/app/state.js'); ui.tab = 'training'; go({ p: 'finish' }); });
+  const row = page.locator('.tr-fr'); assert.match(await row.textContent(), /New best.*17\.5 × 8.*2\.5 kg less$/); assert.equal(await row.locator('.up').count(), 1); assert.doesNotMatch(await page.locator('.tr-big').textContent(), /in total.*kg|kg in total/); assert.deepEqual(await trMisfits(), []); assert.deepEqual(errors, []);
+});
+test('a band that helps has no “You lifted”, and isn’t in Trends', async () => {
+  await open(assisted('ex-0970')); await openTraining(); await page.getByRole('button', { name: 'Logbook', exact: true }).click(); await act('trLift').click();
+  await page.locator('#trNow', { hasText: 'kg help' }).waitFor(); assert.equal(await act('trLiftBy').count(), 0); assert.equal(await act('trCompare').count(), 0); assert.deepEqual(errors, []);
+});
+test('an exercise can say that its weight helps, also later', async () => {
+  const data = assisted('own-1', { exOwn: [{ id: 'own-1', name: 'Assisted pistol squat', kit: 'Machine', main: ['glute-max'], help: [], count: 'wr' }] }); await page.setViewportSize({ width: 320, height: 640 }); await open(data); await openTraining(); await page.getByRole('button', { name: 'Logbook', exact: true }).click();
+  assert.match(await page.locator('.tr-gain').textContent(), /^−17\.5 kg/); await act('trLift').click(); await act('trGuide').click(); await act('trEdit').click();
+  const row = page.locator('.tr-helps'), on = row.getByRole('button', { name: 'On' }); assert.equal(await on.getAttribute('aria-pressed'), 'false'); await on.click(); assert.equal(await on.getAttribute('aria-pressed'), 'true'); await row.getByText('your best is the least help').waitFor(); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []);
+  await act('trKit', '[data-v="Barbell"]').click(); assert.equal(await row.count(), 0, 'a barbell never helps'); await act('trKit', '[data-v="Machine"]').click(); await act('trCount', '[data-v="r"]').click(); assert.equal(await row.count(), 0); await act('trCount', '[data-v="wr"]').click();
+  await act('trSaveEx').click(); await said('Saved'); assert.equal((await stored()).exOwn[0].helps, true); await act('trBack').click(); await page.locator('#trNow', { hasText: 'kg help' }).waitFor(); assert.match(await page.locator('#trNow .an-d').textContent(), /15 kg less/);
+  await act('trGuide').click(); await act('trEdit').click(); await row.getByRole('button', { name: 'Off' }).click(); await act('trSaveEx').click(); await said('Saved'); assert.equal((await stored()).exOwn[0].helps, undefined); assert.deepEqual(errors, []);
+});
 test('a finished workout after a break says since when it is the best', async () => {
   const data = comeback(); data.routines = [{ id: 'r1', name: 'Chest', exs: [{ ex: 'ex-0025', sets: 1, rest: 0, note: '' }] }]; data.live = null; await open(data);
   await page.evaluate(async () => { const T = await import('/src/lib/training.js'), { state, save } = await import('/src/lib/store.js'), { go } = await import('/src/features/training/pages.js'); state.live = T.startWorkout(state, state.routines[0], Date.now() - 6e5, 'w9'); Object.assign(state.live.exs[0].sets[0], { w: 85, r: 5, done: true }); save(); const { ui } = await import('/src/app/state.js'); ui.tab = 'training'; go({ p: 'finish' }); });

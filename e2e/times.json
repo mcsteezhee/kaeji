@@ -1,4 +1,7 @@
 {
+  "on an assisted machine, less help is better: the logbook, the exercise, Trends and the finish page": 2.5,
+  "a band that helps has no “You lifted”, and isn’t in Trends": 1,
+  "an exercise can say that its weight helps, also later": 2.5,
   "a row in the logbook has a small chart, and opens the exercise in the same dates": 2,
   "an exercise can be laid over the weight, by its heaviest set": 2,
   "a finished workout after a break says since when it is the best": 1.5,

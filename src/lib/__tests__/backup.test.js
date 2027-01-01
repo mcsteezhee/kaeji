@@ -83,7 +83,7 @@ test('extra burn is saved and restored with the food, and older files leave it a
 const day = (id, name = 'Back day') => ({ id, routine: 'r1', name, gym: null, secs: 60, note: '', exs: [{ ex: 'ex-0198', name: 'Lat pulldown', note: '', sets: [{ w: 50, r: 8 }] }] });
 
 test('workouts and routines are saved and restored, and never the one still running', () => {
-  const s = { ...mk(), live: { id: 'w9' }, workouts: { '2026-12-01': [day('w1'), day('w2')] }, routines: [{ id: 'r1', name: 'Back day', exs: [] }], exOwn: [{ id: 'own-1', name: 'Mine' }], exEdits: { 'ex-0025': { name: 'Bench' } }, gyms: [{ id: 'g1', name: 'Office' }] };
+  const s = { ...mk(), live: { id: 'w9' }, workouts: { '2026-12-01': [day('w1'), day('w2')] }, routines: [{ id: 'r1', name: 'Back day', exs: [] }], exOwn: [{ id: 'own-1', name: 'Mine', helps: true }], exEdits: { 'ex-0025': { name: 'Bench' }, 'ex-0017': { helps: false } }, gyms: [{ id: 'g1', name: 'Office' }] };
   const file = JSON.parse(JSON.stringify(buildBackup(s, ['workouts', 'routines'])));
   assert.equal(file.live, undefined);
   assert.deepEqual(describeBackup(file).map((p) => [p.id, p.label]), [['workouts', 'Workouts'], ['routines', 'Routines and exercises']]);

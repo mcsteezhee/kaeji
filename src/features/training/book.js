@@ -29,9 +29,9 @@ function kept(all) {
 // "+5 kg since 9 Dec": the heaviest set of the latest of these against the first one's. With the same weight, its reps. u: the unit to say it in.
 function gain(first, last, u) {
   if (!first || first === last || !comparable(first, last)) return '';
-  const a = topSet(last.sets), b = topSet(first.sets); if ((a.t == null) !== (b.t == null)) return '';
-  const dw = +(inUnit(a.w, u) - inUnit(b.w, u)).toFixed(2), dn = amount(a) - amount(b), d = dw || dn, n = Math.abs(d);
-  return `<span class="tr-s tr-gain"><b class="${d > 0 ? 'up' : ''}">${!d ? 'Steady' : `${d > 0 ? '+' : '−'}${dw ? `${n}${after(u)}` : a.t != null ? `${n} s` : count(n, 'rep')}`}</b> since ${shortDay(first.date)}</span>`;
+  const { helps } = last, a = topSet(last.sets, helps), b = topSet(first.sets, helps); if ((a.t == null) !== (b.t == null)) return '';
+  const dw = +(inUnit(a.w, u) - inUnit(b.w, u)).toFixed(2), dn = amount(a) - amount(b), d = (helps ? -dw : dw) || dn, n = Math.abs(d);
+  return `<span class="tr-s tr-gain"><b class="${d > 0 ? 'up' : ''}">${!d ? 'Steady' : helps && dw ? `${n}${after(u)} ${dw < 0 ? 'less' : 'more'} help` : `${d > 0 ? '+' : '−'}${dw ? `${n}${after(u)}` : a.t != null ? `${n} s` : count(n, 'rep')}`}</b> since ${shortDay(first.date)}</span>`;
 }
 const dot = '<i class="tr-dot"></i>'; // something was written
 // The sets of a day: "80 × 8, 8, 7", or each weight by itself. With left and right apart, a line for each.
@@ -66,7 +66,7 @@ function row(ex, name, cols, all, routine, c) {
     return planned && all.indexOf(d) < first ? `<div class="tr-ln"><span class="tr-s">${shortDay(d.date)}</span><span class="tr-s">skipped</span></div>` : ''; // else it wasn't due
   };
   // A best from another page or another routine is under the name.
-  const far = top && !here.includes(top) ? `<button class="tr-far" ${data(top)}>${bestMark}<span class="tr-s">${runTexts([topSet(top.sets)], top.unit, own(top.unit))[0]}, ${shortDay(top.date)}</span></button>` : '';
+  const far = top && !here.includes(top) ? `<button class="tr-far" ${data(top)}>${bestMark}<span class="tr-s">${runTexts([topSet(top.sets, top.helps)], top.unit, own(top.unit))[0]}, ${shortDay(top.date)}</span></button>` : '';
   return `<section class="tr-bk ${warm ? 'warm' : ''}"><div class="tr-bk-h"><h3><button data-act="trLift" data-id="${esc(ex)}" data-name="${esc(x.name)}">${esc(x.name)}${tag}</button></h3>${gain(a, z, z?.unit === 'none' || same ? z?.unit : gU()) || (sessionsOf(state, ex).length === 1 ? '<span class="tr-s">First workout</span>' : '')}${smallLine(x, c)}${I.chev}</div>${why}${far}
     ${warm ? '<div class="tr-ln tr-lcols" aria-hidden="true"><span></span><span>Warm-up</span><span>Sets</span></div>' : ''}${at.map((s, i) => line(cols[i], s)).reverse().join('')}</section>`;
 }
