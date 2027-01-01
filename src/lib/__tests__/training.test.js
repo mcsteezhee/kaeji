@@ -60,6 +60,15 @@ test('a new best is heavier, or as heavy with more reps', () => {
   assert.equal(T.isBest({ sets: s([200, 5]) }, []), false); // a first session
 });
 
+test('after a break, a workout says since when it is the best', () => {
+  const on = (date, ...l) => ({ date, sets: s(...l) }), old = [on('2026-04-01', [80, 5]), on('2026-05-25', [90, 5]), on('2026-11-27', [70, 5]), on('2026-12-04', [75, 5])], since = (x, l = old) => T.bestSince(x, l);
+  assert.equal(since(on('2026-12-11', [85, 5])), '2026-05-25'); assert.equal(since(on('2026-12-11', [90, 5])), '2026-05-25', 'as heavy counts as more');
+  assert.equal(since(on('2026-12-11', [75, 5])), null, 'last week was as good'); assert.equal(since(on('2026-12-11', [95, 5])), null, 'that is a new best');
+  assert.equal(since(old[2], old.slice(0, 2)), null, 'the first one back has beaten nothing yet'); assert.equal(since(on('2026-08-23', [85, 5]), [old[1], on('2026-06-01', [70, 5])]), null, '90 days');
+  assert.equal(since(on('2026-08-24', [85, 5]), [old[1], on('2026-06-01', [70, 5])]), '2026-05-25', '91 days'); assert.equal(since(on('2026-12-11', [85, 5]), []), null);
+  assert.deepEqual(T.withBests(old).map((x) => [x.best, x.since]), [[false, null], [true, null], [false, null], [false, '2026-05-25']]);
+});
+
 test('without weight the most reps count, and the longest hold', () => {
   assert.equal(T.isBest({ sets: s([0, 12]) }, [{ sets: s([0, 11]) }]), true);
   assert.equal(T.isBest({ sets: s([0, 11]) }, [{ sets: s([0, 11]) }]), false);

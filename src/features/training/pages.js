@@ -90,6 +90,8 @@ export const insteadOf = (e) => (e.instead ? `<span class="tr-s tr-inst">Instead
 export const placeBtn = (act, name, say, more = '') => `<button class="tr-place" data-act="${act}" ${more} aria-label="${say}: ${name}. Change it"><span>${name}</span>${I.chevD}</button>`;
 export const nameIn = (list, id) => esc(list.find((x) => x.id === id)?.name || '');
 export const bestTag = '<span class="tr-best"><i></i>New best</span>';
+// After a break: the best since a day, or nothing without one.
+export const sinceTag = (date) => (date ? `<span class="tr-best"><i></i>Best since ${shortDay(date)}</span>` : '');
 export const progress = (live) => `${live.exs.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0)} of ${count(setsAll(live), 'set')}`;
 
 export const head = (title, { sub = '', right = '', cls = '', back = 'Back', edgeMore = '' } = {}) => `<header class="tr-h ${cls}"><button class="tr-back" data-act="trBack" aria-label="${back}">${I.back}</button>

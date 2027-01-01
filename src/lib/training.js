@@ -2,7 +2,7 @@
 // st is the saved state (lib/store.js, where the shapes are written down). Weights are in kg.
 import { EXERCISES, POPULAR_COUNT } from '../data/exercises.js';
 import { GROUPS, MUSCLES } from '../data/muscles.js';
-import { addDays } from './calc.js';
+import { addDays, daysBetween } from './calc.js';
 import { LIMIT, matchScore, norm } from './foods.js';
 import { fromUnit, toUnit, unitsOf } from './units.js';
 
@@ -234,7 +234,15 @@ export function isBest(session, earlier) {
   const old = top && topSet(earlier.filter((s) => comparable(s, session)).flatMap((s) => s.sets).filter((s) => (s.t == null) === (top.t == null)));
   return !!old && more(top, old);
 }
-export const withBests = (sessions) => sessions.map((s, i) => ({ ...s, best: isBest(s, sessions.slice(0, i).filter((o) => samePlace(o, s))) }));
+// The day something as heavy was last lifted, when that was at least three months before, for a comeback after a break. Else null: also for a
+// best of all time, and for the first workout back, which has beaten nothing yet. session: with its date.
+export const LONG = 91;
+export function bestSince(session, earlier) {
+  const top = topSet(session.sets), list = earlier.filter((s) => comparable(s, session)).map((s) => ({ date: s.date, top: topSet(s.sets) })).filter((s) => top && (s.top.t == null) === (top.t == null));
+  const i = list.findLastIndex((s) => !more(top, s.top)); return i >= 0 && i < list.length - 1 && daysBetween(list[i].date, session.date) >= LONG ? list[i].date : null;
+}
+// Each with best, and since: see bestSince.
+export const withBests = (sessions) => sessions.map((s, i) => { const was = sessions.slice(0, i).filter((o) => samePlace(o, s)), best = isBest(s, was); return { ...s, best, since: best ? null : bestSince(s, was) }; });
 
 // The best of some sessions, for the logbook: the first one with the heaviest set. Only those that can be held against the latest, so in the same place.
 export function topSession(sessions) {

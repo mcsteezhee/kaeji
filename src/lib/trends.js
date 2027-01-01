@@ -3,7 +3,7 @@
 // because too long passed or the way of measuring changed, so that part is drawn dotted.
 import { DAY, isNum, slopePerDay, toKey, toT } from './calc.js';
 import { matchScore, norm } from './foods.js';
-import { PART, amount, comparable, exerciseOf, gymUnit, manyGyms, oneRepMax, placeOf, samePlace, showWeight, perOf, unitIn } from './training.js';
+import { PART, amount, comparable, exerciseOf, gymUnit, manyGyms, oneRepMax, placeOf, samePlace, showWeight, perOf, timesOf, unitIn, volume } from './training.js';
 
 export const dayNo = (key) => Math.round(toT(key) / DAY);
 export const keyOf = (d) => toKey(new Date(d * DAY));
@@ -16,8 +16,8 @@ export const weekAverage = (pts) => pts.map((p, i) => {
   const near = []; for (let j = i; j >= 0 && p.d - pts[j].d < 7; j--) if (pts[j].s === p.s) near.push(pts[j].v);
   return { ...p, v: mean(near), n: near.length };
 });
-// For an overlay: a lift as the average of its last three workouts.
-export const lastThree = (pts) => pts.map((p, i) => ({ ...p, v: mean(pts.slice(Math.max(0, i - 2), i + 1).map((x) => x.v)) }));
+// For an overlay: a lift as the average of its last three workouts. It starts again after a break (cut), or what was lifted before would hide the drop.
+export const lastThree = (pts) => pts.map((p, i) => { let a = i; while (a > 0 && i - a < 2 && !pts[a].cut) a--; return { ...p, v: mean(pts.slice(a, i + 1).map((x) => x.v)) }; });
 // For an overlay: about one point a week, always with the first and the last.
 export function weekly(pts) {
   if (pts.length < 3) return pts;
@@ -52,37 +52,56 @@ export function dwarfing(ends) {
 }
 
 /* ---------- lifts ---------- */
+// How long a range is, in days.
+export const SPANS = { '1m': 31, '3m': 92, '6m': 183, '1y': 366 };
+// What the chart of one exercise shows: { range, from, to }. days: the days it was done on. picked: a range, 'all' or 'cycle'. Until one is picked it
+// is the training cycle, else the last three months, as far as two workouts are in there, which make a line. cycle: { start, end } or null.
+export function liftSpan(days, today, picked, cycle) {
+  const end = dayNo(today), of = (range) => {
+    const c = range === 'cycle', to = c && cycle.end ? Math.min(dayNo(cycle.end), end) : end, from = Math.max(days[0] ?? end, c ? dayNo(cycle.start) : SPANS[range] ? end + 1 - SPANS[range] : 0);
+    return { range, from: Math.min(from, to - 6), to };
+  };
+  const line = (s) => days.filter((d) => d >= s.from && d <= s.to).length > 1;
+  if (picked && (picked !== 'cycle' || cycle)) return of(picked);
+  return [cycle && of('cycle'), of('3m')].find((s) => s && line(s)) || of('all');
+}
+// Some workouts as the points of a line, one for each day: [{ d, v, list }]. value: of a day's sets.
+export function liftLine(sessions, value) {
+  const on = new Map(); for (const s of sessions) { const d = dayNo(s.date); on.set(d, [...(on.get(d) || []), s]); }
+  return marked([...on].map(([d, list]) => ({ d, v: value(list.flatMap((s) => s.sets)), list })));
+}
 // What is followed of an exercise: 'kg' (an estimate of one rep), 'level' (a machine that doesn't say kg or lb), 'reps' or 'secs'.
 const kindOf = (days) => { const sets = days.flatMap((s) => s.sets); return sets.some((s) => s.t != null) ? 'secs' : !sets.some((s) => +s.w) ? 'reps' : days.at(-1).unit === 'none' ? 'level' : 'kg'; };
 // An estimate from more than 12 reps says little about one rep, so those sets only count for a lift that is mostly done that way.
 const LOW = 12;
-const worth = (kind, s, u) => (kind === 'kg' ? oneRepMax(+showWeight(s.w, u), amount(s)) : kind === 'level' ? +s.w || 0 : (kind === 'secs') === (s.t != null) ? amount(s) : 0);
+const worth = (kind, s, u, by) => (kind === 'kg' ? (by === 'top' ? +showWeight(s.w, u) : oneRepMax(+showWeight(s.w, u), amount(s))) : kind === 'level' ? +s.w || 0 : (kind === 'secs') === (s.t != null) ? amount(s) : 0);
 // The set a day goes by, and what it is worth: [worth, set]. Of two alike, the one with more reps.
-const best = (kind, sets, u) => sets.reduce((m, s) => { const v = worth(kind, s, u); return v > m[0] || (v === m[0] && m[1] && amount(s) > amount(m[1])) ? [v, s] : m; }, [0, null]);
+const best = (kind, sets, u, by) => sets.reduce((m, s) => { const v = worth(kind, s, u, by); return v > m[0] || (v === m[0] && m[1] && amount(s) > amount(m[1])) ? [v, s] : m; }, [0, null]);
 // Every exercise that was done, the most often first: [{ key, id, name, place, gyms, kind, unit, per, pts, n }]. A machine or a cable is apart
 // in each gym, and for each machine with a name, as it is in Training, unless the exercise is in joined: then it is one line, with its id as
 // the key. place: only where there is more than one. gyms: the names of those it was done in, for a machine or a cable, when there are several.
 // Only days that can be held against the latest count. A point also has the set it goes by, set: { w, n, unit }, and where that was, on one line.
-export function liftsOf(st, today, joined = []) {
-  const by = new Map(), spots = new Map(), gym = gymUnit(st), called = (list, id) => (list || []).find((x) => x.id === id)?.name;
+// by: what a weight in kg or lb goes by: 'max' (an estimate of one rep), 'top' (the heaviest set) or 'all' (everything lifted that day, and sets says in how many).
+export function liftsOf(st, today, joined = [], by = 'max') {
+  const found = new Map(), spots = new Map(), gym = gymUnit(st), called = (list, id) => (list || []).find((x) => x.id === id)?.name;
   for (const date of Object.keys(st.workouts || {}).sort()) for (const w of st.workouts[date]) for (const e of w.exs || []) {
     if (!e.sets?.length) continue;
     const x = exerciseOf(e.ex, st, e.name), at = placeOf(st, x, w, e), spot = [e.ex, at.gym, at.machine].filter(Boolean).join('@'), one = joined.includes(e.ex), key = one ? e.ex : spot;
     if (!spots.has(e.ex)) spots.set(e.ex, new Map()); spots.get(e.ex).set(spot, at);
-    if (!by.has(key)) by.set(key, { key, id: e.ex, at, one, days: [] });
-    const l = by.get(key); l.x = x; l.days.push({ date, unit: unitIn(st, w, e), sets: e.sets, at });
+    if (!found.has(key)) found.set(key, { key, id: e.ex, at, one, days: [] });
+    const l = found.get(key); l.x = x; l.days.push({ date, unit: unitIn(st, w, e), sets: e.sets, at });
   }
   const recent = dayNo(today) - 180;
   const placeIn = (all, at) => (all.length < 2 ? '' : [all.some((o) => o.gym !== at.gym) && manyGyms(st) && called(st.gyms, at.gym), all.some((o) => o.gym === at.gym && !samePlace(o, at)) && called(st.machines, at.machine)].filter(Boolean).join(', '));
-  return [...by.values()].map(({ key, id, x, at, one, days }) => {
+  return [...found.values()].map(({ key, id, x, at, one, days }) => {
     const like = days.filter((s) => comparable(s, days.at(-1))), kind = kindOf(like), units = new Set(like.map((s) => s.unit)), unit = kind !== 'kg' ? null : units.size === 1 ? like[0].unit : gym;
-    const few = (s) => s.sets.filter((y) => amount(y) <= LOW), only = kind === 'kg' && like.filter((s) => few(s).some((y) => +y.w)).length * 2 >= like.length, all = [...spots.get(id).values()];
+    const few = (s) => s.sets.filter((y) => amount(y) <= LOW), only = by === 'max' && kind === 'kg' && like.filter((s) => few(s).some((y) => +y.w)).length * 2 >= like.length, places = [...spots.get(id).values()];
     const on = new Map(); for (const s of like) {
-      const [v, set] = best(kind, only ? few(s) : s.sets, unit); if (!set || v <= (on.get(s.date)?.v || 0)) continue;
-      on.set(s.date, { d: dayNo(s.date), v, set: { w: +set.w || 0, n: amount(set), unit: s.unit }, ...(kind === 'level' && { reps: amount(set) }), ...(one && { where: placeIn(all, s.at) }) });
+      const [top, set] = best(kind, only ? few(s) : s.sets, unit, by), all = by === 'all' && kind === 'kg', was = on.get(s.date), v = all ? +showWeight(volume(s.sets, timesOf(x)), unit) + (was?.v || 0) : top; if (!set || v <= (was?.v || 0)) continue;
+      on.set(s.date, { d: dayNo(s.date), v, ...(all && { sets: s.sets.length + (was?.sets || 0) }), set: { w: +set.w || 0, n: amount(set), unit: s.unit }, ...(kind === 'level' && { reps: amount(set) }), ...(one && { where: placeIn(places, s.at) }) });
     }
-    const pts = [...on.values()], gyms = [...new Set(all.map((o) => o.gym))].map((g) => called(st.gyms, g)).filter(Boolean);
-    return { key, id, name: x.name, place: one ? '' : placeIn(all, at), gyms: gyms.length > 1 ? gyms : [], kind, unit, per: perOf(x), pts, n: pts.filter((p) => p.d >= recent).length };
+    const pts = [...on.values()], gyms = [...new Set(places.map((o) => o.gym))].map((g) => called(st.gyms, g)).filter(Boolean);
+    return { key, id, name: x.name, place: one ? '' : placeIn(places, at), gyms: gyms.length > 1 ? gyms : [], kind, unit, per: perOf(x), pts, n: pts.filter((p) => p.d >= recent).length };
     // On an assisted machine more weight is more help, so its line would read the wrong way round. Left out until that is solved.
   }).filter((l) => l.pts.length && !(/^assisted\b/i.test(l.name) && ['kg', 'level'].includes(l.kind))).sort((a, b) => b.n - a.n || b.pts.length - a.pts.length || a.name.localeCompare(b.name));
 }

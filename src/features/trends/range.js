@@ -3,12 +3,12 @@
 import { state } from '../../lib/store.js';
 import * as C from '../../lib/calc.js';
 import { newestFirst, weekText } from '../../lib/cycles.js';
-import { dayNo, keyOf } from '../../lib/trends.js';
+import { SPANS, dayNo, keyOf } from '../../lib/trends.js';
 import { D, P, esc } from '../../app/state.js';
 import { shortDay } from '../training/pages.js';
 
 export const CHIPS = [['1m', '1M'], ['3m', '3M'], ['6m', '6M'], ['1y', '1Y'], ['all', 'All']];
-const DAYS = { '1w': 7, '2w': 14, '3w': 21, '1m': 31, '3m': 92, '6m': 183, '1y': 366 }; // the weeks were in the app before 1.87.0 and can still be saved
+const DAYS = { '1w': 7, '2w': 14, '3w': 21, ...SPANS }; // the weeks were in the app before 1.87.0 and can still be saved
 export const LEAST = 7; // days that are always in view
 
 // The first day of a range, counted back from today.

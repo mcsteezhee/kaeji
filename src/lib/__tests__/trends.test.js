@@ -15,6 +15,26 @@ test('the 7-day average leaves out what is older, and never mixes two ways of me
   assert.deepEqual(vals(T.weekAverage(at([[1, 20, 'tape'], [2, 16, 'device'], [3, 18, 'device']]))), [20, 16, 17]);
 });
 test('a lift in an overlay is the average of three workouts', () => { assert.deepEqual(vals(T.lastThree(at([[1, 10], [2, 20], [3, 30], [4, 40]]))), [10, 15, 20, 30]); });
+test('that average starts again after a break, so a drop shows at once', () => {
+  assert.deepEqual(vals(T.lastThree([{ d: 1, v: 80 }, { d: 2, v: 90 }, { d: 99, v: 60, cut: 'break' }, { d: 100, v: 70 }, { d: 101, v: 80 }, { d: 102, v: 90 }])), [80, 85, 60, 65, 70, 80]);
+});
+test('a lift goes by the estimate, the heaviest set or the total', () => {
+  const s = st({ '2026-01-01': [{ ex: bench, sets: [{ w: 80, r: 10 }, { w: 90, r: 2 }, { w: 60, r: 20 }] }] }), by = (k) => T.liftsOf(s, '2026-01-02', [], k)[0].pts[0];
+  assert.deepEqual([by('max').v, by('top').v, by('all').v], [106.5, 90, 2180]); assert.deepEqual([by('top').set.n, by('all').sets, by('max').sets], [2, 3, undefined]);
+  s.workouts['2026-01-01'].push({ id: 'b', unit: 'kg', exs: [{ ex: bench, sets: [{ w: 50, r: 10 }] }] }); assert.deepEqual([by('all').v, by('all').sets, by('top').v], [2680, 4, 90]); // twice in a day
+});
+test('the dates of one exercise: the last three months, or all of it, or the cycle', () => {
+  const t = '2026-12-31', d = (...l) => l.map(T.dayNo), at = (days, picked, c) => { const s = T.liftSpan(d(...days), t, picked, c); return [s.range, T.keyOf(s.from), T.keyOf(s.to)]; };
+  const year = ['2026-01-05', '2026-06-01', '2026-11-20', '2026-12-28'], c = { start: '2026-11-01', end: '2026-11-30' };
+  assert.deepEqual(at(year), ['3m', '2026-10-01', t]); assert.deepEqual(at(year, 'all'), ['all', '2026-01-05', t]); assert.deepEqual(at(year, '1m'), ['1m', '2026-12-01', t]);
+  assert.deepEqual(at(['2026-01-05', '2026-02-01', '2026-12-28']), ['all', '2026-01-05', t]); // one in three months is no line
+  assert.deepEqual(at(['2026-12-20', '2026-12-28']), ['3m', '2026-12-20', t]); assert.deepEqual(at(['2026-12-30', t]), ['3m', '2026-12-25', t]); // never less than a week
+  assert.deepEqual(at(year, null, c)[0], '3m'); assert.deepEqual(at(['2026-11-02', ...year.slice(2)], null, c), ['cycle', '2026-11-02', '2026-11-30']); assert.deepEqual(at(year, 'cycle', c), ['cycle', '2026-11-01', '2026-11-30']);
+});
+test('two workouts on a day are one point, and a break is marked', () => {
+  const l = T.liftLine([['2026-01-01', 1], ['2026-01-01', 2], ['2026-01-08', 3], ['2026-01-15', 3], ['2026-06-01', 4]].map(([date, w]) => ({ date, sets: [{ w }] })), (sets) => sets.reduce((n, s) => n + s.w, 0));
+  assert.deepEqual(l.map((p) => [p.v, p.list.length, p.cut]), [[3, 2, undefined], [3, 1, undefined], [3, 1, undefined], [4, 1, 'break']]);
+});
 test('about a point a week, always with the first and the last', () => {
   const p = T.weekly(at(Array.from({ length: 31 }, (_, i) => [i, i]))).map((x) => x.d);
   assert.deepEqual(p, [0, 7, 14, 21, 30]); assert.equal(T.weekly(at([[1, 1]])).length, 1);
