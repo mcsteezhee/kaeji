@@ -79,7 +79,7 @@ export function shownLift() {
 export function mountLift() {
   const el = $('#trChart'); if (!el) return;
   const l = lift(), { x, way, u, span, pts } = l, unit = way[2](u).trim(); let chart = null, down = false, last = null;
-  const item = { key: 'lift', id: x.id, body: false, name: `${way[0]}, ${x.name}`, kind: '', unit, all: pts, line: pts, calm: () => pts, least: least(l.ways, pts), put: (v) => String(+v.toFixed(2)) };
+  const item = { key: 'lift', id: x.id, body: false, color: 'var(--l0)', name: `${way[0]}, ${x.name}`, kind: '', unit, all: pts, line: pts, calm: () => pts, least: least(l.ways, pts), put: (v) => String(+v.toFixed(2)) };
   const show = (d) => { last = d; chart.read(el, d); $('#trNow').innerHTML = hero(l, d == null ? pts.at(-1) : T.nearest(pts, d)); };
   const draw = () => {
     chart = makeChart({ items: [item], from: span.from, to: span.to, end: C.todayKey(), W: Math.round(el.clientWidth), ticks: T.dateTicks(span.from, span.to, say, span.range === 'cycle'), mass: mU() });

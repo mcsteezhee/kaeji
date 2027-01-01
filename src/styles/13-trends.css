@@ -1,5 +1,5 @@
 /* Trends: charts, switches and what follows from them. Weight is always the ink, and the body and the lifts have a set each, so a
-   colour never means two things. A lift in the logbook has the first colour of the lifts. --alone: a line by itself, the ink unless it is set. */
+   colour never means two things. A line by itself keeps its colour, and a lift in the logbook has the first one of the lifts. */
 :root { --b0: #111111; --b1: #a8164f; --b2: #7d7d7d; --b3: #0fa3d6; --l0: #1f5fbf; --l1: #d9482f; --l2: #12928a; --l3: #d99600; --b4: #6a5acd; --b5: #b5651d; --b6: #2e8b57;
   --l4: #7a4fc4; --l5: #8a5a2b; --l6: #c2379a; --l7: #5e8c1f; }
 [data-theme="dark"] { --b0: #f3f3f3; --b1: #ff9dbd; --b2: #8a8a8a; --b3: #5cc8f2; --l0: #4f8ff0; --l1: #ff7a5c; --l2: #35c4b5; --l3: #f2c14e; --b4: #a79bff; --b5: #e0a060; --b6: #6fd19a;
