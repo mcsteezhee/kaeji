@@ -212,6 +212,34 @@ def finer(v, part, body, view):
     return v, part, fades, own
 
 
+# The chest is one fan: everything from the collarbone to the breastbone's end runs together at the arm. The model cuts it in three, but not where
+# people mean it: its lowest piece is only the thin slip beside the abs, and its top one is hidden at the arm, where really it lies in front.
+# So the fan is cut along its fibres: the upper part starts on the collarbone, the lower one at the lower end of the breastbone.
+UPPER = [(375, 728), (400, 716), (440, 694), (480, 673), (530, 648), (580, 624), (630, 604), (664, 595), (705, 590)]
+LOWER = [(375, 732), (400, 733), (440, 752), (480, 767), (530, 778), (580, 782), (630, 778), (705, 766)]
+
+
+def slip(v, part):  # before finer(): the slip beside the abs isn't chest, and the seam between the model's two upper pieces goes
+    y, x = np.mgrid[0:H2, 0:W2]; P = names.index; g = nd.gaussian_filter; m = np.where(x < 705, x, 1409 - x)
+    low = (part == P('lower-chest')) & (y >= 750); part = np.where(low, P('obliques'), np.where(part == P('lower-chest'), P('mid-chest'), part))
+    # It leaves a bump: the obliques run on over it, with their own slanting fibres.
+    side = part == P('obliques'); hole = nd.binary_dilation(low, iterations=9) & side; calm = g(np.where(side & ~hole, v, 0), 9) / np.maximum(g((side & ~hole).astype(float), 9), .02)
+    flat = fill(calm, hole, side & ~hole); along, over = m * .64 + y * .77, m * .77 - y * .64
+    flat = flat + nd.map_coordinates(FIBRES, [along + 300, over + 900], order=1, mode='wrap') * .03
+    soft = np.where(side, g(hole.astype(float), 2), 0); v = v * (1 - soft) + flat * soft
+    top, mid = part == P('upper-chest'), part == P('mid-chest'); both_ = top | mid
+    seam = nd.binary_dilation(top, iterations=9) & nd.binary_dilation(mid, iterations=9) & both_ & (m > 400) & (m < 640)
+    wide = g(np.where(both_, fill(v, seam, both_ & ~seam), 0), 7) / np.maximum(g(both_.astype(float), 7), .02); flat = wide + nd.map_coordinates(FIBRES, [m * .88 - y * .47 + 900, m * .47 + y * .88], order=1, mode='wrap') * .01; soft = np.where(both_, g(seam.astype(float), 3), 0)
+    return v * (1 - soft) + flat * soft, part
+
+
+def chest(part):
+    y, x = np.mgrid[0:H2, 0:W2]; m = np.where(x < 705, x, 1409 - x); P = names.index
+    line = lambda pts: nd.gaussian_filter1d(np.interp(np.arange(W2), *zip(*pts)), 12)[m]
+    fan = np.isin(part, [P('upper-chest'), P('mid-chest')])
+    return np.where(fan, np.where((y < line(UPPER)) | (part == P('upper-chest')), P('upper-chest'), np.where(y > line(LOWER), P('lower-chest'), P('mid-chest'))), part)
+
+
 # A muscle under another, as if seen through it: lit by the light and shade of the back above it, with rounded edges and fibres of its own.
 # slabs: (where, 0 when its fibres follow its upper and lower edge or 1 its left and right one, bundles). Later ones lie on top.
 def lying(v, slabs, over=1):
@@ -300,7 +328,9 @@ def build(view):
     lats = nd.binary_dilation(part == names.index('lats'), iterations=16)
     body = body & ((nd.gaussian_filter(body.astype(float), 7) > .5) | ~lats)
     v, part, body = tidy(v, part, body, view)
+    if view == 'front': v, part = slip(v, part)
     v, part, fades, own = finer(v, part, body, view)
+    if view == 'front': part = chest(part)
     v, empty = v[..., None], part < 0
     grey = np.where(v < .55, LO + (MID - LO) * v / .55, MID + (HI - MID) * (v - .55) / .45)
     grey[empty] = LO
