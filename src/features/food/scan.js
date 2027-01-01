@@ -6,11 +6,11 @@ import { fullCode, readPicture } from '../../lib/barcode.js';
 import { state } from '../../lib/store.js';
 import { askBarcode } from './online.js';
 
-const EVERY = 110, GONE = 1500, ZOOM = 1.5; // ms between looks; ms out of view before the same barcode counts again; held further away, a packet is sharper
+const EVERY = 110, GONE = 1500, ZOOM = 1.5, STUCK = 10; // ms between looks; ms out of view before the same barcode counts again; held further away, a packet is sharper; looks at the same picture before it counts as frozen
 export const canScan = () => !!navigator.mediaDevices?.getUserMedia;
 
 // ui.scan: { said: what the line at the top says, miss?: { code, why }, off?: why there is no camera }
-let video = null, stream = null, timer = 0, last = '', seenAt = 0, before = '', turn = false, found = () => {};
+let video = null, stream = null, timer = 0, last = '', seenAt = 0, before = '', turn = false, same = 0, shown = [], found = () => {};
 const canvas = document.createElement('canvas');
 
 // onFood(food, code): a product was found. mine: one of the user's own, added from its label.
@@ -39,10 +39,11 @@ export async function mountScan() {
   if (!video) {
     video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, autoplay: true });
     video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
+    box.prepend(video); // on the page before the camera is connected, or its picture can freeze
     try {
       const got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
       if (ui.scan !== scan) { got.getTracks().forEach((t) => t.stop()); return; } // closed while it was asked
-      stream = got; video.srcObject = got; look();
+      stream = got; connect(); look();
     } catch (e) {
       if (ui.scan !== scan) return;
       scan.off = e.name === 'NotAllowedError' ? 'kaeji isn’t allowed to use the camera. You can allow it in your phone’s settings.' : 'The camera didn’t start. Close this and try again.';
@@ -50,9 +51,15 @@ export async function mountScan() {
   }
   const now = $('#scCam'); if (!now) return;
   if (scan.off) { now.innerHTML = `<p>${scan.off}</p>`; return; }
-  if (video.parentElement !== now) { now.prepend(video); video.srcObject = stream; } // the sheet was drawn again
-  video.play().catch(() => {});
+  if (video.parentElement !== now) { now.prepend(video); if (stream) connect(); } // the sheet was drawn again
   const track = stream?.getVideoTracks()[0]; $('.sc-light').hidden = !track?.getCapabilities?.().torch;
+}
+function connect() { video.srcObject = null; video.srcObject = stream; video.play().catch(() => {}); same = 0; }
+// A camera's picture is never twice exactly the same. When it is for a second, it froze, and is connected again.
+function frozen({ data }) {
+  let sum = 0; for (let i = 0; i < data.length; i += 388) sum = (sum * 31 + data[i] + data[i + 1]) | 0;
+  same = sum === shown[+turn] ? same + 1 : 0; shown[+turn] = sum;
+  return same >= STUCK;
 }
 export async function scanLight(b) {
   const on = b.getAttribute('aria-pressed') !== 'true';
@@ -74,6 +81,7 @@ function look() {
   const box = $('#scCam');
   if (!box || ui.sheet !== 'foodList') { stopScan(); return; } // the sheet was closed, or shows something else
   const p = video.readyState >= 2 && picture(box), code = p && readPicture(p), now = Date.now();
+  if (p && frozen(p)) connect();
   if (code) {
     if (code === last) seenAt = now;
     else if (code === before) { last = code; seenAt = now; before = ''; gotCode(code); } // read the same twice
