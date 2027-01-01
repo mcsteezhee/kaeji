@@ -85,7 +85,7 @@ after(async () => { await browser?.close(); server?.kill(); });
 beforeEach(async () => {
   context = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
   context.setDefaultTimeout(8000);
-  await context.route('**/rest/v1/rpc/search_foods', (r) => r.abort()); // never the real food database: as if it didn't answer
+  await context.route('**/rest/v1/rpc/*', (r) => r.abort()); // never the real food database: as if it didn't answer
   page = await context.newPage();
   errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -1035,6 +1035,33 @@ test('the food database adds matches, and only gets the words typed', async () =
   await row.locator('.lf-tap').click();
   await page.locator('.lf-row.open', { hasText: 'Laksa crisps' }).waitFor();
   assert.equal(await page.locator('#flKcal').inputValue(), '310');
+});
+
+test('packaged products are below the basic foods, first when their brand is typed, and say where they are from', async () => {
+  const sent = [], pack = { id: 'off-7613035833', name: 'Weetabix Original', brand: 'Weetabix', serving: '1 serving', g: 37.5, u: null, kcal: 136, p: 4.5, c: 26, f: 0.8 };
+  await context.route('**/rest/v1/rpc/search_products', (r) => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: [pack] }); });
+  await open(demo()); await openLogFood('Search');
+  await page.locator('#flQ').fill('weetabix');
+  await page.locator('#flRes .lf-row', { hasText: 'Weetabix Original' }).waitFor(); // also when the basic foods don't answer
+  await page.locator('.lf-src').getByRole('link', { name: 'Open Food Facts' }).waitFor();
+  const near = await page.evaluate(async () => (await import('/src/lib/foods.js')).countryOf(Intl.DateTimeFormat().resolvedOptions().timeZone, (await import('/src/data/zones.js')).ZONES));
+  assert.deepEqual(sent, [{ q: 'weetabix', max_rows: 20, ...(near && { near }) }], 'the words and the country, nothing else');
+  await page.locator('#flRes .lf-tap', { hasText: 'Weetabix Original' }).click();
+  await page.locator('.lf-row.open', { hasText: 'Weetabix Original' }).waitFor();
+  assert.equal(await page.locator('#flKcal').inputValue(), '136');
+});
+
+test('slow packaged products never hold up the basic foods, and are added when they come', async () => {
+  const food = (id, name, more) => ({ id, name, serving: '1 cup', g: 100, u: null, kcal: 100, p: 1, c: 1, f: 1, ...more });
+  let answer; const held = new Promise((r) => { answer = r; });
+  await context.route('**/rest/v1/rpc/search_foods', (r) => r.fulfill({ json: [food('usda-1', 'Quorbel soup')] }));
+  await context.route('**/rest/v1/rpc/search_products', async (r) => { await held; await r.fulfill({ json: [food('off-1', 'Acme Quorbel chips', { brand: 'Acme' })] }); });
+  await open(demo()); await openLogFood('Search');
+  await page.locator('#flQ').fill('quorbel');
+  await page.locator('#flRes .lf-row', { hasText: 'Quorbel soup' }).waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('#flRes .lf-row', { hasText: 'Acme' }).count(), 0);
+  answer();
+  await page.locator('#flRes .lf-row', { hasText: 'Acme Quorbel chips' }).waitFor({ timeout: 3000 });
 });
 
 test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', async () => {

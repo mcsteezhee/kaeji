@@ -2,6 +2,7 @@
 // The foods here are test fixtures with round numbers, not real nutrition data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ZONES } from '../../data/zones.js';
 import * as L from '../foods.js';
 
 const LIST = [
@@ -153,6 +154,23 @@ test('a repeat is hidden only when its calories nearly match, and the nearer one
   const online = [food('usda-1', 'Baked beans', 105), food('cofid-1', 'Baked beans', 190, 200), food('afcd-1', 'Baked beans', 150)];
   assert.deepEqual(ids(L.mixMatches([], online, 'baked beans', 'cofid')), ['cofid-1', 'afcd-1']);
   assert.deepEqual(ids(L.mixMatches([food('hpb-1', 'Kopi', 90), food('hpb-2', 'Kopi', 90)], [], 'kopi', null)), ['hpb-1', 'hpb-2']); // one table may list both
+});
+
+test('the country of a time zone, also under its older name', () => {
+  const at = (z) => L.countryOf(z, ZONES);
+  assert.deepEqual(['Asia/Singapore', 'Europe/London', 'America/New_York', 'Asia/Calcutta', 'Asia/Kolkata', 'Asia/Saigon', 'Atlantic/Reykjavik', 'America/Puerto_Rico'].map(at), ['SG', 'GB', 'US', 'IN', 'IN', 'VN', 'IS', 'US']);
+  assert.deepEqual(['UTC', 'Etc/GMT+8', '', undefined].map(at), [null, null, null, null]);
+});
+
+test('packaged products go below basic foods, unless their brand was typed', () => {
+  const pack = (id, name, brand) => ({ ...food(`off-${id}`, name, 400), brand }), basics = [food('usda-1', 'Yogurt, Greek', 97), food('usda-2', 'Yogurt', 61)];
+  const packs = [pack(1, 'Fage Greek Yogurt', 'Fage'), pack(2, 'Chobani Greek Yogurt', 'Chobani')];
+  assert.deepEqual(ids(L.withPacks(basics, packs, 'greek yogurt')), ['usda-1', 'usda-2', 'off-1', 'off-2']);
+  assert.deepEqual(ids(L.withPacks(basics, packs, 'chobani yog')), ['off-2', 'usda-1', 'usda-2', 'off-1']);
+  const many = Array.from({ length: 40 }, (_, i) => food(`usda-${i}`, `Milk ${i}`, i)), lots = Array.from({ length: 20 }, (_, i) => pack(i, `Milk pack ${i}`, 'Dairy'));
+  assert.equal(L.withPacks(many, [pack(1, 'Milka Alpine', 'Milka')], 'milk')[0].id, 'usda-0'); // milk is no brand
+  const both = L.withPacks(many, lots, 'milk');
+  assert.deepEqual([both.length, both.filter(L.isPack).length, L.withPacks(many, [], 'milk').length], [40, 12, 40]);
 });
 
 test('the time zone says which table is nearest, and foods from elsewhere say where from', () => {

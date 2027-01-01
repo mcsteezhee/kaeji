@@ -19,6 +19,8 @@ export const SOURCES = [
       [['Database', 'https://www.foodstandards.gov.au/data-files'], ['Licence', 'https://creativecommons.org/licenses/by/4.0/']]],
     ['McCance and Widdowson’s Composition of Foods Integrated Dataset 2021', 'More foods in the search, marked UK.', `Contains public sector information licensed under the Open Government Licence v3.0. From Public Health England, downloaded on ${TABLES_DATE}.`,
       [['Dataset', 'https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid'], ['Licence', 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/']]],
+    ['Open Food Facts', 'Packaged foods in the search.', 'Contains data from Open Food Facts, available under the Open Database License. Checked and shortened by kaeji: products with missing or unlikely numbers are left out. Data of 28 Dec 2026.',
+      [['Open Food Facts', 'https://openfoodfacts.org'], ['Licence', 'https://opendatacommons.org/licenses/odbl/1-0/'], ['How it was cleaned', 'https://kaeji.vercel.app/open-food-facts.html']]],
   ]],
   ['Body fat', [
     ['US Navy formula', 'Body fat from a tape measure.', 'Hodgdon and Beckett, Naval Health Research Center, 1984. The imperial form is from US Department of Defense Instruction 1308.3.',

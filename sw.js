@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION on every deploy so installed apps download the new files.
-const VERSION = 'kaeji-v1.91.1';
+const VERSION = 'kaeji-v1.92.0';
 // Every file the app needs offline. tests/sw-assets.test.js fails if a file is missing here.
 const ASSETS = [
   '/',
@@ -36,6 +36,7 @@ const ASSETS = [
   '/src/data/exercises.js',
   '/src/data/figure.js',
   '/src/data/foods.js',
+  '/src/data/zones.js',
   '/src/data/muscles.js',
   '/src/data/sources.js',
   '/src/lib/backup.js',
@@ -153,7 +154,8 @@ self.addEventListener('activate', (e) => {
 // Cache first: the app opens instantly and works offline.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/open-food-facts.html') return; // that page is not part of the app
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const hit = await cache.match(req.mode === 'navigate' ? '/index.html' : req, { ignoreSearch: true });

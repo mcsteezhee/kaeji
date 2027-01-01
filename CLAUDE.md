@@ -7,7 +7,7 @@
 - Every release: bump `APP_VERSION` (src/app/state.js), `VERSION` (sw.js) and `version` (package.json). New files must be added to `ASSETS` in sw.js.
 - Never commit personal data: exports and `*.private.*` files are git-ignored.
 - What people log (weight, tape, body fat, food and later cycle and gym) stays on the device. No accounts.
-- Food search sends the typed words to our Supabase food database (`src/features/food/online.js`), and nothing else. The app must keep working without it. Only the publishable key may be in the repo.
+- Food search sends the typed words to our Supabase food database (`src/features/food/online.js`) and, for packaged foods, the two-letter country worked out from the time zone (approved 1 Jan 2027), and nothing else. The app must keep working without it. Only the publishable key may be in the repo.
 - Minimal usage tracking is planned, not built (see `TODO.md`). It may count active users and send an age band and gender, nothing else: never anything people log, an exact age, a name or an email. Ask before adding more to it, before adding any other network call, and before using an analytics or ads SDK.
 - iOS comes first. One `src/` serves iOS, Android and the website; never fork it. An Android fix must not change how iOS looks or behaves: keep it small and in `src/app/android.js` (or `android/`), behind the platform check. If Android can't be fixed without touching shared code, ask first.
 - Check visible changes in the iPhone simulator before merging. If Android could be affected, check its emulator too.
