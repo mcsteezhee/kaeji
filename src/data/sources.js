@@ -5,6 +5,7 @@ import { CREDIT as EXERCISES } from './exercises.js';
 import { CREDIT as BODY } from './figure.js';
 
 export const FOOD_DATE = '19 Dec 2026';
+const TABLES_DATE = '1 Jan 2027'; // the US, Australian and UK tables (scripts/build-food-sources.mjs)
 
 // [group, [[what it is, what kaeji uses it for, where it is from, [[link name, link]]]]]
 export const SOURCES = [
@@ -12,6 +13,12 @@ export const SOURCES = [
     ['Singapore Food Insights Database (SG FoodID)', 'The food list, with its calories, protein, carbs and fat.',
       `Contains information from Singapore Food Insights Database (SG FoodID) accessed on ${FOOD_DATE} from Health Promotion Board which is made available under the terms found at https://pphtpc.hpb.gov.sg/web/sgfoodid. The information contained within this dataset is provided on an “as-is” basis. The data, including but not limited to nutritional information, is subject to inherent limitations. No warranty or representation is made as to the accuracy or completeness of the data contained herein. Kaeji is not endorsed by or connected to the Health Promotion Board.`,
       [['SG FoodID', 'https://pphtpc.hpb.gov.sg/web/sgfoodid'], ['Terms of use', 'https://go.gov.sg/termsofuse-hpbsgfoodid']]],
+    ['FoodData Central', 'More foods in the search, marked US.', `U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, 2019. Foundation Foods, SR Legacy and FNDDS, downloaded on ${TABLES_DATE}.`,
+      [['FoodData Central', 'https://fdc.nal.usda.gov/']]],
+    ['Australian Food Composition Database, Release 3', 'More foods in the search, marked Australia.', `© Food Standards Australia New Zealand, licensed under CC BY 4.0. Downloaded on ${TABLES_DATE}. Energy is changed from kJ to kcal and numbers are rounded. Food Standards Australia New Zealand does not endorse kaeji.`,
+      [['Database', 'https://www.foodstandards.gov.au/data-files'], ['Licence', 'https://creativecommons.org/licenses/by/4.0/']]],
+    ['McCance and Widdowson’s Composition of Foods Integrated Dataset 2021', 'More foods in the search, marked UK.', `Contains public sector information licensed under the Open Government Licence v3.0. From Public Health England, downloaded on ${TABLES_DATE}.`,
+      [['Dataset', 'https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid'], ['Licence', 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/']]],
   ]],
   ['Body fat', [
     ['US Navy formula', 'Body fat from a tape measure.', 'Hodgdon and Beckett, Naval Health Research Center, 1984. The imperial form is from US Department of Defense Instruction 1308.3.',

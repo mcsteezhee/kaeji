@@ -18,6 +18,7 @@ export async function loadFoods() {
   return FOODS;
 }
 
+const HOME = L.homeSource(Intl.DateTimeFormat().resolvedOptions().timeZone); // used on the phone only, never sent
 const online = new Map(); // foods from the database, by id
 export const foodById = (id) => online.get(id) || FOODS?.find((f) => f.id === id) || past.get(id) || null;
 // The food with this user's own numbers on top.
@@ -85,23 +86,28 @@ export function syncLabel() {
 
 // Redraws only the results, so the search box keeps focus while typing.
 let drawn = ''; // the rows as last drawn
+let asked = {}; // the search on screen: its phrase, how many were ticked when it began, and whether the database's matches go below
 export function drawFoodResults() {
   const box = $('#flRes'); if (!box) return;
   const q = (ui.flQ || '').trim();
-  askOnline(L.norm(q), gotOnline);
+  const phrase = L.norm(q);
+  if (asked.phrase !== phrase) asked = { phrase, ticks: ticks().length, below: false };
+  askOnline(phrase, gotOnline);
   showRows(box, resultRows(q));
   $('[data-act="lfWrite"]').setAttribute('aria-label', q ? `Enter “${q}” manually` : 'Enter manually'); // what was typed becomes the name
 }
 function showRows(box, html) { box.innerHTML = drawn = html; syncLabel(); }
 function resultRows(q) {
   const phrase = L.norm(q);
-  const found = q && FOODS ? L.addMatches(L.searchFoods(FOODS, q), answerTo(phrase)).map((f) => myFood(f.id) || f) : null;
+  const phone = q && FOODS ? L.searchFoods(FOODS, q) : null, more = answerTo(phrase);
+  const found = phone && (asked.below ? L.addMatches(phone, more) : L.mixMatches(phone, more, q, HOME)).map((f) => myFood(f.id) || f);
   return sheetRows(found, isAsking(phrase));
 }
 // The database has answered. Redraws only when that changes something, and never while an amount is being typed.
 function gotOnline() {
   const q = (ui.flQ || '').trim(), box = $('#flRes');
   for (const f of answerTo(L.norm(q))) if (!tickOf(f.id)) online.set(f.id, f); // a ticked food keeps the numbers it was ticked with
+  if (asked.phrase === L.norm(q)) asked.below = ticks().length !== asked.ticks; // someone is ticking already: leave the rows where they are
   if (!box || ui.sheet !== 'foodList' || box.contains(document.activeElement)) return;
   const html = resultRows(q);
   if (html !== drawn) showRows(box, html);
@@ -127,7 +133,7 @@ export function showFound() {
 }
 function foodRow(f) {
   const t = tickOf(f.id), open = !!t && t === ui.flPick;
-  if (!t) return `<div class="lf-row">${rowHTML({ act: 'lfTick', id: f.id, name: f.name, kcal: f.kcal })}</div>`;
+  if (!t) return `<div class="lf-row">${rowHTML({ act: 'lfTick', id: f.id, name: f.name, kcal: f.kcal, from: L.asideOf(f, HOME) })}</div>`;
   const now = pickedFood(t);
   return `<div class="lf-row on ${open ? 'open' : ''}">${open ? openRow(now, t) : `<div class="lf-line">${rowHTML({ act: 'lfTick', id: f.id, name: now.name, kcal: L.portion(now, t.n, eDp()).kcal, on: boxMark(t.n), times: timesText(t.n), open: false, off: 'lfOff' })}</div>`}</div>`;
 }

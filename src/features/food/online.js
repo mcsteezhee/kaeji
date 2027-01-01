@@ -25,7 +25,7 @@ export function askOnline(phrase, done) {
     let foods = null;
     try {
       const r = await fetch(`${SERVER}/rest/v1/rpc/search_foods`, { method: 'POST', signal: mine.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
-        headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ q: phrase }) });
+        headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ q: phrase, max_rows: 100 }) });
       if (r.ok) foods = fromServer(await r.json());
     } catch { /* offline, too slow, or typing went on */ }
     clearTimeout(late);

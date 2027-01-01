@@ -132,9 +132,32 @@ test('foods from the database: rows that make no sense are left out', () => {
   const good = { id: 'off-123', name: 'Crisps', aka: [], brand: null, serving: '1 packet', g: 60, u: null, kcal: 310, p: 4, c: 36, f: 17 };
   assert.deepEqual(L.fromServer([good, null, { ...good, kcal: null }, { ...good, name: '' }, { ...good, id: '"><b>' }, { ...good, p: -1 }]), [{ id: 'off-123', name: 'Crisps', serving: '1 packet', g: 60, kcal: 310, p: 4, c: 36, f: 17 }]);
   assert.equal(L.fromServer([{ ...good, u: 'ml' }])[0].u, 'ml');
+  assert.deepEqual(L.fromServer([{ ...good, aka: ['chips', ''] }])[0].aka, ['chips']);
   assert.deepEqual(L.fromServer({ message: 'error' }), []);
 });
 
+const food = (id, name, kcal, g = 100) => ({ id, name, kcal, g, serving: `${g} g` });
+const ids = (l) => l.map((f) => f.id);
 test('matches from the database go below the phone\'s own, each food once', () => {
-  assert.deepEqual(L.addMatches([{ id: 'a' }, { id: 'b' }], [{ id: 'b' }, { id: 'c' }]).map((f) => f.id), ['a', 'b', 'c']);
+  assert.deepEqual(ids(L.addMatches([food('hpb-a', 'A', 1), food('hpb-b', 'B', 1)], [food('hpb-b', 'B', 1), food('usda-c', 'C', 1)])), ['hpb-a', 'hpb-b', 'usda-c']);
+});
+
+test('foods from every table: best match first, and the person\'s own part of the world on a near tie', () => {
+  const phone = [food('hpb-1', 'Milk, full cream', 64)], online = [food('usda-1', 'Milk, whole', 61), food('cofid-1', 'Milk, whole, average', 90), food('usda-2', 'Milk', 52), food('usda-3', 'Malk', 50)];
+  assert.deepEqual(ids(L.mixMatches(phone, online, 'milk', null)), ['usda-2', 'usda-1', 'hpb-1', 'cofid-1', 'usda-3']);
+  assert.deepEqual(ids(L.mixMatches(phone, online, 'milk', 'cofid')), ['usda-2', 'cofid-1', 'usda-1', 'hpb-1', 'usda-3']);
+  assert.equal(L.mixMatches(phone, online, 'milk', null, 2).length, 2);
+});
+
+test('a repeat is hidden only when its calories nearly match, and the nearer one stays', () => {
+  const online = [food('usda-1', 'Baked beans', 105), food('cofid-1', 'Baked beans', 190, 200), food('afcd-1', 'Baked beans', 150)];
+  assert.deepEqual(ids(L.mixMatches([], online, 'baked beans', 'cofid')), ['cofid-1', 'afcd-1']);
+  assert.deepEqual(ids(L.mixMatches([food('hpb-1', 'Kopi', 90), food('hpb-2', 'Kopi', 90)], [], 'kopi', null)), ['hpb-1', 'hpb-2']); // one table may list both
+});
+
+test('the time zone says which table is nearest, and foods from elsewhere say where from', () => {
+  assert.deepEqual(['Asia/Singapore', 'Europe/London', 'Europe/Dublin', 'Australia/Perth', 'Pacific/Auckland', 'America/New_York', 'America/Toronto', 'America/Lima', 'Asia/Tokyo', undefined].map((z) => L.homeSource(z)),
+    ['hpb', 'cofid', 'cofid', 'afcd', 'afcd', 'usda', 'usda', null, null, null]);
+  assert.deepEqual([L.fromWhere({ id: 'usda-1' }, 'hpb'), L.fromWhere({ id: 'hpb-1' }, 'hpb'), L.fromWhere({ id: 'hpb-1' }, null), L.fromWhere({ id: 'log:x' }, 'hpb')], ['US', '', 'Singapore', '']);
+  assert.deepEqual([L.asideOf({ id: 'cofid-1', serving: '100 g' }, 'hpb'), L.asideOf({ id: 'cofid-1', serving: '100 g' }, 'cofid'), L.asideOf({ id: 'usda-1', serving: '1 cup' }, 'usda')], ['UK · 100 g', '100 g', '']);
 });

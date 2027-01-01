@@ -1,10 +1,12 @@
 // The starter food list: search, portions and the user's own calorie edits. Pure logic, no DOM.
 //
 // A food in the list: { id, name, aka: [other names], serving: '1 plate', g: grams in one serving (ml if u is 'ml'),
-//   kcal, p, c, f (per serving), src: 'hpb' | 'usda' }.
+//   kcal, p, c, f (per serving) }. Its id starts with where it is from: 'hpb-', 'usda-', 'afcd-' or 'cofid-'.
 // Ids never change between releases, so a user's edits and logged items keep pointing at the same food.
 // Edits are stored apart from the list, as { [id]: { kcal, p, c, f } }, holding only what the user changed.
 // That keeps the list replaceable (a new release, or later a server database) without touching anyone's edits.
+
+import { US } from './start.js';
 
 const MAC = ['kcal', 'p', 'c', 'f'];
 
@@ -53,13 +55,49 @@ export function searchFoods(list, query, limit = LIMIT) {
 export function fromServer(rows) {
   const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0, word = (v) => typeof v === 'string' && v.trim() !== '';
   return (Array.isArray(rows) ? rows : []).filter((r) => r && word(r.id) && /^[a-z]+-[A-Za-z0-9]+$/.test(r.id) && word(r.name) && word(r.serving) && MAC.every((k) => ok(r[k])))
-    .map((r) => ({ id: r.id, name: r.name, serving: r.serving, g: ok(r.g) && r.g > 0 ? r.g : null, kcal: r.kcal, p: r.p, c: r.c, f: r.f, ...(r.u === 'ml' && { u: 'ml' }) }));
+    .map((r) => ({ id: r.id, name: r.name, ...(Array.isArray(r.aka) && r.aka.some(word) && { aka: r.aka.filter(word) }), serving: r.serving, g: ok(r.g) && r.g > 0 ? r.g : null, kcal: r.kcal, p: r.p, c: r.c, f: r.f, ...(r.u === 'ml' && { u: 'ml' }) }));
 }
-// The phone's matches with the database's extra ones below, so no row moves under a finger when the answer comes in.
-export function addMatches(phone, online) {
-  const has = new Set(phone.map((f) => f.id));
-  return [...phone, ...online.filter((f) => !has.has(f.id))];
+
+// Where a food's numbers are from, and the time zones where that table fits best. New Zealand, Ireland, Canada and Malaysia go with a
+// neighbour. The time zone is used because the language isn't enough (see start.js), and it never leaves the phone.
+const FROM = { hpb: 'Singapore', usda: 'US', afcd: 'Australia', cofid: 'UK' };
+const sourceOf = (f) => String(f.id).split('-')[0];
+export function homeSource(zone = '') {
+  if (/^(Singapore|Asia\/(Singapore|Kuala_Lumpur|Kuching|Brunei))$/.test(zone)) return 'hpb';
+  if (/^(Australia\/|Pacific\/(Auckland|Chatham)$)/.test(zone)) return 'afcd';
+  if (/^(GB|Europe\/(London|Belfast|Dublin|Jersey|Guernsey|Isle_of_Man))$/.test(zone)) return 'cofid';
+  return US.test(zone) || /^(Canada\/|America\/(Toronto|Vancouver|Edmonton|Winnipeg|Regina|Halifax|Moncton|St_Johns|Montreal)$)/.test(zone) ? 'usda' : null;
 }
+// Said beside a food from somewhere else, as the same dish can differ from country to country.
+export const fromWhere = (f, home) => (sourceOf(f) === home ? '' : FROM[sourceOf(f)] || '');
+// The small words beside a food that was found: where it is from, and "100 g" when its calories are for a weight and not a helping.
+export const asideOf = (f, home) => [fromWhere(f, home), /^100 (g|ml)$/.test(f.serving) ? f.serving : ''].filter(Boolean).join(' · ');
+
+// The same name with nearly the same calories in 100 g (or ml).
+const per100 = (f) => (f.g ? (f.kcal / f.g) * 100 : null);
+function sameFood(a, b) {
+  const x = per100(a), y = per100(b);
+  return x == null || y == null ? a.serving === b.serving && a.kcal === b.kcal : Math.abs(x - y) <= Math.max(10, 0.1 * Math.max(x, y));
+}
+// Each food once: the first stays. Foods from one table are left alone, as it has its reasons to list both.
+function once(foods) {
+  const kept = new Map(), ids = new Set();
+  return foods.filter((f) => {
+    const n = norm(f.name), same = kept.get(n) || [];
+    if (ids.has(f.id) || same.some((x) => sourceOf(x) !== sourceOf(f) && sameFood(x, f))) return false;
+    ids.add(f.id); kept.set(n, [...same, f]);
+    return true;
+  });
+}
+// The phone's matches and the database's in one list, best first. On a near tie, foods from the person's own part of the world come
+// first. Near spellings, which match no word, stay at the end.
+export function mixMatches(phone, online, query, home, limit = LIMIT) {
+  const phrase = norm(query), words = phrase.split(' ');
+  const all = [...phone, ...online].map((f) => { const s = score(f, words, phrase); return [s && s + (sourceOf(f) === home ? 1 : 0), f]; });
+  return once(all.sort((a, b) => b[0] - a[0]).map((x) => x[1])).slice(0, limit);
+}
+// The database's extra ones below the phone's, so no row moves once someone has started ticking.
+export const addMatches = (phone, online, limit = LIMIT) => once([...phone, ...online]).slice(0, phone.length + limit);
 
 const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 && n < 100000 ? Math.round(n * 10) / 10 : null; };
 
