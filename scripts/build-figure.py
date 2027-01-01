@@ -27,7 +27,7 @@ RED = np.array([224, 48, 30]) / 255
 hexed = lambda s: np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)]) / 255
 LO, MID, HI = hexed('141416'), hexed('77777a'), hexed('e9e8e5')
 # Where the finer muscles are, from the model itself (scripts/project-muscles.py). Left half; both() makes it the whole body.
-FINER = np.load('scripts/figure-muscles.npz')
+FINER = dict(np.load('scripts/figure-muscles.npz'))  # read now: the two sides are made at once and can't share an open file
 both = lambda half: np.concatenate([half, half[:, ::-1]], 1)
 
 
@@ -212,6 +212,45 @@ def finer(v, part, body, view):
     return v, part, fades, own
 
 
+# ---- Where the model's pieces aren't what people mean by a muscle, or hide what a real body shows. Left half in pixels; m mirrors it.
+# Heights of the vertebrae and the shoulder blade are the model's own: C7 511, T3 621, T4 661, T7 823, T12 1044; the blade's spine ends at (594, 640).
+def regroup(v, part, view):
+    y, x = np.mgrid[0:H2, 0:W2]; m = np.where(x < 705, x, 1409 - x); P = names.index; g = nd.gaussian_filter; near = lambda a, n: nd.binary_dilation(a, iterations=n)
+    at = lambda pts: nd.gaussian_filter1d(np.interp(np.arange(H2), *zip(*pts)), 6)[:, None]
+    # Goes over a seam or a gap as if the muscle ran on: the light from around it, and fibres that lean (across, down).
+    def over(v, hole, ok, lean, much=.03):
+        a, b = lean; lit = fill(g(np.where(ok & ~hole, v, 0), 4) / np.maximum(g((ok & ~hole).astype(float), 4), .02), hole, ok & ~hole)
+        lit = lit + nd.map_coordinates(FIBRES, [m * a + y * b + 400, m * b - y * a + 1500], order=1, mode='wrap') * much
+        soft = np.where(ok | hole, g(hole.astype(float), 2.5), 0); return v * (1 - soft) + lit * soft
+    if view == 'back':
+        # The middle traps come from C7 to T3 and end on the blade's spine and the tip of the shoulder; what comes from T4 to T12 is the lower part.
+        traps = np.isin(part, [P('mid-traps'), P('lower-traps')]); low = nd.gaussian_filter1d(np.interp(np.arange(W2), [380, 450, 507, 550, 594, 640, 705], [600, 606, 619, 630, 639, 647, 654]), 9)[m]
+        part = np.where(traps, np.where(y > low, P('lower-traps'), P('mid-traps')), part)
+        # The lats run down to the hip bone, over the edge of the lower back; the obliques lie outside them.
+        line = at([(900, 642), (960, 632), (1008, 612), (1050, 596), (1110, 586), (1230, 581)]); loin = (y > 930) & (y < 1222) & (m > np.interp(y, [1140, 1222], [504, 532])) & (m < 660)
+        old = part; new = loin & (m < line) & ~np.isin(part, [P('lower-traps'), P('glute-med'), P('glute-max')]); back = loin & (m >= line) & (part == P('lats'))
+        part = np.where(new, P('lats'), np.where(back, P('lower-back'), part))
+        v = over(v, near(new & (old != P('lats')), 13) & (part == P('lats')), part == P('lats'), (.5, .86)); v = over(v, near(back, 6) & (part == P('lower-back')), part == P('lower-back'), (.1, .99))
+        v = v * (1 - .3 * np.exp(-((m - line) / 3.5) ** 2) * np.clip((y - 940) / 60, 0, 1) * (y < 1222) * np.isin(part, [P('lats'), P('lower-back')]))
+        part = np.where((part == P('glute-med') ) & (y > 1440), P('tendon'), part)  # a scrap beside the glute
+        # The soleus shows on both sides of the Achilles tendon, which narrows on its way down. In the model it lies half over it.
+        left, right, mid = at([(2560, 524), (2600, 526), (2700, 551), (2760, 571), (2812, 592)]), at([(2560, 634), (2600, 632), (2700, 622), (2800, 617), (2812, 616)]), at([(2560, 588), (2700, 594), (2812, 604)])
+        calf = (y > 2540) & (y < 2812) & (m > left) & (m < right + 8) & (part >= 0) & (part != P('upper-calf')); half_ = at([(2560, 20), (2700, 14), (2750, 15), (2812, 27)]); cord = np.abs(m - mid) < half_
+        all_ = (y > 2540) & (y < 2860) & (m > left - 2) & (part >= 0) & (part != P('upper-calf')) & np.isin(part, [P('tendon'), P('lower-calf')]) | calf
+        v = over(v, near(calf, 8) & all_, all_, (0, 1), .02); d = np.abs(m - mid) - half_
+        v = np.where(calf, v + .05 * (d < 0) - .16 * np.exp(-(d / 2.6) ** 2), v)
+        part = np.where(calf, np.where(cord, P('tendon'), P('lower-calf')), part)
+        return np.clip(v, 0, 1), part
+    # The outer quad starts up at the thigh bone's knob and is the widest of the four; the model lets the middle one cover it.
+    quad = np.isin(part, [P('rectus-femoris'), P('outer-quad')]); line = at([(1400, 440), (1470, 452), (1540, 464), (1620, 470), (1700, 473), (1800, 479), (1900, 489), (1990, 501), (2060, 508)]); high = quad & (y > 1400) & (y < 2040)
+    seam = near(part == P('outer-quad'), 7) & near(part == P('rectus-femoris'), 7) & high & (y < 1985)
+    v = over(v, seam, quad, (-.22, .97)); part = np.where(high & (y < 1990), np.where(m < line, P('outer-quad'), P('rectus-femoris')), part)
+    v = np.where(high, v * (1 - .2 * np.exp(-((m - line) / 4) ** 2) * np.clip((y - 1420) / 60, 0, 1) * np.clip((2040 - y) / 60, 0, 1)), v)
+    part = np.where(np.isin(part, [P('rectus-femoris'), P('outer-quad')]) & (y > 2212), P('tendon'), part)  # below the kneecap is tendon
+    part = np.where(part == P('outer-hamstring'), P('tendon'), part)  # only its tendon shows from the front
+    return np.clip(v, 0, 1), part
+
+
 # The chest is one fan: everything from the collarbone to the breastbone's end runs together at the arm. The model cuts it in three, but not where
 # people mean it: its lowest piece is only the thin slip beside the abs, and its top one is hidden at the arm, where really it lies in front.
 # So the fan is cut along its fibres: the upper part starts on the collarbone, the lower one at the lower end of the breastbone.
@@ -328,9 +367,14 @@ def build(view):
     lats = nd.binary_dilation(part == names.index('lats'), iterations=16)
     body = body & ((nd.gaussian_filter(body.astype(float), 7) > .5) | ~lats)
     v, part, body = tidy(v, part, body, view)
+    v, part = regroup(v, part, view)
     if view == 'front': v, part = slip(v, part)
     v, part, fades, own = finer(v, part, body, view)
-    if view == 'front': part = chest(part)
+    if view == 'front':
+        part = chest(part)
+        # The strongest hip flexor, the iliopsoas, comes out from under the obliques inside the strap.
+        y, x = np.mgrid[0:H2, 0:W2]; m = np.where(x < 705, x, 1409 - x)
+        part = np.where((part == names.index('muscle')) & (y > 1290) & (y < 1560) & (m > np.interp(y, [1290, 1560], [492, 545])) & (m < 620), names.index('hip-flexors'), part)
     v, empty = v[..., None], part < 0
     grey = np.where(v < .55, LO + (MID - LO) * v / .55, MID + (HI - MID) * (v - .55) / .45)
     grey[empty] = LO
