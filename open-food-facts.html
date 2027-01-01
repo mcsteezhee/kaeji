@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>How kaeji cleaned the Open Food Facts data</title><meta name="description" content="How the Open Food Facts product file was cleaned for a food search: every check in order, how many products each removed, what it cannot catch, and the licence. A black, white and lime document with a bar for each stage; a data cleaning report or method note.">
+<style>
+@font-face{font-family:Archivo;src:url("/assets/fonts/archivo.woff2") format("woff2");font-weight:100 900;font-stretch:62% 125%}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f0f0f);--ink:light-dark(#111,#f4f4f2);--mu:light-dark(#555,#b0b0aa);--ln:light-dark(#ddd,#333)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{background:#111;color:#fff}header>div,main{max-width:1000px;margin:auto;padding:clamp(28px,5vw,56px) max(5vw,16px)}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;font-weight:800;font-stretch:75%;margin:0 0 12px;text-wrap:balance}header p{max-width:62ch;margin:0 0 30px;color:#d0d0cc}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:baseline;margin-top:16px}.bar b{font-size:26px;font-weight:800;font-stretch:75%}.bar i{grid-column:1/-1;height:18px;background:#777}.bar.end i{background:#b8ff00}.bar.end b{color:#b8ff00;font-size:36px}
+section{padding-bottom:28px;margin-bottom:28px;border-bottom:1px solid var(--ln)}section:last-child{border:0;margin:0}h2{font-size:28px;line-height:1.1;font-weight:800;font-stretch:75%;margin:0 0 12px}p,li{max-width:68ch}ul{padding-left:20px}li{margin:6px 0}a{color:inherit}code{font-size:.9em;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;margin:14px 0}th{text-align:left;font-size:14px;color:var(--mu);font-weight:600}th,td{padding:10px 14px 10px 0;border-bottom:1px solid var(--ln);vertical-align:top}.n{text-align:right;padding-right:0;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln)}.stack td{border:0;padding:3px 0;text-align:left}.stack td:first-child{display:none}.stack td:nth-child(2){font-weight:600}.stack .n::before{content:"Removed: ";font-weight:400}}
+</style></head><body><header><div><h1>How 5 million products became 360,834</h1><p>How kaeji cleaned the Open Food Facts data for its food search, 1 January 2027. No number was corrected or guessed: a product passed every check or was left out. The result covers 225 countries and territories.</p><div class="bar"><span>In the file</span><b>4,988,346</b><i style="width:100.0%"></i></div><div class="bar"><span>Passed every check, repeats removed</span><b>2,624,092</b><i style="width:52.6%"></i></div><div class="bar"><span>With a brand and a Latin-letter name</span><b>1,856,310</b><i style="width:37.2%"></i></div><div class="bar end"><span>10,000 most scanned per country</span><b>360,834</b><i style="width:7.2%"></i></div></div></header><main><section><h2>The source</h2>
+<ul>
+<li>File: <code>en.openfoodfacts.org.products.csv.gz</code>, dated 28 December 2026, 1.58 GB zipped, checked as complete after the download.</li>
+<li>23 of its columns were kept, such as barcode, name, brand, countries, serving, energy, protein, carbs, fat and number of scans. Photos were not downloaded.</li>
+</ul>
+</section><section><h2>Step 1: remove bad products</h2>
+<p>The checks run in this order. A product is counted under the first one it fails.</p>
+<table class="stack"><thead><tr><th>#</th><th>Check</th><th>Exact rule</th><th class="n">Removed</th></tr></thead><tbody><tr><td>1</td><td>Real barcode</td><td>8 to 14 digits, and the last digit must match the barcode's built-in check sum</td><td class="n">205,402</td></tr><tr><td>2</td><td>Not a shop's own weighed-goods sticker</td><td>Barcode starts with 2, 02 or 04 (short 8-digit codes are allowed)</td><td class="n">504,019</td></tr><tr><td>3</td><td>Usable name</td><td>3 to 120 characters, with at least two letters in a row</td><td class="n">306,096</td></tr><tr><td>4</td><td>Food for people</td><td>No category containing pet-food, cat-food, dog-food, non-food, open-beauty, cosmetic, medicine or cigarette</td><td class="n">5,137</td></tr><tr><td>5</td><td>All four numbers are there</td><td>Calories, protein, carbs and fat. If calories are missing, they are worked out from kJ (divided by 4.184)</td><td class="n">931,581</td></tr><tr><td>6</td><td>Possible numbers, per 100 g</td><td>Nothing below 0; at most 905 kcal; each of protein, carbs and fat at most 100 g, and at most 103 g together</td><td class="n">10,434</td></tr><tr><td>7</td><td>Calories and kJ agree</td><td>Within 10 kcal or 15%, whichever is larger</td><td class="n">123,025</td></tr><tr><td>8</td><td>Calories fit the macros</td><td>Protein × 4 + carbs × 4 + fat × 9 + alcohol × 7 (grams: % vol × 0.789) must be within 25 kcal or 20%, whichever is larger. Tried again with fibre × 2 added and sugar alcohols × 2.4 taken off, and passes if either fits</td><td class="n">41,534</td></tr><tr><td>9</td><td>Not all zeros</td><td>Removed if under 1 kcal and under 0.5 g of protein, carbs and fat together, unless a category says beverage, drink, water, tea, coffee, salt, sweetener, spice, vinegar or chewing</td><td class="n">29,218</td></tr><tr><td>10</td><td>Not one piece typed in as 100 g</td><td>Categories chocolates, chocolate-candies, biscuits, crisps, candies, nuts, breakfast-cereals and cakes under 200 kcal, or vegetable-oils and butters under 300 kcal. In the first group, a category or name with drink, beverage, spread, sugar-free, chestnut, coconut, cream, dessert or milk is excused</td><td class="n">2,644</td></tr><tr><td>11</td><td>Not marked wrong by Open Food Facts</td><td>Its own error column is empty</td><td class="n">32,796</td></tr></tbody></table>
+<p><b>An exception to 1 and 2:</b> products scanned at least 3 times are kept. Without this, real Aldi products in France were lost.</p>
+</section><section><h2>Step 2: remove repeats</h2>
+<table class=""><thead><tr><th>Check</th><th class="n">Removed</th></tr></thead><tbody><tr><td>Same barcode twice</td><td class="n">87</td></tr><tr><td>Same brand and name, and the same calories to about 25 kcal. The most scanned stays</td><td class="n">172,281</td></tr></tbody></table>
+<p><b>2,624,092 products were left here.</b></p>
+</section><section><h2>Step 3: make them searchable</h2>
+<ul>
+<li><b>Must have a brand, and a name in Latin letters.</b> The search can't read Japanese, Thai, Arabic and other scripts yet. 1,856,310 left.</li>
+<li><b>Brand in front of the name,</b> unless it is already in it: "Original" becomes "Weetabix Original". Where several brands are listed, the first is used.</li>
+<li><b>Names tidied:</b> web codes such as <code>&amp;quot;</code>, double spaces and leading product numbers removed. Names all in capitals or all in small letters get normal capitals.</li>
+<li><b>Same full name again:</b> the most scanned stays, and takes over the other's countries and scans. A second one is kept only if its calories are at least 3 times higher or lower and it was scanned 5 times or more, as with Milo powder and the Milo drink. 79,890 more removed.</li>
+</ul>
+</section><section><h2>Step 4: servings</h2>
+<ul>
+<li>The product's own serving is used when it is 5 to 300 g, or up to 1,000 ml for drinks. 185,931 have one.</li>
+<li>Otherwise the numbers are per 100 g or 100 ml. This avoids, for example, a whole jar counted as one serving.</li>
+<li>Calories are rounded to whole numbers, and protein, carbs and fat to 0.1 g.</li>
+</ul>
+</section><section><h2>Step 5: choose the products</h2>
+<ul>
+<li>Country names were matched to the official country list. Made-up or former ones ("yugoslavia", "europe") don't count as a country.</li>
+<li><b>The 10,000 most scanned products of each country</b> were kept. Where scans are equal, products with a serving and more complete entries come first.</li>
+<li>A product sold in several countries is stored once.</li>
+</ul>
+<p>Result: 360,834 products. 23 countries reach the limit of 10,000, 71 have 1,000 or more, and 129 have 100 or more.</p>
+<table class=""><thead><tr><th>Country</th><th class="n">Products</th></tr></thead><tbody><tr><td>US, UK, Australia</td><td class="n">10,000 each</td></tr><tr><td>India</td><td class="n">8,305</td></tr><tr><td>Japan</td><td class="n">6,860</td></tr><tr><td>Singapore</td><td class="n">5,402</td></tr><tr><td>Philippines</td><td class="n">3,731</td></tr><tr><td>Thailand</td><td class="n">2,939</td></tr><tr><td>Malaysia</td><td class="n">2,160</td></tr><tr><td>Indonesia</td><td class="n">1,411</td></tr></tbody></table>
+</section><section><h2>What cleaning can't catch</h2>
+<ul>
+<li><b>Believable but wrong numbers.</b> If someone typed calories and macros that fit each other but belong to another product, they pass.</li>
+<li><b>One piece typed in as 100 g, outside check 10.</b> A cheese slice or a ready meal entered this way can still get through.</li>
+<li><b>Old recipes.</b> A product may have changed since it was entered.</li>
+<li><b>Good products lost.</b> Some fail because one number is missing, because there is no brand, or because of their alphabet.</li>
+<li><b>Products rarely scanned</b> have been looked at by few people, so mistakes are likelier. Each one was checked by these rules, not by a person.</li>
+</ul>
+</section><section><h2>Licence</h2>
+<p>Open Food Facts uses the Open Database License (ODbL). If an app uses a changed version publicly, section 4.6 asks for one of two things, free of charge: the whole changed database, <b>or</b> a file with the changes or the method used to make them. This page is the method. kaeji's cleaned table is under the same Open Database License. The original file is free at <a href="https://world.openfoodfacts.org/data">Open Food Facts</a>.</p></section></main></body></html>
