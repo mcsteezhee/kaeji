@@ -1,6 +1,6 @@
 // The first page: pick what to keep track of. The units of each one show once it is picked, already filled in.
 import { I } from '../../components/icons.js';
-import { state, save } from '../../lib/store.js';
+import { save } from '../../lib/store.js';
 import { PICKS, modeFor, startUnits } from '../../lib/start.js';
 import { UNITS, setUnit } from '../../lib/units.js';
 import { wordmark } from '../../app/render.js';
@@ -56,7 +56,6 @@ export const startActions = {
     const { picks, how } = draft(), p = P(), mode = modeFor(picks, how);
     if (!picks.length) return;
     Object.assign(p, { ready: true, picks: PICKS.filter((k) => picks.includes(k)), trackMode: mode });
-    state.ui.metrics = mode === 'weight' ? ['w'] : ['bf', 'fm', 'lbm'];
     ui.start = null; ui.tab = 'home';
     commit('You’re all set'); window.scrollTo(0, 0);
   },

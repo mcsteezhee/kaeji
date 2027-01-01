@@ -3,14 +3,15 @@ import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, dele
 import { cleanEdit, stepServings } from '../lib/foods.js';
 import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
-import { M, ORDER, PRESETS, applyTheme, metricKeys, theme, wo } from './metrics.js';
+import { M, applyTheme, theme } from './metrics.js';
 import { render } from './render.js';
 import { initPager, turnTo as turnPage } from './pager.js';
 import { initPlusMenu } from './plus-menu.js';
 import { initSwipeBack } from './swipe-back.js';
 import { backUnder, closeSheet, openOver } from './sheets.js';
 import { $, P, checkUpdate, commit, copyText, recompute, toast, ui } from './state.js';
-import { LIMITS, eName, eU, fieldValue, parseNum, readEnergy, showUnits, syncHeight } from './units.js';
+import { LIMITS, eName, eU, fieldValue, mU, parseNum, rawW, readEnergy, showUnits, syncHeight } from './units.js';
+import { bigJump } from '../lib/trends.js';
 import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
 import { drawDraft, openFoodAI, promptText, readReply, sizeText, syncDraft, wipeWords } from '../features/food/ai-flow.js';
 import { dayBurn, openBurn, stepBurn } from '../features/food/burn.js';
@@ -39,7 +40,7 @@ import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.j
 import { openStreak, streakMonth } from '../features/streak/streak.js';
 import { setUsualRest } from '../lib/training.js';
 import { deleteExercise, dropFromRoutine, leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
-import { dataSpan, rangeStart } from '../features/trends/trends.js';
+import { openTrend, setDay, trendsActions } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
 
@@ -164,6 +165,7 @@ function copyTargetPrompt(msg) {
 
 export const actions = {
   ...trainingActions,
+  ...trendsActions,
   ...startActions,
   page: (b) => turnPage(b.dataset.tab, document.activeElement === b), // a name that had the focus hands it to the page it opened
   tab: (b) => { ui.tab = b.dataset.tab; ui.wkBack = 0; ui.tr = null; render(); window.scrollTo(0, 0); },
@@ -353,25 +355,7 @@ export const actions = {
   applyUpdate: () => location.reload(),
   weekShift: (b) => openWeek(C.addDays(ui.weekDate, +b.dataset.n)),
   delEntry: () => { if (confirm(`Delete everything logged on ${C.fmtDate(ui.logDate, { year: true })}?`)) { deleteEntry(ui.logDate); closeSheet(); commit('Entry deleted'); } },
-  view: (b) => { state.ui.view = b.dataset.v; save(); render(); },
-  rangeNow: () => { state.ui.to = 'now'; save(); render(); },
-  rangeStart: () => { state.ui.from = dataSpan()[0]; save(); render(); },
-  range: (b) => {
-    const u = state.ui, v = b.dataset.v;
-    if (v === 'custom' && !(u.from && u.to)) {
-      // start from whatever was on screen, so switching to Custom doesn't jump
-      const [lo] = dataSpan();
-      const rs = rangeStart(u.range);
-      u.from = rs ? [rs, lo].sort()[1] : lo;
-      u.to = 'now';
-    }
-    u.range = v; save(); render();
-  },
-  mode: (b) => { state.ui.mode = b.dataset.v; save(); render(); },
-  table: () => { state.ui.table = !state.ui.table; save(); render(); },
-  metric: (b) => { const k = b.dataset.k, m = state.ui.metrics; state.ui.metrics = m.includes(k) ? m.filter((x) => x !== k) : ORDER.filter((x) => x === k || m.includes(x)); save(); render(); },
-  preset: (b) => { state.ui.metrics = PRESETS[+b.dataset.i][1].filter((k) => metricKeys().includes(k)); save(); render(); },
-  trendOf: (b) => { const k = b.dataset.k; state.ui.metrics = wo() ? ['w'] : k === 'w' ? ['w', 'fm', 'lbm'] : k === 'waist' ? ['waist', 'neck', 'hip'].filter((x) => metricKeys().includes(x)) : ['bf', 'fm', 'lbm']; state.ui.mode = 'values'; save(); ui.tab = 'trends'; render(); window.scrollTo(0, 0); },
+  trendOf: (b) => openTrend(b.dataset.k),
   hist: (b) => { const s = b.dataset.s; const sec = b.closest('.hweek'); const open = sec.classList.toggle('open'); if (open) { ui.histOpen.add(s); ui.histOpen.delete('_closed' + s); } else { ui.histOpen.delete(s); ui.histOpen.add('_closed' + s); } },
   goal: () => openGoal(),
   goalW: () => openGoalW(),
@@ -382,7 +366,7 @@ export const actions = {
   bfTips: () => openOver(openBfTips),
   sources: () => openSources(),
   enableBF: () => {
-    const p = P(); p.trackMode = 'full'; p.ready = true; state.ui.metrics = ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
+    const p = P(); p.trackMode = 'full'; p.ready = true;
     closeSheet(); commit('Body fat tracking on');
   },
   import: () => openImport(),
@@ -433,14 +417,7 @@ document.addEventListener('change', (e) => {
   if (a === 'lfMeal') { ui.draftMeal = t.value; syncLog(); }
   if (a === 'logDate' && t.value) openLog(t.value > C.todayKey() ? C.todayKey() : t.value);
   if (a === 'weekDate' && t.value) openWeek(t.value);
-  if ((a === 'rangeFrom' || a === 'rangeTo') && t.value) {
-    const u = state.ui;
-    const today = C.todayKey();
-    if (a === 'rangeFrom') u.from = t.value; else u.to = t.value >= today ? 'now' : t.value;
-    const to = u.to === 'now' ? today : u.to;
-    if (u.from > to) { if (u.to === 'now') u.from = to; else [u.from, u.to] = [u.to, u.from]; }
-    save(); render();
-  }
+  if (a === 'anDay') setDay(t);
   if (a === 'importFile' && t.files[0]) { t.files[0].text().then((txt) => { const box = $('#impText'); if (box) box.value = txt; importPreview(txt); }); }
   if (t.dataset.set) {
     const k = t.dataset.set, p = P();
@@ -449,7 +426,6 @@ document.addEventListener('change', (e) => {
     else if (k === 'goalBF') { const n = parseNum(v); v = n && n > 2 && n < 60 ? n : null; }
     else if (k === 'goalW') { const kg = fieldValue(t, parseNum(v)); v = kg >= LIMITS.w[0] && kg <= LIMITS.w[1] ? Math.round(kg * 1000) / 1000 : null; }
     else if (k === 'trackMode') {
-      state.ui.metrics = v === 'weight' ? ['w'] : ['bf', 'fm', 'lbm']; state.ui.mode = 'values';
       p[k] = v; p.ready = true;
       commit(v === 'weight' ? 'Weight only' : v === 'device' ? 'Log body fat from your scale or scan' : 'Body fat from the tape');
       return;
@@ -497,6 +473,11 @@ document.addEventListener('selectionchange', selectAll);
 document.addEventListener('beforeinput', () => { tapped = null; });
 document.addEventListener('scroll', (e) => { if (e.target.matches?.('.lf-body')) syncLabel(); }, true);
 
+// A weight far from the one before or after it is asked about when it was just typed: 174.5 instead of 74.5 bends every line on Trends.
+function sureOf(el, date, kg) {
+  const near = el && el.value !== el.defaultValue && kg && bigJump(state.entries, date, kg); if (!near) return true;
+  return confirm(`${rawW(kg)} ${mU()} on ${C.fmtDate(date)}, and ${rawW(near.w)} ${mU()} on ${C.fmtDate(near.date)}. Is that right?`);
+}
 document.addEventListener('submit', (e) => {
   const f = e.target;
   e.preventDefault();
@@ -506,6 +487,7 @@ document.addEventListener('submit', (e) => {
     const { r, errs } = readLogForm(f);
     if (errs.length) { toast(errs[0]); return; }
     const d = ui.logDate;
+    if (!sureOf(f.w, d, r.w)) return;
     const had = !!state.entries[d];
     if (r.height && !P().height) { P().height = Math.round(r.height * 10) / 10; r.height = null; } // the first time: it is the profile's
     saveSex();
@@ -524,6 +506,7 @@ document.addEventListener('submit', (e) => {
       if (v == null) continue;
       const kg = fieldValue(f[`w_${d}`], v);
       if (Number.isNaN(v) || kg < LIMITS.w[0] || kg > LIMITS.w[1]) { toast(`Weight on ${C.fmtDate(d, { wd: true })} looks off`); return; }
+      if (!sureOf(f[`w_${d}`], d, kg)) return;
       setEntry(d, { w: Math.round(kg * 1000) / 1000 }); n++;
     }
     const md = fd.get('md');

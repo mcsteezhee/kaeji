@@ -105,7 +105,7 @@ b { font-weight: 650; }
 h1, h2, h3 { margin: 0; font-family: var(--display); letter-spacing: -.03em; font-weight: 700; }
 
 /* the two type voices */
-.eyebrow, .lab, .cpanel-h, .hw-s small, .cr-pill small, .tbl th small, .day .dw, .gseg span, .gbar-l, .chart .yl, .chart .xl, .sp-tag {
+.eyebrow, .lab, .cpanel-h, .hw-s small, .day .dw, .gseg span, .gbar-l, .chart .yl, .chart .xl, .sp-tag {
   font-family: var(--mono); font-weight: 500; text-transform: uppercase; letter-spacing: .04em;
 }
 .mid, .tv, .hw-s > span, .inp.xl input, .day .dn, .chart .el-v {

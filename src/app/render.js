@@ -18,7 +18,7 @@ import { historyHTML } from '../features/trends/history.js';
 import { mountCard } from '../features/training/card.js';
 import { atRoot } from '../features/training/pages.js';
 import { mountTraining, trainingHTML } from '../features/training/training.js';
-import { mountTrends, trendsHTML } from '../features/trends/trends.js';
+import { mountTrends, trendsHTML, whenHTML } from '../features/trends/trends.js';
 import { clock, elapsed } from '../lib/training.js';
 import { state } from '../lib/store.js';
 
@@ -50,7 +50,7 @@ export function screenHTML() {
   // Settings has no tab of its own, so it gets a way back to Home.
   const top = () => (ui.tab === 'settings'
     ? `<header class="top"><button class="icon-btn top-back" data-act="tab" data-tab="home" aria-label="Back to Home">${I.back}</button><h1>${titles[ui.tab]}</h1></header>`
-    : `<header class="top"><h1>${titles[ui.tab]}</h1>${gear()}</header>`);
+    : `<header class="top"><h1>${titles[ui.tab]}</h1>${ui.tab === 'trends' ? whenHTML() : ''}${gear()}</header>`);
   const hero = ui.tab === 'home' ? heroHTML() : '';
   return `
     ${updateBar()}

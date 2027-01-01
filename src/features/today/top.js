@@ -14,7 +14,7 @@ import { dayFood, kc, kcLeft } from '../food/food.js';
 import { totals } from '../food/model.js';
 import { dayGoal } from '../food/week.js';
 import { streakNow } from '../streak/streak.js';
-import { rangeBaseline } from '../trends/trends.js';
+import { rangeBaseline } from '../trends/range.js';
 
 export const topNow = () => pickTop(P().top, topData(state, D), C.todayKey());
 const weighed = () => D.weeks.filter((w) => w.w != null);
