@@ -140,3 +140,11 @@ test('gyms and machines go with the workouts and with the routines, and are neve
   applyBackup(mine, file, ['workouts'], 'replace'); assert.deepEqual(mine.gyms.map((x) => x.id), ['g1', 'g2']);
   applyBackup(mine, { workouts: file.workouts }, ['workouts'], 'replace'); assert.equal(mine.gyms.length, 2); // a file without any
 });
+
+test('packets added from their label go with the food list edits', () => {
+  const milo = { name: 'Milo', g: 250, kcal: 140, p: 4, c: 23, f: 4 }, s = { ...mk(), foodEdits: {}, scanned: { '9556001330994': milo } };
+  const b = buildBackup(s, ['foodEdits']), t = { ...mk(), foodEdits: {}, scanned: {} };
+  assert.ok(describeBackup(b).some((p) => p.id === 'foodEdits'));
+  applyBackup(t, { ...b, scanned: { ...b.scanned, bad: { name: 1 } } }, ['foodEdits'], 'merge');
+  assert.deepEqual(t.scanned, { '9556001330994': milo });
+});

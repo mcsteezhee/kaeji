@@ -22,6 +22,7 @@ const PLACES = ['gyms', 'machines']; // these go with the workouts and with the 
 const LISTS = ['routines', 'exOwn']; // with exEdits, the part called 'routines'
 const hasRoutines = (j) => LISTS.some((k) => Array.isArray(j[k]) && j[k].length) || [j.exEdits, j.exNotes].some((x) => isObj(x) && Object.keys(x).length > 0);
 const notesIn = (j) => Object.fromEntries(Object.entries(isObj(j.exNotes) ? j.exNotes : {}).filter(([, t]) => typeof t === 'string' && t.trim()));
+const scannedIn = (j) => Object.fromEntries(Object.entries(isObj(j.scanned) ? j.scanned : {}).filter(([k, x]) => /^\d{13}$/.test(k) && isObj(x) && typeof x.name === 'string' && Number.isFinite(x.kcal)));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // What's inside a parsed backup file (null if it isn't a kaeji backup).
@@ -34,7 +35,8 @@ export function describeBackup(j) {
     parts.push({ id: 'food', detail: `${plural(days.length, 'day')} · ${plural(days.reduce((n, d) => n + d.length, 0), 'item')}` });
   }
   if (Array.isArray(j.meals)) parts.push({ id: 'meals', detail: plural(j.meals.length, 'meal') });
-  if (isObj(j.foodEdits) && Object.keys(j.foodEdits).length) parts.push({ id: 'foodEdits', detail: plural(Object.keys(j.foodEdits).length, 'food') });
+  const fixed = Object.keys(isObj(j.foodEdits) ? j.foodEdits : {}).length + Object.keys(scannedIn(j)).length; // with the packets added from their label
+  if (fixed) parts.push({ id: 'foodEdits', detail: plural(fixed, 'food') });
   const days = workoutDays(j.workouts);
   const cycles = cyclesIn(j).length;
   if (days.length || cycles) parts.push({ id: 'workouts', detail: [plural(days.reduce((n, [, l]) => n + l.length, 0), 'workout'), cycles && plural(cycles, 'training cycle')].filter(Boolean).join(' · ') });
@@ -52,7 +54,7 @@ export function buildBackup(state, parts) {
   if (parts.includes('entries')) out.entries = state.entries;
   if (parts.includes('food')) { out.food = state.food; out.burn = state.burn || {}; } // extra burn goes with the food
   if (parts.includes('meals')) out.meals = state.meals || [];
-  if (parts.includes('foodEdits')) out.foodEdits = state.foodEdits || {};
+  if (parts.includes('foodEdits')) { out.foodEdits = state.foodEdits || {}; out.scanned = state.scanned || {}; }
   if (parts.includes('workouts')) { out.workouts = state.workouts || {}; out.trainCycles = state.trainCycles || []; } // never the one still running
   if (parts.includes('workouts') || parts.includes('routines')) for (const k of PLACES) out[k] = state[k] || [];
   if (parts.includes('routines')) { for (const k of LISTS) out[k] = state[k] || []; out.exEdits = state.exEdits || {}; out.exNotes = state.exNotes || {}; }
@@ -86,9 +88,10 @@ export function applyBackup(state, j, parts, mode) {
     }
     done.push('saved meals');
   }
-  if (parts.includes('foodEdits') && isObj(j.foodEdits)) {
-    if (mode === 'replace') state.foodEdits = { ...j.foodEdits };
-    else state.foodEdits = { ...j.foodEdits, ...(state.foodEdits || {}) };
+  if (parts.includes('foodEdits') && (isObj(j.foodEdits) || isObj(j.scanned))) {
+    const keep = mode !== 'replace';
+    state.foodEdits = { ...j.foodEdits, ...(keep && state.foodEdits) };
+    state.scanned = { ...scannedIn(j), ...(keep && state.scanned) };
     done.push('food list edits');
   }
   // The workouts that stay need their gyms, so only new workouts in place of all the old ones replace those too.

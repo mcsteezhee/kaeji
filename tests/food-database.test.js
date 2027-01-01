@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { foodRow } from '../scripts/build-foods-sql.mjs';
+import { barcodeRow } from '../scripts/build-barcodes-sql.mjs';
 import { productRow } from '../scripts/build-products-sql.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -38,4 +39,10 @@ test('foods from the US, Australia and the UK, and packaged products, stay in th
 test('Open Food Facts and its licence are credited in Settings, the only place that names them', () => {
   const sources = read('src/data/sources.js');
   for (const s of ['Contains data from Open Food Facts, available under the Open Database License', 'https://openfoodfacts.org', 'https://opendatacommons.org/licenses/odbl/1-0/', '/open-food-facts.html']) assert.ok(sources.includes(s), s);
+});
+
+test('a line of the barcode list becomes a row', () => {
+  assert.equal(barcodeRow('9556001330994,"Mum\'s Milo, iced",250,ml,140,3.8,22.5,3.8'), "(9556001330994,'Mum''s Milo, iced',250,'ml',140,3.8,22.5,3.8)");
+  assert.match(barcodeRow('1,"Bun",100,,1,1,1,1'), /100,null,1/);
+  assert.throws(() => barcodeRow('1,"Bun",100,,,1,1,1'), /Not a number/);
 });

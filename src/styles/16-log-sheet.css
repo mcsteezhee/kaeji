@@ -53,7 +53,31 @@ button.lf-from { margin-left: -10px; padding: 0 10px 0 4px; }
 .lf-q input::-webkit-search-cancel-button { display: none; }
 .lf-q button { flex: none; width: 44px; height: 44px; margin-right: -11px; display: grid; place-items: center; }
 .lf-q button .ic { width: 18px; height: 18px; stroke-width: 2.6; }
-.lf-q input:placeholder-shown + button { display: none; }
+.lf-q input:placeholder-shown + button, .lf-q input:not(:placeholder-shown) ~ .lf-scan { display: none; }
+.lf-q .lf-scan { margin-right: -9px; }
+.lf-q .lf-scan .ic { width: 27px; height: 27px; stroke-width: 2; }
+
+/* the barcode scanner: a strip of camera, as wide as the sheet */
+.lf-scanning > .ic { width: 27px; height: 27px; stroke-width: 2; }
+.lf-scanning > span { flex: 1; height: 48px; line-height: 48px; font-family: var(--display); font-size: 23px; font-weight: 750; letter-spacing: -.045em; color: var(--mu); }
+.sc-cam { position: relative; margin: 8px -20px 0; overflow: hidden; background: #111; color: #fff; }
+.sc-cam video { width: 100%; height: 100%; object-fit: cover; transform: scale(1.5); display: block; }
+.sc-cam p { margin: 0; padding: 20px; font-size: 15px; line-height: 1.5; }
+.sc-cam::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 6px var(--volt); opacity: 0; }
+.sc-cam.lit::after { animation: sc-lit .9s ease-out; }
+@keyframes sc-lit { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+.sc-light { position: absolute; right: 10px; bottom: 8px; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; background: rgba(17, 17, 17, .62); color: #fff; }
+.sc-light[hidden] { display: none; }
+.sc-light[aria-pressed="true"] { background: #fff; color: #111; }
+.sc-cam { --cam: 188px; height: var(--cam); }
+@media (max-height: 740px) { .sc-cam { --cam: 120px; } }
+.sc-miss:empty { display: none; }
+.sc-miss h3 { margin: 6px 0 0; font-size: 19px; font-weight: 750; letter-spacing: -.03em; }
+.sc-miss p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--tx2); }
+.sc-do { display: flex; gap: 10px; margin: 16px 0 18px; }
+.sc-do button { flex: 1; height: 48px; border-radius: 14px; background: var(--card2); color: var(--tx); font-size: 15px; font-weight: 700; }
+.sc-do .dark { background: var(--tx); color: var(--sheet); }
+.lf.missed .lf-lab, .lf.missed #flRes > div[data-label="Recent"] { display: none; }
 .lf-lab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lf-lab, .lf-more { font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: -.01em; color: var(--mu); }
 .lf-lab button { height: 44px; font-size: 14px; font-weight: 650; letter-spacing: -.02em; color: var(--tx); }

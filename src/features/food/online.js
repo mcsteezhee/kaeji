@@ -1,7 +1,7 @@
 // Looks for foods in kaeji's food database (Supabase), beside the list that ships with the app: basic foods and dishes in one
 // table, packaged products from Open Food Facts in another. Each answers for itself, so one that fails doesn't stop the other.
 // Only the words typed in the food search are sent, and to the packaged products also the country, so that what is sold there comes
-// first: no name, no id, no place within the country, and nothing people log. When there is no internet or no
+// first. For a scanned packet it is the number of its barcode, never a picture: no name, no id, no place within the country, and nothing people log. When there is no internet or no
 // answer, the search goes on with the phone's own list.
 import { ZONES } from '../../data/zones.js';
 import { countryOf, fromServer } from '../../lib/foods.js';
@@ -21,6 +21,21 @@ export const answerTo = (phrase) => answers.get(phrase) || [];
 export const packsFor = (phrase) => packs.get(phrase) || [];
 export const isAsking = (phrase) => now === phrase;
 
+const codes = new Map(); // barcodes looked up since the app was opened, so the same packet is asked for once
+// The product with this barcode (13 digits), null when the database doesn't have it, or undefined when it didn't answer.
+export async function askBarcode(code) {
+  if (codes.has(code)) return codes.get(code);
+  if (navigator.onLine === false) return undefined;
+  const late = new AbortController(), timer = setTimeout(() => late.abort(), LATER);
+  try {
+    const r = await post('find_barcode', { code }, late.signal); if (!r.ok) return undefined;
+    const food = fromServer(await r.json())[0] || null;
+    codes.set(code, food); return food;
+  } catch { return undefined; } finally { clearTimeout(timer); }
+}
+const post = (name, body, signal) => fetch(`${SERVER}/rest/v1/rpc/${name}`, { method: 'POST', signal, credentials: 'omit', referrerPolicy: 'no-referrer',
+  headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
 // Asks for a phrase (as norm() writes it) once typing stops. done() runs when the answer is in, or won't come.
 export function askOnline(phrase, done) {
   if (going === phrase) return; // also while only its products are still to come: a tick redraws the list and asks again
@@ -33,8 +48,7 @@ export function askOnline(phrase, done) {
       const late = new AbortController(), timer = setTimeout(() => late.abort(), patience);
       mine.signal.addEventListener('abort', () => late.abort());
       try {
-        const r = await fetch(`${SERVER}/rest/v1/rpc/${name}`, { method: 'POST', signal: late.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
-          headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ q: phrase, ...asked }) });
+        const r = await post(name, { q: phrase, ...asked }, late.signal);
         return r.ok ? fromServer(await r.json()) : null;
       } catch { return null; /* offline, too slow, or typing went on */ } finally { clearTimeout(timer); }
     };

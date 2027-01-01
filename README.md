@@ -32,7 +32,7 @@ No frills. No BS. No account, no subscription. What you log stays on your phone.
 
 ## Privacy
 
-What people log stays on the device, in the browser's localStorage, and nothing is tracked today. The one thing sent is what is typed in the food search: those words go to kaeji's food database (Supabase, in Ireland) to find more matches, with the country (such as SG, from the phone's time zone) so that packaged foods sold there come first, and with no name or id. As with any website, the server sees the internet address the request comes from. Minimal usage tracking (active users, age band, gender) is planned: see `TODO.md`. Vercel only hosts the static files. Export backups from Settings.
+What people log stays on the device, in the browser's localStorage, and nothing is tracked today. A scanned packet sends the number of its barcode; the camera's picture never leaves the phone. Otherwise the one thing sent is what is typed in the food search: those words go to kaeji's food database (Supabase, in Ireland) to find more matches, with the country (such as SG, from the phone's time zone) so that packaged foods sold there come first, and with no name or id. As with any website, the server sees the internet address the request comes from. Minimal usage tracking (active users, age band, gender) is planned: see `TODO.md`. Vercel only hosts the static files. Export backups from Settings.
 
 ## Project structure
 
@@ -119,6 +119,7 @@ The same list is also in Supabase, with foods from the US (USDA FoodData Central
 - `node scripts/build-foods-sql.mjs` writes `supabase/seed.sql` (git-ignored) from `src/data/foods.js`. `npx supabase db push --include-seed --remote` sends it and any new migration; add `--dry-run` to look first.
 - `node scripts/build-food-sources.mjs --fetch` downloads the three other tables, checks them and writes `supabase/seed-sources.sql` (git-ignored), which the same push sends. Ids are each table's lasting codes. Put the new date in `src/data/sources.js`.
 - Packaged foods from Open Food Facts are in a table of their own, `products`, as its licence (ODbL) covers that table and must not spread to the others: never mix them. `search_products` answers for it, and puts products sold in the person's country first. The app's key can't read the table itself. The cleaned list is not shared and never committed; how it was made is public in `open-food-facts.html` on the website, which the licence asks for. Change that page when the cleaning changes. The credit is under Sources and credits only, to keep the search clean; Open Food Facts prefers it on search screens too, so put it back there if they ask. `node scripts/build-products-sql.mjs <products.csv>` writes the seed files (git-ignored).
+- `barcodes` holds more of Open Food Facts, for the scanner only (`find_barcode`): `node scripts/build-barcodes-sql.mjs <codes.csv>` writes its seed files (git-ignored). `src/lib/barcode.js` reads the stripes itself, so no scanning plugin is needed on iOS or Android.
 - `src/data/zones.js` says which country a time zone is in (`scripts/build-zones.mjs`).
 - Near spellings are compared with every food in the table. That is fine for thousands; before adding millions, give that part of `search_foods` an index too.
 
