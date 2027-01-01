@@ -42,7 +42,7 @@ export const DEFAULT_PROFILE = {
 const DEFAULT_UI = { range: '3m', from: null, to: null, theme: 'light' };
 
 function fresh() {
-  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, burn: {}, meals: [], foodEdits: {},
+  return { v: 1, profile: { ...DEFAULT_PROFILE }, entries: {}, food: {}, burn: {}, meals: [], foodEdits: {}, scanned: {},
     routines: [], workouts: {}, exOwn: [], exEdits: {}, exNotes: {}, gyms: [], machines: [], trainCycles: [], live: null, ui: { ...DEFAULT_UI } };
 }
 
@@ -68,6 +68,7 @@ export function replaceAll(next) {
   state.burn = next.burn || {};
   state.meals = next.meals || [];
   state.foodEdits = next.foodEdits || {};
+  state.scanned = next.scanned || {};
   for (const k of ['routines', 'workouts', 'exOwn', 'exEdits', 'exNotes', 'gyms', 'machines', 'trainCycles', 'live']) state[k] = next[k] || f[k];
   state.ui = { ...f.ui, ...(next.ui || {}) };
   save();
@@ -108,6 +109,8 @@ export function setFoodEdit(id, edit) {
   if (!state.foodEdits) state.foodEdits = {};
   if (edit) state.foodEdits[id] = edit; else delete state.foodEdits[id];
 }
+// A packet the food database doesn't have, added from its label: { [13 digits]: { name, g, kcal, p, c, f } }, for the next scan.
+export function setScanned(code, { name, g, kcal, p, c, f }) { (state.scanned ||= {})[code] = { name, g, kcal, p, c, f }; }
 // Undo for deleting: puts back what `before` (the day's items at the time) had, in its place. Anything logged since stays.
 export function restoreFood(date, before) {
   const had = new Set(before.map((x) => x.id));

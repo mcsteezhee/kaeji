@@ -11,6 +11,7 @@ import { kc } from './food.js';
 import { drawLog, rowHTML, syncLog, tickFoot, tickOf, ticks } from './log-sheet.js';
 import { answerTo, askOnline, isAsking, packsFor } from './online.js';
 import { mealFoot } from './saved.js';
+import { canScan, mountScan, scanLine, scanMiss, startScan, stopScan } from './scan.js';
 
 let FOODS = null;
 export async function loadFoods() {
@@ -64,18 +65,35 @@ export function setTickRaw(t, raw) {
 
 const LOADING = '<p class="lf-note">Loading the food list…</p>', FAILED = '<p class="lf-note">Couldn’t load the food list. Check for updates in Settings, then try again.</p>';
 export async function openFoodList() {
+  if (ui.scan && ui.sheet !== 'foodList') stopScan(); // the sheet was closed meanwhile
   ui.sheet = 'foodList';
   if (!ticks().includes(ui.flPick)) ui.flPick = null;
   const meal = ui.toMeal, find = meal ? 'Add a food' : 'Search foods';
-  drawLog('list', { foot: meal ? mealFoot() : tickFoot(), body: `<div class="lf-find"><div class="lf-q">${I.search}<input id="flQ" type="search" aria-label="${find}" value="${esc(ui.flQ || '')}" placeholder="${find}" autocomplete="off" autocapitalize="off" enterkeyhint="search"><button type="button" data-act="lfClear" aria-label="Clear the search">${I.x}</button></div>
+  const box = ui.scan ? scanLine() : `<div class="lf-q">${I.search}<input id="flQ" type="search" aria-label="${find}" value="${esc(ui.flQ || '')}" placeholder="${find}" autocomplete="off" autocapitalize="off" enterkeyhint="search"><button type="button" data-act="lfClear" aria-label="Clear the search">${I.x}</button>${canScan() ? `<button type="button" class="lf-scan" data-act="scanStart" aria-label="Scan a barcode">${I.scan}</button>` : ''}</div>`;
+  drawLog('list', { cls: ui.scan?.miss ? 'missed' : '', foot: meal ? mealFoot() : tickFoot(), body: `<div class="lf-find">${box}
       <div class="lf-lab"><span id="lfLab" role="status"></span><button type="button" data-act="lfWrite">Enter manually</button></div></div>
+    <div id="scMiss" class="sc-miss" role="status">${scanMiss()}</div>
     <div id="flRes">${FOODS ? '' : LOADING}</div>` });
+  mountScan();
   if (!FOODS) {
     await loadFoods().catch(() => {});
     if (ui.sheet !== 'foodList' || ui.toMeal !== meal) return; // closed or switched tab while loading
   }
   drawFoodResults(); syncLog(); showOpen();
 }
+// The scanner: what it finds is ticked, with its amount open. Scanned again, a ticked one only opens.
+export function openScan() {
+  document.activeElement?.blur();
+  startScan(({ food, raw }, code) => {
+    if (food && !tickOf(food.id)) online.set(food.id, food);
+    const t = food ? tickOf(food.id) : ticks().find((x) => x.code === code);
+    ui.flPick = t || addTick(food?.id, raw); if (raw) ui.flPick.code = code;
+    drawFoodResults(); syncLog(); $('.lf-body').scrollTop = 0; showOpen(); // only the list: some browsers stop a camera picture that is moved
+  });
+  openFoodList();
+}
+export function closeScan() { stopScan(); openFoodList(); }
+
 const pickedLabel = () => (ui.toMeal ? 'In this meal' : 'Ticked');
 // What the list under the search box shows. It stays in view while the list scrolls, so it follows along: "Ticked", then the rest.
 export function syncLabel() {
@@ -112,8 +130,6 @@ function gotOnline() {
   const html = resultRows(q);
   if (html !== drawn) showRows(box, html);
 }
-// Open Food Facts asks to be named where its products are shown, with links to it and to its licence.
-const PACKS_FROM = '<p class="lf-note lf-src">Packaged foods: data from <a href="https://openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License</a>. Check the label if a number looks off.</p>';
 const HINT = 'Type a food or drink. Hawker dishes, kopi and teh, snacks and basics are all here.';
 
 // The rows: the ticked foods first, the last one ticked on top, whatever is being searched for. What a saved meal already had
@@ -125,7 +141,7 @@ function sheetRows(found, asking) {
   const rest = (found || (FOODS ? recent().filter((f) => !names.has(L.norm(f.name))) : [])).filter((f) => !has.has(f.id)), n = rest.length;
   const label = !found ? (n ? 'Recent' : '') : !n ? '' : found.length < L.LIMIT ? `${n} ${first.length ? 'more ' : ''}${n === 1 ? 'match' : 'matches'}` : first.length ? 'More matches' : `${n}+ matches`;
   const none = !FOODS ? FAILED : n ? '' : found ? (found.length ? '' : asking ? '<p class="lf-note">Looking for more…</p>' : '<p class="lf-note">Not on the list. Try another spelling, or enter it manually.</p>') : first.length ? '' : `<p class="lf-note">${HINT}</p>`;
-  return `${first.length ? `<div data-label="${pickedLabel()}">${first.map(foodRow).join('')}</div>${label ? `<p class="lf-more">${label}</p>` : ''}` : ''}<div data-label="${first.length ? '' : label}">${rest.map(foodRow).join('')}${none}${rest.some(L.isPack) ? PACKS_FROM : ''}</div>`;
+  return `${first.length ? `<div data-label="${pickedLabel()}">${first.map(foodRow).join('')}</div>${label ? `<p class="lf-more">${label}</p>` : ''}` : ''}<div data-label="${first.length ? '' : label}">${rest.map(foodRow).join('')}${none}</div>`;
 }
 // While typing on the phone's keyboard there is little room, so what was found is moved up, past the ticked foods.
 export function showFound() {
@@ -159,7 +175,12 @@ const widthOf = (s) => `--w: ${Math.max(1, [...String(s)].reduce((a, c) => a + (
 // Whether a food comes from the list, so its numbers can be corrected for next time.
 export const onList = (id) => !past.has(id);
 // Keeps the row that was just opened in view.
-export const showOpen = () => $('.lf-row.open')?.scrollIntoView({ block: 'nearest' });
+export const showOpen = () => {
+  const row = $('.lf-row.open'); if (!row) return;
+  row.scrollIntoView({ block: 'nearest' });
+  const under = ui.scan ? $('.lf-find').getBoundingClientRect().bottom - row.getBoundingClientRect().top : 0;
+  if (under > 0) $('.lf-body').scrollTop -= under; // the camera is over the top of the list
+};
 
 /* ---------- a logged food: how much, which meal ---------- */
 // ui.flPick: the ticked food whose amount is open on the sheet, or the logged one being changed: { id, n: servings (exact, never

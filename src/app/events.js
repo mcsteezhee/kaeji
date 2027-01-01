@@ -1,5 +1,5 @@
 // Every tap, change and form submit, routed through one actions table.
-import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, deleteFood, restoreFood, setFoodEdit, setBurn, deleteBurn } from '../lib/store.js';
+import { state, save, setEntry, deleteEntry, eraseAll, addFood, updateFood, deleteFood, restoreFood, setFoodEdit, setScanned, setBurn, deleteBurn } from '../lib/store.js';
 import { cleanEdit, stepServings } from '../lib/foods.js';
 import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
@@ -19,8 +19,10 @@ import { dayBurn, openBurn, stepBurn } from '../features/food/burn.js';
 import { copyPicked, openCopy, turnTo } from '../features/food/copy.js';
 import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
 import { openWriteIn } from '../features/food/item.js';
-import { addTick, drawFoodPick, drawFoodResults, foodById, onList, openFoodEdit, openFoodList, openAmountOf, pickedItem, setTickRaw, showFound, showOpen, syncFoodPick, syncLabel } from '../features/food/list.js';
+import { addTick, closeScan, drawFoodPick, drawFoodResults, foodById, onList, openFoodEdit, openFoodList, openAmountOf, openScan, pickedItem, setTickRaw, showFound, showOpen, syncFoodPick, syncLabel } from '../features/food/list.js';
 import { dayLabel, loggedMessage, mealTick, syncLog, tickOf, tickedItems, ticks, untick } from '../features/food/log-sheet.js';
+import { scanAgain, scanLight, stopScan } from '../features/food/scan.js';
+import { fullCode } from '../lib/barcode.js';
 import { openCalendar } from '../features/food/calendar.js';
 import { initMealSwipe, initRowSwipe } from '../features/food/swipe.js';
 import { commitSavedEdit, deleteSaved, leaveMeal, mealChanged, nameSize, openNewSaved, openSaved, openSavedEdit } from '../features/food/saved.js';
@@ -284,6 +286,12 @@ export const actions = {
     drawFoodResults(); syncLog();
   },
   lfClear: () => { setSearch(''); drawFoodResults(); $('#flQ').focus(); },
+  scanStart: () => openScan(),
+  scanStop: () => closeScan(),
+  scanLight: (b) => scanLight(b),
+  scanAgain: () => scanAgain(),
+  scanAdd: () => { const { code } = ui.scan.miss; stopScan(); openWriteIn(null, code); },
+  scanSearch: () => { closeScan(); $('#flQ').focus(); },
   lfList: () => openFoodList(),
   lfWrite: () => openWriteIn(),
   lfFix: () => { if (onList(ui.flPick.id) && !ui.flPick.edit) openFoodEdit(); else openWriteIn(ui.flPick); },
@@ -548,7 +556,9 @@ document.addEventListener('submit', (e) => {
       updateFood(date, id, { ...it, meal: ui.draftMeal }); ui.flPick = null; closeSheet(); commit('Updated');
       return;
     }
-    if (ui.writeIn) setTickRaw(ui.writeIn, it); else { addTick(null, { ...it, src: 'manual' }); ui.flQ = ''; }
+    const code = (!ui.writeIn || ui.writeIn.n === (ui.writeIn.at || 1)) && ui.writeCode; // what one packet has, not two
+    if (ui.writeIn) setTickRaw(ui.writeIn, it); else { const t = addTick(null, { ...it, src: 'manual' }); if (code) t.code = code; ui.flQ = ''; }
+    if (code) { setScanned(fullCode(code), it); save(); }
     document.activeElement?.blur(); openFoodList();
     return;
   }

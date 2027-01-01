@@ -41,6 +41,14 @@ Found in the iOS check on 22 Dec 2026 (1.41.0) and put off on purpose. Work thro
 
 - The words typed in the food search go to Supabase (1.84.0), and the country with them (1.92.0), with no name or id. Say so in the privacy policy, and check it against the App Store privacy label and Google Play's Data safety form.
 - The free Supabase plan pauses a project that is not used for about a week. Move to a paid plan before the store release.
+- **Barcode scanner:** it sends the barcode's number, never a picture. Both stores ask about the camera: it is only used to read barcodes, on the phone.
+
+## After launch: a daily limit on food lookups (decided 1 Jan 2027, not built)
+
+- **Why:** someone could spam the barcode scanner or the food search with a script and use up Supabase's monthly data (5 GB on the free plan). Lookups could then stop for everyone until the next month. It costs nothing on the free plan; on Pro, keep the Spend Cap on.
+- **Idea, no accounts needed:** count lookups per internet address in the database, about 300 barcodes a day and more for typed searches. Keep it generous, as people on one network can share an address.
+- **Ask before building:** it would store a scrambled address and a count, deleted every day. Say so in Settings.
+- **If that isn't enough:** Apple's App Attest and Google's Play Integrity, which check that a request comes from the real app. They don't cover the website.
 
 ## Period in the + menu
 

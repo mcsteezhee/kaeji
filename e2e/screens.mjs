@@ -1037,13 +1037,13 @@ test('the food database adds matches, and only gets the words typed', async () =
   assert.equal(await page.locator('#flKcal').inputValue(), '310');
 });
 
-test('packaged products are below the basic foods, first when their brand is typed, and say where they are from', async () => {
+test('packaged products are below the basic foods, and first when their brand is typed', async () => {
   const sent = [], pack = { id: 'off-7613035833', name: 'Weetabix Original', brand: 'Weetabix', serving: '1 serving', g: 37.5, u: null, kcal: 136, p: 4.5, c: 26, f: 0.8 };
   await context.route('**/rest/v1/rpc/search_products', (r) => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: [pack] }); });
   await open(demo()); await openLogFood('Search');
   await page.locator('#flQ').fill('weetabix');
   await page.locator('#flRes .lf-row', { hasText: 'Weetabix Original' }).waitFor(); // also when the basic foods don't answer
-  await page.locator('.lf-src').getByRole('link', { name: 'Open Food Facts' }).waitFor();
+  assert.equal(await page.locator('#flRes a').count(), 0, 'the credit is in Settings only');
   const near = await page.evaluate(async () => (await import('/src/lib/foods.js')).countryOf(Intl.DateTimeFormat().resolvedOptions().timeZone, (await import('/src/data/zones.js')).ZONES));
   assert.deepEqual(sent, [{ q: 'weetabix', max_rows: 20, ...(near && { near }) }], 'the words and the country, nothing else');
   await page.locator('#flRes .lf-tap', { hasText: 'Weetabix Original' }).click();
@@ -1065,6 +1065,61 @@ test('slow packaged products never hold up the basic foods, and are added when t
   answer();
   await page.locator('#flRes .lf-row', { hasText: 'Acme Quorbel chips' }).waitFor({ timeout: 3000 });
   assert.equal(await page.locator('#flRes .lf-row').first().innerText().then((t) => t.includes('Quorbel soup')), true);
+});
+
+// A camera that shows a barcode, drawn on a canvas (window.showCode), as there is none in the test.
+const fakeCamera = () => context.addInitScript(() => {
+  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], R = L.map((s) => s.replace(/./g, (c) => 1 - c)), G = R.map((s) => [...s].reverse().join(''));
+  const FIRST = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1080; c.height = 1920; let code = '', n = 0;
+  window.showCode = (x) => { code = x; };
+  setInterval(() => {
+    g.fillStyle = `rgb(20 ${100 + (n++ % 2)} 60)`; g.fillRect(0, 0, 1080, 1920); if (!code) return;
+    g.fillStyle = '#fff'; g.fillRect(330, 880, 420, 160); g.fillStyle = '#111';
+    [...`101${[...code.slice(1, 7)].map((d, i) => (FIRST[code[0]][i] === 'L' ? L : G)[d]).join('')}01010${[...code.slice(7)].map((d) => R[d]).join('')}101`].forEach((b, i) => { if (b === '1') g.fillRect(397.5 + i * 3, 895, 3, 130); });
+  }, 40);
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { window.cam = c.captureStream(25); return window.cam; } } });
+});
+
+test('the barcode scanner: a packet is ticked, and one that isn\'t known is kept from its label', async () => {
+  const sent = [], milo = { id: 'off-9556001330994', name: 'Nestlé Milo Iced Energy', brand: null, serving: '1 serving', g: 250, u: 'ml', kcal: 140, p: 3.8, c: 22.5, f: 3.8 };
+  await fakeCamera();
+  await context.route('**/rest/v1/rpc/find_barcode', (r) => { const b = r.request().postDataJSON(); sent.push(b); return r.fulfill({ json: b.code === '9556001330994' ? [milo] : [] }); });
+  await open(demo()); await openLogFood('Search');
+  await page.locator('#flQ').fill('ri'); assert.equal(await page.locator('.lf-scan').isVisible(), false); // the cross is there instead
+  await page.locator('[data-act="lfClear"]').click();
+  await page.locator('.lf-scan').click();
+  await page.locator('#scSaid', { hasText: 'Point at a barcode' }).waitFor();
+  await page.evaluate(() => window.showCode('9556001330994'));
+  await page.locator('.lf-row.open', { hasText: 'Milo Iced Energy' }).waitFor();
+  const clear = async (sel) => assert.ok(await page.evaluate((x) => document.querySelector(x).getBoundingClientRect().top >= document.querySelector('.lf-find').getBoundingClientRect().bottom - 1, sel), `${sel} is behind the camera`);
+  await clear('.lf-row.open');
+  assert.equal(await page.locator('#flKcal').inputValue(), '140'); assert.match(await page.locator('.lf-g').innerText(), /ml/);
+  assert.deepEqual(sent, [{ code: '9556001330994' }], 'the number, nothing else');
+  if (process.env.SCAN_SHOTS) await page.screenshot({ path: `${process.env.SCAN_SHOTS}/found.png` });
+  await page.evaluate(() => window.showCode('8888082168519'));
+  await page.locator('#scMiss', { hasText: 'isn’t in kaeji yet' }).waitFor(); await clear('#scMiss h3');
+  if (process.env.SCAN_SHOTS) await page.screenshot({ path: `${process.env.SCAN_SHOTS}/missing.png` });
+  await page.locator('[data-act="scanAdd"]').click();
+  await page.locator('#writeIn [name="name"]').fill('Corner shop bun'); await page.locator('#writeIn [name="kcal"]').fill('210');
+  await page.waitForFunction(() => window.cam.getTracks()[0].readyState === 'ended'); // the camera is off
+  await page.locator('.lf-go').click();
+  await page.locator('#flRes', { hasText: 'Corner shop bun' }).waitFor();
+  assert.equal((await stored()).scanned['8888082168519'].kcal, 210);
+  await page.locator('#flRes .lf-off').first().click(); await page.locator('.lf-scan').click();
+  await page.locator('.lf-row.open', { hasText: 'Corner shop bun' }).waitFor(); // from the phone this time
+  assert.equal(sent.length, 2);
+  await page.locator('.lf-x').click();
+  await page.waitForFunction(() => window.cam.getTracks()[0].readyState === 'ended');
+});
+
+test('the barcode scanner says so when the camera isn\'t allowed, and closes again', async () => {
+  await context.addInitScript(() => Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { throw new DOMException('no', 'NotAllowedError'); } } }));
+  await open(demo()); await openLogFood('Search');
+  await page.locator('.lf-scan').click();
+  await page.locator('#scCam', { hasText: 'isn’t allowed' }).waitFor();
+  await page.locator('[data-act="scanStop"]').click();
+  await page.locator('#flQ').waitFor();
 });
 
 test('kilojoules: goals and food are shown and typed in kJ, and saved in kcal', async () => {
