@@ -719,6 +719,7 @@ test('Trends: switches put lines over each other, the finger reads a day, and a 
   await open(trendy()); await tab('trends');
   await page.locator('#anHero', { hasText: 'Weight, 7-day average' }).waitFor();
   assert.equal(await page.locator('.an-sw').count(), 0, 'the lists are closed at first'); await unfold('Measurements'); await unfold('Lifts');
+  await page.waitForFunction(() => [...document.querySelectorAll('.an-fold .ic')].every((e) => getComputedStyle(e).transform === 'matrix(-1, 0, 0, -1, 0, 0)')); // the arrows point up
   const at = anSwitch('Bench press'); await at.scrollIntoViewIfNeeded(); const y = (await at.boundingBox()).y; await at.click();
   assert.ok(Math.abs((await at.boundingBox()).y - y) < 2, 'the switch stays under the finger'); assert.equal(await at.getAttribute('aria-checked'), 'true');
   for (const n of ['Body fat', 'Machine chest press']) await anSwitch(n).click();
