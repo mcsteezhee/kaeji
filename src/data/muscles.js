@@ -1,4 +1,4 @@
-// The 37 muscles kaeji knows. side: the side of the body it is mostly on. minor: few exercises train it, so it isn't named as missed. Where each one is on the figure: src/data/figure.js.
+// The 37 muscles kaeji knows. side: the side of the body it is mostly on. minor: few exercises train it, so it isn't named as missed. under: other muscles cover most of it, so it is blue on the figure. Where each one is on the figure: src/data/figure.js.
 // Part ids are stored with people's own exercises, so never rename one.
 export const GROUPS = ['Chest', 'Back', 'Neck', 'Shoulders', 'Arms', 'Core', 'Quads', 'Hamstrings', 'Glutes and hips', 'Calves', 'Shins'];
 
@@ -8,17 +8,17 @@ export const MUSCLES = [
   { id: 'lower-chest', name: 'Lower chest', group: 'Chest', side: 'front' },
   { id: 'lats', name: 'Lats', group: 'Back', side: 'back' },
   { id: 'teres-major', name: 'Teres major', group: 'Back', side: 'back' },
-  { id: 'rhomboids', name: 'Rhomboids', group: 'Back', side: 'back' },
+  { id: 'rhomboids', name: 'Rhomboids', group: 'Back', side: 'back', under: true },
   { id: 'upper-traps', name: 'Upper traps', group: 'Back', side: 'back' },
   { id: 'mid-traps', name: 'Middle traps', group: 'Back', side: 'back' },
   { id: 'lower-traps', name: 'Lower traps', group: 'Back', side: 'back' },
   { id: 'lower-back', name: 'Lower back', group: 'Back', side: 'back' },
   { id: 'neck-front', name: 'Front of neck', group: 'Neck', side: 'front', minor: true },
-  { id: 'neck-back', name: 'Back of neck', group: 'Neck', side: 'back', minor: true },
+  { id: 'neck-back', name: 'Back of neck', group: 'Neck', side: 'back', minor: true, under: true },
   { id: 'front-delts', name: 'Front delts', group: 'Shoulders', side: 'front' },
   { id: 'side-delts', name: 'Side delts', group: 'Shoulders', side: 'front' },
   { id: 'rear-delts', name: 'Rear delts', group: 'Shoulders', side: 'back' },
-  { id: 'rotator-cuff', name: 'Rotator cuff', group: 'Shoulders', side: 'back' },
+  { id: 'rotator-cuff', name: 'Rotator cuff', group: 'Shoulders', side: 'back', under: true },
   { id: 'biceps', name: 'Biceps', group: 'Arms', side: 'front' },
   { id: 'triceps', name: 'Triceps', group: 'Arms', side: 'back' },
   { id: 'brachioradialis', name: 'Brachioradialis', group: 'Arms', side: 'front', minor: true },
@@ -34,10 +34,10 @@ export const MUSCLES = [
   { id: 'inner-thigh', name: 'Adductors (inner thigh)', group: 'Glutes and hips', side: 'front' },
   { id: 'hip-flexors', name: 'Hip flexors', group: 'Glutes and hips', side: 'front', minor: true },
   { id: 'glute-max', name: 'Glute max', group: 'Glutes and hips', side: 'back' },
-  { id: 'glute-med', name: 'Glute med', group: 'Glutes and hips', side: 'back' },
+  { id: 'glute-med', name: 'Glute med', group: 'Glutes and hips', side: 'back', under: true },
   { id: 'outer-hamstring', name: 'Outer hamstring', group: 'Hamstrings', side: 'back' },
   { id: 'inner-hamstring', name: 'Inner hamstring', group: 'Hamstrings', side: 'back' },
   { id: 'upper-calf', name: 'Upper calf', group: 'Calves', side: 'back' },
-  { id: 'lower-calf', name: 'Lower calf', group: 'Calves', side: 'back' },
+  { id: 'lower-calf', name: 'Lower calf', group: 'Calves', side: 'back', under: true },
   { id: 'tibialis', name: 'Tibialis', group: 'Shins', side: 'front', minor: true },
 ];

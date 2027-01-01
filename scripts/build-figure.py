@@ -23,11 +23,11 @@ SHOWS = 5500  # pixels: fewer than this on a side and the muscle isn't lit there
 src = sys.argv[1]
 names = json.load(open(f'{src}/names.json')) + ['hip-flexors', 'tibialis', 'serratus', 'brachioradialis', 'forearm-extensors', 'neck-front', 'neck-back']
 app = re.findall(r"\{ id: '([^']+)'.*?side: '(\w+)'", open('src/data/muscles.js').read())
-RED = np.array([224, 48, 30]) / 255
+RED, BLUE = np.array([224, 48, 30]) / 255, np.array([38, 104, 224]) / 255
 hexed = lambda s: np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)]) / 255
 LO, MID, HI = hexed('141416'), hexed('77777a'), hexed('e9e8e5')
 # Where the finer muscles are, from the model itself (scripts/project-muscles.py). Left half; both() makes it the whole body.
-FINER = np.load('scripts/figure-muscles.npz')
+FINER = dict(np.load('scripts/figure-muscles.npz'))  # read now: the two sides are made at once and can't share an open file
 both = lambda half: np.concatenate([half, half[:, ::-1]], 1)
 
 
@@ -198,10 +198,16 @@ def finer(v, part, body, view):
     part = np.where(fore & (kind == 1), P('brachioradialis'), np.where(fore & (kind == 2), P('forearm-extensors'), part))
     fades['brachioradialis'] = ramp(1300, 1440)
     if view == 'back':
-        own['rhomboids'] = lying(v, [(FINER['rhomboid_minor'], 0, 2), (FINER['rhomboid_major'], 0, 4)])
+        own['rhomboids'] = beneath(v, [(FINER['rhomboid_minor'], 0, 2), (FINER['rhomboid_major'], 0, 4)], part == P('rhomboids'))
+        # The rotator cuff on the back of the shoulder blade, most of it under the traps and the delts. Its fibres fan out from the top of the arm bone.
+        own['rotator-cuff'] = beneath(v, [(FINER['teres_minor'], (596, 330), 2), (FINER['infraspinatus'], (588, 322), 5), (FINER['supraspinatus'], 0, 2)], part == P('rotator-cuff'), join=15, beside=both(FINER['rhomboid_major'] | FINER['rhomboid_minor']))
+        # The soleus under the two heads of the upper calf, and the glute med under the glute max.
+        own['lower-calf'] = beneath(v, [(FINER['soleus'] & (y[:, :705] < 2812), 1, 4)], part == P('lower-calf'))
+        own['glute-med'] = beneath(v, [(FINER['glute_med'], (1480, 440), 5)], part == P('glute-med'))
         skull = g((part != P('skin')).astype(float), 2)
-        own['neck-back'] = lying(v, [(FINER['semispinalis'] & (y[:, :705] > 330), 1, 2), (FINER['splenius'] & (y[:, :705] > 330), 1, 3)], skull)
+        own['neck-back'] = beneath(v, [(FINER['semispinalis'] & (y[:, :705] > 330), 1, 2), (FINER['splenius'] & (y[:, :705] > 330), 1, 3)], np.zeros(v.shape), skull)
         return v, part, fades, own
+    calf = g((part == P('lower-calf')).astype(float), 1.6); own['lower-calf'] = BLUE * np.clip((v / .96) ** .85, .1, 1)[..., None], calf
     grey = part == P('muscle')
     shin = both(FINER['leg_front']); near = nd.distance_transform_edt(shin == 0, return_distances=False, return_indices=True)
     part = np.where(grey & (y > 2235) & (y < 2860) & (nd.median_filter(shin[tuple(near)], 5) == 1) & nd.binary_dilation(shin > 0, iterations=3), P('tibialis'), part)
@@ -212,17 +218,101 @@ def finer(v, part, body, view):
     return v, part, fades, own
 
 
+# ---- Where the model's pieces aren't what people mean by a muscle, or hide what a real body shows. Left half in pixels; m mirrors it.
+# Heights of the vertebrae and the shoulder blade are the model's own: C7 511, T3 621, T4 661, T7 823, T12 1044; the blade's spine ends at (594, 640).
+def regroup(v, part, view):
+    y, x = np.mgrid[0:H2, 0:W2]; m = np.where(x < 705, x, 1409 - x); P = names.index; g = nd.gaussian_filter; near = lambda a, n: nd.binary_dilation(a, iterations=n)
+    at = lambda pts: nd.gaussian_filter1d(np.interp(np.arange(H2), *zip(*pts)), 6)[:, None]
+    # Goes over a seam or a gap as if the muscle ran on: the light from around it, and fibres that lean (across, down).
+    def over(v, hole, ok, lean, much=.03):
+        a, b = lean; lit = fill(g(np.where(ok & ~hole, v, 0), 4) / np.maximum(g((ok & ~hole).astype(float), 4), .02), hole, ok & ~hole)
+        lit = lit + nd.map_coordinates(FIBRES, [m * a + y * b + 400, m * b - y * a + 1500], order=1, mode='wrap') * much
+        soft = np.where(ok | hole, g(hole.astype(float), 2.5), 0); return v * (1 - soft) + lit * soft
+    if view == 'back':
+        # The middle traps come from C7 to T3 and end on the blade's spine and the tip of the shoulder; what comes from T4 to T12 is the lower part.
+        traps = np.isin(part, [P('mid-traps'), P('lower-traps')]); low = nd.gaussian_filter1d(np.interp(np.arange(W2), [380, 450, 507, 550, 594, 640, 705], [600, 606, 619, 630, 639, 647, 654]), 9)[m]
+        part = np.where(traps, np.where(y > low, P('lower-traps'), P('mid-traps')), part)
+        # The lats run down to the hip bone, over the edge of the lower back; the obliques lie outside them.
+        line = at([(900, 642), (960, 632), (1008, 612), (1050, 596), (1110, 586), (1230, 581)]); loin = (y > 930) & (y < 1222) & (m > np.interp(y, [1140, 1222], [504, 532])) & (m < 660)
+        old = part; new = loin & (m < line) & ~np.isin(part, [P('lower-traps'), P('glute-med'), P('glute-max')]); back = loin & (m >= line) & (part == P('lats'))
+        part = np.where(new, P('lats'), np.where(back, P('lower-back'), part))
+        v = over(v, near(new & (old != P('lats')), 13) & (part == P('lats')), part == P('lats'), (.5, .86)); v = over(v, near(back, 6) & (part == P('lower-back')), part == P('lower-back'), (.1, .99))
+        v = v * (1 - .3 * np.exp(-((m - line) / 3.5) ** 2) * np.clip((y - 940) / 60, 0, 1) * (y < 1222) * np.isin(part, [P('lats'), P('lower-back')]))
+        part = np.where((part == P('glute-med') ) & (y > 1440), P('tendon'), part)  # a scrap beside the glute
+        # The soleus shows on both sides of the Achilles tendon, which narrows on its way down. In the model it lies half over it.
+        left, right, mid = at([(2560, 524), (2600, 526), (2700, 551), (2760, 571), (2812, 592)]), at([(2560, 634), (2600, 632), (2700, 622), (2800, 617), (2812, 616)]), at([(2560, 588), (2700, 594), (2812, 604)])
+        calf = (y > 2540) & (y < 2812) & (m > left) & (m < right + 8) & (part >= 0) & (part != P('upper-calf')); half_ = at([(2560, 20), (2700, 14), (2750, 15), (2812, 27)]); cord = np.abs(m - mid) < half_
+        all_ = (y > 2540) & (y < 2860) & (m > left - 2) & (part >= 0) & (part != P('upper-calf')) & np.isin(part, [P('tendon'), P('lower-calf')]) | calf
+        v = over(v, near(calf, 8) & all_, all_, (0, 1), .02); d = np.abs(m - mid) - half_
+        v = np.where(calf, v + .05 * (d < 0) - .16 * np.exp(-(d / 2.6) ** 2), v)
+        part = np.where(calf, np.where(cord, P('tendon'), P('lower-calf')), part)
+        return np.clip(v, 0, 1), part
+    # The outer quad starts up at the thigh bone's knob and is the widest of the four; the model lets the middle one cover it.
+    quad = np.isin(part, [P('rectus-femoris'), P('outer-quad')]); line = at([(1400, 440), (1470, 452), (1540, 464), (1620, 470), (1700, 473), (1800, 479), (1900, 489), (1990, 501), (2060, 508)]); high = quad & (y > 1400) & (y < 2040)
+    seam = near(part == P('outer-quad'), 7) & near(part == P('rectus-femoris'), 7) & high & (y < 1985)
+    v = over(v, seam, quad, (-.22, .97)); part = np.where(high & (y < 1990), np.where(m < line, P('outer-quad'), P('rectus-femoris')), part)
+    v = np.where(high, v * (1 - .2 * np.exp(-((m - line) / 4) ** 2) * np.clip((y - 1420) / 60, 0, 1) * np.clip((2040 - y) / 60, 0, 1)), v)
+    part = np.where(np.isin(part, [P('rectus-femoris'), P('outer-quad')]) & (y > 2212), P('tendon'), part)  # below the kneecap is tendon
+    part = np.where(part == P('outer-hamstring'), P('tendon'), part)  # only its tendon shows from the front
+    return np.clip(v, 0, 1), part
+
+
+# The chest is one fan: everything from the collarbone to the breastbone's end runs together at the arm. The model cuts it in three, but not where
+# people mean it: its lowest piece is only the thin slip beside the abs, and its top one is hidden at the arm, where really it lies in front.
+# So the fan is cut along its fibres: the upper part starts on the collarbone, the lower one at the lower end of the breastbone.
+UPPER = [(375, 728), (400, 716), (440, 694), (480, 673), (530, 648), (580, 624), (630, 604), (664, 595), (705, 590)]
+LOWER = [(375, 732), (400, 733), (440, 752), (480, 767), (530, 778), (580, 782), (630, 778), (705, 766)]
+
+
+def slip(v, part):  # before finer(): the slip beside the abs isn't chest, and the seam between the model's two upper pieces goes
+    y, x = np.mgrid[0:H2, 0:W2]; P = names.index; g = nd.gaussian_filter; m = np.where(x < 705, x, 1409 - x)
+    low = (part == P('lower-chest')) & (y >= 750); part = np.where(low, P('obliques'), np.where(part == P('lower-chest'), P('mid-chest'), part))
+    # It leaves a bump: the obliques run on over it, with their own slanting fibres.
+    side = part == P('obliques'); hole = nd.binary_dilation(low, iterations=9) & side; calm = g(np.where(side & ~hole, v, 0), 9) / np.maximum(g((side & ~hole).astype(float), 9), .02)
+    flat = fill(calm, hole, side & ~hole); along, over = m * .64 + y * .77, m * .77 - y * .64
+    flat = flat + nd.map_coordinates(FIBRES, [along + 300, over + 900], order=1, mode='wrap') * .03
+    soft = np.where(side, g(hole.astype(float), 2), 0); v = v * (1 - soft) + flat * soft
+    top, mid = part == P('upper-chest'), part == P('mid-chest'); both_ = top | mid
+    seam = nd.binary_dilation(top, iterations=9) & nd.binary_dilation(mid, iterations=9) & both_ & (m > 400) & (m < 640)
+    wide = g(np.where(both_, fill(v, seam, both_ & ~seam), 0), 7) / np.maximum(g(both_.astype(float), 7), .02); flat = wide + nd.map_coordinates(FIBRES, [m * .88 - y * .47 + 900, m * .47 + y * .88], order=1, mode='wrap') * .01; soft = np.where(both_, g(seam.astype(float), 3), 0)
+    return v * (1 - soft) + flat * soft, part
+
+
+def chest(part):
+    y, x = np.mgrid[0:H2, 0:W2]; m = np.where(x < 705, x, 1409 - x); P = names.index
+    line = lambda pts: nd.gaussian_filter1d(np.interp(np.arange(W2), *zip(*pts)), 12)[m]
+    fan = np.isin(part, [P('upper-chest'), P('mid-chest')])
+    return np.where(fan, np.where((y < line(UPPER)) | (part == P('upper-chest')), P('upper-chest'), np.where(y > line(LOWER), P('lower-chest'), P('mid-chest'))), part)
+
+
+# A muscle that lies under others, in blue: solid where it shows, and see-through where it is covered. There the light is that of the muscle
+# on top, with its edges and fibres, so it doesn't look laid over it. A little of its own fibres and a firmer rim keep its shape clear.
+# join: closes gaps up to this wide, such as the blade's ridge in the rotator cuff; what is lit on top would shine through. beside: a neighbour it runs up to.
+def beneath(v, slabs, bare, over=1, join=0, beside=None):
+    own, alpha = lying(v, slabs); g = nd.gaussian_filter; shape = alpha > .5
+    if join:
+        beside = np.zeros(shape.shape, bool) if beside is None else beside; disc = np.hypot(*np.mgrid[-join:join + 1, -join:join + 1]) <= join
+        shape = nd.binary_closing(shape | beside, disc) & ~beside; shape = nd.binary_opening(shape, iterations=7)
+    shape = nd.binary_fill_holes(shape); inside = nd.distance_transform_edt(shape)
+    fibre = own[..., 0] / RED[0]; fibre = np.where(nd.distance_transform_edt(alpha > .5) > 8, fibre - g(fibre, 7), 0); bare = g(bare.astype(float), 1.6)
+    lit = np.clip((np.clip(v + fibre * .35 * (1 - bare), 0, 1) / .96) ** .85, .1, 1)
+    see = .5 + .28 * np.exp(-(inside / 3.5) ** 2)
+    return BLUE * lit[..., None], np.maximum(g(shape.astype(float), 1.5) * see, bare) * over
+
+
 # A muscle under another, as if seen through it: lit by the light and shade of the back above it, with rounded edges and fibres of its own.
-# slabs: (where, 0 when its fibres follow its upper and lower edge or 1 its left and right one, bundles). Later ones lie on top.
+# slabs: (where, 0 when its fibres follow its upper and lower edge or 1 its left and right one, or the point they fan out from, bundles). Later ones lie on top.
 def lying(v, slabs, over=1):
     low = nd.gaussian_filter(v, 11)[:, :705]; h, w = low.shape; y, x = np.mgrid[0:h, 0:w]
     tone, alpha = low.copy(), np.zeros(low.shape)
     fine, rough = (nd.gaussian_filter(np.random.default_rng(k).normal(size=(900, 900)), s) for k, s in ((1, (18, 1.1)), (2, (44, 3.2)))); fine, rough = fine / fine.std(), rough / rough.std()
     for mask, way, bundles in slabs:
-        mask = nd.gaussian_filter(nd.binary_fill_holes(mask).astype(float), 2.5) > .5; on = mask.any(way); span = np.arange(mask.shape[1 - way])
+        mask = nd.gaussian_filter(nd.binary_fill_holes(mask).astype(float), 2.5) > .5; fan, way = (way, 0) if isinstance(way, tuple) else (None, way); on = mask.any(way); span = np.arange(mask.shape[1 - way])
         first, last = (nd.gaussian_filter1d(np.interp(span, span[on], k[on]), 4) for k in (mask.argmax(way), mask.shape[way] - 1 - mask[::-1].argmax(0) if way == 0 else mask.shape[1] - 1 - mask[:, ::-1].argmax(1)))
         a, b, across, along = (first[None], last[None], y, x) if way == 0 else (first[:, None], last[:, None], x, y)
         t = np.clip((across - a) / np.maximum(b - a, 1), 0, 1); wide = np.median((last - first)[on])
+        if fan:
+            turn, along = np.arctan2(y - fan[0], x - fan[1]), np.hypot(y - fan[0], x - fan[1]); lo, hi = np.percentile(turn[mask & (along > 60)], (1, 99)); t = np.clip((turn - lo) / (hi - lo), 0, 1)
         look = lambda n: nd.map_coordinates(n, [(along * 1.3 + 60) % 899, (t * wide + 97 * bundles) % 899], order=1)
         ridge = np.sqrt(np.clip(1 - (2 * ((t * bundles + .03 * look(rough)) % 1) - 1) ** 2, 0, 1)); deep = np.minimum(nd.distance_transform_edt(mask), 14)
         rise = np.sqrt(np.clip(1 - (1 - deep / 14) ** 2, 0, 1)) * 5 + ridge * 3.4
@@ -300,20 +390,28 @@ def build(view):
     lats = nd.binary_dilation(part == names.index('lats'), iterations=16)
     body = body & ((nd.gaussian_filter(body.astype(float), 7) > .5) | ~lats)
     v, part, body = tidy(v, part, body, view)
+    v, part = regroup(v, part, view)
+    if view == 'front': v, part = slip(v, part)
     v, part, fades, own = finer(v, part, body, view)
+    if view == 'front':
+        part = chest(part)
+        # The strongest hip flexor, the iliopsoas, comes out from under the obliques inside the strap.
+        y, x = np.mgrid[0:H2, 0:W2]; m = np.where(x < 705, x, 1409 - x)
+        part = np.where((part == names.index('muscle')) & (y > 1290) & (y < 1560) & (m > np.interp(y, [1290, 1560], [492, 545])) & (m < 620), names.index('hip-flexors'), part)
     v, empty = v[..., None], part < 0
     grey = np.where(v < .55, LO + (MID - LO) * v / .55, MID + (HI - MID) * (v - .55) / .45)
     grey[empty] = LO
     red = RED * np.clip((v / .96) ** .85, .1, 1)
-    masks = {}
+    masks, taps = {}, {}
     for m, side in app:
         mask = part == names.index(m)
-        if m in own: mask = nd.gaussian_filter((own[m][1] > .6).astype(float), 1) > .5
+        if m in ('rotator-cuff', 'lower-calf', 'glute-med'): taps[m] = mask  # tapped only where it shows, or the rear delts and the traps couldn't be
+        if m in own: mask = nd.gaussian_filter((own[m][1] > .3).astype(float), 1) > .5
         if side == view or mask.sum() > SHOWS: masks[m] = mask
     picture(grey, arch(body.astype(float)), f'assets/body/{view}.webp')
     sheet, pieces = pack(red, masks, fades, own)
     sheet.save(f'assets/body/{view}-red.webp', quality=86, method=6)
-    return {m: path(k) for m, k in masks.items()}, pieces, sheet.height
+    return {m: path(taps.get(m, k)) for m, k in masks.items()}, pieces, sheet.height
 
 
 with get_context('fork').Pool(2) as pool: done = dict(zip(('front', 'back'), pool.map(build, ('front', 'back'))))
