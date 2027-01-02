@@ -23,7 +23,7 @@ import { pastActions, putPast, submitPast } from './past.js';
 import { drawPick } from './pick.js';
 import { canChoose, moreNames, openLiftPlace, openNames, openPlace, pickPlace, saveNames } from './places.js';
 import { MAX_SETS, openReNote, openRoutineEx, routineAt, saveReNote } from './routine.js';
-import { ask, openChanged, openDay, openMore, openNote, openRest, openSwap, restText, saveNote } from './sheets.js';
+import { ask, openChanged, openDay, openMore, openOrder, openNote, openRest, openSwap, restText, saveNote } from './sheets.js';
 import { grow } from './training.js';
 import { before, liveEx, nextOf, showOpen, shown, underWay, warmName } from './workout.js';
 
@@ -31,6 +31,14 @@ const draw = () => { save(); render(); };
 const byId = (list, id) => list.find((x) => x.id === id);
 const num = (b, k) => +b.dataset[k];
 const move = (list, from, to) => list.splice(to, 0, list.splice(from, 1)[0]);
+// From the handles (reorder.js). The exercise that is open in a running workout stays open.
+export function moveIn(kind, from, to) {
+  const L = state.live, list = kind === 'routines' ? state.routines : kind === 'routine' ? routineAt().exs : L.exs, now = L?.exs[L.open];
+  if (to === from || to < 0 || to >= list.length) return false;
+  move(list, from, to); if (kind === 'live') L.open = now ? L.exs.indexOf(now) : -1;
+  draw(); if (kind === 'live') openOrder();
+  return true;
+}
 const copy = (x) => JSON.parse(JSON.stringify(x));
 
 /* ---------- the workout ---------- */
@@ -207,8 +215,6 @@ export const trainingActions = {
   trReNote: (b) => openReNote(num(b, 'i'), b.dataset.of),
   trReRest: (b) => { routineAt().exs[ui.trA].rest = num(b, 'v'); draw(); openRoutineEx(ui.trA); },
   trReInfo: (b) => { closeSheet(); go({ p: 'edit', id: b.dataset.id, d: formOf(b.dataset.id) }); },
-  trUp: (b) => { const i = num(b, 'i'); move(routineAt().exs, i, i - 1); closeSheet(); draw(); },
-  trDown: (b) => { const i = num(b, 'i'); move(routineAt().exs, i, i + 1); closeSheet(); draw(); },
   trRemove: (b) => dropFromRoutine(num(b, 'i')),
   trDelRoutine: () => {
     const r = routineAt(), i = state.routines.indexOf(r); state.routines.splice(i, 1); save(); goBack();
@@ -299,8 +305,7 @@ export const trainingActions = {
   trSwapTo: (b) => { closeSheet(); swapIn(b.dataset.id, { to: 'live', swap: num(b, 'a') }); },
   trSwapAll: (b) => { closeSheet(); swapPage('live', num(b, 'a'), liveEx(num(b, 'a'))); },
   trMore: (b) => openMore(num(b, 'a')),
-  trExUp: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') - 1)),
-  trExDown: (b) => change((l) => move(l, num(b, 'a'), num(b, 'a') + 1)),
+  trOrder: () => openOrder(),
   trSkipSet: (b) => {
     const L = state.live, a = num(b, 'a'), e = L.exs[a], { name } = liveEx(a), { b: i, side } = nextOf(a), warm = isWarm(side), s = warm ? e.warm[i] : e.sets[i], called = warm ? warmName(e, i).toLowerCase() : `set ${i + 1}`, half = !warm && ticked(s) && s[side], { restEnd } = L;
     delete L.hold; skipSet(L, a, liveEx(a).sides); const gone = !L.exs.includes(e), rested = restEnd && !L.restEnd;
@@ -356,6 +361,7 @@ export const trainingActions = {
   ...pastActions,
   trWarmUps: () => { state.ui.warmUps = !state.ui.warmUps; draw(); }, // in the logbook
   trView: (b) => { page().view = b.dataset.v; render(); },
+  trEarly: (b) => { const p = page(); p.early = { ...p.early, [b.dataset.ex]: num(b, 'n') }; render(); },
   trMoreExs: (b) => { page().many = num(b, 'n'); render(); },
   trMoreDays: (b) => { page().upto = num(b, 'n'); render(); },
   trCell: (b) => openCell({ ...b.dataset }),

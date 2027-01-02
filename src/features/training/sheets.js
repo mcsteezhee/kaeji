@@ -8,6 +8,7 @@ import { openSheet } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
 import { sidesHTML } from './exercise.js';
 import { chips, count, day, nameIn, sheetTop, shortDay } from './pages.js';
+import { sortRows } from './reorder.js';
 import { liveEx } from './workout.js';
 
 export function openSmall(name, html, cls = '') {
@@ -53,8 +54,14 @@ export function openMore(a) {
   const e = state.live.exs[a], all = e.sets.every((s) => s.done), row = (act, icon, label, off) => `<button class="tr-row tr-line" data-act="${act}" data-a="${a}" ${off ? 'disabled' : ''}>${icon}<span class="tr-n">${label}</span></button>`;
   const x = liveEx(a), at = livePlace(state, x), machine = !perGym(x) ? '' : machinesOf(state, x, at.gym).length > 1 ? `<button class="tr-row tr-line" data-act="trMachine" data-at="live" data-a="${a}"><span class="tr-n"><b>Machine</b></span><span class="tr-s">${nameIn(state.machines, at.machine)}</span>${I.chev}</button>`
     : row('trMachine', I.plus, `Add another machine<span class="tr-s">If ${at.gym ? 'this' : 'your'} gym has more than one</span>`).replace('data-a=', 'data-at="live" data-a=');
-  openSmall('trMore', `${sheetTop(esc(x.name))}${sidesHTML(e.ex)}${machine}${row('trNote', I.pen, e.note ? 'Change today’s note' : 'Add a note for today')}${row('trExUp', I.chevU, 'Move up', !a)}${row('trExDown', I.chevD, 'Move down', a === state.live.exs.length - 1)}${all ? row('trLessSet', I.minus, 'Remove the last set', e.sets.length < 2) : ''}${row('trExOff', I.x, 'Remove from this workout')}`);
+  openSmall('trMore', `${sheetTop(esc(x.name))}${sidesHTML(e.ex)}${machine}${row('trNote', I.pen, e.note ? 'Change today’s note' : 'Add a note for today')}${state.live.exs.length > 1 ? row('trOrder', I.sort, 'Reorder exercises') : ''}${all ? row('trLessSet', I.minus, 'Remove the last set', e.sets.length < 2) : ''}${row('trExOff', I.x, 'Remove from this workout')}`);
   ui.trA = a;
+}
+
+// The exercises of the running workout, to drag into another order. The routine only changes when that is chosen at the end.
+export function openOrder() {
+  const rows = state.live.exs.map((e, a) => { const x = liveEx(a); return { pic: figureThumb(x.main), name: esc(x.name), sub: `${e.sets.filter((s) => s.done).length} of ${count(e.sets.length, 'set')}` }; });
+  openSmall('trOrder', `<div class="tr-sh"><div><h2>Reorder exercises</h2></div><button class="tr-btn tr-hb" data-act="closeSheet">Done</button></div>${sortRows('live', rows, 'an exercise')}`);
 }
 
 // A day with more than one workout: which one to open.

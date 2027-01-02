@@ -142,9 +142,12 @@
 .going .tr-so { transition: transform .18s cubic-bezier(.2, .8, .2, 1); user-select: none; -webkit-user-select: none; }
 .going .tr-so.on { z-index: 1; transition: none; background: var(--card); box-shadow: 0 0 0 10px var(--card), 0 10px 30px 8px rgba(0, 0, 0, .18); } .tr-so.on b { font-weight: 600; }
 .tr-grip { flex: none; width: 48px; height: 52px; margin-right: -12px; display: grid; place-items: center; color: var(--mu); cursor: grab; -webkit-touch-callout: none; }
-.tr .tr-grip { touch-action: none; } /* stronger than the rule for every button, or the page scrolls under the finger */
+.tr-sort .tr-grip { touch-action: none; } /* stronger than the rule for every button, or the page scrolls under the finger */
 .tr-grip .ic { width: 22px; height: 22px; } .on .tr-grip { color: var(--tx); cursor: grabbing; }
 .tr-sort-t { margin: 10px 0 0; }
+.tr-ex-h { min-height: 52px; } .tr .tr-ex-h h2 { font-size: 20px; } .tr-sort + .tr-sort-t + .tr-btn { margin-top: 14px; }
+.tr-sh:has(+ .tr-sort) { position: sticky; top: -16px; z-index: 2; margin-top: -16px; padding: 16px 0 8px; background: var(--sheet); } /* Done stays in sight in a long workout */
+.tr-early { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .going .tr-so { transition: none; } }
 .tr-cy { flex: 0 1 auto; min-width: 0; min-height: 44px; margin-left: auto; padding-left: 16px; text-align: right; }
 .tr-cy-n { display: flex; align-items: center; justify-content: flex-end; gap: 3px; } /* the arrow is on the name: at the edge it would look like next week */

@@ -1984,7 +1984,7 @@ test('an exercise in a routine is swapped, moved and given another rest without 
   const [[ex, ...rest], other] = await exs();
   assert.notEqual(ex, LAT); assert.deepEqual(rest, [2, 90]); assert.deepEqual(other, [RDL, 2, 180]);
   await page.locator('#toast button').click(); assert.deepEqual(await exs(), [[LAT, 2, 90], [RDL, 2, 180]]);
-  await act('trReEdit', '[data-i="0"]').click(); await act('trDown').click();
+  await act('trSort').click(); await page.locator('.tr-grip').first().focus(); await page.keyboard.press('ArrowDown'); await act('trSort').click();
   assert.deepEqual((await exs()).map(([x]) => x), [RDL, LAT]);
   // Its name and muscles are changed from here too, also by copying them from another exercise.
   await act('trReEdit', '[data-i="1"]').click(); await act('trReInfo').click();
@@ -2839,6 +2839,33 @@ test('routines are put in another order by dragging, or with the keys', async ()
   await page.mouse.move(x, a.y + 20); await page.mouse.down(); await page.mouse.move(x, c.y + 30, { steps: 6 }); assert.equal(await order(), 'r1,r2,r3', 'not before it is let go'); await page.mouse.up(); assert.equal(await order(), 'r2,r3,r1');
   assert.equal(await trPage(), 'home', 'the page is not turned'); await grip(2).focus(); await page.keyboard.press('ArrowUp'); assert.equal(await order(), 'r2,r1,r3'); await page.keyboard.press('ArrowUp'); assert.equal(await order(), 'r1,r2,r3'); await page.keyboard.press('ArrowUp'); assert.equal(await order(), 'r1,r2,r3');
   assert.deepEqual(await tooWide(), []); await act('trSort').click(); assert.equal(await page.locator('.tr-grip').count(), 0); assert.deepEqual(errors, []);
+});
+
+const dragTo = async (from, to) => { const g = page.locator('.tr-grip'), a = await g.nth(from).boundingBox(), c = await g.nth(to).boundingBox(); await page.mouse.move(a.x + 20, a.y + 20); await page.mouse.down(); await page.mouse.move(a.x + 20, c.y + 22, { steps: 6 }); await page.mouse.up(); };
+test('the exercises of a routine are dragged into another order, and a single one has nothing to reorder', async () => {
+  const data = trained(); data.routines[0].exs.push({ ex: SQUAT, sets: 1, rest: 60, note: 'Slow' }); await open(data); await openTraining(); const order = async () => (await stored()).routines[0].exs.map((e) => [e.ex, e.sets].join());
+  await act('trRoutine', '[data-id="r1"]').last().click(); await act('trSort').click(); assert.equal(await act('trSets').count(), 0); await page.locator('.tr-sort-t').scrollIntoViewIfNeeded();
+  await dragTo(2, 0); assert.deepEqual(await order(), [`${SQUAT},1`, `${LAT},2`, `${RDL},2`]); assert.match(await page.locator('.tr-so').first().innerText(), /Squat\s*1 set$/); assert.equal((await stored()).routines[0].exs[0].note, 'Slow');
+  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []); }
+  await act('trSort').click(); assert.equal(await act('trSets').count(), 6); await act('trReEdit').first().click(); assert.equal(await page.locator('.sheet').getByText(/^Move /).count(), 0); await page.locator('.sheet .tr-x').click();
+  await act('trBack').click(); await act('trRoutine', '[data-id="r2"]').last().click(); await page.getByRole('heading', { name: 'Exercises' }).waitFor(); assert.equal(await act('trSort').count(), 0); assert.deepEqual(errors, []);
+});
+
+test('a running workout is put in another order, and the exercise that is open stays open', async () => {
+  const data = trained(); data.routines[0].exs.push({ ex: SQUAT, sets: 3, rest: 60, note: '' }); await open(data); await openTraining(); await act('trRoutine', '[data-id="r1"]').last().click(); await act('trStart').click(); await tickSet(0, 0);
+  await act('trMore').first().click(); await act('trOrder').click(); const sheet = page.locator('.sheet'); assert.match(await sheet.locator('.tr-so').first().innerText(), /Lat pulldown\s*1 of 2 sets/); await sheet.evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));
+  assert.equal(await page.locator('.tr-grip').first().evaluate((e) => getComputedStyle(e).touchAction), 'none', 'or a finger scrolls the sheet');
+  await dragTo(0, 2); const L = (await stored()).live; assert.deepEqual(L.exs.map((e) => e.ex), [RDL, SQUAT, LAT]); assert.equal(L.open, 2); assert.equal(L.exs[2].sets[0].done, true); assert.equal(await sheet.locator('.tr-so').last().locator('b').textContent(), 'Lat pulldown');
+  await page.setViewportSize({ width: 320, height: 300 }); await sheet.evaluate((e) => { e.scrollTop = 999; }); assert.ok((await sheet.getByRole('button', { name: 'Done' }).boundingBox()).y >= (await sheet.boundingBox()).y, 'Done stays in sight'); await page.setViewportSize({ width: 390, height: 700 });
+  await sheet.getByRole('button', { name: 'Done' }).click(); assert.equal(await sheet.count(), 0); await page.locator('.tr-ex.open', { hasText: 'Lat pulldown' }).waitFor(); assert.deepEqual((await stored()).routines[0].exs.map((e) => e.ex), [LAT, RDL, SQUAT], 'the routine stays'); assert.deepEqual(errors, []);
+});
+
+test('in every routine, earlier days come four at a time for one exercise', async () => {
+  const data = trained(), day = (n, ex, name, w) => { data.workouts[key(n)] = [{ id: `d${n}`, routine: ex === LAT ? 'r1' : 'r2', name: 'x', secs: 60, note: '', exs: [{ ex, name, note: '', sets: sets(w, 8) }] }]; };
+  data.workouts = {}; for (let i = 0; i < 9; i++) day(2 + i * 7, LAT, 'Lat pulldown', 60 - i); for (let i = 0; i < 4; i++) day(3 + i * 7, SQUAT, 'Squat', 80);
+  await open(data); await openTraining(); await act('trTab', '[data-p="book"]').click(); const n = async (x) => (await daysOf(x)).length, more = page.getByRole('button', { name: 'Show earlier, Lat pulldown' });
+  assert.deepEqual([await n('Lat pulldown'), await n('Squat'), await act('trEarly').count()], [4, 4, 1]); const y = await page.evaluate(() => scrollY); await more.click(); assert.deepEqual([await n('Lat pulldown'), await n('Squat')], [8, 4]); assert.equal(await page.evaluate(() => scrollY), y, 'the page stays where it was');
+  await more.click(); assert.equal(await n('Lat pulldown'), 9); assert.equal(await act('trEarly').count(), 0); await routine('r1'); assert.equal(await n('Lat pulldown'), 4); assert.equal(await act('trEarly').count(), 0); assert.deepEqual(errors, []);
 });
 
 test('when a workout was, and how long, can be added, changed and emptied', async () => {

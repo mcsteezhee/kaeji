@@ -46,7 +46,7 @@ import { movingActions, setHomeDay } from '../features/today/moving.js';
 import { openStreak, streakMonth } from '../features/streak/streak.js';
 import { setUsualRest } from '../lib/training.js';
 import { initReorder } from '../features/training/reorder.js';
-import { deleteExercise, dropFromRoutine, leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
+import { deleteExercise, dropFromRoutine, leaveSheet, moveIn, submitTraining, trainingActions } from '../features/training/actions.js';
 import { setDay, trendsActions } from '../features/trends/trends.js';
 
 /* ============================== events ============================== */
@@ -157,7 +157,7 @@ function removeFood(date, id) {
 initRowSwipe(({ date, id, row, own }) => { if (own) deleteExercise(own); else if (row != null) dropFromRoutine(+row); else removeFood(date, id); });
 initClock();
 initPager();
-initReorder();
+initReorder(moveIn);
 initSwipeBack();
 
 // Logs food to the day and meal on the sheet, closes it and says what the meal came to. Undo takes back only what was just added.
