@@ -3053,6 +3053,77 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
+/* ---------- sets that are held ---------- */
+const PLANK = { id: 'rp', name: 'Core', exs: [{ ex: 'kj-plank', sets: 2, rest: 90, note: '' }, { ex: LAT, sets: 1, rest: 90, note: '' }] };
+const core = (last = [45, 40], more = {}) => { const d = trained(more); d.routines = [PLANK]; d.workouts = last ? { [key(7)]: [{ id: 'p1', routine: 'rp', name: 'Core', secs: 600, note: '', exs: [{ ex: 'kj-plank', name: 'Plank', note: '', sets: last.map((t) => ({ w: 0, t })) }] }] } : {}; return d; };
+// As if this many seconds of the hold had gone by.
+const heldFor = (n) => page.evaluate(async (s) => { const { state } = await import('/src/lib/store.js'); state.live.hold.from = Date.now() - s * 1000 - 60; }, n);
+const holdText = (t) => page.locator('.sheet.tr-hold [data-hold-say]', { hasText: t }).waitFor();
+
+test('a plank is timed on a big screen, can be made small, and the seconds are saved as they were', async () => {
+  await page.addInitScript(() => { window.beeps = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...a) { window.beeps++; return start.apply(this, a); }; });
+  await open(core()); await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click();
+  await page.getByRole('button', { name: 'Start set 1, Plank' }).click();
+  const big = page.locator('.sheet.tr-hold'), num = big.locator('[data-hold]'); await holdText('Get into position'); assert.match(await num.textContent(), /^[45]$/);
+  await act('trHoldMore').click(); assert.match(await num.textContent(), /^(10|9)$/);
+  await heldFor(-2); await num.filter({ hasText: /^1$/ }).waitFor(); await holdText('Last time 45 s'); assert.ok(await page.evaluate(() => window.beeps) >= 1); // it starts by itself
+  const beeps = await page.evaluate(() => window.beeps); await heldFor(44); await num.filter({ hasText: '44' }).waitFor(); await holdText('Same as last time'); assert.equal(await page.evaluate(() => window.beeps), beeps + 2);
+  await heldFor(47); await holdText('Longer than last time');
+  await page.getByRole('button', { name: 'Count down' }).click(); await heldFor(48); await holdText('48 seconds in all'); assert.equal(await num.textContent(), '+3');
+  await page.getByRole('button', { name: '5 seconds more' }).click(); await holdText('seconds to go'); await page.getByRole('button', { name: 'Count up' }).click();
+  await page.getByRole('button', { name: 'Make the timer small' }).click(); assert.equal(await big.count(), 0); assert.equal((await stored()).live.hold.small, true);
+  await page.locator('.tr-bar-h').waitFor(); assert.equal(await page.locator('.tr-start').count(), 0); await reopen(); await page.locator('.tr-bar-h').waitFor(); assert.equal(await big.count(), 0); // still small
+  await act('trHoldBig').click(); await big.waitFor(); await reopen(); await big.waitFor(); // and still big
+  await heldFor(48); await num.filter({ hasText: '48' }).waitFor(); await big.locator('.tr-btn').click();
+  assert.equal(await big.count(), 0); assert.equal(await inSet(0, 0, 'n').textContent(), '48'); await page.locator('[data-rest]').waitFor();
+  const { live } = await stored(); assert.deepEqual([live.exs[0].sets[0].t, live.exs[0].sets[0].done, live.hold], [48, true, undefined]);
+  await page.getByRole('button', { name: 'Start set 2, Plank' }).click(); assert.equal(await page.locator('[data-rest]').count(), 0); await page.locator('.sheet').getByRole('button', { name: 'Cancel' }).click(); // nothing is kept
+  await inSet(0, 1, 'n').click(); await padType('3', '3'); await act('padGo').click(); // typing it still works
+  assert.equal(await page.locator('.tr-start').count(), 0); await act('trFinish').first().click(); await page.getByRole('button', { name: 'Save workout' }).click(); await said('Workout saved');
+  assert.deepEqual((await stored()).workouts[key()][0].exs[0].sets, [{ w: 0, t: 48 }, { w: 0, t: 33 }]);
+});
+
+test('Home times a plank too, the first one without a time to go by, and ticking it ends the timer', async () => {
+  await open(core(null)); await page.locator('.th-go').click();
+  const go = page.locator('.th-go'); assert.equal(await go.textContent(), 'Start set 1'); await page.locator('.th-end').getByRole('button', { name: 'Set done' }).waitFor();
+  await go.click(); await heldFor(20); await holdText('seconds'); assert.equal(await page.locator('.ho-bar').count(), 0);
+  await page.locator('button.ho-n').click(); await said('Plank, 20 s'); assert.equal((await stored()).live.exs[0].sets[0].t, 20);
+  await go.or(page.locator('.th-rest')).first().waitFor(); await act('trRestBy', '[data-n="0"]').click(); assert.equal(await go.textContent(), 'Start set 2');
+  await go.click(); await page.keyboard.press('Escape'); await heldFor(8); await page.locator('.th-hold', { hasText: 'The set before 20 s' }).waitFor();
+  await act('trHoldBig').click(); await heldFor(21); await holdText('Longer than the set before'); await page.keyboard.press('Escape'); await page.locator('.th-hold').getByRole('button', { name: 'Stop' }).click();
+  assert.match(await page.locator('.th').innerText(), /Lat pulldown/); assert.equal((await stored()).live.exs[0].sets[1].t, 21);
+  await act('trRestBy', '[data-n="0"]').click(); assert.equal(await go.textContent(), 'Set done'); // not timed
+});
+
+test('left and right, and a weight, are timed one after the other', async () => {
+  const d = core(null); d.exOwn = [{ id: 'own-h', name: 'Bench press hold', kit: 'Barbell', main: ['mid-chest'], help: [], count: 't' }, { id: 'own-s', name: 'Side plank', kit: 'Bodyweight', main: ['obliques'], help: [], count: 't', sided: true, sides: 'L' }];
+  d.routines = [{ ...PLANK, exs: [{ ex: 'own-s', sets: 1, rest: 0, note: '' }, { ex: 'own-h', sets: 1, rest: 0, note: '' }] }];
+  await open(d); await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click();
+  await page.getByRole('button', { name: 'Start set 1, left' }).click(); await heldFor(31); await page.locator('.tr-hold .tr-btn').click();
+  await page.getByRole('button', { name: 'Start set 1, right' }).click(); await heldFor(29); await page.locator('.tr-hold .tr-btn').click();
+  await act('trNext').click(); await act('trHold').click(); await heldFor(23); await page.locator('.tr-hold .tr-btn').click();
+  const [side, bench] = (await stored()).live.exs; assert.deepEqual([side.sets[0].L.t, side.sets[0].R.t, side.sets[0].t, bench.sets[0].t], [31, 29, 29, 23]);
+});
+
+test('your own exercise can be one that is held, and the form says it gets a timer', async () => {
+  await open(trained()); await openTraining(); await act('trRoutine', '.tr-btn2').click(); await act('trPick').click(); await page.locator('#trQ').fill('Bench press hold'); await act('trOwn').first().click();
+  assert.equal(await page.getByText('Each set gets a Start button with a timer.').count(), 0);
+  await act('trKit', '[data-v="Barbell"]').click(); await act('trCount', '[data-v="t"]').click(); await page.getByText('Each set gets a Start button with a timer.').waitFor();
+  await act('trTapPart', '[data-id="mid-chest"]').last().click(); await act('trSaveEx').click();
+  const [e] = (await stored()).exOwn; assert.deepEqual([e.name, e.kit, e.count], ['Bench press hold', 'Barbell', 't']);
+});
+
+for (const [width, height] of [[320, 568], [390, 844]]) {
+  test(`the timer fits a phone of ${width} by ${height}, also past a thousand seconds`, async () => {
+    await page.setViewportSize({ width, height }); await open(core([1000, 40], { ui: { holdWay: 'down' } })); await page.locator('.th-go').click(); await page.locator('.th-go').click();
+    for (const n of [-3, 0, 7, 1200]) {
+      await heldFor(n); await page.waitForTimeout(400);
+      assert.deepEqual(await page.locator('.sheet.tr-hold').evaluate((s) => [...s.querySelectorAll('button, b, p, [data-hold]')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight || e.scrollWidth > e.clientWidth + 1 && e.clientWidth; }).map((e) => e.className || e.textContent).concat(s.scrollHeight > s.clientHeight + 1 ? ['it scrolls'] : [])), [], `${n} s`);
+    }
+    await page.keyboard.press('Escape'); assert.deepEqual(await tooWide(), []); await act('trLog').click(); await page.locator('.tr-bar-h').waitFor(); assert.deepEqual(await trMisfits(), []);
+  });
+}
+
 /* ---------- warm-ups ---------- */
 const warmTick = (b) => act('trTick', `[data-side="W"][data-b="${b}"]`), warmPad = (b, f) => act('trPad', `[data-side="W"][data-b="${b}"][data-f="${f}"]`);
 const fill = async (w, n) => { await padType(...w); await act('padGo').click(); await padType(...n); await act('padGo').click(); };

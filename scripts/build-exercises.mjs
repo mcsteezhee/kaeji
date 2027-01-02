@@ -27,7 +27,7 @@ export const POPULAR = [
   ['0597', 'Hip abduction machine', 'abductor'], ['0598', 'Hip adduction machine', 'adductor'], ['0605', 'Standing calf raise', 'machine calf raise'], ['0594', 'Seated calf raise'], ['0773', 'Smith machine calf raise'],
   ['0294', 'Dumbbell curl', 'biceps curl'], ['0031', 'Barbell curl', 'biceps curl'], ['0313', 'Hammer curl'], ['0868', 'Cable curl'], ['0447', 'EZ-bar curl'], ['0592', 'Machine preacher curl'], ['0372', 'Dumbbell preacher curl'],
   ['0201', 'Triceps pushdown', 'cable pushdown'], ['0200', 'Rope pushdown', 'triceps rope pushdown'], ['0194', 'Overhead triceps extension'], ['0060', 'Skull crusher', 'lying triceps extension'], ['0030', 'Close-grip bench press'], ['0814', 'Triceps dip'],
-  ['0472', 'Hanging leg raise'], ['0175', 'Cable crunch'], ['0274', 'Crunch'], ['0687', 'Russian twist'], ['2135', 'Weighted plank', 'plank'],
+  ['0472', 'Hanging leg raise'], ['0175', 'Cable crunch'], ['0274', 'Crunch'], ['0687', 'Russian twist'], ['2135', 'Weighted plank'],
 ];
 
 const KIT = {
@@ -157,6 +157,9 @@ export const OWN = [
   { id: 'kj-dumbbell-serratus-punch', name: 'Dumbbell serratus punch', kit: 'Dumbbells', main: ['serratus'], help: ['front-delts'], aka: ['lying serratus punch', 'scapular protraction'] },
   { id: 'kj-wall-slide', name: 'Wall slide', kit: 'Bodyweight', main: ['serratus'], help: ['lower-traps', 'front-delts'], aka: ['serratus wall slide', 'scapular wall slide'] },
   { id: 'kj-dead-hang', name: 'Dead hang', kit: 'Bodyweight', main: ['forearms'], help: ['lats'], aka: ['bar hang', 'passive hang'] },
+  { id: 'kj-plank', name: 'Plank', kit: 'Bodyweight', main: ['upper-abs', 'lower-abs'], help: ['front-delts', 'lower-back'], aka: ['front plank', 'forearm plank'] },
+  { id: 'kj-wall-sit', name: 'Wall sit', kit: 'Bodyweight', main: ['rectus-femoris', 'outer-quad', 'inner-quad'], help: ['glute-max'], aka: ['wall squat hold', 'wall chair'] },
+  { id: 'kj-hollow-hold', name: 'Hollow hold', kit: 'Bodyweight', main: ['upper-abs', 'lower-abs'], help: ['hip-flexors', 'rectus-femoris'], aka: ['hollow body hold', 'hollow rock hold'] },
   { id: 'kj-plate-pinch', name: 'Plate pinch', kit: 'Other', main: ['forearms'], help: [], aka: ['pinch grip', 'pinch hold'] },
   { id: 'kj-band-finger-extension', name: 'Band finger extension', kit: 'Band', main: ['forearm-extensors'], help: [], aka: ['finger extensor band'] },
   { id: 'kj-neck-curl', name: 'Neck curl', kit: 'Other', main: ['neck-front'], help: [], aka: ['neck flexion', 'plate neck curl'] },

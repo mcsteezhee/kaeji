@@ -358,6 +358,31 @@
 .tr-bar b { font-size: 27px; }
 .tr-bar button { min-width: 50px; height: 44px; font-weight: 600; text-align: center; }
 .tr-bar button:last-child { padding: 0 14px; }
+/* A set that is held, timed: small in the bar, or on a screen of its own. */
+.tr-start { margin: 6px 0 4px; }
+.tr-timed { margin: 8px 0 0; }
+.tr-bar-h b { min-width: 34px; margin-right: 12px; }
+.tr-bar-h .tr-bar-l { margin: 0; text-align: left; line-height: 1.25; }
+.tr-bar-h > button:last-child { padding: 0 18px; border-radius: 12px; background: #fff; color: #111; }
+.sheet.tr-hold { width: 100%; height: 100%; max-height: none; display: flex; flex-direction: column; padding: calc(var(--safe-t) + 10px) max(20px, calc(50% - 260px)) calc(var(--safe-b) + 20px); border: 0; border-radius: 0; overscroll-behavior: none; }
+.sheet.tr-hold::before { display: none; }
+.ho-top { display: flex; align-items: center; gap: 8px; }
+.ho-top > div { flex: 1; min-width: 0; }
+.ho-top h2 { font-size: 17px; line-height: 1.25; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ho-top .tr-ib { margin-left: -12px; width: 44px; }
+.ho-mid { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ho-n { display: block; width: 100%; padding: 0; font-size: min(60vw, 38vh, 300px); line-height: .95; font-weight: 800; font-stretch: 74%; font-variant-numeric: tabular-nums; letter-spacing: -.03em; text-align: center; }
+.ho-n.three { font-size: min(46vw, 34vh, 240px); } .ho-n.four { font-size: min(35vw, 30vh, 190px); }
+.ho-mid p { margin: 14px 0 0; font-size: 18px; }
+.ho-bar { width: min(220px, 60%); height: 6px; margin-top: 22px; border-radius: 3px; background: var(--line2); overflow: hidden; }
+.ho-bar i { display: block; height: 100%; background: var(--tx); }
+.ho-from { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.ho-from span { min-width: 92px; text-align: center; font-variant-numeric: tabular-nums; }
+.ho-from button { min-width: 56px; min-height: 44px; font-weight: 600; }
+.ho-way { justify-content: center; margin: 2px 0 12px; }
+.ho-way [aria-pressed="true"] { position: relative; font-weight: 650; color: var(--tx); }
+.ho-way [aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 7px; height: 2px; background: currentColor; }
+.tr-hold > :is(.tr-btn, .tr-btn2) { flex: none; width: 100%; min-height: 52px; }
 body:has(.tr-bar) #toast { bottom: calc(max(20px, calc(var(--safe-b) + 6px)) + 72px); }
 
 /* ---------- the card on Home ---------- */
@@ -415,6 +440,7 @@ body:has(.tr-bar) #toast { bottom: calc(max(20px, calc(var(--safe-b) + 6px)) + 7
 .th-rest > i { position: absolute; inset: 0 auto 0 0; background: var(--card2); }
 .th-rest button { position: relative; min-width: 46px; height: 44px; padding: 0 8px; font-size: 14.5px; font-weight: 600; text-align: center; }
 .th-rest .th-left { flex: 1; display: flex; align-items: center; gap: 7px; padding-left: 14px; }
+.th-hold .th-left b { min-width: 24px; font-size: 20px; text-align: left; } .th-hold .tr-bar-l { margin: 0; color: var(--tx2); } .th-hold .ic { width: 15px; height: 15px; }
 .th-left span { font-weight: 400; color: var(--tx2); }
 .th-left b { font-size: 21px; }
 .th-left .ic { width: 15px; height: 15px; color: var(--mu); }
