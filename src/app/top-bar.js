@@ -15,7 +15,7 @@ export function topBar(of) {
   const splash = $('#splash'), hidden = splash && !splash.classList.contains('gone'); // the opening screen is black
   const native = isNative(), at = hidden ? 'ink' : shown(of || (!$('.sheet.tr-hold') && $('.pgt')?.dataset.top) || 'page');
   document.body.dataset.top = at;
-  $('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue(COLOURS[at]).trim());
+  $('meta[name="theme-color"]')?.setAttribute('content', hidden ? '#000000' : getComputedStyle(document.documentElement).getPropertyValue(COLOURS[at]).trim());
   if (!native) return;
   // Older Android web views stop below the clock, and the window behind it is black.
   const behind = parseFloat(getComputedStyle(document.body, '::after').height) > 0;

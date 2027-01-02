@@ -53,7 +53,7 @@ The lime header, thick black outlines, chunky shadows, lime meal tags and the gl
 
 ## Logo (chosen 31 Dec 2026)
 - A leaning k drawn as one line, with a lime arm, flat cut ends and a curved slit under the arm. On its own on the icon; beside an upright "kaeji" on the opening screen. Source: `assets/icons/icon.svg`.
-- The icon and the opening screen are black (111111), so the phone's own launch screen runs into ours without a jump. Change them together: `08-splash.css`, `LaunchScreen.storyboard`, `capacitor.config.json`, `ic_launcher_background.xml` and the icons.
+- The icon and the opening screen are true black (000000, since 1.103.0; 111111 looked grey against the edge of the phone), so the phone's own launch screen runs into ours without a jump. Change them together: `08-splash.css`, `LaunchScreen.storyboard`, `capacitor.config.json`, `ic_launcher_background.xml`, `index.html`, `manifest.webmanifest`, `top-bar.js` and the icons.
 
 ## Not decided yet
 - Whether the blob character stays. Switched off since 1.78.1, see `TODO.md`.
