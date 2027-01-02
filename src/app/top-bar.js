@@ -10,10 +10,10 @@ const isNative = () => window.Capacitor?.isNativePlatform?.();
 const shown = (at) => (navigator.standalone && !isNative() ? 'ink' : at);
 export const topColour = (at) => `var(${COLOURS[shown(at)]})`;
 
-// of: the page it is for, when that isn't the open one (swipe-back.js).
+// of: the page it is for, when that isn't the open one (swipe-back.js). The timer of a held set covers the page, the clock included.
 export function topBar(of) {
   const splash = $('#splash'), hidden = splash && !splash.classList.contains('gone'); // the opening screen is black
-  const native = isNative(), at = hidden ? 'ink' : shown(of || $('.pgt')?.dataset.top || 'page');
+  const native = isNative(), at = hidden ? 'ink' : shown(of || (!$('.sheet.tr-hold') && $('.pgt')?.dataset.top) || 'page');
   document.body.dataset.top = at;
   $('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue(COLOURS[at]).trim());
   if (!native) return;

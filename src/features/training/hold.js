@@ -7,6 +7,7 @@ import { I } from '../../components/icons.js';
 import { render } from '../../app/render.js';
 import { closeSheet, openSheet } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
+import { topBar } from '../../app/top-bar.js';
 import { holdSound, readySound } from './alert.js';
 import { redrawCard } from './card.js';
 import { after, kgText, liveUnit } from './pages.js';
@@ -56,7 +57,7 @@ export function openHold() {
   const at = state.live?.hold && holdAt(state.live); if (!at) return;
   delete state.live.hold.small; save();
   ui.sheet = 'trHold'; $('#toast').classList.remove('on');
-  openSheet(bigHTML(at), 'tr-hold', 'Time held');
+  openSheet(bigHTML(at), 'tr-hold', 'Time held'); topBar();
 }
 // Another button in it, so it is drawn again. In between only its numbers change: a button that is being pressed stays the same one.
 function drawBig() {
@@ -106,4 +107,4 @@ export const holdActions = (done) => ({
   },
 });
 // The screen was closed by hand. If Kaeji is shut down now, it stays small.
-export function leaveHold() { if (isBig() && state.live?.hold) { state.live.hold.small = true; save(); } }
+export function leaveHold() { if (isBig() && state.live?.hold) { state.live.hold.small = true; save(); topBar($('.pgt')?.dataset.top); } }

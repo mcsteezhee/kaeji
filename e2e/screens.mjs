@@ -3089,7 +3089,8 @@ test('Home times a plank too, the first one without a time to go by, and ticking
   await go.click(); await heldFor(20); await holdText('seconds'); assert.equal(await page.locator('.ho-bar').count(), 0);
   await page.locator('button.ho-n').click(); await said('Plank, 20 s'); assert.equal((await stored()).live.exs[0].sets[0].t, 20);
   await go.or(page.locator('.th-rest')).first().waitFor(); await act('trRestBy', '[data-n="0"]').click(); assert.equal(await go.textContent(), 'Start set 2');
-  await go.click(); await page.keyboard.press('Escape'); await heldFor(8); await page.locator('.th-hold', { hasText: 'The set before 20 s' }).waitFor();
+  const clock = () => page.evaluate(() => document.body.dataset.top); assert.equal(await clock(), 'ink'); await go.click(); assert.equal(await clock(), 'page'); // the phone's clock can be read over it
+  await page.keyboard.press('Escape'); assert.equal(await clock(), 'ink'); await heldFor(8); await page.locator('.th-hold', { hasText: 'The set before 20 s' }).waitFor();
   await act('trHoldBig').click(); await heldFor(21); await holdText('Longer than the set before'); await page.keyboard.press('Escape'); await page.locator('.th-hold').getByRole('button', { name: 'Stop' }).click();
   assert.match(await page.locator('.th').innerText(), /Lat pulldown/); assert.equal((await stored()).live.exs[0].sets[1].t, 21);
   await act('trRestBy', '[data-n="0"]').click(); assert.equal(await go.textContent(), 'Set done'); // not timed
