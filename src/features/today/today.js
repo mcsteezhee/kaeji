@@ -5,7 +5,7 @@ import { shownOn } from '../../lib/start.js';
 import { state } from '../../lib/store.js';
 import { dev, measIcon, wo } from '../../app/metrics.js';
 import { D, P, esc, ui } from '../../app/state.js';
-import { mU, nd, rawW, toMass } from '../../app/units.js';
+import { eName, mU, nd, rawW, toMass } from '../../app/units.js';
 import { eatenTodayHTML, foodTodayHTML } from '../food/food.js';
 import { methodCard } from '../learn/navy-guide.js';
 import { trainingCard } from '../training/card.js';
@@ -31,7 +31,7 @@ const food = () => (topNow() === 'food' ? eatenTodayHTML() : shownOn(state).food
 const gym = () => training(false) || (P().picks && !state.live && shownOn(state).gym ? firstRoutine() : '');
 function also() {
   const on = shownOn(state), line = (act, name, what) => `<button ${act}><b>${name}</b><span>${what}</span>${I.chev}</button>`;
-  const more = (on.weight ? '' : line('data-act="log"', 'Weight', 'Log your first weigh-in')) + (on.food ? '' : line('data-act="tab" data-tab="food"', 'Food', 'Log your first meal')) + (on.gym ? '' : line('data-act="training"', 'Gym', 'Set up a routine'));
+  const more = (on.weight ? '' : line('data-act="log"', 'Weight', 'Log your first weigh-in')) + (on.food ? '' : line('data-act="tab" data-tab="food"', eName(), 'Log your first meal')) + (on.gym ? '' : line('data-act="training"', 'Training', 'Set up a routine'));
   return more && `<section class="also"><h2>Also in kaeji</h2>${more}</section>`;
 }
 function firstWeighIn(today) {

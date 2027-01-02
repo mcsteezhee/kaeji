@@ -104,8 +104,10 @@ export function loggedMessage(date, meal, had) {
 }
 
 /* ---------- rows ---------- */
-// One line of the list: a box, the name and the calories. `on`: what is in the box when ticked.
-// times: how many servings, said after the name.
-// off: the action of the box itself, for a row where tapping the name does something else than untick.
-export const rowHTML = ({ act, id, name, kcal, on, times, from, open, sub, off, cls = '' }) => `${off ? `<button type="button" class="lf-off" data-act="${off}" data-id="${esc(id)}" aria-label="Take off ${esc(name)}"><span class="lf-box">${on}</span></button>` : ''}<button type="button" class="lf-tap ${cls}" data-act="${act}" data-id="${esc(id)}" ${off ? '' : `aria-pressed="${on != null}"`} ${open != null ? `aria-expanded="${open}"` : ''}>
-    ${off ? '' : `<span class="lf-box">${on ?? ''}</span>`}<span class="lf-n"><span class="lf-l"><b>${esc(name)}</b>${times ? `<span class="lf-times">× ${times}</span>` : ''}${from ? `<span class="lf-aside">${from}</span>` : ''}${kcal != null ? `<span class="lf-k">${kc(kcal)}</span>` : ''}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+// One line of the list: the name, the calories and, where a right thumb rests, a box. `on`: what is in the box when ticked.
+// times: how many servings, said after the name. pen: the calories can be changed, once the row is open.
+// off: the action of the box itself, for a row where tapping the name does something else than untick. bare: no box, the caller adds it.
+// mid: what goes between the name and the box of such a row.
+export const tickBox = (on) => `<span class="lf-box">${on || ''}</span>`;
+export const rowHTML = ({ act, id, name, kcal, on, times, from, open, sub, off, bare, pen, mid = '', cls = '' }) => `<button type="button" class="lf-tap ${cls}" data-act="${act}" data-id="${esc(id)}" ${off ? '' : `aria-pressed="${!!on}"`} ${open != null ? `aria-expanded="${open}"` : ''}>
+    <span class="lf-n"><span class="lf-l"><b>${esc(name)}</b>${times ? `<span class="lf-times">× ${times}</span>` : ''}${from ? `<span class="lf-aside">${from}</span>` : ''}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${kcal != null ? `<span class="lf-k">${pen ? I.edit : ''}${kc(kcal)}</span>` : ''}${off || bare ? '' : tickBox(on)}</button>${mid}${off ? `<button type="button" class="lf-off" data-act="${off}" data-id="${esc(id)}" aria-label="Take off ${esc(name)}">${tickBox(on)}</button>` : ''}`;

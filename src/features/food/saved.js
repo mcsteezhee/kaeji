@@ -5,7 +5,7 @@ import { I } from '../../components/icons.js';
 import * as F from './model.js';
 import { esc, ui } from '../../app/state.js';
 import { addTick, loadFoods, myFood, openFoodList } from './list.js';
-import { drawLog, mealTick, rowHTML, tickFoot, tickedItems } from './log-sheet.js';
+import { drawLog, mealTick, rowHTML, tickBox, tickFoot, tickedItems } from './log-sheet.js';
 
 const newId = () => Math.random().toString(36).slice(2, 9);
 const plain = (x) => ({ name: x.name, g: x.g ?? null, kcal: x.kcal, p: x.p || 0, c: x.c || 0, f: x.f || 0, ...(x.fid ? { fid: x.fid } : {}) });
@@ -17,8 +17,8 @@ export function openSaved() {
   leaveMeal();
   ui.sheet = 'saved'; ui.flPick = null;
   const list = savedMeals();
-  const row = (s) => { const on = mealTick(s.id); return `<div class="lf-row sv-row ${on ? 'on' : ''}">${rowHTML({ act: 'savedUse', id: s.id, name: s.name, kcal: F.totals(s.items).kcal, on: on && I.check, sub: s.items.map((x) => x.name).join(', ') })}
-      <button type="button" class="sv-pen" data-act="savedEdit" data-id="${s.id}" aria-label="Edit ${esc(s.name)}">${I.edit}</button></div>`; };
+  const row = (s) => { const on = mealTick(s.id); return `<div class="lf-row sv-row ${on ? 'on' : ''}">${rowHTML({ act: 'savedUse', id: s.id, name: s.name, kcal: F.totals(s.items).kcal, on: on && I.check, bare: true, sub: s.items.map((x) => x.name).join(', ') })}
+      <button type="button" class="sv-pen" data-act="savedEdit" data-id="${s.id}" aria-label="Edit ${esc(s.name)}">${I.edit}</button><button type="button" class="lf-off" data-act="savedUse" data-id="${s.id}" tabindex="-1" aria-hidden="true">${tickBox(on && I.check)}</button></div>`; };
   drawLog('saved', { foot: tickFoot(), body: `${list.map(row).join('') || '<p class="lf-note">No saved meals yet. Save one from any meal with <b>Save as meal</b>, or make a new one below.</p>'}
     <button type="button" class="lf-add" data-act="savedNew">${I.plus}<span>New saved meal</span></button>` });
 }

@@ -72,22 +72,40 @@
 .mac-bar { height: 5px; border-radius: 2px; background: var(--card2); overflow: hidden; }
 .mac-bar i { display: block; height: 100%; border-radius: 2px; }
 
-.logged .card-h { margin-bottom: 4px; }
-.fg { padding: 8px 0 4px; border-top: 1px solid var(--line); }
-.fg:first-of-type { border-top: 0; }
-.fg-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
-.fg-h span { margin-left: auto; }
-.fg-del { width: 28px; height: 28px; margin-right: -6px; display: grid; place-items: center; border-radius: 8px; color: var(--mu); }
-.fg-del .ic { width: 15px; height: 15px; }
-.fg-add { width: 28px; height: 28px; margin-right: -6px; display: grid; place-items: center; border-radius: 8px; background: var(--acc-fill); color: var(--acc-on); }
-.fg-add .ic { width: 15px; height: 15px; stroke-width: 2.4; }
-.fg-empty { margin: 0; padding: 4px 0 6px; font-size: 12.5px; color: var(--mu); }
-.fg-del:active { background: var(--bad-bg); color: var(--bad); }
-.fg-h span { font-family: var(--mono); font-size: 10.5px; color: var(--mu); }
-.fi { display: grid; grid-template-columns: 1fr auto 64px; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 9px 0; font-size: 15px; }
+/* A card for each meal: its name and total lead, the foods under it are lighter. One with nothing in it is only a slim row. */
+.logged { display: contents; }
+.fg.card { position: relative; padding: 0; }
+.fg-in { position: relative; z-index: 1; padding: 11px 16px 9px; border-radius: inherit; background: var(--card); }
+.fg.none .fg-in { padding-block: 7px; }
+.fg-h { display: flex; align-items: center; min-height: 36px; }
+.fg-h h2 { flex: 1; min-width: 0; font-size: 18px; }
+.fg.none h2 { color: var(--mu); }
+.fg-h .kt-n { font-size: 22px; }
+.fg-h > span:not(.kt-n) { font-size: 13px; color: var(--mu); }
+.fg-more, .fg-add { position: relative; flex: none; display: grid; place-items: center; border-radius: 8px; }
+.fg-more::before, .fg-add::before { content: ""; position: absolute; inset: -6px -3px; } /* 44px high for a thumb */
+.fg-more { width: 34px; height: 32px; margin: 0 4px; color: var(--tx2); }
+.fg-more .ic { width: 18px; height: 18px; }
+.fg-more:active { background: var(--card2); }
+.fg-add { width: 30px; height: 30px; margin-right: -4px; background: var(--acc-fill); color: var(--acc-on); }
+.fg-add::before { inset: -7px; }
+.fg-add .ic { width: 16px; height: 16px; stroke-width: 2.4; }
+/* the time a food was eaten, in a column of its own */
+.fi-g1 { --at: 44px; position: relative; padding-left: var(--at); }
+.fi-g1.wide { --at: 54px; }
+.fi-at { position: absolute; z-index: 1; left: -16px; top: 0; width: calc(var(--at) + 12px); height: 40px; padding-left: 16px; display: flex; align-items: center; font-size: 13px; font-stretch: 82%; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--mu); }
+.fi-at:focus-within { color: var(--tx); text-decoration: underline; text-underline-offset: 4px; }
+.fi-at input, .lf-at input { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; opacity: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
+:is(.fi-at, .lf-at) input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; } /* in Chrome only this opens the clock */
+/* what the ••• of a meal opens */
+.mm { margin: 4px 0 2px; }
+.mm-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; text-align: left; font-size: 16px; font-weight: 600; }
+.mm-row .ic { width: 20px; height: 20px; }
+.mm-row.bad { color: var(--bad); }
+.mm-row:active { opacity: .6; }
+.fi { display: grid; grid-template-columns: 1fr auto 46px; gap: 10px; align-items: center; width: 100%; min-height: 40px; text-align: left; padding: 7px 0; font-size: 15px; }
 .fi { position: relative; background: var(--card); cursor: pointer; }
 .fi-sw { position: relative; overflow: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-.fi-sw + .fi-sw { border-top: 1px dashed var(--line); }
 /* Swiped left: a red pill grows in the space the food leaves (--dx), solid once letting go would delete it. */
 .fi-rev { position: absolute; inset: 4px 0 4px auto; width: max(0px, calc(var(--dx, 0px) - 10px)); overflow: hidden; border-radius: 12px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--bad); background: var(--bad-bg); transition: width .2s cubic-bezier(.2, .8, .2, 1), background .15s, color .15s; }
 .fi-rev .ic { width: 16px; height: 16px; flex: none; margin-right: 14px; }
@@ -95,7 +113,7 @@
 .fi-sw.sw-go .fi-rev { background: var(--bad); color: #fff; }
 [data-theme="dark"] .fi-sw.sw-go .fi-rev { color: #0a0a0a; }
 .fi-sw.gone { height: 0 !important; transition: height .14s ease-in .12s; pointer-events: none; }
-.fi-n { font-weight: 650; min-width: 0; display: flex; align-items: center; }
+.fi-n { font-weight: 450; color: var(--tx2); min-width: 0; display: flex; align-items: center; }
 /* long names scroll sideways, no scrollbar; the AI tag stays pinned beside them */
 .fi-t { min-width: 0; touch-action: pan-y; overflow-x: auto; white-space: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .fi-t::-webkit-scrollbar { display: none; }
@@ -103,8 +121,8 @@
 .fi-t.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
 .fi-t.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .fi-g { color: var(--mu); font-size: 13px; }
-.fi-k { text-align: right; font-stretch: 74%; font-weight: 800; font-size: 17px; }
-.f-note { margin: 12px 0 0; }
+.fi-k { text-align: right; font-stretch: 80%; font-weight: 550; font-size: 16px; color: var(--tx2); }
+.f-note { margin: 0; padding: 0 4px; }
 
 /* asking your AI for a calorie goal */
 .ai-pick { display: flex; }
@@ -264,11 +282,9 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 
 
 /* saved meals + repeat */
-.fg-save { margin-top: 2px; padding: 4px 0; font-size: 12.5px; font-weight: 600; color: var(--tx2); text-decoration: underline; text-underline-offset: 3px; }
 /* An empty meal that can repeat the day before: swipe right (swipe.js). The volt strip sits behind the row. */
-.fg.fg-sw { position: relative; overflow: hidden; margin-right: -8px; padding-right: 8px; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-.fg-in { position: relative; z-index: 1; background: var(--card); }
-.fg-rev { position: absolute; inset: 8px 8px 4px 0; z-index: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 12px; background: var(--hi); color: var(--tx); font-size: 13px; font-weight: 700; opacity: 0; transition: opacity .15s, background .15s; }
+.fg.fg-sw { overflow: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.fg-rev { position: absolute; inset: 5px; z-index: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 12px; background: var(--hi); color: var(--tx); font-size: 13px; font-weight: 700; opacity: 0; transition: opacity .15s, background .15s; }
 .fg-rev .ic { width: 16px; height: 16px; flex: none; transition: transform .25s; }
 .fg-rev span { display: flex; flex-direction: column; line-height: 1.2; }
 .fg-rev small { font-family: var(--mono); font-size: 10px; font-weight: 500; opacity: .7; }
@@ -295,11 +311,6 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .cal-days > i { height: 44px; }
 .sheet .btn[data-act="foodToday"] { width: 100%; justify-content: center; }
 
-/* meal names */
-.fg { border-top: 0; padding: 8px 0 4px; }
-.fg-h b { font-size: 14px; font-weight: 650; }
-.fg-h b::first-letter { text-transform: uppercase; }
-
 /* the day a food is logged to, in the Log food sheet */
 .log-day { display: flex; align-items: center; margin: 0 0 4px; }
 .log-day .icon-btn { width: 36px; height: 36px; background: none; border: 0; }
@@ -307,10 +318,7 @@ form[data-form="target"] textarea { font-family: var(--sans); font-size: 14px; }
 .log-pick { position: relative; min-width: 76px; padding: 8px 2px; text-align: center; }
 .log-pick b { font-size: 14px; color: var(--tx); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 4px; }
 .log-pick input { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; opacity: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
-/* copy a meal: the ••• on each meal, and the sheet with two wheels */
-.fg-more { width: 32px; height: 32px; margin: -2px -5px -2px -2px; display: grid; place-items: center; border-radius: 8px; color: var(--tx2); }
-.fg-more .ic { width: 18px; height: 18px; }
-.fg-more:active { background: var(--card2); }
+/* copy a meal: the sheet with two wheels */
 .whls { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 200px; margin: 10px 0 6px; }
 .whls::before { content: ""; position: absolute; left: 0; right: 0; top: 80px; height: 40px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); }
 .whl { position: relative; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; padding: 80px 0; scrollbar-width: none; -webkit-mask: linear-gradient(transparent, #000 40%, #000 60%, transparent); mask: linear-gradient(transparent, #000 40%, #000 60%, transparent); }

@@ -12,8 +12,8 @@ export const dayBurn = (d) => state.burn?.[d] || [];
 // The day's extra burn, under its meals. Tap to edit, swipe left to delete.
 export function burnRows(d) {
   const its = dayBurn(d); if (!its.length) return '';
-  return `<div class="fg burn"><div class="fg-h"><b>Extra burn</b><span>Adds to your bonus</span></div>
-    ${its.map((x) => `<div class="fi-sw"><div class="fi-rev" aria-hidden="true">Delete${I.trash}</div><div class="fi" role="button" tabindex="0" data-act="burn" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.note || 'Extra burn')}</span></span><span class="fi-g"></span><b class="fi-k">+${kc(x.kcal)}</b></div></div>`).join('')}</div>`;
+  return `<section class="card fg burn"><div class="fg-in"><div class="fg-h"><h2>Extra burn</h2><span>Adds to your bonus</span></div>
+    ${its.map((x) => `<div class="fi-sw"><div class="fi-rev" aria-hidden="true">Delete${I.trash}</div><div class="fi" role="button" tabindex="0" data-act="burn" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.note || 'Extra burn')}</span></span><span class="fi-g"></span><b class="fi-k">+${kc(x.kcal)}</b></div></div>`).join('')}</div></section>`;
 }
 
 // The − and + beside the number: to the next 50 kcal or 200 kJ.

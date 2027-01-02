@@ -53,7 +53,7 @@ src/
     top-bar.js          colour behind the phone's clock
     events.js           every tap / change / submit, through one actions table
     sheets.js           bottom sheets
-    pager.js            swiping between Today, Food and Gym
+    pager.js            swiping between Today, Calories and Training
     swipe-back.js       iPhone: swiping back from the left edge
     android.js          Android app only: Back button, system bar colours
     metrics.js          the charted metrics, colours per theme, theme switch
