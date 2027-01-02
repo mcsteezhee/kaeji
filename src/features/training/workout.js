@@ -3,10 +3,11 @@ import { state, save } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import { noteOf, whereName } from '../../lib/notes.js';
-import { SIDES, clock, elapsed, exerciseOf, gymOf, lastTime, livePlace, machinesOf, manyGyms, nextAt, isWarm, restLeft, setAt, setsAll, setsDone, sideOf, sidesOf, suggest, suggestWarm, ticked, WARM, warmBefore, warmRest } from '../../lib/training.js';
+import { SIDES, clock, elapsed, exerciseOf, gymOf, holdAt, lastTime, livePlace, machinesOf, manyGyms, nextAt, isWarm, restLeft, setAt, setsAll, setsDone, sideOf, sidesOf, suggest, suggestWarm, ticked, WARM, warmBefore, warmRest } from '../../lib/training.js';
 import { $, P, esc, toast, ui } from '../../app/state.js';
 import { beep, keepAwake } from './alert.js';
 import { redrawCard } from './card.js';
+import { holdBar, holdBtn, tickHold } from './hold.js';
 import { elsewhere } from './places.js';
 import { amountOf, head, insteadOf, inSession, after, kgText, liveUnit, nameIn, page, placeBtn, progress, rootHead, setText, sideLines, tabs, unitOf } from './pages.js';
 
@@ -60,7 +61,7 @@ function notes(a, e, all) {
 // Under the sets. Once all are ticked: one more, a note, and on to the next exercise.
 function under(a, e, all, n) {
   const dots = `<button class="tr-ib" data-act="trMore" data-a="${a}" aria-label="More for ${n}">${I.dots}</button>`;
-  if (!all) return `<div class="tr-acts"><button class="tr-link" data-act="trAddSet" data-a="${a}">${I.plus}Add set</button>${setsAll(state.live) > 1 ? `<button class="tr-link" data-act="trSkipSet" data-a="${a}">${I.minus}${skipText(a)}</button>` : ''}<button class="tr-link" data-act="trSwap" data-a="${a}" aria-label="Swap exercise">${I.swap}Swap</button>${dots}</div>`;
+  if (!all) return `${amountOf(liveEx(a)) === 't' && !state.live.hold ? holdBtn({ a, ...nextOf(a) }, 'tr-start') : ''}<div class="tr-acts"><button class="tr-link" data-act="trAddSet" data-a="${a}">${I.plus}Add set</button>${setsAll(state.live) > 1 ? `<button class="tr-link" data-act="trSkipSet" data-a="${a}">${I.minus}${skipText(a)}</button>` : ''}<button class="tr-link" data-act="trSwap" data-a="${a}" aria-label="Swap exercise">${I.swap}Swap</button>${dots}</div>`;
   const next = nextOpen(a);
   return `<div class="tr-after"><div><button class="tr-btn2" data-act="trAddSet" data-a="${a}">${I.plus}Another set</button><button class="tr-btn2" data-act="trNote" data-a="${a}" data-of="note">${e.note ? 'Edit note' : 'Add note'}</button>${dots}</div>
     ${next < 0 ? '<button class="tr-btn" data-act="trFinish">Finish workout</button>' : `<button class="tr-btn" data-act="trNext" data-a="${next}"><span>Next: ${esc(liveEx(next).name)}</span></button>`}</div>`;
@@ -89,7 +90,7 @@ function liveHead() {
 }
 // For a page that is also a tab of the running workout.
 export const tabHead = (right) => (inSession() ? liveHead() : rootHead(right));
-export const tabRest = () => (inSession() && restLeft(state.live, Date.now()) ? restBar() : '');
+export const tabRest = () => (!inSession() ? '' : state.live.hold && holdAt(state.live) ? holdBar() : restLeft(state.live, Date.now()) ? restBar() : '');
 
 export function logPage() {
   const L = state.live;
@@ -112,7 +113,9 @@ function tick() {
   const home = ui.tab === 'home' || (ui.tab === 'training' && inSession() ? false : !!L.home);
   if (home !== !!L.home) { L.home = home; save(); }
   const left = restLeft(L, Date.now()), drain = $('[data-drain]');
-  keepAwake(left > 0 && !L.pausedAt);
+  const held = tickHold();
+  keepAwake((left > 0 || held) && !L.pausedAt);
+  if (held) return;
   if (left) { document.querySelectorAll('[data-rest]').forEach((el) => put(el, clock(left))); if (drain) drain.style.width = `${restShare(L)}%`; return; }
   if (!L.restEnd) return;
   const late = Date.now() - L.restEnd > 5000; // it ended while the phone was locked or Kaeji was left

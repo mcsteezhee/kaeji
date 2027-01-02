@@ -130,5 +130,9 @@
   "the date, the names and the gear fit beside each other on the narrowest phone": 0.4,
   "Home calls its card Calories": 0.4,
   "the opening screen ends on the whole logo and the name, in the middle of the phone": 0.3,
-  "Home stays as it was for someone from before the first page had picks": 0.3
+  "Home stays as it was for someone from before the first page had picks": 0.3,
+  "a plank is timed on a big screen, can be made small, and the seconds are saved as they were": 7,
+  "Home times a plank too, the first one without a time to go by, and ticking it ends the timer": 6,
+  "the timer fits a phone of 320 by 568, also past a thousand seconds": 3,
+  "the timer fits a phone of 390 by 844, also past a thousand seconds": 3
 }

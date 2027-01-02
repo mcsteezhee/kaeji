@@ -23,7 +23,7 @@ test('bodyweight counts reps, planks and holds count time, the rest weight', () 
   const c = (id) => T.exerciseOf(id, mk()).count;
   assert.deepEqual([c(LAT), c(PULL), c(PLANK)], ['wr', 'r', 't']);
   const all = T.allExercises(mk()), of = (n) => all.find((e) => e.name === n).count;
-  assert.deepEqual(['Side bridge', 'L-sit on floor', 'Push-up to side plank', 'Hanging leg raise', 'Sit-up'].map(of), ['t', 't', 'r', 'r', 'r']);
+  assert.deepEqual(['Side bridge', 'L-sit on floor', 'Plank', 'Dead hang', 'Wall sit', 'Hollow hold', 'Push-up to side plank', 'Hanging leg raise', 'Sit-up', 'Kettlebell hang clean'].map(of), ['t', 't', 't', 't', 't', 't', 'r', 'r', 'r', 'wr']);
 });
 
 test('only what was changed is kept', () => {
@@ -600,6 +600,28 @@ test('a set counts once for a group, and helping can be left out', () => {
 test('the shares of the groups are whole and come to 100', () => {
   assert.deepEqual(T.shares({ a: 1, b: 1, c: 1 }), { a: 34, b: 33, c: 33 }); assert.deepEqual(T.shares({ a: 300, b: 1 }), { a: 100, b: 0 }); assert.deepEqual(T.shares({}), {});
   for (let i = 1; i < 17; i++) { const n = Object.fromEntries(Array.from({ length: 11 }, (_, k) => [k, ((i * (k + 3)) % 17) / 2])); assert.equal(Object.values(T.shares(n)).reduce((a, b) => a + b, 0), 100); }
+});
+
+test('a held set is timed after five seconds, and waits while the workout is paused', () => {
+  const set = () => ({ w: null, r: null, done: false }), L = { start: 0, pausedAt: null, pausedMs: 0, restEnd: 9e5, over: true, open: 0, exs: [{ ex: 'a', sets: [set()] }, { ex: 'b', sets: [set(), set()] }] };
+  T.startHold(L, 1, 0, undefined, 1000);
+  assert.deepEqual([L.restEnd, L.over, L.open, T.holdAt(L)], [null, false, 1, { a: 1, b: 0 }]);
+  assert.deepEqual([1000, 1001, 5999, 6000, 53999].map((t) => T.holdSecs(L, t)), [-5, -5, -1, 0, 47]);
+  T.pauseWorkout(L, 10000); assert.equal(T.holdSecs(L, 90000), 4); T.pauseWorkout(L, 20000); assert.equal(T.holdSecs(L, 20000), 4);
+  L.exs.reverse(); assert.deepEqual(T.holdAt(L), { a: 0, b: 0 }); // moved up
+  L.exs[0].sets[0].done = true; assert.equal(T.holdAt(L), null); L.exs[0].sets[0].done = false;
+  assert.equal(T.stopHold(L, 64500), 48); assert.equal(L.hold, undefined); // not rounded
+  T.startHold(L, 0, 1, undefined, 0); assert.equal(T.stopHold(L, 3000), 0);
+  L.pausedAt = 5000; T.startHold(L, 0, 1, undefined, 8000); assert.deepEqual([L.pausedAt, T.holdSecs(L, 8000)], [null, -5]); // starting goes on with the workout
+  L.exs.length = 0; assert.equal(T.holdAt(L), null);
+});
+
+test('one side or a warm-up can be held, and counting down starts from a round time', () => {
+  const L = { exs: [{ ex: 'a', warm: [{ done: false }], sets: [{ L: { done: true }, R: { done: false } }] }] };
+  T.startHold(L, 0, 0, 'R', 0); assert.deepEqual(T.holdAt(L), { a: 0, b: 0, side: 'R' });
+  T.startHold(L, 0, 0, 'L', 0); assert.equal(T.holdAt(L), null);
+  T.startHold(L, 0, 0, T.WARM, 0); assert.deepEqual(T.holdAt(L), { a: 0, b: 0, side: T.WARM });
+  assert.deepEqual([[undefined, 48], [undefined, 3], [undefined, null], [60, 48]].map((x) => T.downFrom(...x)), [45, 5, 30, 60]);
 });
 
 test('only some exercises of a workout are excluded: those offer the numbers from before, the others carry on', () => {

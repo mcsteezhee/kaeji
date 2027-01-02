@@ -53,13 +53,13 @@ export function editPage() {
   return `${head(id ? 'Edit exercise' : 'Create exercise', { right: '<button class="tr-btn tr-hb" data-act="trSaveEx">Save</button>' })}<div class="tr-b">
     <label class="tr-lab" for="trEx">Name</label><input id="trEx" class="tr-in" value="${esc(d.name)}" maxlength="60" autocomplete="off" enterkeyhint="done">
     <h2 class="tr-lab">Done with</h2>${chips(KITS.map((k) => [k, k]), 'trKit', kitOf(d), 'tr-wrap')}${kitOf(d) === 'Other' ? `<input id="trKitName" class="tr-in tr-kit" aria-label="Name of the equipment" placeholder="What is it? Sled, rings, sandbag…" value="${d.kit === 'Other' ? '' : esc(d.kit)}" maxlength="30" autocomplete="off" enterkeyhint="done">` : ''}
+    <h2 class="tr-lab">What you count</h2>${chips(COUNTS, 'trCount', weighed ? 'wr' : d.count, 'tr-wrap')}${d.count === 't' ? '<p class="tr-s tr-timed">Each set gets a Start button with a timer.</p>' : ''}
     ${byPiece(d) ? howMany(d) : ways(d)}
     <h2 class="tr-lab">Muscles</h2><p class="tr-s tr-tip">Tap once for main, twice for helping.</p>
     <button class="tr-btn2 tr-wide tr-from" data-act="trCopyFrom">Copy from another exercise</button>${id ? '' : `<button class="tr-link tr-ask-ai" data-act="trAskAI">Not sure? Ask your AI${I.chev}</button>`}
     ${figureMap(156, of, 'trTapPart', ', to pick muscles. They are also listed below')}${figureKey([...d.main, ...d.help])}
     <p class="tr-sum">${d.main.length ? `${partNames(d.main, 4)}.` : 'No main muscle yet.'}${d.help.length ? ` Helped by ${helped(d.help)}.` : ''}</p>
     ${partsByGroup().map(([g, list]) => `<fieldset class="tr-parts"><legend class="tr-s">${g}</legend><div class="tr-chips tr-wrap">${list.map((m) => `<button data-act="trTapPart" data-id="${m.id}" class="${of(m.id)}${m.under ? ' under' : ''}" aria-label="${m.name}, ${{ main: 'main', help: 'helping' }[of(m.id)] || 'not used'}"><i></i>${m.name}</button>`).join('')}</div></fieldset>`).join('')}
-    <h2 class="tr-lab">What you count</h2>${chips(COUNTS, 'trCount', weighed ? 'wr' : d.count, 'tr-wrap')}
     ${weighed && !byPiece(d) ? `<h2 class="tr-lab">The weight you enter is</h2>${chips(PERS.filter(([v]) => v !== (oneWay(d) ? 'hand' : 'side')), 'trPer', perOf(d), 'tr-wrap')}` : ''}
     ${canHelp(d) ? helpRow(d) : ''}
     ${e?.edited ? `<button class="tr-btn2 tr-wide" data-act="trOriginal">Back to the original</button><p class="tr-s tr-tip">On the list it is “${esc(originalOf(id).name)}”.</p>` : ''}

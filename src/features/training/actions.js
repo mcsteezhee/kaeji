@@ -14,6 +14,7 @@ import { openExs, openNextUp } from './card.js';
 import { cycleActions, cycleAt } from './cycles.js';
 import { describeActions } from './describe.js';
 import { openCompare } from '../trends/trends.js';
+import { holdActions, leaveHold, openHold } from './hold.js';
 import { shownLift } from './lift.js';
 import { changeSides, checkSides, formOf, setPer, setSides, setWay } from './exercise.js';
 import { openPad, padBox, padKey, padMenu, padSet, padStep, setPadPer, setPadUnit } from './pad.js';
@@ -55,6 +56,7 @@ export function resumeWorkout() {
   const { at, home } = state.live;
   if (!home) { ui.tab = 'training'; ui.tr = [{ p: 'home' }, { p: 'log' }]; }
   render();
+  if (state.live.hold) { if (!state.live.hold.small) openHold(); return; }
   if (at && state.live.exs[at[0]] && setAt(state.live.exs[at[0]], at[1], at[2])) openPad(at[0], at[1], 'w', false, at[2]);
 }
 // set: numbers to put in it first (from the pad). Ticking takes what is shown, and starts the rest.
@@ -85,7 +87,7 @@ function fromHome() {
 const openWorkout = () => (page().p === 'finish' ? state.live : pastWorkout());
 const goLive = (p) => go({ p, home: fromHome() });
 function finish() {
-  if (state.live.exs.some((e) => e.sets.some(ticked))) { if (ui.tab !== 'training' || page().p !== 'finish') goLive('finish'); return; }
+  if (state.live.exs.some((e) => e.sets.some(ticked))) { delete state.live.hold; if (ui.tab !== 'training' || page().p !== 'finish') goLive('finish'); return; }
   ask('Nothing is ticked yet', 'Only ticked sets are saved, so there is nothing to keep.', [['trContinue', 'Keep going'], ['trDiscard', 'Discard workout']]);
 }
 // as: 'change' makes the routine like today, 'new' makes another one with this name, under the first.
@@ -279,7 +281,7 @@ export const trainingActions = {
   trDrop: () => ask('Discard this workout?', `${count(setsDone(state.live), 'set')} won’t be saved.`, [['trKeep', 'Keep it'], ['trDiscard', 'Discard workout']]),
   trKeep: () => closeSheet(),
   trDiscard: () => {
-    const L = state.live; state.live = null; save(); closeSheet(); goTab('home');
+    const L = state.live; delete L.hold; state.live = null; save(); closeSheet(); goTab('home');
     toast('Workout discarded', () => { if (!state.live) { state.live = L; draw(); } });
   },
   trSave: () => {
@@ -307,7 +309,7 @@ export const trainingActions = {
   trOrder: () => openOrder(),
   trSkipSet: (b) => {
     const L = state.live, a = num(b, 'a'), e = L.exs[a], { name } = liveEx(a), { b: i, side } = nextOf(a), warm = isWarm(side), s = warm ? e.warm[i] : e.sets[i], called = warm ? warmName(e, i).toLowerCase() : `set ${i + 1}`, half = !warm && ticked(s) && s[side], { restEnd } = L;
-    skipSet(L, a, liveEx(a).sides); const gone = !L.exs.includes(e), rested = restEnd && !L.restEnd;
+    delete L.hold; skipSet(L, a, liveEx(a).sides); const gone = !L.exs.includes(e), rested = restEnd && !L.restEnd;
     closeSheet(); draw();
     toast(`${name}, ${called}${half ? `, ${SIDES[side].toLowerCase()}` : ''} skipped`, () => { // only the set comes back: a note written since stays
       if (state.live !== L) return;
@@ -394,6 +396,9 @@ export const trainingActions = {
   trPastEx: (b) => dropExercise(pastWorkout(), num(b, 'a')),
   trDelPast: () => dropWorkout(),
 
+  ...holdActions((...set) => {
+    const { name } = liveEx(set[0]); tick(...set); if (ui.tab === 'home') toast(`${name}, ${set[2].n} s`); // the card is on to the next set
+  }),
   trPad: (b) => openPad(num(b, 'a'), num(b, 'b'), b.dataset.f, !!b.dataset.past, b.dataset.side),
   padBox: (b) => padBox(b.dataset.f),
   padKey: (b) => padKey(b.dataset.k),
@@ -417,6 +422,7 @@ function keepSide() {
 }
 // A sheet of Training's is closing. The pad is no longer open on a set.
 export function leaveSheet() {
+  leaveHold();
   if (ui.sheet === 'trPad' && state.live?.at) { state.live.at = null; save(); }
 }
 

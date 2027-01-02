@@ -21,7 +21,7 @@ export const REST = 120, WARM_REST = 60, SETS = 3; // what an exercise starts wi
 /* ---------- exercises ---------- */
 const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]));
 const POPULAR = new Set(EXERCISES.slice(0, POPULAR_COUNT).map((e) => e.id));
-const HOLD = /plank|^[lv]-sit|lever$|^flag$|^handstand$|^side bridge$|^isometric chest/i, MOVES = / with | to |tap|push-up|\bhip\b/i;
+const HOLD = /plank|^[lv]-sit|lever$|^flag$|^handstand$|^side bridge$|^isometric chest|^dead hang$|^wall sit$|^hollow hold$/i, MOVES = / with | to |tap|push-up|\bhip\b/i;
 // How an exercise from the list is counted until someone changes it.
 const countOf = (e) => (HOLD.test(e.name) && !MOVES.test(e.name) ? 't' : e.kit === 'Bodyweight' ? 'r' : 'wr');
 
@@ -419,8 +419,30 @@ export function pauseWorkout(live, now) {
   if (live.pausedAt == null) { live.pausedAt = now; return; }
   const gone = now - live.pausedAt;
   if (live.restEnd > live.pausedAt) live.restEnd += gone;
+  if (live.hold) live.hold.from += gone;
   live.pausedMs += gone; live.pausedAt = null;
 }
+/* ---------- a set that is held ---------- */
+/* live.hold: { ex, a, b, side, from, small }, the set being timed. from: when the time starts, which is first a few seconds ahead.
+   small: its screen was closed, and it goes on in the bar. */
+export const HOLD_READY = 5;
+export function startHold(live, a, b, side, now) {
+  if (live.pausedAt != null) pauseWorkout(live, now);
+  live.restEnd = null; live.over = false; live.open = a;
+  live.hold = { ex: live.exs[a].ex, a, b, ...(side && { side }), from: now + HOLD_READY * 1000 };
+}
+// Its set: { a, b, side }, also when its exercise was moved. null once that set is done or gone.
+export function holdAt(live) {
+  const { ex, a, b, side } = live.hold, i = live.exs[a]?.ex === ex ? a : live.exs.findIndex((e) => e.ex === ex), s = live.exs[i] && setAt(live.exs[i], b, side);
+  return s && !s.done ? { a: i, b, ...(side && { side }) } : null;
+}
+// Whole seconds, below 0 while getting ready: -5, -4…
+export const holdSecs = (live, now) => Math.floor(((live.pausedAt ?? now) - live.hold.from) / 1000);
+// Ends it, and says how long it was. 0 when it hadn't started.
+export function stopHold(live, now) { const secs = Math.max(0, holdSecs(live, now)); delete live.hold; return secs; }
+// Where counting down starts: the time that was set for this exercise, else last time's in fives, so a second too many isn't asked for again.
+export const downFrom = (set, last) => set ?? (last ? Math.max(5, Math.floor(last / 5) * 5) : 30);
+
 // What an untouched set offers: the weight of today's set before it, else last time's, with last time's reps. null where there is nothing to go by.
 // side: for one side, by what that side did. The weight of the other side just now goes for it too, unless they differed before.
 export function suggest(e, i, last, count, side) {

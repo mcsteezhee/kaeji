@@ -1,4 +1,4 @@
-// While a rest counts down: the screen stays on, and at the end there are three beeps.
+// While a rest or a held set is timed: the screen stays on, and there are beeps.
 import { state } from '../../lib/store.js';
 
 let audio = null, lock = null, asking = false;
@@ -12,16 +12,27 @@ export function readySound() {
     if (audio.state !== 'running') audio.resume().catch(() => {});
   } catch { audio = null; } // no sound here: the card and the message still say it
 }
-export function beep() {
-  navigator.vibrate?.([140, 90, 140]);
+// notes: [when, how high, how long], in seconds.
+function play(notes) {
   if (audio?.state !== 'running') return;
-  [0, 0.22, 0.44].forEach((at, i) => {
-    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at, long = i === 2 ? 0.4 : 0.16;
-    o.frequency.value = i === 2 ? 1175 : 880;
+  for (const [at, high, long] of notes) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+    o.frequency.value = high;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + long);
     o.connect(g).connect(audio.destination); o.start(t); o.stop(t + long + 0.02);
-  });
-  setTimeout(() => { if (!state.live?.restEnd) audio.suspend().catch(() => {}); }, 1500); // nothing left to play
+  }
+  setTimeout(() => { if (!state.live?.restEnd && !state.live?.hold) audio.suspend().catch(() => {}); }, 1500); // nothing left to play
+}
+export function beep() {
+  navigator.vibrate?.([140, 90, 140]);
+  play([[0, 880, 0.16], [0.22, 880, 0.16], [0.44, 1175, 0.4]]);
+}
+// A set that is held: each second of getting ready, the start, and the time of last time.
+const HOLD = { ready: [[0, 880, 0.1]], go: [[0, 1175, 0.4]], goal: [[0, 880, 0.16], [0.22, 1175, 0.4]] };
+export function holdSound(what) {
+  if (!state.profile.restAlert) return;
+  if (what !== 'ready') navigator.vibrate?.(what === 'go' ? 140 : [140, 90, 140]);
+  play(HOLD[what]);
 }
 // Called with every tick of the clock. The browser lets go of the lock by itself when Kaeji is left.
 export async function keepAwake(on) {
