@@ -129,6 +129,7 @@ test('bests and weekly sets', () => {
 test('an excluded workout is on no line, and still counts for the weekly sets', () => {
   const day = (w) => [{ ex: bench, sets: [{ w, r: 5 }] }], s = st({ '2026-01-01': day(80), '2026-01-08': day(50), '2026-01-15': day(82.5) }); s.workouts['2026-01-08'][0].out = true;
   assert.deepEqual(T.liftsOf(s, '2026-01-16', [], 'top')[0].pts.map((p) => p.v), [80, 82.5]); assert.equal(T.weeklySets(s, T.dayNo('2026-01-08'), T.dayNo('2026-01-14'))[0][1], 1);
+  const mid = s.workouts['2026-01-08'][0], whole = T.liftsOf(s, '2026-01-16'); delete mid.out; mid.exs[0].out = true; assert.deepEqual(T.liftsOf(s, '2026-01-16'), whole); // the same when only that exercise is
   for (const [w] of Object.values(s.workouts)) w.out = true; assert.deepEqual(T.liftsOf(s, '2026-01-16'), []);
 });
 

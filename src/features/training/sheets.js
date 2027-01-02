@@ -3,11 +3,11 @@ import { state } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import { WHERE, noteOf, placeNote, setNote } from '../../lib/notes.js';
-import { changesOf, clock, exerciseOf, livePlace, machinesOf, nextName, perGym, sessionsOf, standInsFor, timeLine, warmRest } from '../../lib/training.js';
+import { allOut, changesOf, clock, exerciseOf, livePlace, machinesOf, nextName, outList, perGym, sessionsOf, standInsFor, timeLine, warmRest } from '../../lib/training.js';
 import { openSheet } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
 import { sidesHTML } from './exercise.js';
-import { chips, count, day, nameIn, sheetTop, shortDay } from './pages.js';
+import { OUT, chips, count, day, nameIn, sheetTop, shortDay } from './pages.js';
 import { sortRows } from './reorder.js';
 import { liveEx } from './workout.js';
 
@@ -106,4 +106,16 @@ export function openChanged(r) {
     <fieldset class="tr-where"><legend class="sr-only">Keep today’s changes?</legend>${one('today', 'Only today', `${name} stays as it was`)}${one('change', `Change ${name}`, 'Like today from now on')}${one('new', 'Save as a new routine', `${name} stays as it was too`)}</fieldset>
     <div class="tr-newr"><label class="tr-lab" for="trNewName">Name</label><input id="trNewName" name="name" class="tr-in" value="${esc(nextName(state.routines, r.name.trim() || 'Untitled'))}" maxlength="60" autocomplete="off" enterkeyhint="done"></div>
     <button class="tr-btn">Save workout</button></form>`);
+}
+
+// Which exercises are excluded from charts and bests, or the whole workout. w: the running one or a saved one.
+export function openOut(w) {
+  const row = (id, name, cls = '') => `<button class="tr-row tr-xr ${cls}" data-act="trOutPick" ${id ? `data-id="${esc(id)}"` : ''}><span class="tr-n">${name}</span>${I.check}</button>`;
+  openSmall('trOut', `${sheetTop(OUT)}${row('', 'Whole workout', 'all')}${outList(w).map((e) => row(e.ex, esc(exerciseOf(e.ex, state, e.name).name))).join('')}<button class="tr-btn" data-act="closeSheet">Done</button>`);
+  markOut(w);
+}
+// Only the ticks change, so the button that was tapped keeps the focus.
+export function markOut(w) {
+  const list = outList(w), all = allOut(w);
+  document.querySelectorAll('.tr-xr').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id ? list.find((e) => e.ex === b.dataset.id).out : all));
 }
