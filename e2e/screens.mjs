@@ -2951,10 +2951,23 @@ test('Muscles: the groups with their share, and helping muscles can be left out,
   await tab('trends'); await unfold('Lifts'); await page.locator('.an-sw').first().click(); await page.getByText('Muscles that only help aren’t counted.').waitFor(); assert.deepEqual(errors, []);
 });
 
+const pickOut = (name) => page.locator('.tr-xr').filter({ hasText: name }), outDone = () => page.locator('.sheet').getByRole('button', { name: 'Done' }).click();
+test('only one exercise of a saved workout is excluded: the others still count', async () => {
+  const data = trained(), last = structuredClone(data.workouts[key(7)][0]); data.workouts[key(3)] = [{ ...last, id: 'w9' }]; const [a, b] = last.exs, w9 = async () => (await stored()).workouts[key(3)][0];
+  await open(data); await toBook(); await act('trView', '[data-v="days"]').click(); await act('trPast', '[data-id="w9"]').click(); await act('trOut').click(); await page.locator('.sheet').evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));
+  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []); }
+  const row = page.locator(`.tr-xr[data-id="${a.ex}"]`); await row.click(); assert.equal(await row.getAttribute('aria-pressed'), 'true'); assert.equal(await pickOut('Whole workout').getAttribute('aria-pressed'), 'false'); await outDone();
+  assert.match(await act('trOut').innerText(), /1 exercise$/); assert.deepEqual((await w9()).exs.map((e) => !!e.out), last.exs.map((e) => e === a)); await act('trBack').click();
+  const day = act('trPast', '[data-id="w9"]'); assert.equal(await day.locator('.tr-out').count(), 1); assert.match(await day.locator('.tr-dx.is-out').innerText(), /Excluded/);
+  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []); }
+  await act('trView', '[data-v="out"]').click(); assert.equal(await act('trPast').count(), 1); assert.equal(await page.locator('.tr-dx').count(), 1); assert.ok(b);
+  await act('trPast').click(); await act('trOut').click(); await pickOut('Whole workout').click(); await row.click(); await outDone(); assert.deepEqual((await w9()).exs.map((e) => !!e.out), last.exs.map((e) => e !== a)); assert.equal('out' in (await w9()), false); assert.deepEqual(errors, []);
+});
+
 test('an easy workout is excluded before it is saved: no comparison, and the next one offers the numbers from before', async () => {
   await open(trained()); await openTraining(); await act('trStart', '[data-id="r1"]').click(); await inSet(0, 0, 'w').click(); await padType('2', '0'); await act('padGo').click(); await act('padGo').click(); await act('trFinish').first().click();
-  await page.getByText('Best set, against last time').waitFor(); assert.match(await page.locator('.tr-fr').first().innerText(), /Down 30 kg/); assert.equal(await act('trOut', '[data-v=""]').getAttribute('aria-pressed'), 'true');
-  await act('trOut', '[data-v="1"]').click(); assert.equal(await page.locator('.tr-h2').textContent(), 'Best set'); assert.doesNotMatch(await page.locator('.tr-fr').first().innerText(), /Down|best/);
+  await page.getByText('Best set, against last time').waitFor(); assert.match(await page.locator('.tr-fr').first().innerText(), /Down 30 kg/); assert.match(await act('trOut').innerText(), /No$/);
+  await act('trOut').click(); await pickOut('Whole workout').click(); await outDone(); assert.match(await act('trOut').innerText(), /Whole workout$/); assert.equal(await page.locator('.tr-h2').textContent(), 'Best set'); assert.doesNotMatch(await page.locator('.tr-fr').first().innerText(), /Down|best/);
   for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []); }
   await act('trSave').click(); if (await onlyToday().count()) await onlyToday().click(); await said('Workout saved'); assert.equal((await stored()).workouts[key()][0].out, true);
   await act('trStart', '[data-id="r1"]').or(act('trRoutine', '[data-id="r1"].tr-rt')).first().click(); if (await trPage() === 'routine') await page.getByRole('button', { name: 'Start workout' }).click();
@@ -2964,13 +2977,13 @@ test('an easy workout is excluded before it is saved: no comparison, and the nex
 test('a saved workout is excluded and counted again, and the logbook has a view for them', async () => {
   const data = trained(); data.workouts[key(3)] = [{ ...structuredClone(data.workouts[key(7)][0]), id: 'w9', note: 'Hotel gym' }]; data.workouts[key(3)][0].exs[0].sets = sets(70, 5);
   await open(data); await toBook(); await routine('r1'); assert.match((await daysOf('Lat pulldown'))[0], /70 × 5 Best/); assert.equal(await act('trView', '[data-v="out"]').count(), 0);
-  await act('trView', '[data-v="days"]').click(); await act('trPast', '[data-id="w9"]').click(); await act('trOut', '[data-v="1"]').click(); assert.equal((await stored()).workouts[key(3)][0].out, true); assert.deepEqual(await trMisfits(), []); await act('trBack').click();
+  await act('trView', '[data-v="days"]').click(); await act('trPast', '[data-id="w9"]').click(); await act('trOut').click(); await pickOut('Whole workout').click(); await outDone(); assert.equal((await stored()).workouts[key(3)][0].out, true); assert.deepEqual(await trMisfits(), []); await act('trBack').click();
   assert.match(await act('trPast', '[data-id="w9"]').innerText(), /Excluded/); const out = act('trView', '[data-v="out"]');
   for (const width of [320, 360, 390]) { await page.setViewportSize({ width, height: 700 }); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []); }
   await act('trView', '[data-v="side"]').click(); assert.deepEqual(await daysOf('Lat pulldown'), ['70 × 5 Excluded', '50 × 10, 8 Best', '47.5 × 10, 9']); assert.match(await inBook('Lat pulldown').locator('.tr-gain').innerText(), /\+2.5 kg/);
   await act('trLift', `[data-id="${LAT}"]`).click(); assert.match(await page.locator('.tr-lr').first().innerText(), /70[\s\S]*Excluded/); assert.match(await page.locator('#trNow').innerText(), /^50/); await act('trBack').click();
   await out.click(); assert.equal(await act('trPast').count(), 1); assert.match(await act('trPast').innerText(), /Back day[\s\S]*Hotel gym[\s\S]*Lat pulldown[\s\S]*70 × 5/); assert.deepEqual(await tooWide(), []);
-  await act('trPast').click(); await act('trOut', '[data-v=""]').click(); assert.equal('out' in (await stored()).workouts[key(3)][0], false); await act('trBack').click();
+  await act('trPast').click(); await act('trOut').click(); await pickOut('Whole workout').click(); await outDone(); assert.equal('out' in (await stored()).workouts[key(3)][0], false); await act('trBack').click();
   assert.equal(await out.count(), 0); assert.equal(await act('trView', '[data-v="days"]').getAttribute('aria-pressed'), 'true'); assert.equal(await act('trPast').count(), 4); assert.deepEqual(errors, []);
 });
 test('an exercise that was only ever done in an excluded workout still opens', async () => {

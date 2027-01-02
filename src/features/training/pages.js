@@ -3,7 +3,7 @@
 import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { SIDES, amount, exerciseOf, isSplit, runs, saidPer, setsAll, showWeight, sideOf, ticked, unitIn } from '../../lib/training.js';
+import { SIDES, allOut, amount, exerciseOf, isSplit, outList, runs, saidPer, setsAll, showWeight, sideOf, ticked, unitIn } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { esc, ui } from '../../app/state.js';
 import { gU } from '../../app/units.js';
@@ -97,7 +97,12 @@ export const bestTag = '<span class="tr-best"><i></i>New best</span>';
 export const sinceTag = (date) => (date ? `<span class="tr-best"><i></i>Best since ${shortDay(date)}</span>` : '');
 // A question with Yes and No beside it. act gets data-v: 1, or nothing for No.
 export const yesNo = (text, act, on) => `<div class="tr-yn"><span>${text}</span><div class="seg sm" role="group" aria-label="${text}">${[['Yes', true], ['No', false]].map(([t, v]) => `<button class="chip ${!!on === v ? 'on' : ''}" data-act="${act}" data-v="${v ? 1 : ''}" aria-pressed="${!!on === v}">${t}</button>`).join('')}</div></div>`;
-export const outRow = (w) => yesNo('Exclude from charts and bests', 'trOut', w.out);
+// What is excluded: "No", "2 exercises" or "Whole workout". A tap opens the list (openOut in sheets.js).
+export const OUT = 'Exclude from charts and bests';
+export function outRow(w) {
+  const n = outList(w).filter((e) => e.out).length, say = allOut(w) ? 'Whole workout' : n ? count(n, 'exercise') : 'No';
+  return `<button class="tr-xo" data-act="trOut" aria-label="${OUT}: ${say}. Change it"><span>${OUT}</span><b>${say}</b>${I.chevD}</button>`;
+}
 export const outTag = '<span class="tr-s tr-out">Excluded</span>';
 export const progress = (live) => `${live.exs.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0)} of ${count(setsAll(live), 'set')}`;
 

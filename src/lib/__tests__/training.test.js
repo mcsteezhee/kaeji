@@ -587,7 +587,7 @@ test('an excluded workout still counts as a workout, for the muscles and for wha
 });
 test('the choice is saved with the workout, and is in the spreadsheet', () => {
   const live = T.startWorkout(mk(), { id: 'r', name: 'A', exs: [{ ex: LAT, sets: 1 }] }, 0, 'w'); Object.assign(live.exs[0].sets[0], { w: 50, r: 8, done: true });
-  assert.equal('out' in T.finishWorkout(live, 1), false); live.out = true; assert.equal(T.finishWorkout(live, 1).out, true);
+  assert.equal('out' in T.finishWorkout(live, 1), false); live.exs[0].out = true; assert.equal(T.finishWorkout(live, 1).exs[0].out, true); delete live.exs[0].out; live.out = true; assert.equal(T.finishWorkout(live, 1).out, true);
   const rows = T.trainingCsv(mk({ workouts: { '2026-12-01': [easy(LAT, s([40, 8]))], '2026-12-02': [did(LAT, s([60, 8]))] } })).split('\n'); assert.match(rows[0], /,excluded$/); assert.match(rows[1], /,yes$/); assert.match(rows[2], /,$/);
 });
 
@@ -622,4 +622,20 @@ test('one side or a warm-up can be held, and counting down starts from a round t
   T.startHold(L, 0, 0, 'L', 0); assert.equal(T.holdAt(L), null);
   T.startHold(L, 0, 0, T.WARM, 0); assert.deepEqual(T.holdAt(L), { a: 0, b: 0, side: T.WARM });
   assert.deepEqual([[undefined, 48], [undefined, 3], [undefined, null], [60, 48]].map((x) => T.downFrom(...x)), [45, 5, 30, 60]);
+});
+
+test('only some exercises of a workout are excluded: those offer the numbers from before, the others carry on', () => {
+  const ex = (id, w) => ({ ex: id, name: id, sets: [{ w, r: 8 }] }), day = (a, b) => ({ id: `w${a}`, name: 'Push', unit: 'kg', exs: [ex('ex-0025', a), ex('ex-0334', b)] });
+  const st = { workouts: { '2027-01-01': [day(80, 10)], '2027-01-08': [day(85, 6)] }, exercises: {}, ui: {} }, w = st.workouts['2027-01-08'][0];
+  const outs = () => T.outList(w).map((e) => e.out);
+  T.switchOut(w, 'ex-0334'); assert.deepEqual(outs(), [false, true]); assert.equal(w.out, undefined); assert.equal(T.allOut(w), false);
+  assert.deepEqual(T.counted(T.sessionsOf(st, 'ex-0334')).map((s) => s.sets[0].w), [10]); assert.deepEqual(T.counted(T.sessionsOf(st, 'ex-0025')).map((s) => s.sets[0].w), [80, 85]);
+  T.switchOut(w, 'ex-0025'); assert.equal(T.allOut(w), true); // each of them is the whole workout
+  T.switchOut(w, null); assert.deepEqual(w, day(85, 6)); // counted again: nothing stays behind
+  T.switchOut(w, null); assert.equal(w.out, true); assert.deepEqual(outs(), [true, true]);
+  T.switchOut(w, 'ex-0025'); assert.equal(w.out, undefined); assert.deepEqual(outs(), [false, true]); // from the whole workout, one back
+});
+test('in a running workout only exercises with a set ticked can be excluded', () => {
+  const live = { start: 1, exs: [{ ex: 'a', name: 'A', sets: [{ w: 1, r: 1, done: true }] }, { ex: 'b', name: 'B', sets: [{ w: 1, r: 1, done: false }] }] };
+  assert.deepEqual(T.outList(live), [{ ex: 'a', name: 'A', out: false }]); T.switchOut(live, 'a'); assert.equal(T.allOut(live), true); live.exs[0].sets[0].done = false; assert.equal(T.allOut(live), false);
 });
