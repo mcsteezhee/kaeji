@@ -25,8 +25,26 @@ jobs:
       - run: npm run lint
       - run: npm test
 
+  # Notes alone (TODO.md, README.md, docs/ and so on) can't change the app, so they skip the screen tests and the Android build.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.look.outputs.app }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: look
+        env:
+          # A pull request is checked as if merged, so its first parent is main. On main, it is what main was before the push.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: echo "app=$(bash .github/needs-app-checks.sh "$BASE")" | tee -a "$GITHUB_OUTPUT"
+
   # Walks through the main screens in WebKit, the engine iPhones use. In four parts side by side: one alone came close to the time limit.
   screens-part:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -45,17 +63,22 @@ jobs:
         env:
           SCREENS_PART: ${{ matrix.part }}/${{ strategy.job-total }}
 
-  # Passes only when every part did. One that failed, was stopped or never ran counts as a failure.
+  # Passes only when every part did, or when only notes changed. One that failed, was stopped or never ran counts as a failure.
   screens:
-    needs: screens-part
+    needs: [changes, screens-part]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: test "${{ needs.screens-part.result }}" = success
+      - run: test "$APP $PARTS" = "true success" || test "$APP $PARTS" = "false skipped"
+        env:
+          APP: ${{ needs.changes.outputs.app }}
+          PARTS: ${{ needs.screens-part.result }}
 
   # Compiles the Android app, so a broken project shows up here. The APK can be downloaded from the run and installed on a phone.
   android:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
