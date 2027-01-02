@@ -95,6 +95,10 @@ export const nameIn = (list, id) => esc(list.find((x) => x.id === id)?.name || '
 export const bestTag = '<span class="tr-best"><i></i>New best</span>';
 // After a break: the best since a day, or nothing without one.
 export const sinceTag = (date) => (date ? `<span class="tr-best"><i></i>Best since ${shortDay(date)}</span>` : '');
+// A question with Yes and No beside it. act gets data-v: 1, or nothing for No.
+export const yesNo = (text, act, on) => `<div class="tr-yn"><span>${text}</span><div class="seg sm" role="group" aria-label="${text}">${[['Yes', true], ['No', false]].map(([t, v]) => `<button class="chip ${!!on === v ? 'on' : ''}" data-act="${act}" data-v="${v ? 1 : ''}" aria-pressed="${!!on === v}">${t}</button>`).join('')}</div></div>`;
+export const outRow = (w) => yesNo('Exclude from charts and bests', 'trOut', w.out);
+export const outTag = '<span class="tr-s tr-out">Excluded</span>';
 export const progress = (live) => `${live.exs.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0)} of ${count(setsAll(live), 'set')}`;
 
 export const head = (title, { sub = '', right = '', cls = '', back = 'Back', edgeMore = '' } = {}) => `<header class="tr-h ${cls}"><button class="tr-back" data-act="trBack" aria-label="${back}">${I.back}</button>

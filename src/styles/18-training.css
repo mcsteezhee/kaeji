@@ -658,3 +658,18 @@ b.tr-which { display: block; line-height: 44px; }
 .tr-lr > .tr-n { font-size: 14.5px; color: var(--tx2); }
 @media (max-width: 360px) { .tr-ln { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 6px; } .warm .tr-ln { grid-template-columns: 50px 66px minmax(0, 1fr) auto; } }
 .tr-credit { margin-top: 18px; font-size: 12px; line-height: 1.45; }
+
+/* ---------- excluded workouts, and the muscle groups ---------- */
+.tr-yn { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin: 6px 0 10px; font-size: 14.5px; font-weight: 600; }
+.tr-yn .seg { flex: none; } .tr-yn .chip { position: relative; min-width: 44px; } .tr-yn .chip::before { content: ""; position: absolute; inset: -7px 0; } /* 44px for a thumb */
+.tr-past + .tr-lab + .tr-in + .tr-yn { margin-top: 14px; }
+.tr-missed + .tr-yn { margin: 14px 0 0; }
+.tr-fr.alone { grid-template-columns: minmax(0, 1fr) auto; }
+.is-out .tr-ldid, .is-out > b, .tr-lr.is-out > .tr-n { color: var(--mu); }
+.tr-lr > .tr-out { width: auto; }
+.tr-days .tr-n > .tr-out { float: right; margin-left: 12px; line-height: 22px; }
+.tr-gl { margin-top: 6px; }
+.tr-gr { display: grid; grid-template-columns: minmax(84px, 1.25fr) minmax(0, 1fr) 42px 62px 14px; align-items: center; gap: 8px; width: 100%; min-height: 48px; text-align: left; }
+.tr-gr .tr-n { font-weight: 600; } .tr-gr b { font-size: 18px; font-stretch: 82%; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; } .tr-gr .tr-s { text-align: right; white-space: nowrap; }
+.tr-gr .ic { width: 14px; height: 14px; stroke-width: 2.4; }
+.tr-gm { padding: 0 22px 10px 14px; }

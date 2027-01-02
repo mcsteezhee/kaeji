@@ -308,9 +308,9 @@ test('pounds come back as they were typed', () => {
 test('the spreadsheet has a row per set, and survives commas, quotes and new lines in a note', () => {
   const w = did(LAT, s([50, 8], [47.5, 9])); w.exs[0].note = 'Slow, "full" stretch\nthen drop'; w.exs[0].name = 'Lat pulldown';
   const csv = T.trainingCsv(mk({ workouts: { '2026-12-01': [w], '2026-12-02': [did(PLANK, [{ w: 0, t: 45 }], { secs: 0 })] } }));
-  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side,gym,machine,warm_up,started\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,"Slow, ""full"" stretch\nthen drop",1,50,kg,,,,,\n2026-12-01,'));
-  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,,,,,,,,,'));
-  assert.ok(T.trainingCsv(mk({ workouts: { '2026-12-01': [did(LAT, [{ w: 12, r: 9, L: { w: 12, r: 10 }, R: { w: 12, r: 9 } }])] } })).includes(',1,12,10,,') && T.trainingCsv(mk({ workouts: { '2026-12-01': [did(LAT, [{ w: 12, r: 9, L: { w: 12, r: 10 }, R: { w: 12, r: 9 } }])] } })).endsWith('12,kg,right,,,,'));
+  assert.ok(csv.startsWith('date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side,gym,machine,warm_up,started,excluded\n2026-12-01,Back day,Lat pulldown,Cable,1,50,8,,"Slow, ""full"" stretch\nthen drop",1,50,kg,,,,,,\n2026-12-01,'));
+  assert.ok(csv.endsWith('\n2026-12-02,Back day,As it was,Other,1,,,45,,,,,,,,,,'));
+  assert.ok(T.trainingCsv(mk({ workouts: { '2026-12-01': [did(LAT, [{ w: 12, r: 9, L: { w: 12, r: 10 }, R: { w: 12, r: 9 } }])] } })).includes(',1,12,10,,') && T.trainingCsv(mk({ workouts: { '2026-12-01': [did(LAT, [{ w: 12, r: 9, L: { w: 12, r: 10 }, R: { w: 12, r: 9 } }])] } })).endsWith('12,kg,right,,,,,'));
 });
 
 test('another rest time changes the rest that is running, and only that one', () => {
@@ -469,7 +469,7 @@ test('a workout starts in the gym used last, or in the one chosen, and is saved 
 
 test('the spreadsheet says which gym and machine', () => {
   const st = mk({ gyms: GYMS, machines: [{ id: 'm1', name: 'Window', gym: 'g2', of: 'Cable' }], workouts: { '2026-12-02': [at(LAT, 45, 'g2')] } });
-  assert.ok(T.trainingCsv(st).endsWith(',45,kg,,"Home, near",Window,,')); st.gyms = []; assert.ok(T.trainingCsv(st).endsWith(',45,kg,,,Window,,') || T.trainingCsv(st).endsWith(',45,kg,,,,'));
+  assert.ok(T.trainingCsv(st).endsWith(',45,kg,,"Home, near",Window,,,')); st.gyms = []; assert.ok(T.trainingCsv(st).endsWith(',45,kg,,,Window,,,') || T.trainingCsv(st).endsWith(',45,kg,,,,,,'));
 });
 
 /* ---------- warm-ups ---------- */
@@ -529,7 +529,7 @@ test('sets in a row with one weight go together, in the order they were done', (
 
 test('the spreadsheet says which rows are warm-ups', () => {
   const rows = T.trainingCsv(mk({ workouts: { '2026-12-01': [warmed([[40, 10]])] } })).split('\n').slice(1);
-  assert.equal(rows.length, 2); assert.match(rows[0], /,1,40,10,.*,yes,$/); assert.match(rows[1], /,1,80,8,.*,,$/);
+  assert.equal(rows.length, 2); assert.match(rows[0], /,1,40,10,.*,yes,,$/); assert.match(rows[1], /,1,80,8,.*,,,$/);
 });
 
 test('a workout keeps when it started, and its length is said in hours and minutes', () => {
@@ -561,4 +561,43 @@ test('every routine at once: each exercise with its own days, and which were out
   assert.deepEqual(T.byExercise(all).map((x) => [x.ex, x.days.map((y) => y.date)]), [['x', ['3', '1']], ['y', ['3', '2']]]);
   const routines = [{ id: 'a', exs: [{ ex: 'x' }] }, { id: 'b', exs: [{ ex: 'y' }] }], out = (ex, r) => T.elsewhereThan(routines, ex, { routine: r });
   assert.deepEqual([out('y', 'a'), out('y', 'b'), out('z', 'a'), out('y', 'deleted')], [true, false, false, false]);
+});
+
+/* ---------- excluded workouts ---------- */
+const easy = (ex, sets, more = {}) => did(ex, sets, { out: true, ...more });
+test('an excluded workout is not what the next one offers, unless there is nothing else', () => {
+  const st = mk({ workouts: { '2026-12-01': [did(LAT, s([60, 8]))], '2026-12-08': [easy(LAT, s([40, 8]))] } }), x = T.exerciseOf(LAT, st);
+  assert.deepEqual(T.sessionsOf(st, LAT).map((y) => !!y.out), [false, true]); assert.equal(T.lastTime(st, x).sets[0].w, 60);
+  const w = T.fillWorkout(st, { id: 'r', name: 'A', exs: [{ ex: LAT, sets: 1 }] }, { date: '2026-12-10' }, 'n'); assert.equal(T.lastBefore(st, x, w, w.exs[0]).sets[0].w, 60);
+  st.workouts = { '2026-12-08': [easy(LAT, s([40, 8]))] }; assert.equal(T.lastTime(st, x).sets[0].w, 40); assert.equal(T.lastTime(mk(), x), null);
+});
+test('the warm-ups, the unit and the machine of an excluded workout do not come back either', () => {
+  const st = mk({ profile: {}, machines: [{ id: 'm1', name: '1', of: 'Cable' }, { id: 'm2', name: '2', of: 'Cable' }] }), a = did(LAT, s([60, 8])), b = easy(LAT, s([40, 8]));
+  Object.assign(a.exs[0], { machine: 'm1', warm: s([20, 10]) }); Object.assign(b.exs[0], { machine: 'm2', unit: 'lb', warm: s([10, 10], [20, 10]) }); st.workouts = { '2026-12-01': [a], '2026-12-08': [b] };
+  assert.equal(T.warmBefore(st, LAT).warm.length, 1); assert.equal(T.nextUnit(st, LAT), undefined);
+  st.live = { exs: [{ ex: LAT }] }; assert.equal(T.livePlace(st, T.exerciseOf(LAT, st)).machine, 'm1');
+});
+test('an excluded workout is never a best and beats none', () => {
+  const on = (date, w, out) => ({ date, sets: s([w, 5]), ...(out && { out }) }), l = [on('2026-01-01', 80), on('2026-01-08', 120, true), on('2026-01-15', 85)];
+  assert.deepEqual(T.withBests(l).map((x) => [x.best, x.since]), [[false, null], [false, null], [true, null]]); assert.equal(T.topSession(l).date, '2026-01-15'); assert.equal(T.topSession([l[1]]), null);
+});
+test('an excluded workout still counts as a workout, for the muscles and for what is next', () => {
+  const st = mk({ workouts: { '2026-12-01': [easy(LAT, s([40, 8], [40, 8]))] } });
+  assert.equal(T.workoutsIn(st, '2026-12-01', '2026-12-01'), 1); assert.equal(T.muscleSets(st, '0', '9').lats, 2); assert.equal(T.lastDone(st.workouts).r1, '2026-12-01');
+});
+test('the choice is saved with the workout, and is in the spreadsheet', () => {
+  const live = T.startWorkout(mk(), { id: 'r', name: 'A', exs: [{ ex: LAT, sets: 1 }] }, 0, 'w'); Object.assign(live.exs[0].sets[0], { w: 50, r: 8, done: true });
+  assert.equal('out' in T.finishWorkout(live, 1), false); live.out = true; assert.equal(T.finishWorkout(live, 1).out, true);
+  const rows = T.trainingCsv(mk({ workouts: { '2026-12-01': [easy(LAT, s([40, 8]))], '2026-12-02': [did(LAT, s([60, 8]))] } })).split('\n'); assert.match(rows[0], /,excluded$/); assert.match(rows[1], /,yes$/); assert.match(rows[2], /,$/);
+});
+
+/* ---------- muscle groups ---------- */
+test('a set counts once for a group, and helping can be left out', () => {
+  const st = mk({ workouts: { '2026-12-01': [did(LAT, s([50, 8], [50, 8]))] }, exEdits: { [LAT]: { main: ['lats', 'rhomboids'], help: ['teres-major', 'biceps', 'forearms'] } } });
+  assert.deepEqual(T.groupSets(st, '0', '9'), { Back: 2, Arms: 1 }); assert.deepEqual(T.groupSets(st, '0', '9', false), { Back: 2 }); assert.deepEqual(T.groupSets(st, '2027', '9'), {});
+  assert.deepEqual(T.muscleSets(st, '0', '9', false), { lats: 2, rhomboids: 2 });
+});
+test('the shares of the groups are whole and come to 100', () => {
+  assert.deepEqual(T.shares({ a: 1, b: 1, c: 1 }), { a: 34, b: 33, c: 33 }); assert.deepEqual(T.shares({ a: 300, b: 1 }), { a: 100, b: 0 }); assert.deepEqual(T.shares({}), {});
+  for (let i = 1; i < 17; i++) { const n = Object.fromEntries(Array.from({ length: 11 }, (_, k) => [k, ((i * (k + 3)) % 17) / 2])); assert.equal(Object.values(T.shares(n)).reduce((a, b) => a + b, 0), 100); }
 });

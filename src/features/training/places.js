@@ -2,7 +2,7 @@
 // ui.place: what is being chosen. { of: 'gym' | 'machine', at: 'live' | 'past' | 'next', a }. next is the workout Home would start.
 import { state, newId, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
-import { exerciseOf, gymOf, lastTime, livePlace, machineKey, machinesOf, manyGyms, nextGym, placeOf, samePlace, sessionsOf, topSet, usedPlaces } from '../../lib/training.js';
+import { counted, exerciseOf, gymOf, lastTime, livePlace, machineKey, machinesOf, manyGyms, nextGym, placeOf, samePlace, sessionsOf, topSet, usedPlaces } from '../../lib/training.js';
 import { $, esc, toast, ui } from '../../app/state.js';
 import { after, day, page, pastWorkout, setText, sheetTop, shortDay } from './pages.js';
 import { openSmall } from './sheets.js';
@@ -67,7 +67,7 @@ const ALL = '*'; // every machine of a gym
 const keyOf = (s) => `${s.gym || ''}|${s.machine || ''}`;
 // The sessions to show, what they are called, and the places there are to choose from. It starts with the place of the last one.
 export function liftPlace(x) {
-  const all = sessionsOf(state, x.id), last = all.at(-1), spots = [...new Map(all.map((s) => [keyOf(s), s])).values()];
+  const all = sessionsOf(state, x.id), last = counted(all).at(-1), spots = [...new Map([...all.filter((s) => s.out), ...all.filter((s) => !s.out)].map((s) => [keyOf(s), s])).values()];
   if (spots.length < 2) return { list: all, name: '' };
   const seen = page().at?.endsWith(ALL) || spots.some((s) => keyOf(s) === page().at), at = seen ? page().at : keyOf(last), [gym, machine] = at.split('|'), its = (s) => (s.gym || '') === gym && (machine === ALL || (s.machine || '') === machine);
   const name = [state.gyms.length > 1 && state.gyms.find((g) => g.id === gym)?.name, machine === ALL ? 'All machines' : state.machines.find((m) => m.id === machine)?.name].filter(Boolean).join(', ');
@@ -88,7 +88,7 @@ export function openLiftPlace() {
 
 // Under an exercise that is new here: what it was last time somewhere else.
 export function elsewhere(x) {
-  const here = livePlace(state, x), s = here.gym || here.machine ? sessionsOf(state, x.id).findLast((y) => !samePlace(y, here)) : null; if (!s) return '';
+  const here = livePlace(state, x), s = here.gym || here.machine ? counted(sessionsOf(state, x.id).filter((y) => !samePlace(y, here))).at(-1) : null; if (!s) return '';
   const name = s.gym !== here.gym ? esc(state.gyms.find((g) => g.id === s.gym).name) : machineName(s);
   return `<p class="tr-s tr-first">First time ${s.gym !== here.gym ? 'here' : 'on this one'}. ${name}: ${setText(topSet(s.sets, s.helps), s.unit, after(s.unit))}</p>`;
 }

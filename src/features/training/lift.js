@@ -4,7 +4,7 @@
 import { state } from '../../lib/store.js';
 import * as C from '../../lib/calc.js';
 import * as T from '../../lib/trends.js';
-import { PIECES, amount, comparable, exerciseOf, isSplit, oneRepMax, perOf, runs, timesOf, liftsSelf, topSet, volume, withBests } from '../../lib/training.js';
+import { PIECES, amount, comparable, counted, exerciseOf, isSplit, oneRepMax, perOf, runs, timesOf, liftsSelf, topSet, volume, withBests } from '../../lib/training.js';
 import { I } from '../../components/icons.js';
 import { $, esc, rt } from '../../app/state.js';
 import { gU, mU } from '../../app/units.js';
@@ -12,7 +12,7 @@ import { makeChart, spark } from '../trends/chart.js';
 import { CHIPS, cycles, say, sayLong } from '../trends/range.js';
 import { canCompare } from '../trends/trends.js';
 import { liftPlace, machineName } from './places.js';
-import { after, bestTag, count, head, inUnit, page, placeBtn, runTexts, setText, shortDay, sideLines, sinceTag } from './pages.js';
+import { after, bestTag, count, head, inUnit, outTag, page, placeBtn, runTexts, setText, shortDay, sideLines, sinceTag } from './pages.js';
 
 const sum = (sets) => sets.reduce((n, s) => n + amount(s), 0), most = (sets, of) => sets.reduce((m, s) => (!m || of(s) > of(m) ? s : m), null);
 const reckon = (s, u) => oneRepMax(inUnit(s.w, u), amount(s));
@@ -43,19 +43,19 @@ const inside = (pts, { from, to }) => T.within(pts, from, to);
 
 // The small chart beside a name in the logbook, in the dates the big one opens with. Nothing when there is no line to draw there.
 export function smallLine(x, cycle) {
-  const { list } = liftPlace(x); if (list.length < 2) return '';
+  const list = liftPlace(x).list.filter((s) => !s.out); if (list.length < 2) return '';
   const { ways, drawn, u } = kindOf(list), line = T.liftLine(drawn, (sets) => ways.top[1](sets, u, x)), s = T.liftSpan(line.map((p) => p.d), C.todayKey(), null, cycle), pts = inside(line, s);
   return pts.length < 2 ? '' : spark(pts, pts[0].d, pts.at(-1).d, least(ways, pts));
 }
 
 const cycleOf = (p) => cycles().find((c) => c.id === p.cycle) || cycles().find((c) => !c.end || c.end >= C.todayKey()) || cycles()[0] || null;
 function lift() {
-  const p = page(), x = exerciseOf(p.id, state, p.name), at = liftPlace(x), { ways: all, drawn: every, u, helps } = kindOf(at.list), on = T.weightOn(state);
+  const p = page(), x = exerciseOf(p.id, state, p.name), at = liftPlace(x), seen = counted(at.list), { ways: all, drawn: like, u, helps } = kindOf(seen), every = like.filter((s) => !s.out), on = T.weightOn(state);
   const weighed = helps && u !== 'none' && liftsSelf(x) ? every.filter((s) => on(s.date)) : [], ways = weighed.length ? { ...all, net: HELP.net } : all, by = ways[p.by] ? p.by : 'top', way = ways[by], drawn = by === 'net' ? weighed : every;
   const line = T.liftLine(drawn, (sets, date) => way[1](sets, u, x, date)), days = line.map((q) => q.d), cycle = cycleOf(p), from = p.cycle && cycle?.id === p.cycle ? cycle : null;
   const span = T.liftSpan(days, C.todayKey(), p.range, p.range ? cycle : from), named = span.range === 'cycle' ? p.range ? cycle : from : null;
   // In the first month every choice would show the same.
-  return { x, at, list: withBests(at.list), drawn, line, pts: inside(line, span), u, helps, skipped: every.length < at.list.length, ways, by, way, span, cycle, named, dates: line.length > 1 && (!!from || T.dayNo(C.todayKey()) - days[0] > T.SPANS['1m']) };
+  return { x, at, list: withBests(at.list), drawn, line, pts: inside(line, span), u, helps, skipped: like.length < seen.length, ways, by, way, span, cycle, named, dates: line.length > 1 && (!!from || T.dayNo(C.todayKey()) - days[0] > T.SPANS['1m']) };
 }
 const num = (v) => v.toLocaleString('en', { maximumFractionDigits: 2 });
 // The big number with what was done that day, and how far that is from the first day in these dates.
@@ -66,7 +66,7 @@ function hero(l, p) {
     <h3>${sayLong(p.d)}: <b>${did}</b>${at.mixed ? `, ${machineName(s)}` : ''}</h3>`;
 }
 
-const row = (s, { ways, helps }) => `<div class="tr-row tr-line tr-lr"><span class="tr-s">${shortDay(s.date)}</span><b>${num(Math.abs(ways.top[1](s.sets, s.unit)))}${(helps ? after : ways.top[2])(s.unit)}</b><span class="tr-n">${sideLines(s.sets, s.unit).join('<br>') || (runs(s.sets).length > 1 && (helps || ways === WEIGHT) ? runTexts(s.sets, s.unit).map((t) => `<span class="tr-run">${t}</span>`).join(' ') : '') || `${s.sets.map(amount).join(', ')}${helps || ways === WEIGHT ? ' reps' : ways === TIME ? ' s' : ''}`}${state.ui.warmUps && s.warm ? `<span class="tr-s tr-both">Warm-up ${runTexts(s.warm, s.unit).join(', ')}</span>` : ''}${sinceTag(s.since)}</span>${s.best ? bestTag : ''}</div>`;
+const row = (s, { ways, helps }) => `<div class="tr-row tr-line tr-lr ${s.out ? 'is-out' : ''}"><span class="tr-s">${shortDay(s.date)}</span><b>${num(Math.abs(ways.top[1](s.sets, s.unit)))}${(helps ? after : ways.top[2])(s.unit)}</b><span class="tr-n">${sideLines(s.sets, s.unit).join('<br>') || (runs(s.sets).length > 1 && (helps || ways === WEIGHT) ? runTexts(s.sets, s.unit).map((t) => `<span class="tr-run">${t}</span>`).join(' ') : '') || `${s.sets.map(amount).join(', ')}${helps || ways === WEIGHT ? ' reps' : ways === TIME ? ' s' : ''}`}${state.ui.warmUps && s.warm ? `<span class="tr-s tr-both">Warm-up ${runTexts(s.warm, s.unit).join(', ')}</span>` : ''}${sinceTag(s.since)}</span>${s.best ? bestTag : s.out ? outTag : ''}</div>`;
 export function liftPage() {
   const l = lift(), { x, at, list, drawn, line, pts, ways, by, way, span, skipped } = l, n = esc(x.name), button = (act, v, on, text, cls = '') => `<button class="${cls}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${text}</button>`;
   const its = list.filter((s) => { const d = T.dayNo(s.date); return span.range === 'all' || (d >= span.from && d <= span.to); }), means = typeof way[3] === 'string' ? way[3] : way[3](x, list.some((s) => s.sets.some(isSplit)));
@@ -80,7 +80,7 @@ export function liftPage() {
 }
 // What Trends needs to show the same: the exercise, where it was done and what the chart shows.
 export function shownLift() {
-  const { x, at, by, ways, helps } = lift(), s = at.list.at(-1); return [x.id, at.mixed ? null : [x.id, s.gym, s.machine].filter(Boolean).join('@'), helps ? 'top' : ways === WEIGHT ? by : state.ui.trends?.by];
+  const { x, at, by, ways, helps } = lift(), s = counted(at.list).at(-1); return [x.id, at.mixed ? null : [x.id, s.gym, s.machine].filter(Boolean).join('@'), helps ? 'top' : ways === WEIGHT ? by : state.ui.trends?.by];
 }
 
 export function mountLift() {
