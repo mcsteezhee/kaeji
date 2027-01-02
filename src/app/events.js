@@ -5,6 +5,7 @@ import * as C from '../lib/calc.js';
 import * as F from '../features/food/model.js';
 import { M, applyTheme, theme } from './metrics.js';
 import { render } from './render.js';
+import { initClock } from './clock.js';
 import { initPager, turnTo as turnPage } from './pager.js';
 import { initPlusMenu } from './plus-menu.js';
 import { initSwipeBack } from './swipe-back.js';
@@ -44,6 +45,7 @@ import { openGoal, openGoalW, openScale } from '../features/today/today-sheets.j
 import { movingActions, setHomeDay } from '../features/today/moving.js';
 import { openStreak, streakMonth } from '../features/streak/streak.js';
 import { setUsualRest } from '../lib/training.js';
+import { initReorder } from '../features/training/reorder.js';
 import { deleteExercise, dropFromRoutine, leaveSheet, submitTraining, trainingActions } from '../features/training/actions.js';
 import { setDay, trendsActions } from '../features/trends/trends.js';
 
@@ -153,7 +155,9 @@ function removeFood(date, id) {
   deleteFood(date, id); commit(`Removed ${x.name || 'food'}`, () => putBack(date, before));
 }
 initRowSwipe(({ date, id, row, own }) => { if (own) deleteExercise(own); else if (row != null) dropFromRoutine(+row); else removeFood(date, id); });
+initClock();
 initPager();
+initReorder();
 initSwipeBack();
 
 // Logs food to the day and meal on the sheet, closes it and says what the meal came to. Undo takes back only what was just added.
@@ -437,7 +441,7 @@ export const actions = {
 initPlusMenu((act) => actions[act]?.({ dataset: {} }));
 
 document.addEventListener('click', (e) => {
-  if (e.target.matches('.bn-n input')) { e.target.setSelectionRange(0, e.target.value.length); return; } // a tap picks the whole number, so typing replaces it
+  if (e.target.matches('.bn-n input, #trMin')) { e.target.setSelectionRange(0, e.target.value.length); return; } // a tap picks the whole number, so typing replaces it
   // Here the cursor goes after the number. Picking all of it would put iOS's drag handle over the button below.
   if (e.target.matches('#flN, #flGrams, #flKcal, .ai-nums input')) { const n = e.target.value.length; e.target.setSelectionRange(n, n); return; }
   const b = e.target.closest('[data-act]');

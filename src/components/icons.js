@@ -10,6 +10,8 @@ export const I = {
   scan: ic('<path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><g fill="currentColor" stroke="none"><rect x="7" y="7.5" width="1.7" height="9" rx=".6"/><rect x="10.2" y="7.5" width="3.3" height="9" rx=".6"/><rect x="15.2" y="7.5" width="1.7" height="9" rx=".6"/></g>'),
   torch: ic('<path d="M8 3h8v4l-2 3v11h-4V10L8 7zM8 7h8"/>'),
   minus: ic('<path d="M5 12h14"/>'),
+  sort: ic('<path d="M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5"/>'),
+  grip: ic('<path d="M5 8h14M5 12h14M5 16h14"/>'),
   plus: ic('<path d="M12 5v14M5 12h14"/>'),
   swap: ic('<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 12 4 4-4 4"/><path d="M21 16H7"/>'),
   refresh: ic('<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>'),

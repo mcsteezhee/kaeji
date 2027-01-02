@@ -7,6 +7,7 @@ import { cycleOn, weekText } from '../../lib/cycles.js';
 import { clock, elapsed, exerciseOf, groupNames, lastDone, mostTrained, nextUp, partsIn, workoutsIn } from '../../lib/training.js';
 import { P, esc } from '../../app/state.js';
 import { count, page, rootHead, shortDay } from './pages.js';
+import { sortRows } from './reorder.js';
 
 const exsOf = (r) => r.exs.map((e) => exerciseOf(e.ex, state, e.name));
 const nameOf = (r) => esc(r.name.trim() || 'Untitled');
@@ -50,10 +51,10 @@ function week() {
 }
 
 export function homePage() {
-  const last = lastDone(state.workouts), cycles = state.trainCycles.length;
+  const last = lastDone(state.workouts), cycles = state.trainCycles.length, sorting = page().sorting && state.routines.length > 1, thumb = (r) => figureThumb(mostTrained(r.exs, (e) => exerciseOf(e.ex, state, e.name)));
   return `${hero(last)}<div class="tr-b">${week()}
-    ${state.routines.length ? `<section class="tr-sec"><div class="tr-sec-h"><h2>Routines</h2><button class="tr-link" data-act="trNew">${I.plus}New</button></div>
-    ${state.routines.map((r) => `<button class="tr-row tr-rt" data-act="trRoutine" data-id="${esc(r.id)}">${figureThumb(mostTrained(r.exs, (e) => exerciseOf(e.ex, state, e.name)))}<span class="tr-n"><b>${nameOf(r)}</b></span><span class="tr-s">${r.exs.length ? count(r.exs.length, 'exercise') : 'Nothing added yet'}</span>${I.chev}</button>`).join('')}</section>` : ''}
+    ${state.routines.length ? `<section class="tr-sec"><div class="tr-sec-h"><h2>Routines</h2>${sorting ? '<button class="tr-btn tr-hb" data-act="trSort">Done</button>' : `<div class="tr-sec-b">${state.routines.length > 1 ? `<button class="tr-link" data-act="trSort">${I.sort}Reorder</button>` : ''}<button class="tr-link" data-act="trNew">${I.plus}New</button></div>`}</div>
+    ${sorting ? sortRows(thumb) : state.routines.map((r) => `<button class="tr-row tr-rt" data-act="trRoutine" data-id="${esc(r.id)}">${thumb(r)}<span class="tr-n"><b>${nameOf(r)}</b></span><span class="tr-s">${r.exs.length ? count(r.exs.length, 'exercise') : 'Nothing added yet'}</span>${I.chev}</button>`).join('')}</section>` : ''}
     ${cycles ? `<button class="tr-row tr-rt tr-cys" data-act="trCycles"><span class="tr-n"><b>Training cycles</b></span><span class="tr-s">${cycles} so far</span>${I.chev}</button>`
     : state.routines.length ? `<div class="tr-cy-new"><span class="tr-s">Training in blocks of weeks?</span><button class="tr-link" data-act="trCycleNew">${I.plus}Training cycle</button></div>` : ''}</div>`;
 }

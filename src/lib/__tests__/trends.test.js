@@ -89,9 +89,9 @@ test('a day keeps the set it goes by, as it was typed', () => {
   const [l] = T.liftsOf(st({ '2026-01-01': [day('lb', [77.1107, 6], [80, 1])], '2026-01-04': [day('kg', [80, 5], [80, 6])] }), '2026-01-10');
   assert.equal(l.unit, 'kg'); assert.deepEqual(l.pts.map((p) => p.set), [{ w: 77.1107, n: 6, unit: 'lb' }, { w: 80, n: 6, unit: 'kg' }]);
 });
-test('lifts by routine: the last one done first, in two when they are in two, and the rest', () => {
+test('lifts by routine: in the order of the Routines list, in two when they are in two, and the rest', () => {
   const s = { routines: [{ id: 'a', name: 'Push', exs: [{ ex: 'x' }, { ex: 'y' }] }, { id: 'b', name: ' ', exs: [{ ex: 'y' }, { ex: 'never' }] }, { id: 'c', name: 'Empty', exs: [] }], workouts: { '2026-01-01': [{ routine: 'a' }], '2026-01-02': [{ routine: 'b' }] } };
-  assert.deepEqual(T.routineTabs(s, ['x', 'y', 'z']), [{ id: 'b', name: 'Untitled', ids: ['y'] }, { id: 'a', name: 'Push', ids: ['x', 'y'] }, { id: T.OTHER, name: 'Other', ids: ['z'] }]);
+  assert.deepEqual(T.routineTabs(s, ['x', 'y', 'z']), [{ id: 'a', name: 'Push', ids: ['x', 'y'] }, { id: 'b', name: 'Untitled', ids: ['y'] }, { id: T.OTHER, name: 'Other', ids: ['z'] }]);
   assert.deepEqual(T.routineTabs({ workouts: {} }, ['x']), []); assert.equal(T.routineTabs(s, ['x', 'y']).length, 2);
 });
 test('long names lose their middle, and a search goes by words', () => {

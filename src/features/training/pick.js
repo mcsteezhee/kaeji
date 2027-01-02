@@ -7,7 +7,7 @@ import { $, esc } from '../../app/state.js';
 import { chips, count, head, page } from './pages.js';
 
 // What is there already can't be added again.
-const there = (p) => (p.to === 'muscles' ? [] : p.to === 'live' ? state.live?.exs || [] : state.routines.find((r) => r.id === p.id)?.exs || []).map((e) => e.ex);
+const there = (p) => (p.to === 'muscles' ? [] : p.to === 'live' ? state.live?.exs || [] : p.to === 'past' ? state.ui.past?.exs || [] : state.routines.find((r) => r.id === p.id)?.exs || []).map((e) => e.ex);
 
 function rows() {
   const p = page(), q = p.q.trim(), had = there(p), from = p.to === 'muscles', swap = p.swap != null, one = from || swap, { list, total } = searchExercises(state, p);
