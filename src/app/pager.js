@@ -1,4 +1,4 @@
-// Today, Food and Gym side by side: swipe left for the next one and right to go back, or tap a name at the top.
+// Today, Calories and Training side by side: swipe left for the next one and right to go back, or tap a name at the top.
 // Only the open page exists. The one beside it is drawn when a swipe starts, slides in with it, and once it is there the
 // screen is rendered as usual. Rows and charts with a swipe of their own keep it, and so does anything that scrolls sideways.
 import { mountFigures } from '../components/figure.js';

@@ -1,5 +1,5 @@
 // The pages that sit side by side under their names, and where a swipe between them ends. No DOM; see app/pager.js.
-export const PAGES = [['home', 'Today'], ['food', 'Food'], ['training', 'Gym']];
+export const PAGES = [['home', 'Today'], ['food', 'Calories'], ['training', 'Training']];
 export const beside = (tab, dir) => PAGES[PAGES.findIndex(([t]) => t === tab) + dir]?.[0] ?? null;
 
 const FAR = 0.28, FLICK = 0.4, LEAST = 24; // share of the width, px per ms, px

@@ -1,10 +1,11 @@
-// The Food page: countdown ring, macros, logged meals.
+// The Calories page (the tab is still called 'food' in the code): countdown ring, macros, logged meals.
 import { state } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
+import { byTime, timeText } from '../../lib/eaten.js';
 import * as F from './model.js';
 import { macColor } from '../../app/metrics.js';
-import { openSheet } from '../../app/sheets.js';
+import { openSheet, sheetHead } from '../../app/sheets.js';
 import { P, esc, ui } from '../../app/state.js';
 import { eName, eU, hU, imp, toEnergy } from '../../app/units.js';
 import { burnRows } from './burn.js';
@@ -62,7 +63,7 @@ function macroRow(t, eaten) {
 export function foodTodayHTML() {
   const its = dayFood(C.todayKey()), t = F.totals(its), g = dayGoal(), over = g && t.kcal > g;
   // The whole card opens Food; the flame on it opens the streak.
-  return `<section class="card kcal-today"><button class="kt-go" data-act="tab" data-tab="food" aria-label="Open Food"></button>
+  return `<section class="card kcal-today"><button class="kt-go" data-act="tab" data-tab="food" aria-label="Open ${eName()}"></button>
     <div class="kt-h"><h2 class="kt-t">${eName()}</h2>${streakChip()}${g
     ? `<span class="kt-s"><span>${kc(t.kcal)} of ${kc(g)}</span></span><span class="kt-n ${over ? 'over' : ''}">${kcLeft(g, t.kcal)}<small>${eU()} ${over ? 'over' : 'left'}</small></span>`
     : `<span class="kt-n">${kc(t.kcal)}<small>${eU()} eaten</small></span>`}${I.chev}</div>
@@ -72,33 +73,49 @@ export function foodTodayHTML() {
 // With the calories at the top of Today, what was eaten takes the card's place. One line per meal; it opens Food too.
 export function eatenTodayHTML() {
   const its = dayFood(C.todayKey()), rows = F.MEALS.map(([m, label]) => [label, its.filter((x) => x.meal === m)]).filter(([, l]) => l.length);
-  return `<section class="card kcal-today et"><button class="kt-go" data-act="tab" data-tab="food" aria-label="Open Food"></button>
+  return `<section class="card kcal-today et"><button class="kt-go" data-act="tab" data-tab="food" aria-label="Open ${eName()}"></button>
     <div class="kt-h"><h2 class="kt-t">Eaten today</h2>${I.chev}</div>${rows.map(([label, l]) => `<div class="et-r"><span><b>${l.map((x) => esc(x.name)).join(', ')}</b><small>${label}</small></span><span class="kt-n">${kc(F.totals(l).kcal)}<small>${eU()}</small></span></div>`).join('') || '<div class="kt-set">Nothing yet today</div>'}</section>`;
 }
 
 // An empty meal can copy the same meal from the day before by swiping it right (see swipe.js).
 const prevMeal = (d, m) => dayFood(C.addDays(d, -1)).filter((x) => x.meal === m);
 function repeatRow(d, m, lc) {
-  const prev = prevMeal(d, m);
-  if (!prev.length) return `<p class="fg-empty">Nothing yet</p>`;
-  const when = d === C.todayKey() ? 'yesterday' : 'the day before';
+  const prev = prevMeal(d, m), when = d === C.todayKey() ? 'yesterday' : 'the day before';
   // No visible hint: pressing the meal makes it peek right. Screen readers get a plain button.
-  return `<p class="fg-empty">Nothing yet<button class="sr-only" data-act="mealRepeat" data-date="${d}" data-meal="${m}">Repeat ${lc} from ${when}, ${kc(F.totals(prev).kcal)} ${eU()}</button></p>`;
+  return `<p class="sr-only">Nothing yet${prev.length ? `<button data-act="mealRepeat" data-date="${d}" data-meal="${m}">Repeat ${lc} from ${when}, ${kc(F.totals(prev).kcal)} ${eU()}</button>` : ''}</p>`;
+}
+
+// The foods of a meal, by the time they were eaten. A time is said once, beside the first food it goes for, and changes all of those.
+// Without any times there is no room kept for them.
+const foodLine = (d, x) => `<div class="fi-sw"><div class="fi-rev" aria-hidden="true">Delete${I.trash}</div><div class="fi" role="button" tabindex="0" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.name)}</span></span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></div></div>`;
+function foodLines(d, its) {
+  const groups = byTime(its);
+  if (!groups.some((g) => g.t)) return its.map((x) => foodLine(d, x)).join('');
+  const wide = groups.some((g) => g.t && timeText(g.t).length > 5) ? 'wide' : ''; // AM and PM take more room
+  return groups.map(({ t, items }) => `<div class="fi-g1 ${wide}">${timeTap(d, t, items)}${items.map((x) => foodLine(d, x)).join('')}</div>`).join('');
+}
+const timeTap = (d, t, items) => `<label class="fi-at"><span>${t ? timeText(t) : '–'}</span><input type="time" value="${t || ''}" data-act-change="foodTime" data-date="${d}" data-ids="${items.map((x) => esc(x.id)).join(' ')}" aria-label="Time eaten, ${items.map((x) => esc(x.name)).join(', ')}"></label>`;
+
+// What the ••• of a meal with food in it opens. On an empty one there is only one thing to do, so it goes straight to copying.
+export function openMealMore(d, m) {
+  const label = F.MEALS.find((x) => x[0] === m)[1], lc = label.toLowerCase(), its = dayFood(d).filter((x) => x.meal === m);
+  const row = (act, icon, text, cls = '') => `<button type="button" class="mm-row ${cls}" data-act="${act}" data-date="${d}" data-meal="${m}">${icon}<span>${text}</span></button>`;
+  openSheet(`${sheetHead(label, `${foodSub(d)} · ${kc(F.totals(its).kcal)} ${eU()}`)}<div class="mm">${row('mealSave', I.plus, 'Save as meal')}${row('mealCopy', I.copy, `Copy another meal to ${lc}`)}${row('mealDel', I.trash, `Delete all of ${lc}`, 'bad')}</div>`);
+  ui.sheet = 'mealMore';
+}
+
+function mealCard(d, [m, label]) {
+  const its = dayFood(d).filter((x) => x.meal === m), lc = label.toLowerCase(), prev = prevMeal(d, m), rep = !its.length && prev.length;
+  const of = `data-date="${d}" data-meal="${m}"`;
+  return `<section class="card fg ${its.length ? '' : 'none'} ${rep ? 'fg-sw' : ''}" ${rep ? of : ''}>${rep ? `<div class="fg-rev" aria-hidden="true">${I.refresh}<span>Repeat ${d === C.todayKey() ? 'yesterday' : 'the day before'}<small>${kc(F.totals(prev).kcal)} ${eU()}</small></span></div>` : ''}<div class="fg-in"><div class="fg-h"><h2>${label}</h2>
+      ${its.length ? `<span class="kt-n">${kc(F.totals(its).kcal)}<small>${eU()}</small></span>` : ''}
+      <button class="fg-more" data-act="${its.length ? 'mealMore' : 'mealCopy'}" ${of} aria-label="${its.length ? `More for ${lc}` : `Copy a meal to ${lc}`}">${I.dots}</button>
+      <button class="fg-add" data-act="mealAdd" ${of} aria-label="Add to ${lc}">${I.plus}</button></div>
+      ${its.length ? foodLines(d, its) : repeatRow(d, m, lc)}</div></section>`;
 }
 
 export function foodHTML() {
-  const d = foodDay(), today = C.todayKey(), items = dayFood(d), t = F.totals(items), p = P();
-  // Every day has all four meals, so adding to one needs no "which meal?" question.
-  const groups = F.MEALS.map(([m, label]) => {
-    const its = items.filter((x) => x.meal === m), lc = label.toLowerCase();
-    const rep = !its.length && prevMeal(d, m).length;
-    return `<div class="fg ${rep ? 'fg-sw' : ''}" ${rep ? `data-date="${d}" data-meal="${m}"` : ''}>${rep ? `<div class="fg-rev" aria-hidden="true">${I.refresh}<span>Repeat ${d === today ? 'yesterday' : 'the day before'}<small>${kc(F.totals(prevMeal(d, m)).kcal)} ${eU()}</small></span></div>` : ''}<div class="fg-in"><div class="fg-h"><b>${label}</b><span>${its.length ? `${kc(F.totals(its).kcal)} ${eU()}` : ''}</span>
-      ${its.length ? `<button class="fg-del" data-act="mealDel" data-date="${d}" data-meal="${m}" aria-label="Delete all of ${lc}">${I.trash}</button>` : ''}
-      <button class="fg-more" data-act="mealCopy" data-date="${d}" data-meal="${m}" aria-label="Copy a meal to ${lc}">${I.dots}</button>
-      <button class="fg-add" data-act="mealAdd" data-date="${d}" data-meal="${m}" aria-label="Add to ${lc}">${I.plus}</button></div>
-      ${its.map((x) => `<div class="fi-sw"><div class="fi-rev" aria-hidden="true">Delete${I.trash}</div><div class="fi" role="button" tabindex="0" data-act="foodEdit" data-date="${d}" data-id="${x.id}"><span class="fi-n"><span class="fi-t">${esc(x.name)}</span></span><span class="fi-g">${x.g != null ? `${Math.round(x.g)} g` : ''}</span><b class="fi-k">${kc(x.kcal)}</b></div></div>`).join('')}
-      ${its.length ? `<button class="fg-save" data-act="mealSave" data-date="${d}" data-meal="${m}">Save as meal</button>` : repeatRow(d, m, lc)}</div></div>`;
-  }).join('');
+  const d = foodDay(), today = C.todayKey(), t = F.totals(dayFood(d)), p = P();
   return `
     <div class="fd-date">
       <button class="icon-btn sm" data-act="foodShift" data-n="-1" aria-label="Previous day">${I.chevL}</button>
@@ -108,16 +125,13 @@ export function foodHTML() {
     ${!p.kcalGoal ? `<button class="set-target" data-act="target">
       ${I.target}<b>Set a calorie goal</b>${I.chev}</button>` : ''}
     <section class="card">
-      <div class="card-h"><h2>Calories</h2>${p.kcalGoal ? `<button class="link" data-act="target">Change goal</button>` : ''}</div>
+      <div class="card-h"><h2>${p.kcalGoal ? 'Daily goal' : 'Eaten'}</h2>${p.kcalGoal ? '<button class="link" data-act="target" aria-label="Change goal">Change</button>' : ''}</div>
       <div class="ft-row">${kcalRing(t.kcal, dayGoal())}${macroBars(t)}</div>
       ${budgetLine(t.kcal, dayGoal())}
       ${weekLine(d)}
     </section>
-    <section class="card logged">
-      <div class="card-h"><h2>Logged</h2><span class="muted sm">${items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span></div>
-      ${groups}${burnRows(d)}
-      <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap any item to adjust it, or swipe it left to delete it.</p>
-    </section>
+    <div class="logged">${F.MEALS.map((m) => mealCard(d, m)).join('')}${burnRows(d)}
+      <p class="muted sm f-note">Photo estimates can be off, especially oils, sauces and portion sizes. Tap a food to change it or its time, or swipe it left to delete it.</p></div>
     ${weekCardHTML()}`;
 }
 

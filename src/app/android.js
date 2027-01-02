@@ -32,6 +32,8 @@ export function initAndroid(cap = window.Capacitor) {
     };
     for (const ms of [300, 700]) setTimeout(show, ms);
   });
+  // Its time picker leaves the cursor in the box when it closes, and the Calories page waits for that to put the foods in order.
+  document.addEventListener('change', (e) => { if (e.target.matches('input[type="time"]')) setTimeout(() => e.target.blur()); });
 
   // The clock at the top is top-bar.js's, once the safe areas are known. The bar at the bottom follows the
   // theme, except in older web views, where kaeji stops above it and the window behind is black.

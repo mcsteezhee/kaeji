@@ -95,7 +95,7 @@ export function deleteEntry(date) { delete state.entries[date]; }
 navigator.storage?.persist?.().catch(() => {});
 
 /* Saved meals: [{ id, name, items: [{ name, g, kcal, p, c, f }] }] */
-/* Food: { 'YYYY-MM-DD': [{ id, meal, name, g, kcal, p, c, f, src, fid? }] }. fid: the food-list id it came from.
+/* Food: { 'YYYY-MM-DD': [{ id, meal, name, g, kcal, p, c, f, src, fid?, t? }] }. t: when it was eaten, see lib/eaten.js. fid: the food-list id it came from.
    Food list edits: { [food id]: { kcal?, p?, c?, f? } }, per serving, only the numbers the user changed. */
 export function addFood(date, items) {
   const day = state.food[date] || (state.food[date] = []);

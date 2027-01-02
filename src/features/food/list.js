@@ -3,6 +3,7 @@
 // The list (src/data/foods.js) is loaded the first time the tab opens, so it never slows down app start. The food database is
 // asked too (online.js); its numbers win over the phone's list, as it can be corrected without a release.
 import { state } from '../../lib/store.js';
+import { isTime, timeText } from '../../lib/eaten.js';
 import * as L from '../../lib/foods.js';
 import { I } from '../../components/icons.js';
 import { $, esc, ui } from '../../app/state.js';
@@ -43,7 +44,7 @@ export async function openAmountOf(x, edit) {
   let f = x.fid && myFood(x.fid), n = f && L.servingsOf(f, x);
   if (!n) { f = { ...L.loggedAsFood(x), id: 'log:#edit' }; past.set(f.id, f); n = 1; }
   ui.mealLocked = false; ui.draftMeal = x.meal;
-  ui.flPick = { id: f.id, n, edit };
+  ui.flPick = { id: f.id, n, edit, time: isTime(x.t) ? x.t : '' };
   drawFoodPick();
 }
 
@@ -153,7 +154,7 @@ function foodRow(f) {
   const t = tickOf(f.id), open = !!t && t === ui.flPick;
   if (!t) return `<div class="lf-row">${rowHTML({ act: 'lfTick', id: f.id, name: f.name, kcal: f.kcal, from: L.asideOf(f, HOME) })}</div>`;
   const now = pickedFood(t);
-  return `<div class="lf-row on ${open ? 'open' : ''}">${open ? openRow(now, t) : `<div class="lf-line">${rowHTML({ act: 'lfTick', id: f.id, name: now.name, kcal: L.portion(now, t.n, eDp()).kcal, on: boxMark(t.n), times: timesText(t.n), open: false, off: 'lfOff' })}</div>`}</div>`;
+  return `<div class="lf-row on ${open ? 'open' : ''}">${open ? openRow(now, t) : `<div class="lf-line">${rowHTML({ act: 'lfTick', id: f.id, name: now.name, kcal: L.portion(now, t.n, eDp()).kcal, on: boxMark(t.n), times: timesText(t.n), open: false, off: 'lfOff', pen: now.kcal > 0 })}</div>`}</div>`;
 }
 // What is in the tick box: a dash while there is no amount, as the food can't be logged yet.
 const boxMark = (n) => (n > 0 ? I.check : '–');
@@ -164,8 +165,8 @@ const timesText = (n) => (n > 0 && fmtN(n) !== '1' ? fmtN(n) : '');
 function openRow(f, t) {
   const it = L.portion(f, t.n), v = fieldText(f, t.n), mac = (k, label) => `<span>${label} <b data-tot="${k}">${Math.round(it[k])} g</b></span>`;
   const field = (id, label) => `<input id="${id}" inputmode="decimal" value="${v[id]}" placeholder="0" autocomplete="off" aria-label="${label}" style="${widthOf(v[id])}">`;
-  const name = t.edit ? `<b class="lf-one">${esc(f.name)}</b>` : rowHTML({ act: 'lfTick', id: f.id, name: f.name, on: boxMark(t.n), open: true, off: 'lfOff' });
-  return `<div class="lf-line">${name}${f.kcal ? field('flKcal', eName()) : '<span class="lf-k">0</span>'}</div>
+  const kcal = f.kcal ? `<label class="lf-kc">${I.edit}${field('flKcal', eName())}</label>` : '<span class="lf-k">0</span>'; // the pencil and the line say it can be typed over
+  return `<div class="lf-line">${t.edit ? `<b class="lf-one">${esc(f.name)}</b>${kcal}` : rowHTML({ act: 'lfTick', id: f.id, name: f.name, on: boxMark(t.n), open: true, off: 'lfOff', mid: kcal })}</div>
     <div class="lf-amt" role="group" aria-label="How much?">${f.g ? `<label class="lf-g">${field('flGrams', f.u === 'ml' ? 'Millilitres' : 'Grams')}<span>${f.u || 'g'}</span></label>` : ''}<span id="flUnit">${esc(unitText(f, t.n))}</span>
       <button type="button" class="lf-step" data-act="lfStep" data-d="-1" aria-label="${t.n > 0.5 || t.edit ? 'Less' : 'Take it off'}">${I.minus}</button>${field('flN', 'Servings')}<button type="button" class="lf-step" data-act="lfStep" data-d="1" aria-label="More">${I.plus}</button></div>
     <div class="lf-mac">${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}<button type="button" data-act="lfFix">Numbers off?</button></div>${f.edited ? `<p class="lf-note">${t.over ? 'Your numbers, for this entry.' : 'Your own numbers.'}</p>` : ''}${f.src === 'ai' ? '<p class="lf-note">From your AI’s reply. Adjust it if it looks off.</p>' : ''}`;
@@ -184,17 +185,21 @@ export const showOpen = () => {
 
 /* ---------- a logged food: how much, which meal ---------- */
 // ui.flPick: the ticked food whose amount is open on the sheet, or the logged one being changed: { id, n: servings (exact, never
-// rounded), edit?: { date, id } of the logged item, over?: { kcal, p, c, f } per serving, for this entry only }
+// rounded), edit?: { date, id } of the logged item, time?: when that one was eaten ('' for no time), over?: { kcal, p, c, f } per serving, for this entry only }
 // The picked food, with the numbers corrected for this entry if there are any, else the user's remembered ones.
 function pickedFood(s = ui.flPick) {
   const base = s && foodById(s.id); if (!base) return null;
   return s.over ? L.withEdit(base, { [s.id]: L.cleanEdit(base, s.over) }) : myFood(s.id);
 }
 
+const atText = (t) => (t ? timeText(t) : 'Add time');
+// A new time for the logged food that is open. Only the words change, so the phone's time picker stays open.
+export function setPickTime(v) { ui.flPick.time = isTime(v) ? v : ''; $('#flAt').textContent = atText(ui.flPick.time); }
 export function drawFoodPick() {
   const t = ui.flPick, f = pickedFood(); if (!f) return;
   ui.sheet = 'foodPick';
-  drawLog('edit', { body: `<div class="lf-row on open one">${openRow(f, t)}</div>`,
+  drawLog('edit', { body: `<div class="lf-row on open one">${openRow(f, t)}</div>
+      <label class="lf-at"><span>Time eaten</span><b id="flAt">${atText(t.time)}</b>${I.chevD}<input type="time" value="${t.time}" data-act-change="flTime" aria-label="Time eaten"></label>`,
     foot: `<div class="lf-btns"><button type="button" class="lf-del stays" data-act="foodDel" data-date="${t.edit.date}" data-id="${t.edit.id}">Delete</button>${tickFoot('flAdd')}</div>` });
 }
 // Servings, two decimals; tiny amounts keep two figures so they never read as 0.

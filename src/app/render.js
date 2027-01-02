@@ -21,20 +21,21 @@ import { mountTraining, trainingHTML } from '../features/training/training.js';
 import { mountTrends, trendsHTML, whenHTML } from '../features/trends/trends.js';
 import { clock, elapsed } from '../lib/training.js';
 import { state } from '../lib/store.js';
+import { eName } from './units.js';
 
 /* ============================== render ============================== */
 
 const view = (tab, html) => `<main class="view view-${tab}">${html}</main>`;
 const BODY = { trends: () => view('trends', trendsHTML()), history: () => view('history', historyHTML()), settings: () => view('settings', settingsHTML() + petCard()) };
 // The pages side by side, in the order of PAGES. They share the row with their names at the top.
-const SIDE = { home: () => view('home', homeHTML()), food: () => view('food', `<h1 class="sr-only">Food</h1>${foodHTML()}`), training: trainingHTML };
+const SIDE = { home: () => view('home', homeHTML()), food: () => view('food', `<h1 class="sr-only">${eName()}</h1>${foodHTML()}`), training: trainingHTML };
 const gear = () => `<button class="icon-btn" data-act="tab" data-tab="settings" aria-label="Settings">${I.settings}</button>`;
-// The names of the pages are the header: the date on the left (Food has its own below), the gear on the right. It stays at
+// The names of the pages are the header: the date on the left (Calories has its own below), the gear on the right. It stays at
 // the top while scrolling. topOf: what colour it is. Black only over the block on Today, else it follows the page.
 export const topOf = (tab, hero, stone) => (tab === 'home' && hero ? 'ink' : stone ? 'stone' : 'page');
 const rowHTML = (body, hero) => `<header class="pgt" data-on="${ui.tab}" data-top="${topOf(ui.tab, hero, body.includes('class="tr-hero"'))}">
       <span class="hdate">${C.fmtDate(C.todayKey(), { wd: true }).replace(/^\w+, /, '<i>$&</i>')}</span>
-      <nav aria-label="Pages">${PAGES.map(([t, l]) => `<button data-act="page" data-tab="${t}" ${ui.tab === t ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>${gear()}</header>`;
+      <nav aria-label="Pages">${PAGES.map(([t, l]) => `<button data-act="page" data-tab="${t}" ${ui.tab === t ? 'aria-current="page"' : ''}>${t === 'food' ? eName() : l}</button>`).join('')}</nav>${gear()}</header>`;
 // One of them as it looks when it is opened, to slide in beside the open one (pager.js).
 export function pageHTML(tab) {
   const was = [ui.tab, ui.tr, ui.wkBack];

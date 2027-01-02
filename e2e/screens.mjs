@@ -37,11 +37,11 @@ function demo() {
 // Changes the data under the app, for the next time it opens. The page that is left may not save its own over it: the blob does so at moments of its own.
 const put = (change, arg) => page.evaluate(([f, a]) => { const s = JSON.parse(localStorage.getItem('kaeji:v1')); localStorage.setItem('kaeji:v1', JSON.stringify((0, eval)(`(${f})`)(s, a) || s)); Storage.prototype.setItem = () => {}; }, [String(change), arg]);
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('kaeji:v1')));
-// Home and Trends are at the bottom, Settings is the gear at the top, and Food opens from its card on Home.
+// Home and Trends are at the bottom, Settings is the gear at the top, and Calories opens from its card on Home.
 const tab = async (t) => {
   if (t === 'settings') { await page.locator('header').getByRole('button', { name: 'Settings' }).click(); return; }
   await page.locator(`.nav [data-tab="${t === 'food' ? 'home' : t}"]`).click();
-  if (t === 'food') await page.getByRole('button', { name: 'Open Food' }).click();
+  if (t === 'food') await page.getByRole('button', { name: /^Open (Calories|Kilojoules)$/ }).click();
 };
 // The Log food sheet, from the + button or from a meal's own + on the Food page, on one of its tabs.
 const logTab = (t) => page.getByRole('tab', { name: t }).click();
@@ -107,7 +107,7 @@ test('a new user picks everything, and the units follow', async () => {
   assert.deepEqual(await page.locator('.ob-u [aria-pressed="true"]').allTextContents(), ['kg', 'cm', 'kcal', 'kg']);
   await unit('Weight', 'pounds').click();
   assert.deepEqual(await page.locator('.ob-u [aria-pressed="true"]').allTextContents(), ['lb', 'in', 'kcal', 'lb'], 'the tape and the gym follow the weight');
-  await unit('Gym', 'kilograms').click(); await unit('Body fat', 'centimetres').click(); await unit('Food', 'kilojoules').click();
+  await unit('Training', 'kilograms').click(); await unit('Body fat', 'centimetres').click(); await unit('Calories', 'kilojoules').click();
   assert.deepEqual(await page.locator('.ob-u [aria-pressed="true"]').allTextContents(), ['lb', 'cm', 'kJ', 'kg']);
   for (const [width, height] of [[390, 844], [320, 568]]) {
     await page.setViewportSize({ width, height });
@@ -132,19 +132,19 @@ test('a new user picks everything, and the units follow', async () => {
 
 test('someone who only trains is not asked to weigh in, and can add the rest later', async () => {
   await open();
-  await pick('Gym').click(); await page.getByText('1 picked').waitFor();
-  await pick('Food').click(); await pick('Food').click();
+  await pick('Training').click(); await page.getByText('1 picked').waitFor();
+  await pick('Calories').click(); await pick('Calories').click();
   await start();
   await page.getByRole('heading', { name: 'Set up your first routine' }).waitFor();
   assert.equal(await page.locator('.day, .kcal-today').count(), 0);
-  await page.locator('.also').getByRole('button', { name: 'Food' }).click();
-  await page.getByRole('heading', { name: 'Food', exact: true, level: 1 }).waitFor();
+  await page.locator('.also').getByRole('button', { name: 'Calories' }).click();
+  await page.getByRole('heading', { name: 'Calories', exact: true, level: 1 }).waitFor();
   await turnTo('Today');
   await page.locator('.also').getByRole('button', { name: 'Weight' }).click();
   await page.locator('form[data-form="log"] [name="w"]').fill('70');
   await page.locator('#wsGo').click(); await said('Logged');
   await page.getByText('Weight this week').waitFor();
-  assert.deepEqual(await page.locator('.also b').allTextContents(), ['Food']);
+  assert.deepEqual(await page.locator('.also b').allTextContents(), ['Calories']);
   await page.locator('.first').getByRole('button', { name: 'New routine' }).click(); await page.locator('#trName').waitFor();
   assert.equal((await stored()).routines.length, 1);
 });
@@ -249,7 +249,7 @@ test('Home stays as it was for someone from before the first page had picks', as
 
 test('every tab opens and fits the screen', async () => {
   await open(demo());
-  for (const [t, text] of [['home', 'Weight this week'], ['food', 'Logged'], ['trends', 'Measurements'], ['settings', 'Your data']]) {
+  for (const [t, text] of [['home', 'Weight this week'], ['food', 'Daily goal'], ['trends', 'Measurements'], ['settings', 'Your data']]) {
     await tab(t);
     await page.locator('#app').getByText(text).first().waitFor();
     assert.deepEqual(await tooWide(), [], `${t} is wider than the screen`);
@@ -281,7 +281,7 @@ test('Food opens from its card on Home without a calorie goal too, and Today is 
   delete data.profile.kcalGoal;
   await open(data);
   await page.locator('.kcal-today').click();
-  await page.getByRole('heading', { name: 'Food', exact: true, level: 1 }).waitFor();
+  await page.getByRole('heading', { name: 'Calories', exact: true, level: 1 }).waitFor();
   await page.locator('.set-target').getByText('Set a calorie goal').waitFor();
   assert.equal(await page.locator('#sheets.on').count(), 0);
   assert.equal(await page.locator('.nav-b.on').innerText(), 'Home'); // Food belongs to Home
@@ -306,15 +306,15 @@ const openPage = async () => [await page.locator('.pgt [aria-current="page"]').i
 
 // The blob keeps its own touches, and it can stand where the finger goes down.
 const noBlob = () => ({ ...demo(), ui: { pet: { off: true } } });
-test('Today, Food and Gym are a swipe apart, and nothing is past the ends', async () => {
+test('Today, Calories and Training are a swipe apart, and nothing is past the ends', async () => {
   await open(noBlob());
   const names = await page.locator('.pgt nav button').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, mid: r.left + r.width / 2 }; }));
   assert.ok(names.every((n) => n.h >= 44), 'big enough for a thumb'); assert.ok(Math.abs(names[1].mid - 195) < 1, 'in the middle');
-  for (const [a, b, want] of [[300, 90, 'Food'], [300, 90, 'Gym'], [300, 90, 'Gym'], [90, 300, 'Food'], [90, 300, 'Today'], [90, 300, 'Today']]) { await swipe(a, b); assert.deepEqual(await openPage(), [want, 1]); }
+  for (const [a, b, want] of [[300, 90, 'Calories'], [300, 90, 'Training'], [300, 90, 'Training'], [90, 300, 'Calories'], [90, 300, 'Today'], [90, 300, 'Today']]) { await swipe(a, b); assert.deepEqual(await openPage(), [want, 1]); }
   await swipe(300, 230, { ms: 400 }); assert.deepEqual(await openPage(), ['Today', 1], 'short and slow: it goes back');
   await swipe(300, 220, { dy: 200 }); assert.deepEqual(await openPage(), ['Today', 1], 'up and down is scrolling');
   await swipe(8, 300); await swipe(385, 90); assert.deepEqual(await openPage(), ['Today', 1], 'the edges are Safari’s');
-  await turnTo('Gym'); await page.locator('.tr-p-home').waitFor(); await turnTo('Today'); assert.deepEqual(await openPage(), ['Today', 1]);
+  await turnTo('Training'); await page.locator('.tr-p-home').waitFor(); await turnTo('Today'); assert.deepEqual(await openPage(), ['Today', 1]);
 });
 
 test('the black block under the names shrinks away on the way to Food, and is whole again when the swipe is taken back', async () => {
@@ -406,13 +406,13 @@ const weigh = async (w, k = 'w') => { await page.locator('.day.today').click(); 
 test('the number moves once after logging, and not when the app opens, on another page or with reduced motion', async () => {
   const data = noTape(); data.profile.trackMode = 'weight';
   const count = () => page.evaluate(() => window.tops.length), rest = () => page.waitForTimeout(2300);
-  await open(data); await watchTop(); await turnTo('Food'); await turnTo('Today'); await rest();
+  await open(data); await watchTop(); await turnTo('Calories'); await turnTo('Today'); await rest();
   assert.equal(await count(), 1, 'nothing was logged');
   await weigh('77'); await page.locator('#wsGo').click(); await rest();
   const n = await count(); assert.ok(n > 6, `${n} numbers`);
   assert.equal(await drawn(page.locator('.band .hero')), (await page.locator('.band h2').textContent()).split(' ').slice(0, 2).join(' '), 'it ends on the right one');
   assert.equal(await page.evaluate(() => window.places.size), 1, 'nothing jumps');
-  await turnTo('Food'); await turnTo('Today'); await rest(); assert.equal(await count(), n, 'only once');
+  await turnTo('Calories'); await turnTo('Today'); await rest(); assert.equal(await count(), n, 'only once');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await weigh('76'); await page.locator('#wsGo').click(); await rest(); assert.ok(await count() <= n + 1);
 });
@@ -442,7 +442,7 @@ test('the names stay at the top while scrolling, also on the next page', async (
   await page.evaluate(() => window.scrollTo(0, 700));
   const top = (sel) => page.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().top));
   assert.equal(await top('.pgt'), 0);
-  await swipe(300, 90); assert.deepEqual([await openPage(), await top('.pgt'), await top('.view-food')], [['Food', 1], 0, 48]);
+  await swipe(300, 90); assert.deepEqual([await openPage(), await top('.pgt'), await top('.view-food')], [['Calories', 1], 0, 48]);
 });
 
 test('only Today is black at the top; Food, Gym and the other pages have their own colour up there', async () => {
@@ -456,8 +456,8 @@ test('only Today is black at the top; Food, Gym and the other pages have their o
     assert.deepEqual(pick(l), want(l));
   };
   await shows((l) => [l.row, l.clock, l.meta, l.date], () => ['rgb(17, 17, 17)', 'rgb(17, 17, 17)', '#111111', 'visible']);
-  await turnTo('Food'); await shows((l) => [l.row, l.clock, l.meta, l.date], (l) => [l.page, l.page, '#f0f0f0', 'hidden']);
-  await turnTo('Gym'); await shows((l) => [l.row, l.clock, l.meta, l.date], (l) => ['rgb(220, 220, 219)', 'rgb(220, 220, 219)', l.stone, 'visible']);
+  await turnTo('Calories'); await shows((l) => [l.row, l.clock, l.meta, l.date], (l) => [l.page, l.page, '#f0f0f0', 'hidden']);
+  await turnTo('Training'); await shows((l) => [l.row, l.clock, l.meta, l.date], (l) => ['rgb(220, 220, 219)', 'rgb(220, 220, 219)', l.stone, 'visible']);
   await tab('trends'); await shows((l) => [l.clock, l.meta], (l) => [l.page, '#f0f0f0']);
   await tab('home'); await swipe(300, 60, { hold: true }); assert.equal(await page.locator('.pgt').getAttribute('data-top'), 'page', 'it changes halfway');
   await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7, isPrimary: true })));
@@ -471,9 +471,9 @@ test('the date, the names and the gear fit beside each other on the narrowest ph
 });
 
 test('on Food, a food and an empty meal keep their own swipe', async () => {
-  await open(demo()); await turnTo('Food');
+  await open(demo()); await turnTo('Calories');
   await page.locator('.fi').first().scrollIntoViewIfNeeded();
-  await swipe(300, 60, { on: '.fi' }); await said('Removed'); assert.deepEqual(await openPage(), ['Food', 1]);
+  await swipe(300, 60, { on: '.fi' }); await said('Removed'); assert.deepEqual(await openPage(), ['Calories', 1]);
   assert.equal((await stored()).food[key()].length, 1);
 });
 
@@ -1256,7 +1256,7 @@ test('two foods from Search are logged together, and Undo takes back only those'
   await page.locator('.nav [data-tab="home"].on').waitFor(); // started on Home, so it ends there
   const food = (await stored()).food[key()];
   assert.deepEqual(food.slice(2).map((x) => [x.name, x.meal, x.src, !!x.fid]), [['Laksa', 'lunch', 'list', true], ['Kopi O', 'lunch', 'list', true]]);
-  assert.match(await page.locator('section', { has: page.getByRole('button', { name: 'Open Food' }) }).last().innerText(), new RegExp(`${Math.abs(2100 - kcalOf(food)).toLocaleString('en')}\\s*kcal ${kcalOf(food) > 2100 ? 'over' : 'left'}`));
+  assert.match(await page.locator('section', { has: page.getByRole('button', { name: /^Open (Calories|Kilojoules)$/ }) }).last().innerText(), new RegExp(`${Math.abs(2100 - kcalOf(food)).toLocaleString('en')}\\s*kcal ${kcalOf(food) > 2100 ? 'over' : 'left'}`));
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
   assert.deepEqual((await stored()).food[key()].map((x) => x.id), ['a0', 'b0']);
   await openLogFood();
@@ -1402,6 +1402,7 @@ test('a food that is not on the list is written in and logged, with the blob off
   await goLog();
   await said('Snacks were 320. 760 left today.');
   const last = (await stored()).food[key()].at(-1);
+  assert.match(last.t, /^\d\d:\d\d$/); delete last.t; // when it was logged
   assert.deepEqual({ ...last, id: '' }, { id: '', name: 'Mum’s zzcurry', g: null, kcal: 320, p: 0, c: 0, f: 0, meal: 'snack', src: 'manual' });
   assert.equal(await page.locator('#pet').count(), 0);
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
@@ -1505,11 +1506,11 @@ test('a new saved meal waits when it is closed, takes a food entered manually, a
   assert.deepEqual(await names(), [['Gym day', 'Chicken rice', 'Mum’s soup']]);
 });
 
-test('a logged meal is saved from Food, and a food’s own numbers can be corrected in it', async () => {
+test('a logged meal is saved from Calories, and a food’s own numbers can be corrected in it', async () => {
   const data = demo(); data.ui = { pet: { off: true } };
   await open(data);
   await tab('food');
-  await page.locator('[data-act="mealSave"][data-meal="lunch"]').click();
+  await page.getByRole('button', { name: 'More for lunch' }).click(); await page.getByRole('button', { name: 'Save as meal' }).click();
   assert.equal(await page.locator('#svName').inputValue(), 'Lunch');
   await tick('Laksa');
   await page.getByRole('button', { name: 'Numbers off?' }).click();
@@ -1614,6 +1615,71 @@ test('the AI’s foods can be fixed, taken off, and added to from Search', async
   assert.deepEqual([ui.aiReply, ui.aiWeights, ui.aiPendingAt], ['', '', null]);
 });
 
+// A day with times: two breakfast foods at once and a later one, a lunch where one has no time, and snacks without any.
+const timedDay = () => {
+  const f = (id, meal, name, kcal, t) => ({ id, meal, name, g: 100, kcal, p: 5, c: 10, f: 4, src: 'manual', ...(t && { t }) });
+  return { ...noBlob(), food: { [key()]: [f('kopi', 'breakfast', 'Kopi C', 92, '09:30'), f('toast', 'breakfast', 'Kaya toast', 290, '08:10'), f('egg', 'breakfast', 'Eggs', 143, '08:10'), f('rice', 'lunch', 'Chicken rice', 607, '12:40'), f('tea', 'lunch', 'Iced tea', 90), f('nana', 'snack', 'Banana', 105)], [key(1)]: [f('old', 'dinner', 'Laksa', 590, '19:00')] } };
+};
+const mealCard = (name) => page.locator('.fg', { has: page.getByRole('heading', { name, exact: true }) });
+const timesIn = (name) => mealCard(name).locator('.fi-at span').allTextContents();
+const today = async () => Object.fromEntries((await stored()).food[key()].map((x) => [x.name, x.t]));
+
+test('each meal is a card, with the time its foods were eaten said once', async () => {
+  await open(timedDay()); await tab('food');
+  assert.equal(await page.locator('.logged > .card').count(), 4); assert.equal(await page.locator('.fg.none').count(), 1);
+  assert.deepEqual(await mealCard('Breakfast').locator('.fi-t').allTextContents(), ['Kaya toast', 'Eggs', 'Kopi C']);
+  const b = await timesIn('Breakfast'); assert.equal(b.length, 2); assert.match(b[0], /^0?8:10/); assert.match(b[1], /^0?9:30/);
+  assert.equal((await timesIn('Lunch'))[1], '–'); assert.deepEqual(await timesIn('Snacks'), [], 'no room kept without times');
+  assert.deepEqual(await tooWide(), []);
+  // the time beside two foods changes both, and the list follows once the picker is closed
+  const at = mealCard('Breakfast').locator('.fi-at input').first(); await at.fill('10:15'); await at.blur(); await said('Time changed');
+  assert.deepEqual(await mealCard('Breakfast').locator('.fi-t').allTextContents(), ['Kopi C', 'Kaya toast', 'Eggs']);
+  let t = await today(); assert.deepEqual([t['Kaya toast'], t.Eggs, t['Kopi C']], ['10:15', '10:15', '09:30']);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click(); t = await today(); assert.deepEqual([t['Kaya toast'], t.Eggs], ['08:10', '08:10']);
+  // a food on its own: tap it
+  await page.locator('.fi', { hasText: 'Eggs' }).click(); await page.getByLabel('Time eaten', { exact: true }).fill('08:45'); await goSave(); await said('Updated');
+  t = await today(); assert.deepEqual([t['Kaya toast'], t.Eggs], ['08:10', '08:45']);
+  await page.locator('.fi', { hasText: 'Banana' }).click(); await page.getByText('Add time').waitFor(); await page.locator('#flN').fill('2'); await goSave(); await said('Updated');
+  assert.equal((await today()).Banana, undefined, 'changing how much adds no time');
+  await page.locator('.fi', { hasText: 'Chicken rice' }).click(); await page.locator('.lf-step').last().click(); await goSave(); await said('Updated');
+  assert.equal((await today())['Chicken rice'], '12:40', 'and takes none away');
+});
+const goSave = () => page.locator('#lfGo').click();
+
+test('food gets the time it is logged, but none on an earlier day or from the day it is copied from', async () => {
+  await open(timedDay()); await tab('food');
+  const now = () => page.evaluate(() => new Date().toTimeString().slice(0, 5)), near = async (t, was) => assert.ok(t >= was && t <= await now(), `${t}, from ${was}`);
+  let was = await now();
+  await mealCard('Dinner').getByRole('button', { name: 'Repeat dinner' }).dispatchEvent('click'); await said('Repeated dinner'); await near((await today()).Laksa, was);
+  await page.getByRole('button', { name: 'Add to snacks' }).click(); await logTab('Search'); was = await now();
+  assert.equal(await page.locator('.sheet input[type="time"]').count(), 0, 'nothing to fill in while logging');
+  await tick('Kopi O'); await goLog(); await said('Snacks are now'); await near((await today())['Kopi O'], was);
+  await page.getByRole('button', { name: 'Previous day' }).click(); await page.getByRole('button', { name: 'Add to lunch' }).click(); await tick('Kopi O'); await goLog(); await said('Lunch was');
+  assert.equal((await stored()).food[key(1)].find((x) => x.name === 'Kopi O').t, undefined);
+});
+
+test('the ••• of a meal saves, copies or deletes it', async () => {
+  await open(timedDay()); await tab('food'); page.on('dialog', (d) => d.accept());
+  const more = () => page.getByRole('button', { name: 'More for breakfast' }).click();
+  await more(); assert.deepEqual(await page.locator('.mm-row').allInnerTexts(), ['Save as meal', 'Copy another meal to breakfast', 'Delete all of breakfast']);
+  await page.getByRole('button', { name: 'Copy another meal' }).click(); await page.locator('#copyWhat').waitFor(); await page.getByRole('button', { name: 'Close' }).click();
+  await more(); await page.getByRole('button', { name: 'Delete all' }).click(); await said('Breakfast deleted');
+  assert.equal(await page.locator('.sheet').count(), 0); assert.equal(await mealCard('Breakfast').locator('.fi').count(), 0);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click(); assert.equal(await mealCard('Breakfast').locator('.fi').count(), 3);
+  await page.getByRole('button', { name: 'Copy a meal to dinner' }).click(); await page.locator('#copyWhat').waitFor();
+});
+
+test('in the food search the box is on the right, and a ticked food shows its calories can be changed', async () => {
+  await open(timedDay()); await openLogFood('Search'); await page.locator('#flQ').fill('laksa');
+  const r = await page.locator('.lf-row').first().evaluate((e) => [e.querySelector('.lf-k'), e.querySelector('.lf-box'), e.closest('.lf-body')].map((x) => x.getBoundingClientRect().right));
+  assert.ok(r[0] < r[1] && r[1] > r[2] - 24, `${r}`);
+  assert.equal(await page.locator('.lf-row .lf-kc, .lf-row .lf-k .ic').count(), 0);
+  await page.locator('.lf-tap').first().click(); const kc = page.locator('.lf-kc'); await kc.locator('.ic').click();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'flKcal', 'the pencil puts the cursor in the number');
+  const box = await page.locator('.lf-row.open .lf-off').boundingBox(), n = await kc.boundingBox(); assert.ok(n.x + n.width <= box.x);
+  await page.locator('.lf-row.open .lf-tap').click(); await page.locator('.lf-row.on .lf-k .ic').waitFor();
+});
+
 test('the Log food sheet fits the narrowest phone', async () => {
   await page.setViewportSize({ width: 320, height: 568 });
   const data = demo(); data.ui = { pet: { off: true } };
@@ -1635,9 +1701,9 @@ test('the Log food sheet fits the narrowest phone', async () => {
   assert.deepEqual(await misfits(), []);
   await page.locator('#flN').fill('12.75');
   assert.deepEqual(await misfits(), []);
-  await page.locator('.lf-row.open .lf-tap').click(); // closed, the long name is cut off but not how many
+  await page.locator('.lf-row.open .lf-tap').click(); // closed, the long name takes up to three lines, with how many beside it
   assert.equal(await page.locator('.lf-row.on .lf-times').innerText(), '× 12.75');
-  assert.ok(await page.locator('.lf-row.on .lf-l').evaluate((l) => l.scrollWidth <= l.clientWidth + 1 && l.clientHeight < 30 && l.querySelector('b').clientWidth > 60));
+  assert.ok(await page.locator('.lf-row.on .lf-l').evaluate((l) => l.scrollWidth <= l.clientWidth + 1 && l.clientHeight < 70 && l.querySelector('b').clientWidth > 60));
   await logTab('Your AI');
   await page.getByRole('button', { name: 'I already have a reply' }).click();
   await page.locator('#aiReply').fill('KAEJI {"items":[{"name":"Roasted chicken rice with extra chilli","g":363,"kcal":1643,"p":129.7,"c":184.1,"f":120.9},{"name":"Kopi O","g":250,"kcal":78,"p":1,"c":18,"f":0}]}');
@@ -1741,7 +1807,7 @@ const padType = async (...keys) => { for (const k of keys) await act('padKey', `
 const inSet = (a, b, f) => act('trPad', `[data-a="${a}"][data-b="${b}"][data-f="${f}"]`);
 
 // Taps everything a new user can see, each time from the same start: a tap must show something. A page opened behind Home counts as nothing.
-const NEW = { all: ['Weight', 'Body fat', 'Food', 'Gym'], weight: ['Weight'], food: ['Food'], gym: ['Gym'] };
+const NEW = { all: ['Weight', 'Body fat', 'Calories', 'Training'], weight: ['Weight'], food: ['Calories'], gym: ['Training'] };
 const seen = () => page.evaluate(async () => {
   const { ui } = await import('/src/app/state.js'), all = document.body.cloneNode(true);
   all.querySelectorAll('[class*="pet"], script, #splash').forEach((e) => e.remove());
@@ -2891,7 +2957,7 @@ const fill = async (w, n) => { await padType(...w); await act('padGo').click(); 
 
 test('someone new adds warm-ups, which rest shorter, count for nothing and are there next time', async () => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await open(); await pick('Gym').click(); await start(); await page.locator('.nav').waitFor();
+  await open(); await pick('Training').click(); await start(); await page.locator('.nav').waitFor();
   await put((s) => { s.routines = [{ id: 'r1', name: 'Push day', exs: [{ ex: 'ex-0025', sets: 2, rest: 120, note: '' }] }]; }); await reopen(); await openTraining(); await page.getByRole('button', { name: 'Start workout' }).click();
   const live = async () => (await stored()).live, left = async () => { const { restEnd } = await live(); return Math.round((restEnd - Date.now()) / 1000); };
   assert.equal(await act('trRest', '[data-warm]').count(), 0); await act('trAddWarm').click(); assert.match(await act('trCopy').first().innerText(), /^Warm-up\s*New$/); assert.deepEqual(await trMisfits(), []);

@@ -17,12 +17,13 @@ import { otherUnit, setUnit, unitsOf } from '../lib/units.js';
 import { drawDraft, openFoodAI, promptText, readReply, sizeText, syncDraft, wipeWords } from '../features/food/ai-flow.js';
 import { dayBurn, openBurn, stepBurn } from '../features/food/burn.js';
 import { copyPicked, openCopy, turnTo } from '../features/food/copy.js';
-import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo } from '../features/food/food.js';
+import { dayFood, fadeName, fadeNames, foodDay, kc, openFoodInfo, openMealMore } from '../features/food/food.js';
 import { openWriteIn } from '../features/food/item.js';
-import { addTick, closeScan, drawFoodPick, drawFoodResults, foodById, onList, openFoodEdit, openFoodList, openAmountOf, openScan, pickedItem, setTickRaw, showFound, showOpen, syncFoodPick, syncLabel } from '../features/food/list.js';
+import { addTick, closeScan, drawFoodPick, drawFoodResults, foodById, onList, openFoodEdit, openFoodList, openAmountOf, openScan, pickedItem, setPickTime, setTickRaw, showFound, showOpen, syncFoodPick, syncLabel } from '../features/food/list.js';
 import { dayLabel, loggedMessage, mealTick, syncLog, tickOf, tickedItems, ticks, untick } from '../features/food/log-sheet.js';
 import { scanAgain, scanLight, stopScan } from '../features/food/scan.js';
 import { fullCode } from '../lib/barcode.js';
+import { isTime, nowTime, stamp, timeText } from '../lib/eaten.js';
 import { openCalendar } from '../features/food/calendar.js';
 import { initMealSwipe, initRowSwipe } from '../features/food/swipe.js';
 import { commitSavedEdit, deleteSaved, leaveMeal, mealChanged, nameSize, openNewSaved, openSaved, openSavedEdit } from '../features/food/saved.js';
@@ -95,10 +96,27 @@ function readFoodForm(f) {
 // A daily goal field, in kcal: whole, unless it was typed in kJ.
 const readGoal = (el) => { const k = readEnergy(el, parseNum(el.value)); return eU() === 'kJ' ? k : k && Math.round(k); };
 
+// The time a food gets when it is logged to this day: now, but only today. On an earlier day it would be wrong, so it gets none.
+const timeNow = (date) => (date === C.todayKey() ? nowTime() : null);
+// A time changed on the Calories page, for every food beside it. Drawing the page again would close the phone's time picker, so that
+// waits until it is done; the new time is kept straight away, as Android doesn't say when its picker closes.
+let timed = null; // { date, before }
+function setFoodTime(el) {
+  const { date, ids } = el.dataset, t = isTime(el.value) ? el.value : undefined;
+  if (timed?.date !== date) timed = { date, before: dayFood(date).map((x) => ({ ...x })) };
+  for (const id of ids.split(' ')) updateFood(date, id, { t });
+  save(); el.previousElementSibling.textContent = t ? timeText(t) : '–';
+}
+document.addEventListener('focusout', (e) => {
+  if (!timed || !e.target.matches('.fi-at input')) return;
+  const { date, before } = timed; timed = null;
+  setTimeout(() => commit('Time changed', () => putBack(date, before)), 60); // after the tap that closed it has done its own work
+});
+
 // Copies a meal from the day before (the hint under an empty meal, or swiping it right).
 function repeatMeal(date, meal) {
   const prev = dayFood(C.addDays(date, -1)).filter((x) => x.meal === meal); if (!prev.length) return;
-  addFood(date, prev.map(({ id, ...x }) => ({ ...x })));
+  addFood(date, stamp(prev.map(({ id, ...x }) => x), timeNow(date)));
   commit(`Repeated ${F.MEALS.find((m) => m[0] === meal)[1].toLowerCase()} · ${kc(F.totals(prev).kcal)} ${eU()}`);
   petReact('food', { date, meal });
 }
@@ -108,7 +126,7 @@ initMealSwipe(repeatMeal);
 function copyMeal() {
   const c = copyPicked(); if (!c) return;
   const { date, meal, items } = c, had = new Set(dayFood(date).map((x) => x.id));
-  addFood(date, items);
+  addFood(date, stamp(items, timeNow(date)));
   const added = dayFood(date).filter((x) => !had.has(x.id)).map((x) => x.id);
   closeSheet();
   commit(`Copied to ${F.MEALS.find((m) => m[0] === meal)[1].toLowerCase()} · ${kc(F.totals(items).kcal)} ${eU()}`, () => { added.forEach((id) => deleteFood(date, id)); commit('Undone'); petReact('undo'); });
@@ -142,7 +160,7 @@ initSwipeBack();
 // It ends on Home, or on the Food page for someone who started there.
 function logFood(items) {
   const date = foodDay(), meal = ui.draftMeal, before = dayFood(date), ids = new Set(before.map((x) => x.id)), had = before.some((x) => x.meal === meal);
-  addFood(date, items.map((x) => ({ ...x, meal })));
+  addFood(date, stamp(items.map((x) => ({ ...x, meal })), timeNow(date)));
   const added = dayFood(date).filter((x) => !ids.has(x.id)).map((x) => x.id);
   closeSheet();
   const text = loggedMessage(date, meal, had);
@@ -308,7 +326,7 @@ export const actions = {
   flAdd: () => {
     const it = pickedItem(); if (!it) { toast('Choose how much'); return; }
     const { date, id } = ui.flPick.edit, src = dayFood(date).find((x) => x.id === id)?.src;
-    updateFood(date, id, { ...it, src, meal: ui.draftMeal }); // where it came from stays as logged
+    updateFood(date, id, { ...it, src, meal: ui.draftMeal, t: ui.flPick.time || undefined }); // where it came from stays as logged
     ui.flPick = null; closeSheet(); commit('Updated');
   },
   flReset: () => { delete ui.flPick.over; delete ui.flPick.raw; setFoodEdit(ui.flPick.id, null); save(); toast('Back to the list’s numbers'); openFoodList(); },
@@ -333,6 +351,7 @@ export const actions = {
     if (id) deleteSaved(id); else ui.newMeal = null;
     openSaved(); toast(id ? 'Deleted' : 'Discarded');
   },
+  mealMore: (b) => openMealMore(b.dataset.date, b.dataset.meal),
   mealCopy: (b) => openCopy(b.dataset.date, b.dataset.meal),
   copyRow: (b) => turnTo(b),
   copyUse: () => copyMeal(),
@@ -344,7 +363,7 @@ export const actions = {
     const { date, meal } = b.dataset, label = F.MEALS.find((m) => m[0] === meal)[1].toLowerCase();
     const its = dayFood(date).filter((x) => x.meal === meal);
     if (!its.length || !confirm(`Delete all of ${label} (${its.length} item${its.length > 1 ? 's' : ''}, ${kc(F.totals(its).kcal)} ${eU()})?`)) return;
-    const before = dayFood(date);
+    const before = dayFood(date); closeSheet();
     its.forEach((x) => deleteFood(date, x.id)); commit(`${label[0].toUpperCase() + label.slice(1)} deleted`, () => putBack(date, before));
   },
   week: (b) => openWeek(b.dataset.date),
@@ -432,6 +451,8 @@ document.addEventListener('change', (e) => {
   if (t.closest('form[data-form="target"]')) { drawTarget(); drawTargetPrompt(); return; }
   const a = t.dataset.actChange;
   if (a === 'logPick') setLogDay(t.value || C.todayKey());
+  if (a === 'foodTime') setFoodTime(t);
+  if (a === 'flTime') setPickTime(t.value);
   if (a === 'lfMeal') { ui.draftMeal = t.value; syncLog(); }
   if (a === 'logDate' && t.value) openLog(t.value > C.todayKey() ? C.todayKey() : t.value);
   if (a === 'weekDate' && t.value) openWeek(t.value);
@@ -557,7 +578,7 @@ document.addEventListener('submit', (e) => {
     const it = readFoodForm(f); if (!it) return;
     if (ui.writeIn?.edit) {
       const { date, id } = ui.writeIn.edit;
-      updateFood(date, id, { ...it, meal: ui.draftMeal }); ui.flPick = null; closeSheet(); commit('Updated');
+      updateFood(date, id, { ...it, meal: ui.draftMeal, t: ui.writeIn.time || undefined }); ui.flPick = null; closeSheet(); commit('Updated');
       return;
     }
     const code = (!ui.writeIn || ui.writeIn.n === (ui.writeIn.at || 1)) && ui.writeCode; // what one packet has, not two

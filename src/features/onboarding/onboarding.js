@@ -19,8 +19,8 @@ const ROWS = {
   weight: () => ['Weight', 'Your average each week', 'mass', mU()],
   bf: (on, how) => (!on ? ['Body fat', 'From a tape, a scale or a scan']
     : how === 'device' ? ['Body fat', 'Type in the number it gives you'] : ['Body fat', 'Worked out from your measurements', 'len', lU()]),
-  food: () => ['Food', 'Calories, with your own AI', 'energy', eU()],
-  gym: () => ['Gym', 'Your routines, sets and muscles', 'gym', gU()],
+  food: () => ['Calories', 'What you eat, with your own AI', 'energy', eU()],
+  gym: () => ['Training', 'Your routines, sets and muscles', 'gym', gU()],
 };
 const SAY = { kg: 'kilograms', lb: 'pounds', cm: 'centimetres', in: 'inches', kcal: 'calories', kJ: 'kilojoules' };
 

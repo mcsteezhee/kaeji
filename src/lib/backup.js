@@ -1,6 +1,7 @@
 // Backups you can pick apart: choose which parts to save, and which to restore. Pure logic, no DOM.
 
 import { newestFirst } from './cycles.js';
+import { isTime } from './eaten.js';
 
 export const PARTS = [
   ['entries', 'Body measurements'],
@@ -130,7 +131,7 @@ export function applyBackup(state, j, parts, mode) {
 
 const q = (s) => `"${String(s ?? '').replace(/"/g, "'")}"`;
 export function foodCsv(food) {
-  const lines = ['date,meal,food,grams,kcal,protein_g,carbs_g,fat_g'];
-  for (const d of Object.keys(food).sort()) for (const x of food[d]) lines.push([d, x.meal, q(x.name), x.g ?? '', x.kcal ?? '', x.p ?? '', x.c ?? '', x.f ?? ''].join(','));
+  const lines = ['date,meal,food,grams,kcal,protein_g,carbs_g,fat_g,time_eaten'];
+  for (const d of Object.keys(food).sort()) for (const x of food[d]) lines.push([d, x.meal, q(x.name), x.g ?? '', x.kcal ?? '', x.p ?? '', x.c ?? '', x.f ?? '', isTime(x.t) ? x.t : ''].join(','));
   return lines.join('\n');
 }

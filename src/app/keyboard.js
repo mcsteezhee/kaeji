@@ -12,7 +12,7 @@ export const pageTop = () => { pageAt = null; scrollTo(0, 0); };
 // The sheet closed. Without a keyboard the page never moved, and may go anywhere now.
 export const leavePage = () => { if (!typed) pageAt = null; };
 const tall = {}; // the tallest the page has been, for each width: less than that is the keyboard
-const typing = () => document.activeElement?.matches?.('.sheet :is(input:not([type="date"], [type="checkbox"], [type="radio"], [type="file"], [type="range"]), textarea)');
+const typing = () => document.activeElement?.matches?.('.sheet :is(input:not([type="date"], [type="time"], [type="checkbox"], [type="radio"], [type="file"], [type="range"]), textarea)');
 // settled: long enough after a tap on a field that a full keyboard would have come up.
 export function fitKeyboard(settled = $('.sheet')?.classList.contains('bar')) {
   const s = $('.sheet'), v = window.visualViewport, root = document.documentElement.style;
