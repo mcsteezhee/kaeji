@@ -3,10 +3,10 @@
   "appName": "Kaeji",
   "webDir": "www",
   "ios": {
-    "backgroundColor": "#111111"
+    "backgroundColor": "#000000"
   },
   "android": {
-    "backgroundColor": "#111111"
+    "backgroundColor": "#000000"
   },
   "plugins": {
     "SystemBars": {

@@ -1,7 +1,7 @@
 /* Launch splash and weight-only mode. Files load in number order; later files may override earlier ones. */
 /* ---------- launch splash: one line draws the k and its lime arm, "kaeji" comes out beside it, then the screen lifts away ---------- */
 #splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  --ink: #111111; --paper: #f3f3f3; /* always black: the app icon and the phone's own launch screen are too, so one turns into the other */
+  --ink: #000000; --paper: #f3f3f3; /* always black: the app icon and the phone's own launch screen are too, so one turns into the other */
   background: var(--ink); color: var(--paper);
   animation: sp-out .55s cubic-bezier(.7, 0, .2, 1) 1.95s forwards; }
 .sp-word { display: flex; align-items: baseline; font-family: var(--display); font-size: clamp(50px, 16.4vw, 72px); font-weight: 800; letter-spacing: -.045em; line-height: 1; position: relative;
