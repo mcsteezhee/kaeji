@@ -1,7 +1,7 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
 import { noteOf, setNote } from '../../lib/notes.js';
-import { PART, PIECES, WARM, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, fillExercise, finishWorkout, gymUnit, isWarm, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineFrom, setsDone, setAt, SETS, SIDES, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, warmBefore, warmRest, withPer, withWay, worthAsking } from '../../lib/training.js';
+import { PART, PIECES, WARM, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, fillExercise, finishWorkout, gymUnit, isWarm, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineFrom, setsDone, setAt, SETS, SIDES, skipSet, startWorkout, swapExercise, switchOut, syncSides, ticked, tickSide, trainingCsv, warmBefore, warmRest, withPer, withWay, worthAsking } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { pageTop } from '../../app/keyboard.js';
 import { closeSheet } from '../../app/sheets.js';
@@ -22,7 +22,7 @@ import { pastActions, putPast, submitPast } from './past.js';
 import { drawPick } from './pick.js';
 import { canChoose, moreNames, openLiftPlace, openNames, openPlace, pickPlace, saveNames } from './places.js';
 import { MAX_SETS, openReNote, openRoutineEx, routineAt, saveReNote } from './routine.js';
-import { ask, openChanged, openDay, openMore, openOrder, openNote, openRest, openSwap, restText, saveNote } from './sheets.js';
+import { ask, markOut, openChanged, openDay, openMore, openOrder, openNote, openOut, openRest, openSwap, restText, saveNote } from './sheets.js';
 import { grow } from './training.js';
 import { before, liveEx, nextOf, showOpen, shown, underWay, warmName } from './workout.js';
 
@@ -82,6 +82,7 @@ function fromHome() {
   if (home) { ui.tab = 'training'; ui.tr = [{ p: 'home' }]; }
   return home;
 }
+const openWorkout = () => (page().p === 'finish' ? state.live : pastWorkout());
 const goLive = (p) => go({ p, home: fromHome() });
 function finish() {
   if (state.live.exs.some((e) => e.sets.some(ticked))) { if (ui.tab !== 'training' || page().p !== 'finish') goLive('finish'); return; }
@@ -347,7 +348,8 @@ export const trainingActions = {
   trNote: (b) => openNote(num(b, 'a'), b.dataset.of),
 
   // On the page before saving, and on a saved workout
-  trOut: (b) => { const w = page().p === 'finish' ? state.live : pastWorkout(); if (b.dataset.v) w.out = true; else delete w.out; draw(); },
+  trOut: () => openOut(openWorkout()),
+  trOutPick: (b) => { const w = openWorkout(); switchOut(w, b.dataset.id ?? null); draw(); markOut(w); },
 
   trHelpCount: (b) => { if (b.dataset.v) delete state.ui.noHelp; else state.ui.noHelp = true; draw(); },
   trParts: (b) => { page().open = page().open === b.dataset.v ? null : b.dataset.v; render(); },

@@ -221,13 +221,30 @@ export function sessionsOf(st, ex) {
   for (const date of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[date]) {
       const its = (w.exs || []).filter((e) => e.ex === ex), sets = its.flatMap((e) => e.sets || []), warm = its.flatMap((e) => e.warm || []);
-      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), unit: unitIn(st, w, its[0]), own: its[0].unit, ...placeOf(st, x, w, its[0]), sets, ...(warm.length && { warm }), ...(helps && { helps }), ...(w.out && { out: true }) });
+      if (sets.length) out.push({ date, id: w.id, routine: w.routine, name: its[0].name, note: its.map((e) => e.note).filter(Boolean).join('\n'), unit: unitIn(st, w, its[0]), own: its[0].unit, ...placeOf(st, x, w, its[0]), sets, ...(warm.length && { warm }), ...(helps && { helps }), ...(its.some((e) => isOut(w, e)) && { out: true }) });
     }
   }
   return out;
 }
-/* A workout can be excluded from charts and bests (out), as for an easy week or a hotel gym. What is offered, compared, drawn or called a
+/* A workout can be excluded from charts and bests (out), as for an easy week or a hotel gym, or only some of its exercises. What is offered, compared, drawn or called a
    best goes by the others. It still counts as a workout and for the muscles, and it still was the last time its routine was done. */
+export const isOut = (w, e) => !!(w.out || e.out);
+// Its exercises that can be excluded: [{ ex, name, out }], each once. In a running workout only those with a set ticked, as the rest isn't saved.
+export function outList(w) {
+  const list = new Map(), live = 'start' in w;
+  for (const e of w.exs) if (!list.has(e.ex) && (!live || e.sets.some(ticked))) list.set(e.ex, { ex: e.ex, name: e.name, out: isOut(w, e) });
+  return [...list.values()];
+}
+// All of it, also when that was said of each exercise.
+export const allOut = (w) => { const list = outList(w); return !!w.out || (list.length > 0 && list.every((e) => e.out)); };
+// Excludes one exercise or counts it again, or with null the whole workout.
+export function switchOut(w, ex) {
+  const all = allOut(w), put = (e, on) => { if (on) e.out = true; else delete e.out; };
+  if (ex == null) { for (const e of w.exs) delete e.out; put(w, !all); return; }
+  const on = !outList(w).find((e) => e.ex === ex).out;
+  for (const e of w.exs) put(e, e.ex === ex ? on : isOut(w, e));
+  delete w.out;
+}
 // Those to go by: without the excluded ones, unless there is nothing else.
 export const counted = (sessions) => (sessions.some((s) => !s.out) ? sessions.filter((s) => !s.out) : sessions);
 // at: only in that place.
@@ -424,7 +441,7 @@ export function finishWorkout(live, now, unit, st) {
   const keep = (s) => ({ ...one(s), ...(s.L?.done && { L: one(s.L) }), ...(s.R?.done && { R: one(s.R) }) });
   return {
     id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), ...(live.start && { began: nowTime(new Date(live.start)) }), note: live.note.trim(), ...(live.out && { out: true }), ...(unit && { unit }), ...(st && manyGyms(st) && { gym: gymOf(st, live) }),
-    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(on(e) && { machine: on(e) }), ...(e.unit && { unit: e.unit }), ...(e.instead && { instead: e.instead }), ...(e.warm?.some(ticked) && { warm: e.warm.filter(ticked).map(one) }), sets: e.sets.filter(ticked).map(keep) })).filter((e) => e.sets.length),
+    exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(e.out && { out: true }), ...(on(e) && { machine: on(e) }), ...(e.unit && { unit: e.unit }), ...(e.instead && { instead: e.instead }), ...(e.warm?.some(ticked) && { warm: e.warm.filter(ticked).map(one) }), sets: e.sets.filter(ticked).map(keep) })).filter((e) => e.sets.length),
   };
 }
 
@@ -520,14 +537,14 @@ export const readWeight = (text, unit) => +fromUnit(unit, parseFloat(text) || 0)
 
 /* ---------- spreadsheet ---------- */
 const q = (s) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-// One row per set, or two with left and right apart, with the weight in kg and as it was logged. One without a unit has no kg. Warm-ups come before an exercise's sets, with a yes behind them. started: HH:MM, where it is known. excluded: a yes on every row of such a workout. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
+// One row per set, or two with left and right apart, with the weight in kg and as it was logged. One without a unit has no kg. Warm-ups come before an exercise's sets, with a yes behind them. started: HH:MM, where it is known. excluded: a yes on every row of what is excluded. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
 export function trainingCsv(st) {
   const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side,gym,machine,warm_up,started,excluded'], called = (list, id) => (list || []).find((y) => y.id === id)?.name;
   for (const d of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[d]) {
       for (const e of w.exs) {
         const note = [e.note, w.note].filter(Boolean).join('; '), unit = unitIn(st, w, e), gym = called(st.gyms, gymOf(st, w)), machine = called(st.machines, placeOf(st, exerciseOf(e.ex, st), w, e).machine);
-        const row = (warm) => (set, i) => (isSplit(set) ? ['L', 'R'].filter((k) => set[k]) : ['']).forEach((k) => { const s = set[k] || set; lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : '', SIDES[k]?.toLowerCase(), gym, machine, warm, isTime(w.began) ? w.began : '', w.out ? 'yes' : ''].map((x) => q(String(x ?? ''))).join(',')); });
+        const row = (warm) => (set, i) => (isSplit(set) ? ['L', 'R'].filter((k) => set[k]) : ['']).forEach((k) => { const s = set[k] || set; lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : '', SIDES[k]?.toLowerCase(), gym, machine, warm, isTime(w.began) ? w.began : '', isOut(w, e) ? 'yes' : ''].map((x) => q(String(x ?? ''))).join(',')); });
         (e.warm || []).forEach(row('yes')); e.sets.forEach(row(''));
       }
     }

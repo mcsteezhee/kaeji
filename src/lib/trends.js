@@ -3,7 +3,7 @@
 // because too long passed or the way of measuring changed, so that part is drawn dotted.
 import { DAY, addDays, isNum, slopePerDay, toKey, toT } from './calc.js';
 import { matchScore, norm } from './foods.js';
-import { amount, comparable, exerciseOf, groupSets, gymUnit, helpsYou, liftsSelf, manyGyms, needier, oneRepMax, placeOf, samePlace, showWeight, perOf, timesOf, unitIn, volume } from './training.js';
+import { amount, comparable, exerciseOf, groupSets, gymUnit, helpsYou, isOut, liftsSelf, manyGyms, needier, oneRepMax, placeOf, samePlace, showWeight, perOf, timesOf, unitIn, volume } from './training.js';
 import { fromUnit, toUnit } from './units.js';
 
 export const dayNo = (key) => Math.round(toT(key) / DAY);
@@ -90,7 +90,7 @@ const lessHelp = (day, weight) => { const of = (s) => s && { ...s, w: fromUnit(d
 const worth = (kind, s, u, by) => (kind === 'kg' ? (by === 'top' ? +showWeight(s.w, u) : oneRepMax(+showWeight(s.w, u), amount(s))) : kind === 'level' ? +s.w || 0 : (kind === 'secs') === (s.t != null) ? amount(s) : 0);
 // The set a day goes by, and what it is worth: [worth, set]. Of two alike, the one with more reps.
 const best = (kind, sets, u, by) => sets.reduce((m, s) => { const v = worth(kind, s, u, by); return v > m[0] || (v === m[0] && m[1] && amount(s) > amount(m[1])) ? [v, s] : m; }, [0, null]);
-// Every exercise that was done, without the workouts that are excluded, the most often first: [{ key, id, name, place, gyms, kind, unit, per, pts, n }]. A machine or a cable is apart
+// Every exercise that was done, without what is excluded, the most often first: [{ key, id, name, place, gyms, kind, unit, per, pts, n }]. A machine or a cable is apart
 // in each gym, and for each machine with a name, as it is in Training, unless the exercise is in joined: then it is one line, with its id as
 // the key. place: only where there is more than one. gyms: the names of those it was done in, for a machine or a cable, when there are several.
 // Only days that can be held against the latest count. A point also has the set it goes by, set: { w, n, unit }, and where that was, on one line.
@@ -99,7 +99,7 @@ const best = (kind, sets, u, by) => sets.reduce((m, s) => { const v = worth(kind
 export function liftsOf(st, today, joined = [], by = 'max') {
   const found = new Map(), spots = new Map(), gym = gymUnit(st), called = (list, id) => (list || []).find((x) => x.id === id)?.name;
   for (const date of Object.keys(st.workouts || {}).sort()) for (const w of st.workouts[date]) for (const e of w.exs || []) {
-    if (w.out || !e.sets?.length) continue;
+    if (isOut(w, e) || !e.sets?.length) continue;
     const x = exerciseOf(e.ex, st, e.name), at = placeOf(st, x, w, e), spot = [e.ex, at.gym, at.machine].filter(Boolean).join('@'), one = joined.includes(e.ex), key = one ? e.ex : spot;
     if (!spots.has(e.ex)) spots.set(e.ex, new Map()); spots.get(e.ex).set(spot, at);
     if (!found.has(key)) found.set(key, { key, id: e.ex, at, one, days: [] });
