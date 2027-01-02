@@ -2502,7 +2502,7 @@ const toCreate = async () => { await openTraining(); await act('trRoutine', '.tr
 test('your own exercise starts with its name, and your own AI can fill in the muscles', async () => {
   await open(trained()); await clipboard(''); await toCreate();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
-  assert.equal(await page.locator('.tr-h h1').textContent(), 'Create exercise'); assert.deepEqual(await page.locator('.tr-b > .tr-lab').allTextContents(), ['Name', 'Done with', 'How do you do it?', 'Muscles', 'What you count', 'The weight you enter is']);
+  assert.equal(await page.locator('.tr-h h1').textContent(), 'Create exercise'); assert.deepEqual(await page.locator('.tr-b > .tr-lab').allTextContents(), ['Name', 'Done with', 'What you count', 'How do you do it?', 'Muscles', 'The weight you enter is']);
   await page.locator('#trEx').fill('Rope to face'); await act('trKit', '[data-v="Dumbbells"]').click(); await act('trPer', '[data-v="side"]').click();
   await act('trAskAI').click(); const copies = page.locator('.say-btns');
   assert.match(await page.locator('#trSay').getAttribute('placeholder'), /^For example: /); assert.equal(await page.locator('#trSay').inputValue(), ''); assert.ok(await copies.evaluate((e) => e.inert), 'the example can’t be sent');
