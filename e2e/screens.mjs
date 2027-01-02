@@ -2902,6 +2902,7 @@ test('Muscles shows what was trained and what was not, and each one has its exer
   await open(trained());
   await openTraining(); await act('trTab', '[data-p="muscles"]').click();
   assert.match(await page.locator('.tr-missed').innerText(), /^Not trained: .*rotator cuff/);
+  await act('trParts', '[data-v="Back"]').click();
   const sets7 = await page.locator('.tr-mrow', { hasText: 'Lats' }).locator('b').textContent();
   assert.equal(sets7, '0'); // Back day was a week ago to the day
   await act('trSpan', '[data-v="28"]').click();
@@ -2909,6 +2910,45 @@ test('Muscles shows what was trained and what was not, and each one has its exer
   await page.locator('.tr-mrow', { hasText: 'Lats' }).click();
   await page.locator('.tr-row', { hasText: 'Lat pulldown' }).first().click();
   await page.locator('.tr-h h1', { hasText: 'Lat pulldown' }).waitFor();
+});
+
+test('Muscles: the groups with their share, and helping muscles can be left out, on Trends too', async () => {
+  await open(trained()); await openTraining(); await act('trTab', '[data-p="muscles"]').click(); await act('trSpan', '[data-v="28"]').click();
+  const pcts = async () => (await page.locator('.tr-gr b').allTextContents()).map((t) => parseInt(t)), yes = act('trHelpCount', '[data-v="1"]'), none = act('trHelpCount', '[data-v=""]');
+  const all = await pcts(); assert.equal(all.length, 11); assert.equal(all.reduce((a, b) => a + b, 0), 100); assert.deepEqual(all, [...all].sort((a, b) => b - a)); assert.equal(await yes.getAttribute('aria-pressed'), 'true');
+  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []); }
+  await act('trParts', '[data-v="Arms"]').click(); const arms = page.locator('.tr-mrow', { hasText: 'Biceps' }).locator('b'); assert.equal(await arms.textContent(), '2');
+  await none.click(); assert.equal(await arms.textContent(), '0'); assert.equal((await pcts()).reduce((a, b) => a + b, 0), 100); assert.match(await page.locator('.tr-missed').innerText(), /^Not trained directly: /);
+  await act('trMuscle', '[data-id="biceps"].tr-row').click(); assert.match(await page.locator('.tr-big').innerText(), /^0\s*sets/); await act('trBack').click();
+  await reopen(); await openTraining(); await act('trTab', '[data-p="muscles"]').click(); assert.equal(await none.getAttribute('aria-pressed'), 'true', 'it is remembered');
+  await tab('trends'); await unfold('Lifts'); await page.locator('.an-sw').first().click(); await page.getByText('Muscles that only help aren’t counted.').waitFor(); assert.deepEqual(errors, []);
+});
+
+test('an easy workout is excluded before it is saved: no comparison, and the next one offers the numbers from before', async () => {
+  await open(trained()); await openTraining(); await act('trStart', '[data-id="r1"]').click(); await inSet(0, 0, 'w').click(); await padType('2', '0'); await act('padGo').click(); await act('padGo').click(); await act('trFinish').first().click();
+  await page.getByText('Best set, against last time').waitFor(); assert.match(await page.locator('.tr-fr').first().innerText(), /Down 30 kg/); assert.equal(await act('trOut', '[data-v=""]').getAttribute('aria-pressed'), 'true');
+  await act('trOut', '[data-v="1"]').click(); assert.equal(await page.locator('.tr-h2').textContent(), 'Best set'); assert.doesNotMatch(await page.locator('.tr-fr').first().innerText(), /Down|best/);
+  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []); }
+  await act('trSave').click(); if (await onlyToday().count()) await onlyToday().click(); await said('Workout saved'); assert.equal((await stored()).workouts[key()][0].out, true);
+  await act('trStart', '[data-id="r1"]').or(act('trRoutine', '[data-id="r1"].tr-rt')).first().click(); if (await trPage() === 'routine') await page.getByRole('button', { name: 'Start workout' }).click();
+  assert.equal(await inSet(0, 0, 'w').textContent(), '50'); assert.deepEqual(errors, []);
+});
+
+test('a saved workout is excluded and counted again, and the logbook has a view for them', async () => {
+  const data = trained(); data.workouts[key(3)] = [{ ...structuredClone(data.workouts[key(7)][0]), id: 'w9', note: 'Hotel gym' }]; data.workouts[key(3)][0].exs[0].sets = sets(70, 5);
+  await open(data); await toBook(); await routine('r1'); assert.match((await daysOf('Lat pulldown'))[0], /70 × 5 Best/); assert.equal(await act('trView', '[data-v="out"]').count(), 0);
+  await act('trView', '[data-v="days"]').click(); await act('trPast', '[data-id="w9"]').click(); await act('trOut', '[data-v="1"]').click(); assert.equal((await stored()).workouts[key(3)][0].out, true); assert.deepEqual(await trMisfits(), []); await act('trBack').click();
+  assert.match(await act('trPast', '[data-id="w9"]').innerText(), /Excluded/); const out = act('trView', '[data-v="out"]');
+  for (const width of [320, 360, 390]) { await page.setViewportSize({ width, height: 700 }); assert.deepEqual(await trMisfits(), []); assert.deepEqual(await tooWide(), []); }
+  await act('trView', '[data-v="side"]').click(); assert.deepEqual(await daysOf('Lat pulldown'), ['70 × 5 Excluded', '50 × 10, 8 Best', '47.5 × 10, 9']); assert.match(await inBook('Lat pulldown').locator('.tr-gain').innerText(), /\+2.5 kg/);
+  await act('trLift', `[data-id="${LAT}"]`).click(); assert.match(await page.locator('.tr-lr').first().innerText(), /70[\s\S]*Excluded/); assert.match(await page.locator('#trNow').innerText(), /^50/); await act('trBack').click();
+  await out.click(); assert.equal(await act('trPast').count(), 1); assert.match(await act('trPast').innerText(), /Back day[\s\S]*Hotel gym[\s\S]*Lat pulldown[\s\S]*70 × 5/); assert.deepEqual(await tooWide(), []);
+  await act('trPast').click(); await act('trOut', '[data-v=""]').click(); assert.equal('out' in (await stored()).workouts[key(3)][0], false); await act('trBack').click();
+  assert.equal(await out.count(), 0); assert.equal(await act('trView', '[data-v="days"]').getAttribute('aria-pressed'), 'true'); assert.equal(await act('trPast').count(), 4); assert.deepEqual(errors, []);
+});
+test('an exercise that was only ever done in an excluded workout still opens', async () => {
+  const data = trained(); data.workouts[key(1)][0].out = true; await open(data); await toBook(); await act('trLift', `[data-id="${SQUAT}"]`).click();
+  assert.match(await page.locator('.tr-lr').innerText(), /85 kg[\s\S]*Excluded/); assert.equal(await page.locator('.tr-lift').count(), 0); await act('trBack').click(); await tab('trends'); assert.deepEqual(errors, []);
 });
 
 // What sticks out sideways, or is too low for a thumb, in Training and its sheets.
@@ -2980,7 +3020,7 @@ test('old workouts are imported from Settings, Training, and Muscles shows them 
   const st = await stored(); assert.equal(st.profile.height, 175); assert.notEqual(st.entries[key(3)].w, 60); assert.equal(st.routines.length, 2);
   await page.locator('.card', { hasText: '1 workout saved' }).waitFor();
   await tab('home'); await openTraining(); await act('trTab', '[data-p="muscles"]').click();
-  assert.equal(await act('trSpan', '[aria-pressed="true"]').textContent(), 'All time');
+  assert.equal(await act('trSpan', '[aria-pressed="true"]').textContent(), 'All time'); await act('trParts', '[data-v="Back"]').click();
   assert.equal(await page.locator('.tr-mrow', { hasText: 'Lats' }).locator('b').textContent(), '2');
   assert.deepEqual(await trMisfits(), []);
   await page.locator('.tr-mrow', { hasText: 'Lats' }).click(); await page.getByText('sets in all').waitFor(); await act('trBack').click();
@@ -3009,7 +3049,7 @@ for (const theme of ['light', 'dark']) {
     await act('trSave').click(); await onlyToday().click(); await act('trTab', '[data-p="book"]').click(); await fits('logbook'); await sheet(act('trExport'), 'save a copy');
     await act('trLift').first().click(); await fits('lift'); await act('trBack').click();
     await act('trCell').first().click(); await act('trPast').click(); await fits('saved workout'); await act('trBack').click();
-    await act('trTab', '[data-p="muscles"]').click(); await fits('muscles'); await act('trMuscle', '[data-id="lats"].tr-row').click(); await fits('muscle');
+    await act('trTab', '[data-p="muscles"]').click(); await fits('muscles'); await act('trParts', '[data-v="Back"]').click(); await fits('muscles of a group'); await act('trMuscle', '[data-id="lats"].tr-row').click(); await fits('muscle');
   });
 }
 

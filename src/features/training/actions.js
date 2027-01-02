@@ -341,6 +341,11 @@ export const trainingActions = {
   trLiftPick: (b) => { page().at = b.dataset.id; closeSheet(); render(); },
   trNote: (b) => openNote(num(b, 'a'), b.dataset.of),
 
+  // On the page before saving, and on a saved workout
+  trOut: (b) => { const w = page().p === 'finish' ? state.live : pastWorkout(); if (b.dataset.v) w.out = true; else delete w.out; draw(); },
+
+  trHelpCount: (b) => { if (b.dataset.v) delete state.ui.noHelp; else state.ui.noHelp = true; draw(); },
+  trParts: (b) => { page().open = page().open === b.dataset.v ? null : b.dataset.v; render(); },
   trSpan: (b) => { page().span = b.dataset.v; render(); },
   trMuscle: (b) => go({ p: 'muscle', id: b.dataset.id, span: page().span }), // over the time that is shown
   trAllEx: () => { page().all = true; render(); },

@@ -5,7 +5,7 @@ import * as T from '../../lib/trends.js';
 import { I } from '../../components/icons.js';
 import { toUnit } from '../../lib/units.js';
 import { M, wo } from '../../app/metrics.js';
-import { D, esc } from '../../app/state.js';
+import { D, countsHelp, esc } from '../../app/state.js';
 import { eU, mU, toEnergy, toMass } from '../../app/units.js';
 import { signed } from './items.js';
 import { say } from './range.js';
@@ -35,9 +35,9 @@ function bests(from, to, all) {
 }
 
 function muscles(from, to) {
-  const list = T.weeklySets(state, from, to).filter((r) => r[1] >= 0.05), [a, b] = list; if (!a) return '';
+  const list = T.weeklySets(state, from, to, countsHelp()).filter((r) => r[1] >= 0.05), [a, b] = list; if (!a) return '';
   const num = (v) => (v >= 10 ? Math.round(v) : +v.toFixed(1));
-  return part(b ? `${a[0]} and ${b[0].toLowerCase()} get the most sets` : `${a[0]} gets the most sets`, 'Sets in an average week. A set counts half for a muscle that only helps.',
+  return part(b ? `${a[0]} and ${b[0].toLowerCase()} get the most sets` : `${a[0]} gets the most sets`, `Sets in an average week. ${countsHelp() ? 'A set counts half for a muscle that only helps.' : 'Muscles that only help aren’t counted.'}`,
     `<div class="an-mus">${list.map(([g, v]) => `<div><span>${g}</span><i><u style="width:${pct(v / a[1])}"></u></i><b>${num(v)}</b></div>`).join('')}</div>`);
 }
 

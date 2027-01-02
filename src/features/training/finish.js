@@ -5,7 +5,7 @@ import { PIECES, bestSince, exerciseOf, finishWorkout, helpsYou, isBest, partsIn
 import { todayKey } from '../../lib/calc.js';
 import { esc } from '../../app/state.js';
 import { gU } from '../../app/units.js';
-import { after, bestTag, count, head, insteadOf, inUnit, kgText, own, setText, sideLines, sinceTag, whole } from './pages.js';
+import { after, bestTag, count, head, insteadOf, inUnit, kgText, outRow, own, setText, sideLines, sinceTag, whole } from './pages.js';
 import { lastOf } from './workout.js';
 
 // What both sides did when they are apart. Else "Two dumbbells, 60 kg together", where the weight of a set is only one hand's or one side's. set: its best one.
@@ -33,14 +33,14 @@ export function finishPage() {
   const L = state.live, left = setsAll(L) - L.exs.flatMap((e) => e.sets).filter(ticked).length, w = finishWorkout(L, Date.now(), gymUnit(state), state);
   return `${head(left ? 'Finish here?' : `${esc(L.name)} done`)}<div class="tr-b">${sumUp(w)}
     ${left ? `<div class="tr-left"><span>${left === 1 ? '1 set isn’t' : `${left} sets aren’t`} ticked, so ${left === 1 ? 'it counts' : 'they count'} as skipped.</span><button class="tr-link" data-act="trBack">Go back</button></div>` : ''}
-    <h2 class="tr-h2">Best set, against last time</h2>
+    <h2 class="tr-h2">Best set${L.out ? '' : ', against last time'}</h2>
     ${w.exs.map((e) => {
     const x = exerciseOf(e.ex, state, e.name), helps = helpsYou(x), top = topSet(e.sets, helps), u = unitIn(state, w, e), last = lastOf(x);
-    const was = sessionsOf(state, e.ex).filter((s) => samePlace(s, placeOf(state, x, w, e))), now = { date: todayKey(), unit: u, sets: e.sets, helps };
-    const [text, cls] = last && !comparable(e, last) ? ['New unit', ''] : against(top, last && topSet(last.sets, helps), u, helps);
-    return `<div class="tr-row tr-fr"><span class="tr-n">${esc(x.name)}${helps && !sideLines(e.sets, u).length ? '' : together(x, e.sets, top, u)}${isBest(now, was) ? bestTag : sinceTag(bestSince(now, was))}${insteadOf(e)}</span><b>${setText(top, u, own(u))}</b><span class="tr-s ${cls}">${text}</span></div>`;
+    const was = sessionsOf(state, e.ex).filter((s) => !s.out && samePlace(s, placeOf(state, x, w, e))), now = { date: todayKey(), unit: u, sets: e.sets, helps };
+    const [text, cls] = last?.out ? ['', ''] : last && !comparable(e, last) ? ['New unit', ''] : against(top, last && topSet(last.sets, helps), u, helps);
+    return `<div class="tr-row tr-fr ${L.out ? 'alone' : ''}"><span class="tr-n">${esc(x.name)}${helps && !sideLines(e.sets, u).length ? '' : together(x, e.sets, top, u)}${L.out ? '' : isBest(now, was) ? bestTag : sinceTag(bestSince(now, was))}${insteadOf(e)}</span><b>${setText(top, u, own(u))}</b>${L.out ? '' : `<span class="tr-s ${cls}">${text}</span>`}</div>`;
   }).join('')}
     <textarea id="trHow" class="tr-in" rows="1" aria-label="How did it go?" placeholder="How did it go?">${esc(L.note)}</textarea>
-    <button class="tr-btn" data-act="trSave">Save workout</button>
+    ${outRow(L)}<button class="tr-btn" data-act="trSave">Save workout</button>
     <button class="tr-del" data-act="trDrop">Discard workout</button></div>`;
 }

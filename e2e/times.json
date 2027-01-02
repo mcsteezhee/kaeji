@@ -1,4 +1,8 @@
 {
+  "Muscles: the groups with their share, and helping muscles can be left out, on Trends too": 2,
+  "an easy workout is excluded before it is saved: no comparison, and the next one offers the numbers from before": 2,
+  "a saved workout is excluded and counted again, and the logbook has a view for them": 1.5,
+  "an exercise that was only ever done in an excluded workout still opens": 1,
   "on an assisted machine, less help is better: the logbook, the exercise, Trends and the finish page": 2.5,
   "a band that helps has no “You lifted”, and isn’t in Trends": 1,
   "an exercise can say that its weight helps, also later": 2.5,

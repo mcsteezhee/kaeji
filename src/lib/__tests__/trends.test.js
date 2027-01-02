@@ -124,6 +124,12 @@ test('bests and weekly sets', () => {
   assert.deepEqual([T.bestOf(p, 20).d, T.bestOf(p, 20).beat, T.bestOf(p, 3).beat, T.bestOf(p, 0)], [5, true, false, null]);
   const s = st({ '2026-01-01': [{ ex: bench, sets: [{ w: 80, r: 5 }, { w: 80, r: 5 }] }] }), w = Object.fromEntries(T.weeklySets(s, T.dayNo('2026-01-01'), T.dayNo('2026-01-14')));
   assert.equal(w.Chest, 1); assert.equal(w.Arms, 0.5);
+  assert.deepEqual(T.weeklySets(s, T.dayNo('2026-01-01'), T.dayNo('2026-01-14'), false), [['Chest', 1]]); assert.deepEqual(T.weeklySets(s, T.dayNo('2026-01-02'), T.dayNo('2026-01-14')), []);
+});
+test('an excluded workout is on no line, and still counts for the weekly sets', () => {
+  const day = (w) => [{ ex: bench, sets: [{ w, r: 5 }] }], s = st({ '2026-01-01': day(80), '2026-01-08': day(50), '2026-01-15': day(82.5) }); s.workouts['2026-01-08'][0].out = true;
+  assert.deepEqual(T.liftsOf(s, '2026-01-16', [], 'top')[0].pts.map((p) => p.v), [80, 82.5]); assert.equal(T.weeklySets(s, T.dayNo('2026-01-08'), T.dayNo('2026-01-14'))[0][1], 1);
+  for (const [w] of Object.values(s.workouts)) w.out = true; assert.deepEqual(T.liftsOf(s, '2026-01-16'), []);
 });
 
 const weigh = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => [addDays('2026-01-05', i), f(i)]));

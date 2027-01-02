@@ -7,7 +7,7 @@ import { SIDES, WARM, amount, byExercise as everyEx, comparable, elsewhereThan, 
 import { openSheet } from '../../app/sheets.js';
 import { esc, ui } from '../../app/state.js';
 import { gU } from '../../app/units.js';
-import { after, count, day, head, insteadOf, inUnit, kgText, nameIn, own, page, pastWorkout, placeBtn, runTexts, setText, sheetTop, shortDay, sideLines, unitName } from './pages.js';
+import { after, count, day, head, insteadOf, inUnit, kgText, nameIn, outRow, outTag, own, page, pastWorkout, placeBtn, runTexts, setText, sheetTop, shortDay, sideLines, unitName } from './pages.js';
 import { cycleAt, cycleSub } from './cycles.js';
 import { smallLine } from './lift.js';
 import { pastButton, timeButton } from './past.js';
@@ -57,13 +57,13 @@ function row(ex, name, cols, all, routine, c) {
   const stood = cols.flatMap((d) => d.w.exs).find((e) => e.ex === ex && e.instead), why = planned ? '' : stood ? insteadOf(stood) : times === 1 ? '<span class="tr-s tr-inst">Added that day</span>' : '';
   // Done in one other unit all along, the name says so. Else the days that differ do.
   const units = [...new Set(here.filter((s) => s.sets.some((y) => +y.w)).map((s) => s.unit))], one = units.length === 1 ? units[0] : null, tag = one && one !== gU() ? `<small>${unitName(one)}</small>` : '';
-  const span = c ? past : here, z = span.at(-1), a = span.find((s) => samePlace(s, z)), same = span.every((s) => s.unit === z.unit); // in a cycle from its first time, also when that is on an earlier page
+  const span = (c ? past : here).filter((s) => !s.out), z = span.at(-1), a = span.find((s) => samePlace(s, z)), same = span.every((s) => s.unit === z.unit); // in a cycle from its first time, also when that is on an earlier page
   const warm = warmOn() && here.some((s) => s.warm), data = (s) => `data-act="trCell" data-date="${s.date}" data-id="${esc(s.id)}" data-ex="${esc(ex)}"`;
   const line = (d, s) => {
     if (s) {
       const said = (sets) => sideLines(sets, s.unit).join('. ') || runTexts(sets, s.unit, after(s.unit)).join(', '), noted = s.note || d.w.note, out = routine === null && elsewhereThan(state.routines, ex, d.w) && `on ${esc(d.w.name)}`, u = one ? '' : own(s.unit);
-      const say = [x.name, shortDay(s.date), said(s.sets), warm && s.warm && `warm-up ${said(s.warm)}`, out, s === top && 'your best', noted && 'has a note'].filter(Boolean).join(', ');
-      return `<button class="tr-ln" ${data(s)} aria-label="${esc(say)}"><span class="tr-s">${shortDay(s.date)}${noted ? dot : ''}</span>${warm ? `<span class="tr-s">${s.warm ? did(s.warm, s.unit, u) : '–'}</span>` : ''}<span class="tr-ldid">${did(s.sets, s.unit, u)}${!one && s.unit === 'none' && s.sets.some((y) => +y.w) ? '<span class="tr-s">no unit</span>' : ''}${out ? `<span class="tr-s">${out}</span>` : ''}</span>${s === top ? bestMark : ''}</button>`;
+      const say = [x.name, shortDay(s.date), said(s.sets), warm && s.warm && `warm-up ${said(s.warm)}`, out, s === top && 'your best', s.out && 'excluded', noted && 'has a note'].filter(Boolean).join(', ');
+      return `<button class="tr-ln ${s.out ? 'is-out' : ''}" ${data(s)} aria-label="${esc(say)}"><span class="tr-s">${shortDay(s.date)}${noted ? dot : ''}</span>${warm ? `<span class="tr-s">${s.warm ? did(s.warm, s.unit, u) : '–'}</span>` : ''}<span class="tr-ldid">${did(s.sets, s.unit, u)}${!one && s.unit === 'none' && s.sets.some((y) => +y.w) ? '<span class="tr-s">no unit</span>' : ''}${out ? `<span class="tr-s">${out}</span>` : ''}</span>${s === top ? bestMark : s.out ? outTag : ''}</button>`;
     }
     if (standIns(d.w, ex).length) return swapped(d, ex);
     return planned && all.indexOf(d) < first ? `<div class="tr-ln"><span class="tr-s">${shortDay(d.date)}</span><span class="tr-s">skipped</span></div>` : ''; // else it wasn't due
@@ -103,26 +103,26 @@ function oneRoutine(its, id, c) {
     arrows: last ? `<button class="tr-ib" data-act="trOlder" data-n="${from + LINES}" aria-label="Earlier workouts" ${from >= last ? 'disabled' : ''}>${I.chevL}</button><button class="tr-ib" data-act="trOlder" data-n="${Math.max(0, from - LINES)}" aria-label="Later workouts" ${from ? '' : 'disabled'}>${I.chev}</button>` : '' };
 }
 
-// Every workout with what was done and written, under the week of the cycle or the month it was in.
-function byDay(all, c) {
+// Every workout with what was done and written, under the week of the cycle or the month it was in. only: these are the excluded ones, so it needn't be said of each.
+function byDay(all, c, only) {
   const upto = page().upto || PAGE, groups = new Map(), year = C.todayKey().slice(0, 4);
   const month = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-GB', { month: 'long', ...(d.slice(0, 4) !== year && { year: 'numeric' }) });
   for (const x of all.slice(0, upto)) { const k = c ? `Week ${weekOf(c, x.date)}` : month(x.date); groups.set(k, [...(groups.get(k) || []), x]); }
   const wrote = (t) => (t ? `<span class="tr-wrote">${esc(t)}</span>` : '');
   const line = (w, e) => { const u = unitIn(state, w, e); return `<span class="tr-dx"><span>${esc(exerciseOf(e.ex, state, e.name).name)}</span><span class="tr-ldid">${did(e.sets, u, own(u))}</span>${wrote(e.note)}</span>`; };
-  const one = ({ date, w }) => { const at = timeLine(w); return `<button data-act="trPast" data-date="${date}" data-id="${esc(w.id)}"><span class="tr-days-d">${C.DOW[C.dow(date)].slice(0, 3)} ${+date.slice(8)}</span><span class="tr-n"><b>${esc(w.name)}</b>${at ? `<span class="tr-s">${at}</span>` : ''}${wrote(w.note)}${w.exs.map((e) => line(w, e)).join('')}</span></button>`; };
+  const one = ({ date, w }) => { const at = timeLine(w); return `<button data-act="trPast" data-date="${date}" data-id="${esc(w.id)}"><span class="tr-days-d">${C.DOW[C.dow(date)].slice(0, 3)} ${+date.slice(8)}</span><span class="tr-n">${w.out && !only ? outTag : ''}<b>${esc(w.name)}</b>${at ? `<span class="tr-s">${at}</span>` : ''}${wrote(w.note)}${w.exs.map((e) => line(w, e)).join('')}</span></button>`; };
   return `${[...groups].map(([k, list]) => `<section class="tr-days"><h2 class="tr-s">${k}</h2>${list.map(one).join('')}</section>`).join('')}
     ${all.length > upto ? `<button class="tr-link" data-act="trMoreDays" data-n="${upto + PAGE}">Show earlier workouts</button>` : ''}`;
 }
 
 export function bookPage() {
-  const c = cycleAt(), all = shown(c), { view } = page();
+  const c = cycleAt(), all = shown(c), outs = all.filter(({ w }) => w.out), view = page().view === 'out' && !outs.length ? 'days' : page().view; // the last one may just have been counted again
   if (!Object.keys(state.workouts).length && !state.trainCycles.length) return `${tabHead()}<div class="tr-b"><p class="tr-missed">No workouts yet. Once you have saved one, it shows here beside the ones before it.</p>${pastButton()}</div>${tabRest()}`;
-  const views = [['side', 'By exercise'], ['days', 'By day']].map(([v, n]) => `<button data-act="trView" data-v="${v}" aria-pressed="${v === (view || 'side')}">${n}</button>`).join('');
+  const views = [['side', 'By exercise'], ['days', 'By day'], ...(outs.length ? [['out', 'Excluded']] : [])].map(([v, n]) => `<button data-act="trView" data-v="${v}" aria-pressed="${v === (view || 'side')}">${n}</button>`).join('');
   return `${tabHead()}<div class="tr-b">
     ${state.trainCycles.length ? `<button class="tr-title" data-act="trCycles" aria-label="${c ? esc(c.name) : 'All workouts'}. Change training cycle"><h2>${c ? esc(c.name) : 'All workouts'}</h2>${I.chevD}</button><p class="tr-s tr-sub">${cycleSub(c)}</p>`
     : `<div class="tr-title"><h2>All workouts</h2></div><div class="tr-cy-new"><span class="tr-s">${cycleSub(c)}</span><button class="tr-link" data-act="trCycleNew">${I.plus}Training cycle</button></div>`}
-    ${all.length ? `<div class="tr-views"><div class="tr-chips tr-words">${views}</div>${view === 'days' ? pastButton() : anyWarm() ? `<button class="tr-link" data-act="trWarmUps">${warmOn() ? 'Hide' : 'Show'} warm-ups</button>` : ''}</div>${view === 'days' ? byDay(all, c) : byExercise(all, c)}
+    ${all.length ? `<div class="tr-views"><div class="tr-chips tr-words">${views}</div>${view === 'days' ? pastButton() : view !== 'out' && anyWarm() ? `<button class="tr-link" data-act="trWarmUps">${warmOn() ? 'Hide' : 'Show'} warm-ups</button>` : ''}</div>${view === 'days' ? byDay(all, c) : view === 'out' ? byDay(outs, c, true) : byExercise(all, c)}
     <button class="tr-link tr-save" data-act="trExport">${I.download}Save a copy</button>` : `<p class="tr-missed">No workouts in these dates yet. The ones you do show up here by themselves.</p>${pastButton()}`}</div>${tabRest()}`;
 }
 
@@ -164,5 +164,5 @@ export function sessionPage() {
       ${noted ? `<textarea class="tr-in" data-past-note="${a}" rows="1" aria-label="Note for ${n}" placeholder="How it felt, what to watch for">${esc(e.note)}</textarea>` : ''}</section>`;
   }).join('')}
     <label class="tr-lab" for="trPastHow">How did it go?</label><textarea id="trPastHow" class="tr-in" data-past-note="all" rows="1" placeholder="Nothing written">${esc(w.note)}</textarea>
-    <button class="tr-del" data-act="trDelPast">Delete workout</button></div>`;
+    ${outRow(w)}<button class="tr-del" data-act="trDelPast">Delete workout</button></div>`;
 }
