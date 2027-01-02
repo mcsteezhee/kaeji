@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byTime, isTime, nowTime, stamp, timeText } from '../eaten.js';
+import { byTime, isTime, nowTime, setClock, stamp, timeText } from '../eaten.js';
 
 test('the time now, with two digits', () => {
   assert.equal(nowTime(new Date(2027, 0, 2, 8, 5)), '08:05');
@@ -29,4 +29,10 @@ test('a meal by time: earliest first, the same time together, no time last', () 
   assert.deepEqual(ids([x('a', '09:30'), x('b'), x('c', '08:10'), x('d', '09:30'), x('e', 'soon')]), [['08:10', 'c'], ['09:30', 'ad'], [null, 'be']]);
   assert.deepEqual(ids([x('a'), x('b')]), [[null, 'ab']]);
   assert.deepEqual(ids([]), []);
+});
+
+test('the phone’s switch for 24-hour time goes before the language', () => {
+  assert.equal(setClock(true), true); assert.equal(setClock(true), false); assert.equal(timeText('18:40', 'en-US'), '18:40'); assert.equal(timeText('00:05', 'en-US'), '00:05');
+  setClock(false); assert.match(timeText('18:40', 'en-GB'), /^0?6:40\spm$/i); assert.match(timeText('00:05', 'en-GB'), /^12:05\sam$/i);
+  assert.equal(setClock(undefined), true); assert.equal(timeText('18:40', 'en-GB'), '18:40');
 });

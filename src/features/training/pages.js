@@ -3,7 +3,7 @@
 import { state, save } from '../../lib/store.js';
 import { I } from '../../components/icons.js';
 import * as C from '../../lib/calc.js';
-import { SIDES, amount, exerciseOf, isSplit, runs, saidPer, setsAll, showWeight, sideOf, unitIn } from '../../lib/training.js';
+import { SIDES, amount, exerciseOf, isSplit, runs, saidPer, setsAll, showWeight, sideOf, ticked, unitIn } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { esc, ui } from '../../app/state.js';
 import { gU } from '../../app/units.js';
@@ -27,6 +27,8 @@ function tidy() {
   state.routines = state.routines.filter(made);
   if (state.routines.length !== n) save();
 }
+// Is a workout from an earlier day half filled in? It waits in the logbook.
+export const begun = () => !!state.ui.past?.exs.some((e) => e.sets.some(ticked));
 // A form that was changed asks first.
 export const mayGoBack = () => !['edit', 'cycle'].includes(page().p) || !page().changed || confirm(`Leave without saving this ${page().p === 'cycle' ? 'training cycle' : 'exercise'}?`);
 // Back one page, and from the first to Home. False when the page would rather stay. asked: it was asked already.
@@ -36,6 +38,7 @@ export function goBack(asked) {
   if (atRoot()) { ui.tab = 'home'; ui.tr = null; show(); return true; }
   const left = ui.tr.pop();
   if (left.p === 'routine') tidy();
+  if (left.p === 'past' && !begun()) { delete state.ui.past; save(); } // nothing was filled in
   if (left.home) { ui.tab = 'home'; ui.tr = null; show(); return true; } // it was opened from Home
   show(page().y);
   return true;
@@ -52,8 +55,8 @@ export function peekBack(draw) {
   } finally { Object.assign(ui, { tab, tr }); state.routines = routines; }
 }
 
-// The saved workout that is open, for the page itself and the pad.
-export const pastWorkout = () => (state.workouts[page().date] || []).find((w) => w.id === page().id);
+// The saved workout that is open, or the one being filled in (past.js), for the page itself and the pad.
+export const pastWorkout = () => (page().p === 'past' ? state.ui.past : (state.workouts[page().date] || []).find((w) => w.id === page().id));
 
 /* ---------- shared pieces ---------- */
 export const day = (d) => C.fmtDate(d, { wd: true }).replace(',', ''); // Mon 5 Jan

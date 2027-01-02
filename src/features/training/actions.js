@@ -1,7 +1,7 @@
 // What every tap in Training does. app/events.js adds these to its table.
 import { state, save, addWorkout, deleteWorkout, newId } from '../../lib/store.js';
 import { noteOf, setNote } from '../../lib/notes.js';
-import { PART, PIECES, WARM, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, finishWorkout, gymUnit, isWarm, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineFrom, setsDone, setAt, SETS, SIDES, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, warmBefore, warmRest, withPer, withWay, worthAsking } from '../../lib/training.js';
+import { PART, PIECES, WARM, blankSet, changeRest, comparable, dayOf, exerciseEdit, exerciseOf, fillExercise, finishWorkout, gymUnit, isWarm, kitOf, liveExercise, namedKit, nextUnit, oneWay, originalOf, moveRest, pauseWorkout, routineFrom, setsDone, setAt, SETS, SIDES, skipSet, startWorkout, swapExercise, syncSides, ticked, tickSide, trainingCsv, warmBefore, warmRest, withPer, withWay, worthAsking } from '../../lib/training.js';
 import { render } from '../../app/render.js';
 import { pageTop } from '../../app/keyboard.js';
 import { closeSheet } from '../../app/sheets.js';
@@ -18,6 +18,7 @@ import { shownLift } from './lift.js';
 import { changeSides, checkSides, formOf, setPer, setSides, setWay } from './exercise.js';
 import { openPad, padBox, padKey, padMenu, padSet, padStep, setPadPer, setPadUnit } from './pad.js';
 import { amountOf, atRoot, count, go, goBack, goTab, inSession, page, pastWorkout, sessionTab } from './pages.js';
+import { pastActions, putPast, submitPast } from './past.js';
 import { drawPick } from './pick.js';
 import { canChoose, moreNames, openLiftPlace, openNames, openPlace, pickPlace, saveNames } from './places.js';
 import { MAX_SETS, openReNote, openRoutineEx, routineAt, saveReNote } from './routine.js';
@@ -128,7 +129,8 @@ function addPicked() {
     const { exs } = state.live;
     if (exs.every((e) => e.sets.every((s) => s.done))) state.live.open = exs.length;
     exs.push(...list.map((e) => liveExercise(e, { rest: state.profile.restSecs, unit: nextUnit(state, e.id), warm: warmBefore(state, e.id)?.warm.length })));
-  } else byId(state.routines, p.id).exs.push(...list.map((e) => ({ ex: e.id, sets: SETS, rest: state.profile.restSecs, note: '' })));
+  } else if (p.to === 'past') state.ui.past.exs.push(...list.map((e) => fillExercise(state, e, state.ui.past, SETS)));
+  else byId(state.routines, p.id).exs.push(...list.map((e) => ({ ex: e.id, sets: SETS, rest: state.profile.restSecs, note: '' })));
   save(); goBack();
   if (p.to === 'live') showOpen();
 }
@@ -195,6 +197,7 @@ export const trainingActions = {
   trBack: () => goBack(),
 
   trNew: () => { const r = { id: newId('r'), name: '', exs: [] }; state.routines.push(r); save(); go({ p: 'routine', id: r.id, home: fromHome() }); },
+  trSort: () => { page().sorting = !page().sorting; render(); },
   trRoutine: (b) => go({ p: 'routine', id: b.dataset.id, home: fromHome() }),
   trSets: (b) => { const e = routineAt().exs[num(b, 'i')]; e.sets = Math.min(MAX_SETS, Math.max(1, e.sets + num(b, 'n'))); draw(); },
   trReEdit: (b) => openRoutineEx(num(b, 'i')),
@@ -211,7 +214,7 @@ export const trainingActions = {
   },
 
   trPick: (b) => {
-    const p = { p: 'pick', to: b.dataset.live ? 'live' : 'routine', id: b.dataset.id, q: '', group: null, part: null, picked: [] };
+    const p = { p: 'pick', to: b.dataset.live ? 'live' : b.dataset.past ? 'past' : 'routine', id: b.dataset.id, q: '', group: null, part: null, picked: [] };
     const home = fromHome();
     if (atRoot()) { page().y = window.scrollY; ui.tr.push({ p: 'routine', id: p.id, home }); } // so Back shows the routine
     go(p);
@@ -343,8 +346,10 @@ export const trainingActions = {
   trAllEx: () => { page().all = true; render(); },
 
   ...cycleActions,
+  ...pastActions,
   trWarmUps: () => { state.ui.warmUps = !state.ui.warmUps; draw(); }, // in the logbook
   trView: (b) => { page().view = b.dataset.v; render(); },
+  trMoreExs: (b) => { page().many = num(b, 'n'); render(); },
   trMoreDays: (b) => { page().upto = num(b, 'n'); render(); },
   trCell: (b) => openCell({ ...b.dataset }),
   trCellNote: (b) => openCellNote({ ...b.dataset }),
@@ -387,7 +392,8 @@ export const trainingActions = {
     const p = ui.pad; if (p.f === 'w') { padBox('n'); return; }
     const v = padSet(); if (!v.n) { toast(p.k === 't' ? 'How many seconds?' : 'How many reps?'); return; }
     leaveSheet(); closeSheet();
-    if (p.past) { const e = pastWorkout().exs[p.a]; Object.assign(setAt(e, p.b, p.side), { w: v.w, [p.k]: v.n }); if (p.side && !isWarm(p.side)) syncSides(e.sets[p.b]); draw(); } else tick(p.a, p.b, v, p.side);
+    if (page().p === 'past') putPast(p.a, p.b, p.side, { ...v, k: p.k });
+    else if (p.past) { const e = pastWorkout().exs[p.a]; Object.assign(setAt(e, p.b, p.side), { w: v.w, [p.k]: v.n }); if (p.side && !isWarm(p.side)) syncSides(e.sets[p.b]); draw(); } else tick(p.a, p.b, v, p.side);
   },
 };
 
@@ -402,6 +408,7 @@ export function leaveSheet() {
 }
 
 export function submitTraining(kind, f) {
+  if (submitPast(kind, f)) return true;
   if (kind === 'trNote') { saveNote(+f.dataset.a, f.dataset.of, f.elements.text.value, f.elements.where.value); closeSheet(); draw(); return true; }
   if (kind === 'trCellNote') { const at = { ...f.dataset }; saveCellNote(at, f.elements.text.value); closeSheet(); render(); openCell(at); return true; }
   if (kind === 'trPlace') { if (saveNames()) { const { of, at, a } = ui.place; draw(); if (canChoose()) openPlace(of, at, a); else closeSheet(); } return true; }

@@ -123,11 +123,10 @@ export function liftsOf(st, today, joined = [], by = 'max') {
 }
 
 /* ---------- finding a lift ---------- */
-// The routines that have a lift in them, the one done last first, and then the rest: [{ id, name, ids }]. ids: exercises. A lift can be in several.
+// The routines that have a lift in them, in the order of the Routines list, and then the rest: [{ id, name, ids }]. ids: exercises. A lift can be in several.
 export const OTHER = '-';
 export function routineTabs(st, ids) {
-  const last = {}; for (const date of Object.keys(st.workouts || {}).sort()) for (const w of st.workouts[date]) if (w.routine) last[w.routine] = `${date} ${String(w.start || 0).padStart(15, '0')}`;
-  const tabs = (st.routines || []).map((r) => ({ id: r.id, name: r.name.trim() || 'Untitled', ids: [...new Set(r.exs.map((e) => e.ex))].filter((x) => ids.includes(x)) })).filter((r) => r.ids.length).sort((a, b) => (last[b.id] || '').localeCompare(last[a.id] || ''));
+  const tabs = (st.routines || []).map((r) => ({ id: r.id, name: r.name.trim() || 'Untitled', ids: [...new Set(r.exs.map((e) => e.ex))].filter((x) => ids.includes(x)) })).filter((r) => r.ids.length);
   if (!tabs.length) return [];
   const rest = ids.filter((x) => !tabs.some((r) => r.ids.includes(x)));
   return rest.length ? [...tabs, { id: OTHER, name: 'Other', ids: rest }] : tabs;

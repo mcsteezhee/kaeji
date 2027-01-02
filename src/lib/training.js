@@ -3,6 +3,7 @@
 import { EXERCISES, POPULAR_COUNT } from '../data/exercises.js';
 import { GROUPS, MUSCLES } from '../data/muscles.js';
 import { addDays, daysBetween } from './calc.js';
+import { isTime, nowTime, timeText } from './eaten.js';
 import { LIMIT, matchScore, norm } from './foods.js';
 import { fromUnit, toUnit, unitsOf } from './units.js';
 
@@ -394,14 +395,56 @@ export const setsDone = (live) => live.exs.reduce((n, e) => n + e.sets.filter((s
 export const setsAll = (live) => live.exs.reduce((n, e) => n + e.sets.length, 0);
 // The workout to save: only what was ticked. st: to keep the gym and the machines with it.
 export function finishWorkout(live, now, unit, st) {
-  const on = (e) => (st ? livePlace(st, exerciseOf(e.ex, st, e.name)).machine : null);
+  const on = (e) => (st ? livePlace(st, exerciseOf(e.ex, st, e.name)).machine : e.machine);
   const one = (s) => (s.t != null ? { w: kg(s), t: s.t } : { w: kg(s), r: s.r });
   const keep = (s) => ({ ...one(s), ...(s.L?.done && { L: one(s.L) }), ...(s.R?.done && { R: one(s.R) }) });
   return {
-    id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), note: live.note.trim(), ...(unit && { unit }), ...(st && manyGyms(st) && { gym: gymOf(st, live) }),
+    id: live.id, routine: live.routine, name: live.name, secs: elapsed(live, now), ...(live.start && { began: nowTime(new Date(live.start)) }), note: live.note.trim(), ...(unit && { unit }), ...(st && manyGyms(st) && { gym: gymOf(st, live) }),
     exs: live.exs.map((e) => ({ ex: e.ex, name: e.name, note: e.note, ...(on(e) && { machine: on(e) }), ...(e.unit && { unit: e.unit }), ...(e.instead && { instead: e.instead }), ...(e.warm?.some(ticked) && { warm: e.warm.filter(ticked).map(one) }), sets: e.sets.filter(ticked).map(keep) })).filter((e) => e.sets.length),
   };
 }
+
+/* ---------- a workout from an earlier day ---------- */
+// What an exercise was done with the time before that day, in the same place. w: the workout being filled in.
+export const lastBefore = (st, x, w, e) => { const at = placeOf(st, x, w, e); return sessionsOf(st, x.id).findLast((s) => s.date <= w.date && samePlace(s, at)) || null; };
+// An exercise to fill in, on the machine and in the unit of the time before.
+export function fillExercise(st, x, w, sets) {
+  const gym = perGym(x) ? gymOf(st, w) : null, last = sessionsOf(st, x.id).findLast((s) => s.date <= w.date && (s.gym || null) === gym), unit = known(last?.own);
+  return { ...liveExercise(x, { sets, unit: unit && unit !== w.unit ? unit : undefined }), ...(last?.machine && { machine: last.machine }) };
+}
+// A workout that was done without kaeji: like a running one, with its day, and without a clock, a rest or warm-ups.
+// began: "HH:MM", or null when it isn't known. secs: 0 when it isn't.
+export function fillWorkout(st, routine, { date, began = null, secs = 0 }, id) {
+  const before = Object.keys(st.workouts || {}).filter((d) => d <= date).sort().at(-1);
+  const w = { id, routine: routine.id, name: routine.name.trim() || 'Untitled', note: '', date, began, secs, unit: gymUnit(st), ...(manyGyms(st) && { gym: gymOf(st, before && st.workouts[before].at(-1)) }) };
+  return { ...w, exs: routine.exs.map((e) => fillExercise(st, exerciseOf(e.ex, st), w, e.sets)) };
+}
+// To save: only what was ticked.
+export const filled = (w) => ({ ...finishWorkout({ ...w, start: 0, pausedAt: 0, pausedMs: 0 }, 0, w.unit), secs: w.secs, ...(w.began && { began: w.began }), ...(w.gym && { gym: w.gym }) });
+
+// How long it took: "58 min", "1 hr 4 min". Nothing for less than a minute, as when it wasn't timed.
+export function lengthText(secs) {
+  const min = Math.round((secs || 0) / 60), h = Math.floor(min / 60), m = min % 60;
+  return !min ? '' : !h ? `${m} min` : `${h} hr${m ? ` ${m} min` : ''}`;
+}
+// When it started and how long it took, with only what is known. lang: for tests, else as the phone writes a time.
+export const timeLine = (w, lang) => [isTime(w.began) && timeText(w.began, lang), lengthText(w.secs)].filter(Boolean).join(', ');
+// The workouts of one day, the first one first. Only when every one has a time, else they stay as they were logged.
+export const inOrder = (day) => (day.every((w) => isTime(w.began)) ? [...day].sort((a, b) => a.began.localeCompare(b.began)) : day);
+
+/* ---------- every routine at once ---------- */
+// Each exercise with the days it was done, whichever routine: [{ ex, name, days }], the one done last first. all: workouts as [{ date, w }], the latest first.
+export function byExercise(all) {
+  const out = new Map();
+  for (const d of all) for (const e of d.w.exs) { const x = out.get(e.ex); if (!x) out.set(e.ex, { ex: e.ex, name: e.name, days: [d] }); else if (x.days.at(-1) !== d) x.days.push(d); }
+  return [...out.values()];
+}
+// Was it done outside its own routine? Not when it is in no routine now, or when that day's routine is gone.
+export function elsewhereThan(routines, ex, w) {
+  const has = (r) => r.exs.some((e) => e.ex === ex), day = routines.find((r) => r.id === w.routine);
+  return !!day && !has(day) && routines.some(has);
+}
+
 // How many sets an exercise came to. Sets that were not ticked were skipped, but one with nothing ticked keeps them all: the workout may just have ended early.
 const cameTo = (e) => e.sets.filter(ticked).length || e.sets.length;
 export const routineFrom = (live) => live.exs.map((e) => ({ ex: e.ex, sets: cameTo(e), rest: e.rest, ...(e.warmRest != null && { warmRest: e.warmRest }), note: e.keep }));
@@ -453,14 +496,14 @@ export const readWeight = (text, unit) => +fromUnit(unit, parseFloat(text) || 0)
 
 /* ---------- spreadsheet ---------- */
 const q = (s) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-// One row per set, or two with left and right apart, with the weight in kg and as it was logged. One without a unit has no kg. Warm-ups come before an exercise's sets, with a yes behind them. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
+// One row per set, or two with left and right apart, with the weight in kg and as it was logged. One without a unit has no kg. Warm-ups come before an exercise's sets, with a yes behind them. started: HH:MM, where it is known. The minutes are the whole workout's, the same on each of its rows, and empty when it wasn't timed.
 export function trainingCsv(st) {
-  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side,gym,machine,warm_up'], called = (list, id) => (list || []).find((y) => y.id === id)?.name;
+  const lines = ['date,routine,exercise,equipment,set,weight_kg,reps,seconds,note,workout_minutes,logged_weight,logged_unit,side,gym,machine,warm_up,started'], called = (list, id) => (list || []).find((y) => y.id === id)?.name;
   for (const d of Object.keys(st.workouts || {}).sort()) {
     for (const w of st.workouts[d]) {
       for (const e of w.exs) {
         const note = [e.note, w.note].filter(Boolean).join('; '), unit = unitIn(st, w, e), gym = called(st.gyms, gymOf(st, w)), machine = called(st.machines, placeOf(st, exerciseOf(e.ex, st), w, e).machine);
-        const row = (warm) => (set, i) => (isSplit(set) ? ['L', 'R'].filter((k) => set[k]) : ['']).forEach((k) => { const s = set[k] || set; lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : '', SIDES[k]?.toLowerCase(), gym, machine, warm].map((x) => q(String(x ?? ''))).join(',')); });
+        const row = (warm) => (set, i) => (isSplit(set) ? ['L', 'R'].filter((k) => set[k]) : ['']).forEach((k) => { const s = set[k] || set; lines.push([d, w.name, e.name, exerciseOf(e.ex, st).kit, i + 1, s.w && unit !== 'none' ? +kg(s).toFixed(2) : '', s.r, s.t, note, w.secs ? Math.round(w.secs / 60) : '', s.w ? showWeight(s.w, unit) : '', s.w ? unit : '', SIDES[k]?.toLowerCase(), gym, machine, warm, isTime(w.began) ? w.began : ''].map((x) => q(String(x ?? ''))).join(',')); });
         (e.warm || []).forEach(row('yes')); e.sets.forEach(row(''));
       }
     }

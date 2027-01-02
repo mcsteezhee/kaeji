@@ -7,6 +7,7 @@ import { $, esc, ui } from '../../app/state.js';
 import { I } from '../../components/icons.js';
 import { after, eachOf, kgText, liveUnit, pastWorkout, setText, sheetTop } from './pages.js';
 import { setPer } from './exercise.js';
+import { lastOne, offered } from './past.js';
 import { NUMBER, before, liveEx, shown, warmName } from './workout.js';
 
 const padEx = () => { const p = ui.pad; if (!p.past) return liveEx(p.a); const e = pastWorkout().exs[p.a]; return exerciseOf(e.ex, state, e.name); };
@@ -17,7 +18,7 @@ const howMany = (x) => byPiece(x) && !x.gone && (!ui.pad.side || isWarm(ui.pad.s
 const steps = (p) => (p.f === 'w' ? both(STEPS[padUnit(p)]) : p.k === 't' ? [-5, 5] : [-1, 1]);
 
 function padHTML() {
-  const p = ui.pad, x = padEx(), many = howMany(x), { k } = p, { was, last } = p.past ? {} : before(x, p.b, p.side), warm = isWarm(p.side) && warmName((p.past ? pastWorkout() : state.live).exs[p.a], p.b), u = padUnit(p), unit = (u === 'none' ? 'No unit' : u) + (many ? { total: u === 'none' ? '' : `, one ${many[0]}`, hand: ', each hand', side: ', each side' }[perOf(x)] : p.side && !warm ? '' : eachOf(x)), moves = steps(p);
+  const p = ui.pad, x = padEx(), many = howMany(x), { k } = p, { was, last } = p.past ? lastOne(x, p) : before(x, p.b, p.side), warm = isWarm(p.side) && warmName((p.past ? pastWorkout() : state.live).exs[p.a], p.b), u = padUnit(p), unit = (u === 'none' ? 'No unit' : u) + (many ? { total: u === 'none' ? '' : `, one ${many[0]}`, hand: ', each hand', side: ', each side' }[perOf(x)] : p.side && !warm ? '' : eachOf(x)), moves = steps(p);
   const box = (f, label, cls = '') => `<button class="tr-box" data-act="padBox" data-f="${f}" aria-pressed="${p.f === f}"><span class="tr-s ${cls}">${label}</span><b class="${p.fresh && p.f === f ? 'fresh' : ''}">${p[f] || '0'}</b></button>`;
   return `${sheetTop(esc(x.name), `${warm || `Set ${p.b + 1}${p.side ? `, ${SIDES[p.side].toLowerCase()}` : ''}`}${was ? `, last time ${setText(was, last.unit, last.unit === u ? '' : after(last.unit))}` : ''}`)}
     <div class="tr-boxes" aria-live="polite"><div class="tr-bw">${box('w', `Weight, ${unit}`, 'tr-under')}<button class="tr-ub" data-act="padMenu" aria-expanded="${!!p.menu}" aria-label="${unit}. Change the unit"><span>${unit}</span>${I.chevD}</button>${p.menu ? `<div class="tr-um" role="group" aria-label="${many ? `Unit and ${many[1]}` : 'Unit'}">${UNITS.map(([v, l]) => `<button data-act="padUnit" data-v="${v}" aria-pressed="${v === u}">${l}${v === u ? I.check : ''}</button>`).join('')}${many ? `<i></i>${[['total', `One ${many[0]}`], ['hand', `Two ${many[1]}`], ['side', 'One, each side']].map(([v, l]) => `<button data-act="padPer" data-v="${v}" aria-pressed="${v === perOf(x)}">${l}${v === perOf(x) ? I.check : ''}</button>`).join('')}` : ''}</div>` : ''}</div>${box('n', NUMBER[k])}</div>
@@ -29,7 +30,7 @@ function padHTML() {
 const draw = () => { $('.sheet.tr-pad').innerHTML = padHTML(); };
 
 export function openPad(a, b, f = 'w', past = false, side = undefined) {
-  const v = past ? (() => { const s = setAt(pastWorkout().exs[a], b, side), k = s.t != null ? 't' : 'r'; return { w: s.w, n: s[k], k }; })() : shown(a, b, side);
+  const v = past ? offered(a, b, side) || (() => { const s = setAt(pastWorkout().exs[a], b, side), k = s.t != null ? 't' : 'r'; return { w: s.w, n: s[k], k }; })() : shown(a, b, side);
   ui.pad = { a, b, side, f, past, k: v.k, w: v.w == null ? '' : kgText(v.w, past ? unitIn(state, pastWorkout(), pastWorkout().exs[a]) : liveUnit(a)), n: v.n == null ? '' : String(v.n), fresh: true };
   if (!past) { state.live.at = side ? [a, b, side] : [a, b]; save(); } // if Kaeji is closed here, it opens here
   ui.sheet = 'trPad';

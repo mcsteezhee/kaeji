@@ -136,6 +136,16 @@
 .tr-rt .fig { border-radius: 10px; }
 .tr-rt b { font-size: 16px; font-weight: 450; }
 .tr-rt > .tr-s { flex: none; }
+.tr-sec-b { display: flex; gap: 20px; }
+/* Changing the order of the routines (reorder.js). */
+.tr-so { position: relative; border-radius: 16px; }
+.going .tr-so { transition: transform .18s cubic-bezier(.2, .8, .2, 1); user-select: none; -webkit-user-select: none; }
+.going .tr-so.on { z-index: 1; transition: none; background: var(--card); box-shadow: 0 0 0 10px var(--card), 0 10px 30px 8px rgba(0, 0, 0, .18); } .tr-so.on b { font-weight: 600; }
+.tr-grip { flex: none; width: 48px; height: 52px; margin-right: -12px; display: grid; place-items: center; color: var(--mu); cursor: grab; -webkit-touch-callout: none; }
+.tr .tr-grip { touch-action: none; } /* stronger than the rule for every button, or the page scrolls under the finger */
+.tr-grip .ic { width: 22px; height: 22px; } .on .tr-grip { color: var(--tx); cursor: grabbing; }
+.tr-sort-t { margin: 10px 0 0; }
+@media (prefers-reduced-motion: reduce) { .going .tr-so { transition: none; } }
 .tr-cy { flex: 0 1 auto; min-width: 0; min-height: 44px; margin-left: auto; padding-left: 16px; text-align: right; }
 .tr-cy-n { display: flex; align-items: center; justify-content: flex-end; gap: 3px; } /* the arrow is on the name: at the edge it would look like next week */
 .tr-cy b, .tr-cy .tr-s { display: block; line-height: 1.3; }
@@ -575,11 +585,29 @@ b.tr-which { display: block; line-height: 44px; }
 .tr-said + .tr-acts { margin-top: 12px; }
 .tr-days { margin-top: 16px; }
 .tr .tr-days h2 { margin: 0; font-weight: 400; letter-spacing: 0; }
-.tr-days > button { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; padding: 9px 0; text-align: left; }
+.tr-days > button { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; padding: 11px 0 13px; text-align: left; }
+.tr-days .tr-n > b { font-size: 16px; font-weight: 650; }
+/* One exercise of a day: its name, its sets on the right (under the name when they don't fit beside it), and what was written. */
+.tr-dx { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 3px 0; font-size: 15px; line-height: 21px; color: var(--tx2); }
+.tr-n > .tr-dx:first-of-type { margin-top: 3px; }
+.tr-dx > span { min-width: 0; }
+.tr-dx .tr-ldid { margin-left: auto; font-size: 15px; line-height: 21px; text-align: right; }
+.tr-dx .tr-run { margin: 0 0 0 10px; }
+.tr-dx .tr-wrote { flex: 0 0 100%; margin: 0; font-size: 13.5px; color: var(--mu); }
 .tr-days-d { flex: none; width: 54px; color: var(--mu); }
 .tr-wrote { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; line-height: 1.4; color: var(--tx2); }
-.tr-wrote i { font-style: normal; font-weight: 550; }
-.tr-wrote i::after { content: ":"; }
+/* When it was, and a workout from an earlier day that is filled in afterwards (past.js). */
+.tr-when { margin-top: 6px; } .tr-when + .tr-past { margin-top: 12px; }
+.tr-fill-t { margin: 0; line-height: 1.5; }
+.tr-two-in { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .tr-two-in > div { min-width: 0; } .tr-two-in .tr-in { width: 100%; }
+.tr-two-t { margin: 10px 0 16px; line-height: 1.5; }
+[data-form="trTime"] .tr-lab, [data-form="trPastNew"] > div:first-child .tr-lab { margin-top: 0; }
+[data-form="trPastNew"] legend { margin-bottom: 0; }
+.tr-pv { position: relative; display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 12px; background: var(--field); font-size: 16px; }
+.tr-pv b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; } .tr-pv .ic { width: 15px; height: 15px; stroke-width: 2.4; }
+.tr-pv:focus-within { outline: 2px solid var(--tx); outline-offset: 1px; }
+.tr-pv input { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; opacity: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.tr-pv input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .tr-past { margin-top: 22px; }
 .tr-past h2 { font-size: 16px; overflow-wrap: anywhere; }
 .tr-past .tr-set { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 44px; }

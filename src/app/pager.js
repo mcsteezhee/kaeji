@@ -10,7 +10,7 @@ import { topBar } from './top-bar.js';
 import { noTap } from '../features/food/swipe.js';
 import { heroHTML, holdHero } from '../features/today/top.js';
 
-const OWN = '.fi-sw, .fg-sw, .chart, input, textarea, select, #pet, .nav';
+const OWN = '.tr-grip, .fi-sw, .fg-sw, .chart, input, textarea, select, #pet, .nav';
 const EDGE = 24; // px along the sides that Safari keeps for its own back and forward. The apps have the whole width.
 const inApp = () => !!window.Capacitor || !!navigator.standalone;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

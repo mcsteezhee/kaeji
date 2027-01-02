@@ -134,8 +134,9 @@ export function deleteBurn(date, id) {
 /* Training. Weights are in kg, whatever unit is shown.
    Routines: [{ id, name, exs: [{ ex, sets, rest, note }] }]. ex: an exercise id, rest: seconds, note: shown every time in this routine.
    warmRest: seconds after a warm-up, where it was changed.
-   Workouts: { 'YYYY-MM-DD': [{ id, routine, name, secs, note, exs: [{ ex, name, note, sets: [{ w, r }] }] }] }, on the day they
+   Workouts: { 'YYYY-MM-DD': [{ id, routine, name, secs, began?, note, exs: [{ ex, name, note, sets: [{ w, r }] }] }] }, on the day they
    started. A set held for time has t (seconds) in place of r. name is kept as it was, so a renamed or deleted exercise still reads right.
+   began: when it started, "HH:MM" on the phone's own clock, so it stays the same in another time zone. Those from before 1.98.0 have none.
    Warm-ups are beside the sets, in warm: [{ w, r }], and count for nothing.
    With left and right apart it also has L and R, each { w, r }, and its own w and r are the weaker side's. See lib/training.js.
    instead: { ex, name } on a workout's exercise is what the routine asked for, when it was swapped that day.
@@ -144,6 +145,7 @@ export function deleteBurn(date, id) {
    gyms: [{ id, name }], and machines: [{ id, name, gym, of }], of: an exercise id, 'Cable' or 'Smith machine'. A workout has gym and its exercises
    machine, both ids. Without one it is the first. See placeOf() in lib/training.js.
    trainCycles: [{ id, name, start, end }], newest first. end is null without an end date. See lib/cycles.js.
+   ui.past: a workout from an earlier day that is still being filled in. See fillWorkout() in lib/training.js.
    live: the workout that is running, or null. See startWorkout() in lib/training.js. */
 export const newId = (kind) => `${kind}-${Math.random().toString(36).slice(2, 9)}`;
 export function addWorkout(date, w, at = Infinity) {

@@ -3,7 +3,7 @@ import { state } from '../../lib/store.js';
 import { figureThumb } from '../../components/figure.js';
 import { I } from '../../components/icons.js';
 import { WHERE, noteOf, placeNote, setNote } from '../../lib/notes.js';
-import { changesOf, clock, exerciseOf, livePlace, machinesOf, nextName, perGym, sessionsOf, standInsFor, warmRest } from '../../lib/training.js';
+import { changesOf, clock, exerciseOf, livePlace, machinesOf, nextName, perGym, sessionsOf, standInsFor, timeLine, warmRest } from '../../lib/training.js';
 import { openSheet } from '../../app/sheets.js';
 import { $, esc, ui } from '../../app/state.js';
 import { sidesHTML } from './exercise.js';
@@ -59,7 +59,7 @@ export function openMore(a) {
 
 // A day with more than one workout: which one to open.
 export function openDay(d) {
-  openSmall('trDay', `${sheetTop(day(d), count(state.workouts[d].length, 'workout'))}${state.workouts[d].map((w) => `<button class="tr-row" data-act="trPast" data-date="${d}" data-id="${esc(w.id)}"><span class="tr-n"><b>${esc(w.name)}</b><span class="tr-s">${count(w.exs.reduce((n, e) => n + e.sets.length, 0), 'set')}${w.secs >= 60 ? `, ${Math.round(w.secs / 60)} min` : ''}</span></span>${I.chev}</button>`).join('')}`);
+  openSmall('trDay', `${sheetTop(day(d), count(state.workouts[d].length, 'workout'))}${state.workouts[d].map((w) => `<button class="tr-row" data-act="trPast" data-date="${d}" data-id="${esc(w.id)}"><span class="tr-n"><b>${esc(w.name)}</b><span class="tr-s">${count(w.exs.reduce((n, e) => n + e.sets.length, 0), 'set')}${timeLine(w) ? `, ${timeLine(w)}` : ''}</span></span>${I.chev}</button>`).join('')}`);
 }
 
 // A question. answers: [[action, label], …], the first in black.
