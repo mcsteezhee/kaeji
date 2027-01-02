@@ -50,7 +50,7 @@ const swapped = ({ date, w }, ex) => standIns(w, ex).map((e) => {
 }).join('');
 // One exercise: its name over a line for each day, the latest first. cols: the days shown, oldest first. all: every one, newest first.
 // routine: the one that is shown, null for every routine.
-function row(ex, name, cols, all, routine, c) {
+function row(ex, name, cols, all, routine, c, more = '') {
   const x = exerciseOf(ex, state, name), past = sessionsOf(state, ex).filter((s) => !c || isIn(c, s.date)), top = topSession(past), at = cols.map((d) => past.find((s) => s.id === d.w.id)), here = at.filter(Boolean);
   const planned = !routine || routine.exs.some((e) => e.ex === ex), times = all.filter((d) => has(d.w, ex)).length;
   const first = all.findLastIndex((d) => d.w.exs.some((e) => e.ex === ex && !e.instead)); // before that it wasn't part of this day, nor when it only stood in for another
@@ -71,7 +71,7 @@ function row(ex, name, cols, all, routine, c) {
   // A best from another page or another routine is under the name.
   const far = top && !here.includes(top) ? `<button class="tr-far" ${data(top)}>${bestMark}<span class="tr-s">${runTexts([topSet(top.sets, top.helps)], top.unit, own(top.unit))[0]}, ${shortDay(top.date)}</span></button>` : '';
   return `<section class="tr-bk ${warm ? 'warm' : ''}"><div class="tr-bk-h"><h3><button data-act="trLift" data-id="${esc(ex)}" data-name="${esc(x.name)}">${esc(x.name)}${tag}</button></h3>${gain(a, z, z?.unit === 'none' || same ? z?.unit : gU()) || (sessionsOf(state, ex).length === 1 ? '<span class="tr-s">First workout</span>' : '')}${smallLine(x, c)}${I.chev}</div>${why}${far}
-    ${warm ? '<div class="tr-ln tr-lcols" aria-hidden="true"><span></span><span>Warm-up</span><span>Sets</span></div>' : ''}${at.map((s, i) => line(cols[i], s)).reverse().join('')}</section>`;
+    ${warm ? '<div class="tr-ln tr-lcols" aria-hidden="true"><span></span><span>Warm-up</span><span>Sets</span></div>' : ''}${at.map((s, i) => line(cols[i], s)).reverse().join('')}${more}</section>`;
 }
 // The exercises to show, in the order of the latest day. One that only stood in for another is on that one's line.
 function rowsOf(cols, routine) {
@@ -90,10 +90,15 @@ function byExercise(all, c) {
   return `<div class="tr-range">${pick}${arrows}</div>${html}
     <p class="tr-s tr-hint">Weights are in ${gU()} unless it says otherwise. Best is ${c ? 'your best in this cycle' : 'your best so far'}, and a dot after a date means you wrote something. Tap a name to see it over time, or a day to open it.</p>`;
 }
-// Each exercise with its own latest days, whichever routine they were in. The one done last comes first.
+// Each exercise with its own latest days, whichever routine they were in. The one done last comes first. Earlier days are asked for one exercise
+// at a time, as each has its own.
 function everyRoutine(all, c) {
-  const list = everyEx(all), n = page().many || MANY;
-  return { arrows: '', html: `<div class="tr-book">${list.slice(0, n).map((x) => row(x.ex, x.name, x.days.slice(0, LINES).reverse(), all, null, c)).join('')}</div>
+  const list = everyEx(all), n = page().many || MANY, { early = {} } = page();
+  const one = (x) => {
+    const to = early[x.ex] || LINES, more = x.days.length > to ? `<button class="tr-link tr-early" data-act="trEarly" data-ex="${esc(x.ex)}" data-n="${to + LINES}" aria-label="Show earlier, ${esc(exerciseOf(x.ex, state, x.name).name)}">Show earlier</button>` : '';
+    return row(x.ex, x.name, x.days.slice(0, to).reverse(), all, null, c, more);
+  };
+  return { arrows: '', html: `<div class="tr-book">${list.slice(0, n).map(one).join('')}</div>
     ${list.length > n ? `<button class="tr-link" data-act="trMoreExs" data-n="${n + MANY}">Show more exercises</button>` : ''}` };
 }
 // Its workouts four at a time, a line for each under every exercise.
